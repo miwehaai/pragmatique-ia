@@ -1,13 +1,19 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ChatBot from "@/components/ChatBot";
+import SEO from "@/components/SEO";
 
 const CGV = () => {
   return (
     <div className="min-h-screen bg-background">
+      <SEO
+        title="Conditions Générales de Vente - CGV"
+        description="Consultez les conditions générales de vente d'ia-partners : tarifs, délais, propriété intellectuelle, confidentialité et responsabilité pour nos services de conseil en IA."
+        canonical="/cgv"
+      />
       <Header />
       <main className="container mx-auto px-4 py-24">
-        <div className="max-w-3xl mx-auto">
+        <article className="max-w-3xl mx-auto">
           <h1 className="font-display text-4xl font-bold text-foreground mb-8">
             Conditions Générales de Vente
           </h1>
@@ -108,7 +114,7 @@ const CGV = () => {
               </p>
             </section>
           </div>
-        </div>
+        </article>
       </main>
       <Footer />
       <ChatBot />
