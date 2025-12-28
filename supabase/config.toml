@@ -3,6 +3,9 @@ project_id = "bsudcnkdclkcplojcvou"
 [functions.send-lead-notification]
 verify_jwt = false
 
+[functions.send-partner-notification]
+verify_jwt = false
+
 [functions.ai-chat]
 verify_jwt = false
 

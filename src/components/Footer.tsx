@@ -34,6 +34,9 @@ const Footer = () => {
               <Link to="/faq" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 FAQ
               </Link>
+              <Link to="/devenir-partenaire" className="text-muted-foreground hover:text-foreground transition-colors py-1">
+                Devenir Partenaire
+              </Link>
               <a href="/#contact" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 Contact
               </a>
