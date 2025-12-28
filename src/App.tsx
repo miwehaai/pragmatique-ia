@@ -7,6 +7,8 @@ import Index from "./pages/Index";
 import OsezIA from "./pages/OsezIA";
 import Admin from "./pages/Admin";
 import Auth from "./pages/Auth";
+import CGV from "./pages/CGV";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -22,6 +24,8 @@ const App = () => (
           <Route path="/osez-ia" element={<OsezIA />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/auth" element={<Auth />} />
+          <Route path="/cgv" element={<CGV />} />
+          <Route path="/politique-de-confidentialite" element={<PrivacyPolicy />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
