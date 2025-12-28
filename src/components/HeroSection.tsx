@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Sparkles } from "lucide-react";
-import EligibilityForm from "./EligibilityForm";
+import { Sparkles, ArrowRight } from "lucide-react";
 
 const HeroSection = () => {
   return (
@@ -38,10 +37,17 @@ const HeroSection = () => {
 
           {/* CTA Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <EligibilityForm />
-            <Button variant="outline" size="lg" className="text-lg px-8 py-6 border-border hover:bg-secondary">
-              Découvrir nos services
-            </Button>
+            <a href="#contact">
+              <Button size="lg" className="glow-sm text-lg px-8 py-6">
+                Transformez votre entreprise
+                <ArrowRight className="w-5 h-5 ml-2" />
+              </Button>
+            </a>
+            <a href="#services">
+              <Button variant="outline" size="lg" className="text-lg px-8 py-6 border-border hover:bg-secondary">
+                Découvrir nos services
+              </Button>
+            </a>
           </div>
 
           {/* Trust Indicators */}
