@@ -23,7 +23,7 @@ const faqs = [
   },
   {
     question: "Combien de temps dure un diagnostic Data & IA ?",
-    answer: "La durée d'un diagnostic varie selon la complexité de votre organisation et vos objectifs. Nous adaptons notre méthodologie à votre contexte pour vous fournir une analyse pertinente et des recommandations actionnables dans les meilleurs délais."
+    answer: "Dans le cadre du programme BPI, notre diagnostic se déroule sur 10 jours en entreprise, réalisé par l'un de nos experts agréés. Hors cadre BPI, nous proposons des formats plus courts adaptés à vos besoins et contraintes de temps."
   },
   {
     question: "Quels sont les délais pour déployer une solution IA ?",
