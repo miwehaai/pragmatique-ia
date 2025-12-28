@@ -8,6 +8,13 @@ interface Message {
   content: string;
 }
 
+const QUICK_QUESTIONS = [
+  "Qu'est-ce que l'IA peut faire pour mon entreprise ?",
+  "Comment fonctionne le programme Osez l'IA ?",
+  "Quels sont vos services ?",
+  "Comment démarrer un projet IA ?",
+];
+
 const ChatBot = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -18,6 +25,7 @@ const ChatBot = () => {
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -28,13 +36,14 @@ const ChatBot = () => {
     scrollToBottom();
   }, [messages]);
 
-  const sendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
+  const sendMessage = async (e?: React.FormEvent, quickQuestion?: string) => {
+    e?.preventDefault();
+    const messageToSend = quickQuestion || input.trim();
+    if (!messageToSend || isLoading) return;
 
-    const userMessage = input.trim();
     setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
+    setShowSuggestions(false);
+    setMessages((prev) => [...prev, { role: "user", content: messageToSend }]);
     setIsLoading(true);
 
     try {
@@ -44,7 +53,7 @@ const ChatBot = () => {
       }));
 
       const { data, error } = await supabase.functions.invoke("ai-chat", {
-        body: { message: userMessage, history },
+        body: { message: messageToSend, history },
       });
 
       if (error) throw error;
@@ -65,6 +74,10 @@ const ChatBot = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleQuickQuestion = (question: string) => {
+    sendMessage(undefined, question);
   };
 
   return (
@@ -112,6 +125,25 @@ const ChatBot = () => {
                 </div>
               </div>
             ))}
+
+            {/* Quick Suggestions */}
+            {showSuggestions && messages.length === 1 && !isLoading && (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground text-center">Questions fréquentes :</p>
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_QUESTIONS.map((question, index) => (
+                    <button
+                      key={index}
+                      onClick={() => handleQuickQuestion(question)}
+                      className="text-xs px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-colors text-left"
+                    >
+                      {question}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {isLoading && (
               <div className="flex justify-start">
                 <div className="bg-secondary text-secondary-foreground p-3 rounded-2xl rounded-bl-md">
