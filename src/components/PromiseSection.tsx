@@ -39,7 +39,7 @@ const PromiseSection = () => {
               <div className="space-y-4">
               {[
                   "Approche pragmatique et orientée terrain",
-                  "IA déployée en local sur vos serveurs pour la sécurité et la confidentialité de vos données",
+                  "IA déployée en local pour la sécurité et la confidentialité des données",
                   "Une IA sur mesure adaptée à votre organisation",
                   "Accompagnement personnalisé à chaque étape",
                   "ROI mesurable et transparent",
