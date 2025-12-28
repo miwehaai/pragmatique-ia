@@ -7,6 +7,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { HelpCircle } from "lucide-react";
+import SEO from "@/components/SEO";
 
 const faqs = [
   {
@@ -52,15 +53,34 @@ const faqs = [
 ];
 
 const FAQ = () => {
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faq.answer,
+      },
+    })),
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <SEO
+        title="FAQ - Questions fréquentes sur l'IA pour entreprises"
+        description="Trouvez les réponses à vos questions sur l'IA souveraine, le programme Osez l'IA de BPI France, les délais, coûts et accompagnement proposés par ia-partners."
+        canonical="/faq"
+        structuredData={faqSchema}
+      />
       <Header />
       <main className="pt-24 pb-16">
         <div className="container mx-auto px-4">
           {/* Header */}
-          <div className="max-w-3xl mx-auto text-center mb-16">
+          <header className="max-w-3xl mx-auto text-center mb-16">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6">
-              <HelpCircle className="w-4 h-4 text-primary" />
+              <HelpCircle className="w-4 h-4 text-primary" aria-hidden="true" />
               <span className="text-sm font-medium text-primary">
                 Questions fréquentes
               </span>
@@ -72,10 +92,10 @@ const FAQ = () => {
               Retrouvez les réponses aux questions les plus fréquentes sur nos services 
               d'accompagnement en intelligence artificielle.
             </p>
-          </div>
+          </header>
 
           {/* FAQ Accordion */}
-          <div className="max-w-3xl mx-auto">
+          <section className="max-w-3xl mx-auto" aria-label="Questions fréquemment posées">
             <Accordion type="single" collapsible className="space-y-4">
               {faqs.map((faq, index) => (
                 <AccordionItem 
@@ -92,10 +112,10 @@ const FAQ = () => {
                 </AccordionItem>
               ))}
             </Accordion>
-          </div>
+          </section>
 
           {/* Contact CTA */}
-          <div className="max-w-3xl mx-auto mt-16 text-center">
+          <aside className="max-w-3xl mx-auto mt-16 text-center">
             <p className="text-muted-foreground mb-4">
               Vous n'avez pas trouvé la réponse à votre question ?
             </p>
@@ -105,7 +125,7 @@ const FAQ = () => {
             >
               Contactez-nous directement →
             </a>
-          </div>
+          </aside>
         </div>
       </main>
       <Footer />
