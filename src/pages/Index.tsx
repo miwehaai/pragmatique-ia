@@ -5,6 +5,7 @@ import PromiseSection from "@/components/PromiseSection";
 import OsezIASection from "@/components/OsezIASection";
 import CTASection from "@/components/CTASection";
 import Footer from "@/components/Footer";
+import ChatBot from "@/components/ChatBot";
 
 const Index = () => {
   return (
@@ -18,6 +19,7 @@ const Index = () => {
         <CTASection />
       </main>
       <Footer />
+      <ChatBot />
     </div>
   );
 };
