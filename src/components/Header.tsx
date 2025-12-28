@@ -11,6 +11,7 @@ const Header = () => {
     { label: "Services", href: "/#services" },
     { label: "Promesse", href: "/#promesse" },
     { label: "Osez IA", href: "/osez-ia", isRoute: true },
+    { label: "FAQ", href: "/faq", isRoute: true },
     { label: "Contact", href: "/#contact" },
   ];
 
