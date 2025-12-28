@@ -1,0 +1,82 @@
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
+import { X } from "lucide-react";
+
+const COOKIE_CONSENT_KEY = "ai-agency-cookie-consent";
+
+const CookieConsent = () => {
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
+    if (!consent) {
+      // Delay showing the banner for better UX
+      const timer = setTimeout(() => setIsVisible(true), 1500);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  const handleAccept = () => {
+    localStorage.setItem(COOKIE_CONSENT_KEY, "accepted");
+    setIsVisible(false);
+  };
+
+  const handleDecline = () => {
+    localStorage.setItem(COOKIE_CONSENT_KEY, "declined");
+    setIsVisible(false);
+  };
+
+  if (!isVisible) return null;
+
+  return (
+    <div className="fixed bottom-0 left-0 right-0 z-40 p-4 animate-in slide-in-from-bottom-4 fade-in duration-500">
+      <div className="container mx-auto">
+        <div className="bg-card border border-border rounded-2xl p-4 md:p-6 shadow-2xl max-w-4xl mx-auto">
+          <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
+            <div className="flex-1">
+              <h3 className="font-display font-semibold text-foreground mb-1">
+                🍪 Nous utilisons des cookies
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Nous utilisons des cookies pour améliorer votre expérience sur notre site et analyser notre trafic. 
+                En continuant, vous acceptez notre{" "}
+                <Link 
+                  to="/politique-de-confidentialite" 
+                  className="text-primary hover:underline"
+                >
+                  politique de confidentialité
+                </Link>.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleDecline}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                Refuser
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleAccept}
+              >
+                Accepter
+              </Button>
+            </div>
+            <button
+              onClick={handleDecline}
+              className="absolute top-2 right-2 md:hidden p-1 text-muted-foreground hover:text-foreground"
+              aria-label="Fermer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CookieConsent;

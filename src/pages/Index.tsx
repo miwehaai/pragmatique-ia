@@ -6,6 +6,7 @@ import OsezIASection from "@/components/OsezIASection";
 import CTASection from "@/components/CTASection";
 import Footer from "@/components/Footer";
 import ChatBot from "@/components/ChatBot";
+import CookieConsent from "@/components/CookieConsent";
 
 const Index = () => {
   return (
@@ -20,6 +21,7 @@ const Index = () => {
       </main>
       <Footer />
       <ChatBot />
+      <CookieConsent />
     </div>
   );
 };
