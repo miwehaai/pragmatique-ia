@@ -21,10 +21,10 @@ const Header = () => {
           {/* Logo */}
           <a href="/" className="flex items-center gap-2">
             <div className="w-10 h-10 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center">
-              <span className="text-primary font-display font-bold text-lg">αi</span>
+              <span className="text-primary font-display font-bold text-lg">ia</span>
             </div>
             <span className="font-display font-semibold text-xl text-foreground">
-              αi Agency
+              ia-partners
             </span>
           </a>
 
