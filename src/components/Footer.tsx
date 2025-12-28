@@ -9,7 +9,7 @@ const Footer = () => {
             {/* Logo */}
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
-                <span className="text-primary-foreground font-serif italic font-bold text-sm tracking-tight">iα</span>
+                <span className="text-primary-foreground font-serif italic font-bold tracking-tight"><span className="text-xs">i</span><span className="text-base">α</span></span>
               </div>
               <span className="font-display font-semibold text-foreground">
                 iα-partners
