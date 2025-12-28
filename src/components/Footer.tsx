@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import logoIaPartners from "@/assets/logo-ia-partners.png";
 
 const Footer = () => {
   return (
@@ -9,9 +8,11 @@ const Footer = () => {
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             {/* Logo */}
             <div className="flex items-center gap-2">
-              <img src={logoIaPartners} alt="ia-partners logo" className="h-8 w-8 rounded-lg" />
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
+                <span className="text-primary-foreground font-serif italic font-bold text-sm tracking-tight">iα</span>
+              </div>
               <span className="font-display font-semibold text-foreground">
-                ia-partners
+                iα-partners
               </span>
             </div>
 
