@@ -6,13 +6,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Mail, Lock, ArrowLeft } from "lucide-react";
+import { Loader2, Mail, Lock, ArrowLeft, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import { PasswordStrengthIndicator, isPasswordStrong } from "@/components/PasswordStrengthIndicator";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const emailSchema = z.string().email("Email invalide");
 const passwordSchema = z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères");
+
+interface LoginCheckResult {
+  blocked: boolean;
+  remainingSeconds?: number;
+  remainingMinutes?: number;
+  message?: string;
+  attemptsRemaining?: number;
+}
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -21,8 +30,59 @@ const Auth = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; confirmPassword?: string }>({});
+  const [loginBlocked, setLoginBlocked] = useState<{ blocked: boolean; message?: string; remainingSeconds?: number }>({ blocked: false });
+  const [attemptsRemaining, setAttemptsRemaining] = useState<number | null>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
+
+  // Countdown timer for blocked state
+  useEffect(() => {
+    if (loginBlocked.blocked && loginBlocked.remainingSeconds && loginBlocked.remainingSeconds > 0) {
+      const timer = setInterval(() => {
+        setLoginBlocked(prev => {
+          const newSeconds = (prev.remainingSeconds || 0) - 1;
+          if (newSeconds <= 0) {
+            return { blocked: false };
+          }
+          const newMinutes = Math.ceil(newSeconds / 60);
+          return {
+            ...prev,
+            remainingSeconds: newSeconds,
+            message: `Compte temporairement bloqué. Réessayez dans ${newMinutes} minute${newMinutes > 1 ? 's' : ''}.`
+          };
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [loginBlocked.blocked, loginBlocked.remainingSeconds]);
+
+  const checkLoginAttempt = async (emailToCheck: string): Promise<LoginCheckResult | null> => {
+    try {
+      const { data, error } = await supabase.functions.invoke('check-login-attempt', {
+        body: { email: emailToCheck }
+      });
+      
+      if (error) {
+        console.error('Error checking login attempt:', error);
+        return null;
+      }
+      
+      return data as LoginCheckResult;
+    } catch (error) {
+      console.error('Error checking login attempt:', error);
+      return null;
+    }
+  };
+
+  const recordLoginAttempt = async (emailToRecord: string, success: boolean) => {
+    try {
+      await supabase.functions.invoke('check-login-attempt', {
+        body: { email: emailToRecord, success, record: true }
+      });
+    } catch (error) {
+      console.error('Error recording login attempt:', error);
+    }
+  };
 
   // Check if user is already logged in
   useEffect(() => {
@@ -81,16 +141,49 @@ const Auth = () => {
 
     try {
       if (isLogin) {
+        // Check if login is blocked before attempting
+        const checkResult = await checkLoginAttempt(email);
+        
+        if (checkResult?.blocked) {
+          setLoginBlocked({
+            blocked: true,
+            message: checkResult.message,
+            remainingSeconds: checkResult.remainingSeconds
+          });
+          setIsLoading(false);
+          return;
+        }
+
+        setAttemptsRemaining(checkResult?.attemptsRemaining ?? null);
+
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
 
         if (error) {
+          // Record failed attempt
+          await recordLoginAttempt(email, false);
+          
+          // Re-check if now blocked
+          const recheck = await checkLoginAttempt(email);
+          if (recheck?.blocked) {
+            setLoginBlocked({
+              blocked: true,
+              message: recheck.message,
+              remainingSeconds: recheck.remainingSeconds
+            });
+          } else {
+            setAttemptsRemaining(recheck?.attemptsRemaining ?? null);
+          }
+
           if (error.message.includes("Invalid login credentials")) {
+            const remaining = recheck?.attemptsRemaining ?? 0;
             toast({
               title: "Erreur de connexion",
-              description: "Email ou mot de passe incorrect.",
+              description: remaining > 0 
+                ? `Email ou mot de passe incorrect. ${remaining} tentative${remaining > 1 ? 's' : ''} restante${remaining > 1 ? 's' : ''}.`
+                : "Email ou mot de passe incorrect.",
               variant: "destructive",
             });
           } else {
@@ -102,6 +195,11 @@ const Auth = () => {
           }
           return;
         }
+
+        // Record successful login
+        await recordLoginAttempt(email, true);
+        setLoginBlocked({ blocked: false });
+        setAttemptsRemaining(null);
 
         toast({
           title: "Connexion réussie",
@@ -164,6 +262,24 @@ const Auth = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {loginBlocked.blocked && isLogin && (
+              <Alert variant="destructive" className="mb-4">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  {loginBlocked.message}
+                </AlertDescription>
+              </Alert>
+            )}
+            
+            {attemptsRemaining !== null && attemptsRemaining <= 2 && !loginBlocked.blocked && isLogin && (
+              <Alert className="mb-4 border-yellow-500/50 bg-yellow-500/10">
+                <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                <AlertDescription className="text-yellow-600 dark:text-yellow-400">
+                  Attention : {attemptsRemaining} tentative{attemptsRemaining > 1 ? 's' : ''} restante{attemptsRemaining > 1 ? 's' : ''} avant blocage temporaire.
+                </AlertDescription>
+              </Alert>
+            )}
+            
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
@@ -225,9 +341,9 @@ const Auth = () => {
                 </div>
               )}
 
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              <Button type="submit" className="w-full" disabled={isLoading || loginBlocked.blocked}>
                 {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                {isLogin ? "Se connecter" : "Créer un compte"}
+                {loginBlocked.blocked && isLogin ? "Connexion bloquée" : isLogin ? "Se connecter" : "Créer un compte"}
               </Button>
             </form>
 
@@ -237,6 +353,8 @@ const Auth = () => {
                 onClick={() => {
                   setIsLogin(!isLogin);
                   setErrors({});
+                  setLoginBlocked({ blocked: false });
+                  setAttemptsRemaining(null);
                 }}
                 className="text-sm text-muted-foreground hover:text-primary transition-colors"
               >
