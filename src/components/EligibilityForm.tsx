@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +33,8 @@ import {
 import { ArrowRight, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+
+const HCAPTCHA_SITE_KEY = "15e4533e-f53c-4ea8-9a54-7b1ea6c4496a";
 
 const secteurs = [
   "Agriculture / Agroalimentaire",
@@ -77,6 +80,9 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
   const [showContactOption, setShowContactOption] = useState(false);
   const [isSubmittingContact, setIsSubmittingContact] = useState(false);
   const [formData, setFormData] = useState<FormValues | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
+  const captchaRef = useRef<HCaptcha>(null);
   const { toast } = useToast();
 
   const form = useForm<FormValues>({
@@ -92,6 +98,15 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
     },
   });
 
+  const onCaptchaVerify = (token: string) => {
+    setCaptchaToken(token);
+    setCaptchaError(null);
+  };
+
+  const onCaptchaExpire = () => {
+    setCaptchaToken(null);
+  };
+
   const checkEligibility = (data: FormValues): boolean => {
     const hasLessThan10Employees = data.nombreEmployes === "moins-10";
     const hasLessThan1MRevenue = data.chiffreAffaires === "inferieur";
@@ -101,6 +116,11 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
   };
 
   const onSubmit = (data: FormValues) => {
+    if (!captchaToken) {
+      setCaptchaError("Veuillez compléter le captcha");
+      return;
+    }
+
     const isEligible = checkEligibility(data);
     setFormData(data);
     setResult(isEligible ? "eligible" : "non-eligible");
@@ -144,7 +164,7 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
         throw new Error("Erreur lors de l'enregistrement");
       }
 
-      // Send notification emails
+      // Send notification emails with captcha token
       const { error: functionError } = await supabase.functions.invoke("send-lead-notification", {
         body: {
           firstName,
@@ -158,6 +178,7 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
           annualRevenue: formData.chiffreAffaires === "superieur" ? "Supérieur à 1M€" : "Inférieur à 1M€",
           source: "eligibility_form",
           isEligible,
+          captchaToken,
         },
       });
 
@@ -191,6 +212,8 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
     setResult(null);
     setShowContactOption(false);
     setFormData(null);
+    setCaptchaToken(null);
+    captchaRef.current?.resetCaptcha();
   };
 
   return (
@@ -370,6 +393,19 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
                     </FormItem>
                   )}
                 />
+
+                {/* hCaptcha */}
+                <div className="flex flex-col items-center space-y-2 pt-2">
+                  <HCaptcha
+                    ref={captchaRef}
+                    sitekey={HCAPTCHA_SITE_KEY}
+                    onVerify={onCaptchaVerify}
+                    onExpire={onCaptchaExpire}
+                  />
+                  {captchaError && (
+                    <p className="text-sm text-destructive">{captchaError}</p>
+                  )}
+                </div>
 
                 <Button type="submit" className="w-full glow mt-6">
                   Vérifier mon éligibilité

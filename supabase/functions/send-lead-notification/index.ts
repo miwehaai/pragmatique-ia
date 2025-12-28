@@ -23,7 +23,35 @@ const LeadSchema = z.object({
   message: z.string().max(2000, "Message trop long").optional().nullable(),
   source: z.enum(["contact_form", "eligibility_form"]),
   isEligible: z.boolean().optional(),
+  captchaToken: z.string().optional(),
 });
+
+const HCAPTCHA_SECRET_KEY = Deno.env.get("HCAPTCHA_SECRET_KEY");
+
+// Verify hCaptcha token
+async function verifyCaptcha(token: string | undefined): Promise<boolean> {
+  if (!token || !HCAPTCHA_SECRET_KEY) {
+    console.log("No captcha token or secret key provided");
+    return false;
+  }
+
+  try {
+    const response = await fetch("https://hcaptcha.com/siteverify", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: `response=${encodeURIComponent(token)}&secret=${encodeURIComponent(HCAPTCHA_SECRET_KEY)}`,
+    });
+
+    const data = await response.json();
+    console.log("hCaptcha verification result:", data.success);
+    return data.success === true;
+  } catch (error) {
+    console.error("hCaptcha verification error:", error);
+    return false;
+  }
+}
 
 // HTML escape function to prevent XSS
 function escapeHtml(unsafe: string | undefined | null): string {
@@ -130,6 +158,16 @@ const handler = async (req: Request): Promise<Response> => {
 
     const data = validationResult.data;
     console.log("Lead data validated:", { ...data, email: data.email.substring(0, 3) + "***" });
+
+    // Verify hCaptcha token
+    const captchaValid = await verifyCaptcha(data.captchaToken);
+    if (!captchaValid) {
+      console.error("Invalid captcha token");
+      return new Response(
+        JSON.stringify({ error: "Captcha invalide. Veuillez réessayer." }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
 
     // Escape all user input for HTML
     const safeFirstName = escapeHtml(data.firstName);

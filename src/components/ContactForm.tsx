@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +24,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+
+const HCAPTCHA_SITE_KEY = "15e4533e-f53c-4ea8-9a54-7b1ea6c4496a";
 
 const contactSchema = z.object({
   // Contact info
@@ -84,6 +87,9 @@ const ContactForm = ({ trigger }: ContactFormProps) => {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
+  const captchaRef = useRef<HCaptcha>(null);
   const { toast } = useToast();
 
   const {
@@ -96,7 +102,21 @@ const ContactForm = ({ trigger }: ContactFormProps) => {
     resolver: zodResolver(contactSchema),
   });
 
+  const onCaptchaVerify = (token: string) => {
+    setCaptchaToken(token);
+    setCaptchaError(null);
+  };
+
+  const onCaptchaExpire = () => {
+    setCaptchaToken(null);
+  };
+
   const onSubmit = async (data: ContactFormData) => {
+    if (!captchaToken) {
+      setCaptchaError("Veuillez compléter le captcha");
+      return;
+    }
+
     setIsSubmitting(true);
     
     try {
@@ -121,7 +141,7 @@ const ContactForm = ({ trigger }: ContactFormProps) => {
         throw new Error("Erreur lors de l'enregistrement");
       }
 
-      // Send notification emails
+      // Send notification emails with captcha token
       const { error: functionError } = await supabase.functions.invoke("send-lead-notification", {
         body: {
           firstName: data.firstName,
@@ -135,6 +155,7 @@ const ContactForm = ({ trigger }: ContactFormProps) => {
           annualRevenue: data.revenue,
           message: data.message,
           source: "contact_form",
+          captchaToken,
         },
       });
 
@@ -154,6 +175,8 @@ const ContactForm = ({ trigger }: ContactFormProps) => {
         setOpen(false);
         setIsSuccess(false);
         reset();
+        setCaptchaToken(null);
+        captchaRef.current?.resetCaptcha();
       }, 2000);
     } catch (error) {
       console.error("Form submission error:", error);
@@ -162,6 +185,8 @@ const ContactForm = ({ trigger }: ContactFormProps) => {
         description: "Une erreur est survenue. Veuillez réessayer.",
         variant: "destructive",
       });
+      captchaRef.current?.resetCaptcha();
+      setCaptchaToken(null);
     } finally {
       setIsSubmitting(false);
     }
@@ -351,6 +376,19 @@ const ContactForm = ({ trigger }: ContactFormProps) => {
               />
               {errors.message && (
                 <p className="text-sm text-destructive">{errors.message.message}</p>
+              )}
+            </div>
+
+            {/* hCaptcha */}
+            <div className="flex flex-col items-center space-y-2">
+              <HCaptcha
+                ref={captchaRef}
+                sitekey={HCAPTCHA_SITE_KEY}
+                onVerify={onCaptchaVerify}
+                onExpire={onCaptchaExpire}
+              />
+              {captchaError && (
+                <p className="text-sm text-destructive">{captchaError}</p>
               )}
             </div>
 
