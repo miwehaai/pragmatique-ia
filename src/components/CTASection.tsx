@@ -15,17 +15,17 @@ const CTASection = () => {
           {/* Main CTA Card */}
           <div className="relative rounded-2xl border border-primary/20 bg-card/80 backdrop-blur-sm p-8 md:p-12 text-center glow">
             <h2 className="text-3xl md:text-5xl font-display font-bold mb-4">
-              Prêt à passer au{" "}
-              <span className="text-gradient">niveau supérieur</span> ?
+              Éligible au programme{" "}
+              <span className="text-gradient">Osez IA</span> ?
             </h2>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8">
-              Demandez votre diagnostic Data & IA gratuit. En 10 jours, 
-              identifiez les opportunités IA les plus rentables pour votre entreprise.
+              Testez votre éligibilité au programme BPI France et bénéficiez d'aides 
+              pour intégrer l'IA dans votre entreprise. Diagnostic Data & IA en 10 jours.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
               <Button size="lg" className="glow text-lg px-8 py-6 group">
-                Demander un diagnostic
+                Tester mon éligibilité
                 <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </Button>
             </div>
