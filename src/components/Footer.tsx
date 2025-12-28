@@ -8,8 +8,8 @@ const Footer = () => {
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             {/* Logo */}
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
-                <span className="text-primary-foreground font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}><span className="text-xl">α</span><sup className="text-[9px] italic ml-0.5">i</sup></span>
+              <div className="w-8 h-8 rounded-lg bg-black flex items-center justify-center shadow-lg shadow-primary/20 border border-primary/30">
+                <span className="text-primary font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}><span className="text-xl">α</span><sup className="text-[9px] italic ml-0.5">i</sup></span>
               </div>
               <span className="font-display font-semibold text-foreground">
                 iα-partners

@@ -20,8 +20,8 @@ const Header = () => {
         <nav className="flex items-center justify-between">
           {/* Logo */}
           <a href="/" className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
-              <span className="text-primary-foreground font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}><span className="text-2xl">α</span><sup className="text-[11px] italic ml-0.5">i</sup></span>
+            <div className="w-10 h-10 rounded-lg bg-black flex items-center justify-center shadow-lg shadow-primary/20 border border-primary/30">
+              <span className="text-primary font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}><span className="text-2xl">α</span><sup className="text-[11px] italic ml-0.5">i</sup></span>
             </div>
             <span className="font-display font-semibold text-xl text-foreground">
               iα-partners
