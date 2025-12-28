@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 
-const COOKIE_CONSENT_KEY = "ai-agency-cookie-consent";
+const COOKIE_CONSENT_KEY = "ia-partners-cookie-consent";
 
 const CookieConsent = () => {
   const [isVisible, setIsVisible] = useState(false);

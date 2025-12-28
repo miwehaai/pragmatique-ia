@@ -18,7 +18,7 @@ const PrivacyPolicy = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">1. Introduction</h2>
               <p>
-                αi Agency s'engage à protéger la vie privée de ses utilisateurs. Cette politique de confidentialité 
+                ia-partners s'engage à protéger la vie privée de ses utilisateurs. Cette politique de confidentialité 
                 explique comment nous collectons, utilisons et protégeons vos données personnelles conformément 
                 au Règlement Général sur la Protection des Données (RGPD).
               </p>
@@ -27,7 +27,7 @@ const PrivacyPolicy = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">2. Responsable du traitement</h2>
               <p>
-                Le responsable du traitement des données personnelles est αi Agency. Pour toute question concernant 
+                Le responsable du traitement des données personnelles est ia-partners. Pour toute question concernant 
                 vos données, vous pouvez nous contacter via le formulaire de contact sur notre site.
               </p>
             </section>

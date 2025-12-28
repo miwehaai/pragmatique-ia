@@ -9,11 +9,11 @@ const Footer = () => {
             {/* Logo */}
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center">
-                <span className="text-primary font-display font-bold text-sm">αi</span>
-              </div>
-              <span className="font-display font-semibold text-foreground">
-                αi Agency
-              </span>
+              <span className="text-primary font-display font-bold text-sm">ia</span>
+            </div>
+            <span className="font-display font-semibold text-foreground">
+              ia-partners
+            </span>
             </div>
 
             {/* Links */}
@@ -41,7 +41,7 @@ const Footer = () => {
               </Link>
             </div>
             <p className="text-xs text-muted-foreground">
-              © 2024 αi Agency. Tous droits réservés.
+              © 2024 ia-partners. Tous droits réservés.
             </p>
           </div>
         </div>

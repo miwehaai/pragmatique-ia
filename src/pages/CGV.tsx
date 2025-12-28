@@ -18,14 +18,14 @@ const CGV = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">1. Objet</h2>
               <p>
-                Les présentes Conditions Générales de Vente (CGV) régissent les relations contractuelles entre αi Agency 
+                Les présentes Conditions Générales de Vente (CGV) régissent les relations contractuelles entre ia-partners 
                 et ses clients dans le cadre de la fourniture de services de conseil et d'accompagnement en intelligence artificielle.
               </p>
             </section>
 
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">2. Services proposés</h2>
-              <p>αi Agency propose les services suivants :</p>
+              <p>ia-partners propose les services suivants :</p>
               <ul className="list-disc pl-6 space-y-2">
                 <li>Audit IA : Analyse des processus et identification des opportunités d'automatisation</li>
                 <li>Automatisation : Mise en place de workflows automatisés avec l'IA</li>
@@ -54,7 +54,7 @@ const CGV = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">5. Délais de réalisation</h2>
               <p>
-                Les délais de réalisation sont donnés à titre indicatif. αi Agency s'engage à mettre en œuvre tous les moyens 
+                Les délais de réalisation sont donnés à titre indicatif. ia-partners s'engage à mettre en œuvre tous les moyens 
                 nécessaires pour respecter les délais convenus. Tout retard significatif sera communiqué au client.
               </p>
             </section>
@@ -63,7 +63,7 @@ const CGV = () => {
               <h2 className="text-xl font-display font-semibold text-foreground">6. Propriété intellectuelle</h2>
               <p>
                 Sauf accord contraire, les livrables produits dans le cadre des prestations deviennent la propriété du client 
-                après paiement intégral. αi Agency conserve la propriété de ses méthodes, outils et savoir-faire.
+                après paiement intégral. ia-partners conserve la propriété de ses méthodes, outils et savoir-faire.
               </p>
             </section>
 
@@ -78,8 +78,8 @@ const CGV = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">8. Responsabilité</h2>
               <p>
-                αi Agency s'engage à exécuter ses prestations avec diligence et professionnalisme. Sa responsabilité 
-                est limitée au montant des prestations facturées. αi Agency ne peut être tenue responsable des dommages 
+                ia-partners s'engage à exécuter ses prestations avec diligence et professionnalisme. Sa responsabilité 
+                est limitée au montant des prestations facturées. ia-partners ne peut être tenue responsable des dommages 
                 indirects ou consécutifs.
               </p>
             </section>
