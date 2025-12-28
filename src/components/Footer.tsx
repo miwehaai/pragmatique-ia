@@ -5,11 +5,11 @@ const Footer = () => {
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">
           {/* Logo */}
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center">
-              <span className="text-primary font-display font-bold text-sm">AI</span>
+          <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center">
+              <span className="text-primary font-display font-bold text-sm">αi</span>
             </div>
             <span className="font-display font-semibold text-foreground">
-              AI Agency
+              αi Agency
             </span>
           </div>
 
@@ -28,7 +28,7 @@ const Footer = () => {
 
           {/* Copyright */}
           <p className="text-sm text-muted-foreground">
-            © 2024 AI Agency. Tous droits réservés.
+            © 2024 αi Agency. Tous droits réservés.
           </p>
         </div>
       </div>
