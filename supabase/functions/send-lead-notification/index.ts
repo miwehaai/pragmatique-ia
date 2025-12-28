@@ -197,60 +197,265 @@ const handler = async (req: Request): Promise<Response> => {
       `;
     }
 
+    // Professional email signature HTML
+    const emailSignature = `
+      <table cellpadding="0" cellspacing="0" style="font-family: 'Helvetica Neue', Arial, sans-serif; margin-top: 30px; border-top: 2px solid #6366f1; padding-top: 20px;">
+        <tr>
+          <td style="vertical-align: top; padding-right: 20px;">
+            <img src="https://i-a.partners/logo-ia-partners.png" alt="ia-partners" style="width: 80px; height: auto;" />
+          </td>
+          <td style="vertical-align: top;">
+            <p style="margin: 0 0 5px 0; font-size: 16px; font-weight: 600; color: #1a1a1a;">L'équipe ia-partners</p>
+            <p style="margin: 0 0 10px 0; font-size: 13px; color: #6366f1; font-weight: 500;">Votre partenaire pour la transformation IA</p>
+            <table cellpadding="0" cellspacing="0" style="font-size: 13px; color: #666;">
+              <tr>
+                <td style="padding: 2px 0;">
+                  <span style="color: #6366f1;">🌐</span> <a href="https://i-a.partners" style="color: #1a1a1a; text-decoration: none;">i-a.partners</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding: 2px 0;">
+                  <span style="color: #6366f1;">✉️</span> <a href="mailto:contact@i-a.partners" style="color: #1a1a1a; text-decoration: none;">contact@i-a.partners</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding: 2px 0;">
+                  <span style="color: #6366f1;">📍</span> Paris, France
+                </td>
+              </tr>
+            </table>
+            <table cellpadding="0" cellspacing="0" style="margin-top: 12px;">
+              <tr>
+                <td style="padding-right: 8px;">
+                  <a href="https://linkedin.com/company/ia-partners" style="text-decoration: none;">
+                    <img src="https://cdn-icons-png.flaticon.com/24/3536/3536505.png" alt="LinkedIn" style="width: 20px; height: 20px;" />
+                  </a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+      <p style="font-size: 10px; color: #999; margin-top: 20px; padding-top: 15px; border-top: 1px solid #eee;">
+        Ce message est confidentiel. Si vous n'êtes pas le destinataire prévu, veuillez supprimer cet email.
+      </p>
+    `;
+
     // Send notification email to team
     const teamEmailHtml = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h1 style="color: #1a1a1a; border-bottom: 2px solid #6366f1; padding-bottom: 10px;">
-          Nouveau lead - ${sourceLabel}
-        </h1>
-        
-        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #f4f4f7;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f7; padding: 40px 20px;">
           <tr>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Nom</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${fullName}</td>
+            <td align="center">
+              <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <!-- Header -->
+                <tr>
+                  <td style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px 40px; text-align: center;">
+                    <img src="https://i-a.partners/logo-ia-partners.png" alt="ia-partners" style="height: 50px; margin-bottom: 15px;" />
+                    <h1 style="color: #ffffff; margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 24px; font-weight: 600;">
+                      🎯 Nouveau Lead
+                    </h1>
+                    <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 14px;">
+                      ${sourceLabel}
+                    </p>
+                  </td>
+                </tr>
+                
+                <!-- Content -->
+                <tr>
+                  <td style="padding: 40px;">
+                    <table width="100%" cellpadding="0" cellspacing="0" style="font-family: 'Helvetica Neue', Arial, sans-serif;">
+                      <!-- Contact Card -->
+                      <tr>
+                        <td style="background: #f8fafc; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+                          <table width="100%" cellpadding="0" cellspacing="0">
+                            <tr>
+                              <td style="width: 60px; vertical-align: top;">
+                                <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); border-radius: 50%; text-align: center; line-height: 50px; color: white; font-size: 20px; font-weight: 600;">
+                                  ${safeFirstName.charAt(0)}${safeLastName.charAt(0)}
+                                </div>
+                              </td>
+                              <td style="vertical-align: top;">
+                                <p style="margin: 0; font-size: 18px; font-weight: 600; color: #1a1a1a;">${fullName}</p>
+                                <p style="margin: 5px 0 0 0; font-size: 14px; color: #6366f1;">${safePosition || "Poste non renseigné"}</p>
+                                <p style="margin: 5px 0 0 0; font-size: 14px; color: #666;">${safeCompanyName}</p>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                      
+                      <!-- Details Table -->
+                      <tr>
+                        <td style="padding-top: 20px;">
+                          <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
+                            <tr style="background: #f9fafb;">
+                              <td colspan="2" style="padding: 12px 16px; font-weight: 600; color: #374151; font-size: 14px; border-bottom: 1px solid #e5e7eb;">
+                                📋 Informations détaillées
+                              </td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; width: 40%; color: #6b7280; font-size: 14px;">Email</td>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 14px;"><a href="mailto:${safeEmail}" style="color: #6366f1; text-decoration: none;">${safeEmail}</a></td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; color: #6b7280; font-size: 14px;">Téléphone</td>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 14px;">${safePhone || '<span style="color: #9ca3af;">Non renseigné</span>'}</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; color: #6b7280; font-size: 14px;">Secteur</td>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 14px;">${safeSector || '<span style="color: #9ca3af;">Non renseigné</span>'}</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; color: #6b7280; font-size: 14px;">Effectif</td>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 14px;">${safeEmployeeCount || '<span style="color: #9ca3af;">Non renseigné</span>'}</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 12px 16px; ${eligibilityInfo ? 'border-bottom: 1px solid #f3f4f6;' : ''} color: #6b7280; font-size: 14px;">CA annuel</td>
+                              <td style="padding: 12px 16px; ${eligibilityInfo ? 'border-bottom: 1px solid #f3f4f6;' : ''} font-size: 14px;">${safeAnnualRevenue || '<span style="color: #9ca3af;">Non renseigné</span>'}</td>
+                            </tr>
+                            ${data.source === "eligibility_form" && data.isEligible !== undefined ? `
+                            <tr>
+                              <td style="padding: 12px 16px; color: #6b7280; font-size: 14px;">Éligibilité Osez l'IA</td>
+                              <td style="padding: 12px 16px; font-size: 14px;">
+                                <span style="display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 500; background: ${data.isEligible ? '#dcfce7' : '#fee2e2'}; color: ${data.isEligible ? '#166534' : '#991b1b'};">
+                                  ${data.isEligible ? '✅ Éligible' : '❌ Non éligible'}
+                                </span>
+                              </td>
+                            </tr>
+                            ` : ''}
+                          </table>
+                        </td>
+                      </tr>
+                      
+                      ${safeMessage ? `
+                      <!-- Message -->
+                      <tr>
+                        <td style="padding-top: 20px;">
+                          <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 16px; border-radius: 0 8px 8px 0;">
+                            <p style="margin: 0 0 8px 0; font-weight: 600; color: #92400e; font-size: 14px;">💬 Message</p>
+                            <p style="margin: 0; color: #1a1a1a; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${safeMessage}</p>
+                          </div>
+                        </td>
+                      </tr>
+                      ` : ''}
+                    </table>
+                  </td>
+                </tr>
+                
+                <!-- Footer -->
+                <tr>
+                  <td style="background: #f9fafb; padding: 20px 40px; text-align: center; border-top: 1px solid #e5e7eb;">
+                    <p style="margin: 0; color: #6b7280; font-size: 12px; font-family: 'Helvetica Neue', Arial, sans-serif;">
+                      Lead reçu le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
           </tr>
-          <tr>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Email</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><a href="mailto:${safeEmail}">${safeEmail}</a></td>
-          </tr>
-          <tr>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Téléphone</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safePhone || "Non renseigné"}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Poste</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safePosition || "Non renseigné"}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Entreprise</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safeCompanyName}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Secteur</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safeSector || "Non renseigné"}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Effectif</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safeEmployeeCount || "Non renseigné"}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>CA annuel</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safeAnnualRevenue || "Non renseigné"}</td>
-          </tr>
-          ${eligibilityInfo}
         </table>
-        
-        ${safeMessage ? `
-          <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0;">
-            <strong>Message :</strong>
-            <p style="margin: 10px 0 0 0; white-space: pre-wrap;">${safeMessage}</p>
-          </div>
-        ` : ""}
-        
-        <p style="color: #666; font-size: 12px; margin-top: 30px;">
-          Lead reçu le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
-        </p>
-      </div>
+      </body>
+      </html>
+    `;
+
+    // Send confirmation email to prospect
+    const confirmationHtml = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #f4f4f7;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f7; padding: 40px 20px;">
+          <tr>
+            <td align="center">
+              <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <!-- Header -->
+                <tr>
+                  <td style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px 40px; text-align: center;">
+                    <img src="https://i-a.partners/logo-ia-partners.png" alt="ia-partners" style="height: 50px;" />
+                  </td>
+                </tr>
+                
+                <!-- Content -->
+                <tr>
+                  <td style="padding: 40px; font-family: 'Helvetica Neue', Arial, sans-serif;">
+                    <h1 style="color: #1a1a1a; margin: 0 0 20px 0; font-size: 28px; font-weight: 600;">
+                      Bonjour ${safeFirstName} 👋
+                    </h1>
+                    
+                    <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin: 0 0 25px 0;">
+                      Merci pour votre intérêt ! Nous avons bien reçu votre demande et notre équipe vous recontactera dans les <strong>plus brefs délais</strong>.
+                    </p>
+                    
+                    ${data.source === "eligibility_form" ? `
+                    <div style="background: ${data.isEligible ? 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)' : 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)'}; border-radius: 12px; padding: 25px; margin: 25px 0; border: 1px solid ${data.isEligible ? '#bbf7d0' : '#fecaca'};">
+                      <div style="display: flex; align-items: center; margin-bottom: 12px;">
+                        <span style="font-size: 32px; margin-right: 12px;">${data.isEligible ? '🎉' : '💡'}</span>
+                        <p style="margin: 0; font-size: 18px; font-weight: 600; color: ${data.isEligible ? '#166534' : '#991b1b'};">
+                          Résultat de votre test d'éligibilité
+                        </p>
+                      </div>
+                      <p style="margin: 0 0 15px 0; font-size: 20px; font-weight: 600; color: ${data.isEligible ? '#15803d' : '#b91c1c'};">
+                        ${data.isEligible ? "Votre entreprise semble éligible au programme Osez l'IA !" : "Votre entreprise ne semble pas éligible au programme Osez l'IA"}
+                      </p>
+                      <p style="margin: 0; font-size: 14px; color: #4b5563; line-height: 1.6;">
+                        ${data.isEligible 
+                          ? "Un conseiller vous contactera prochainement pour valider votre éligibilité et vous accompagner dans les prochaines étapes de votre transformation IA." 
+                          : "Pas d'inquiétude ! Nous avons d'autres solutions adaptées pour accompagner votre transformation digitale. Un conseiller vous contactera pour en discuter."
+                        }
+                      </p>
+                    </div>
+                    ` : `
+                    <div style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border-radius: 12px; padding: 25px; margin: 25px 0; border: 1px solid #bfdbfe;">
+                      <p style="margin: 0 0 10px 0; font-size: 16px; color: #1e40af;">
+                        <strong>🚀 Prochaine étape</strong>
+                      </p>
+                      <p style="margin: 0; font-size: 14px; color: #1e3a8a; line-height: 1.6;">
+                        Un conseiller expert en IA vous contactera très prochainement pour discuter de votre projet et vous proposer des solutions personnalisées.
+                      </p>
+                    </div>
+                    `}
+                    
+                    <p style="color: #4b5563; font-size: 15px; line-height: 1.6; margin: 25px 0;">
+                      En attendant, n'hésitez pas à visiter notre site pour en savoir plus sur nos services et nos réalisations.
+                    </p>
+                    
+                    <div style="text-align: center; margin: 30px 0;">
+                      <a href="https://i-a.partners" style="display: inline-block; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: white; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 15px;">
+                        Découvrir nos services
+                      </a>
+                    </div>
+                    
+                    <!-- Signature -->
+                    ${emailSignature}
+                  </td>
+                </tr>
+              </table>
+              
+              <!-- Email Footer -->
+              <table width="600" cellpadding="0" cellspacing="0" style="margin-top: 20px;">
+                <tr>
+                  <td style="text-align: center; padding: 20px;">
+                    <p style="margin: 0; color: #9ca3af; font-size: 12px; font-family: 'Helvetica Neue', Arial, sans-serif;">
+                      Vous recevez cet email car vous avez soumis un formulaire sur notre site.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
     `;
 
     console.log("Sending notification email to team...");
@@ -270,42 +475,6 @@ const handler = async (req: Request): Promise<Response> => {
     
     const teamEmailResult = await teamEmailResponse.json();
     console.log("Team email sent:", teamEmailResult);
-
-    // Send confirmation email to prospect
-    const confirmationHtml = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h1 style="color: #1a1a1a;">Merci ${safeFirstName} !</h1>
-        
-        <p>Nous avons bien reçu votre demande et nous vous recontacterons dans les plus brefs délais.</p>
-        
-        ${data.source === "eligibility_form" ? `
-          <div style="background: ${data.isEligible ? '#f0fdf4' : '#fef2f2'}; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid ${data.isEligible ? '#22c55e' : '#ef4444'};">
-            <strong>Résultat de votre test d'éligibilité :</strong>
-            <p style="margin: 10px 0 0 0; font-size: 18px; color: ${data.isEligible ? '#22c55e' : '#ef4444'};">
-              ${data.isEligible ? "✅ Votre entreprise semble éligible au programme Osez l'IA !" : "❌ Votre entreprise ne semble pas éligible au programme Osez l'IA"}
-            </p>
-            <p style="margin: 10px 0 0 0; font-size: 14px; color: #666;">
-              ${data.isEligible 
-                ? "Un conseiller vous contactera pour valider votre éligibilité et vous accompagner dans les prochaines étapes." 
-                : "Ne vous inquiétez pas, nous avons d'autres solutions pour accompagner votre transformation IA. Un conseiller vous contactera pour en discuter."
-              }
-            </p>
-          </div>
-        ` : `
-          <p>Un conseiller vous contactera très prochainement pour discuter de votre projet.</p>
-        `}
-        
-        <p style="margin-top: 30px;">À très bientôt,</p>
-        <p><strong>L'équipe ia-partners</strong></p>
-        
-        <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;" />
-        
-        <p style="color: #666; font-size: 12px;">
-          ia-partners - Votre partenaire pour la transformation IA<br />
-          📧 contact@i-a.partners
-        </p>
-      </div>
-    `;
 
     console.log("Sending confirmation email to prospect...");
     const confirmationEmailResponse = await fetch("https://api.resend.com/emails", {
