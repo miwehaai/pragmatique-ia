@@ -50,18 +50,6 @@ const HeroSection = () => {
             </a>
           </div>
 
-          {/* Trust Indicators */}
-          <div className="mt-16 pt-8 border-t border-border/50">
-            <p className="text-sm text-muted-foreground mb-6">
-              Ils nous font confiance
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-8 opacity-60">
-              <span className="font-display font-medium text-lg">PME France</span>
-              <span className="font-display font-medium text-lg">Cabinet XYZ</span>
-              <span className="font-display font-medium text-lg">Groupe ETI</span>
-              <span className="font-display font-medium text-lg">Studio Pro</span>
-            </div>
-          </div>
         </div>
       </div>
     </section>
