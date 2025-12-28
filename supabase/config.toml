@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.ai-chat]
 verify_jwt = false
+
+[functions.check-login-attempt]
+verify_jwt = false
