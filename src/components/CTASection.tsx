@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Mail, Phone, ArrowRight, Rocket } from "lucide-react";
+import ContactForm from "./ContactForm";
 
 const CTASection = () => {
   return (
@@ -32,12 +33,14 @@ const CTASection = () => {
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
-              <a href="mailto:contact@aiagency.fr">
-                <Button size="lg" className="glow-sm text-lg px-8 py-6">
-                  Parlons de votre projet
-                  <ArrowRight className="w-5 h-5 ml-2" />
-                </Button>
-              </a>
+              <ContactForm
+                trigger={
+                  <Button size="lg" className="glow-sm text-lg px-8 py-6">
+                    Parlons de votre projet
+                    <ArrowRight className="w-5 h-5 ml-2" />
+                  </Button>
+                }
+              />
               <a href="tel:+33123456789">
                 <Button variant="outline" size="lg" className="text-lg px-8 py-6 border-border hover:bg-secondary">
                   Nous appeler
