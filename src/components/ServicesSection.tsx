@@ -23,8 +23,8 @@ const services = [
   {
     icon: Shield,
     title: "Socle IA Souverain",
-    description: "Mise en place d'infrastructures IA locales ou cloud France. Ollama, modèles locaux, données sécurisées.",
-    features: ["Ollama", "Cloud France", "Données sécurisées"],
+    description: "Mise en place d'infrastructures IA locales ou cloud France. Modèles locaux, données sécurisées et conformité RGPD.",
+    features: ["Modèles locaux", "Cloud France", "Données sécurisées"],
   },
 ];
 

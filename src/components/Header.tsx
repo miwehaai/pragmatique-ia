@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
+import EligibilityForm from "./EligibilityForm";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -36,9 +37,9 @@ const Header = () => {
                 {link.label}
               </a>
             ))}
-            <Button className="glow-sm">
-              Test d'éligibilité Osez IA
-            </Button>
+            <EligibilityForm 
+              trigger={<Button className="glow-sm">Test d'éligibilité Osez IA</Button>}
+            />
           </div>
 
           {/* Mobile Menu Button */}
@@ -64,9 +65,9 @@ const Header = () => {
                   {link.label}
                 </a>
               ))}
-              <Button className="w-full glow-sm">
-                Test d'éligibilité Osez IA
-              </Button>
+              <EligibilityForm 
+                trigger={<Button className="w-full glow-sm">Test d'éligibilité Osez IA</Button>}
+              />
             </div>
           </div>
         )}
