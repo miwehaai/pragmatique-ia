@@ -9,9 +9,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, Mail, Lock, ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
+import { PasswordStrengthIndicator, isPasswordStrong } from "@/components/PasswordStrengthIndicator";
 
 const emailSchema = z.string().email("Email invalide");
-const passwordSchema = z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères");
+const passwordSchema = z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères");
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -53,6 +54,10 @@ const Auth = () => {
 
     try {
       passwordSchema.parse(password);
+      // Additional strength check for signup
+      if (!isLogin && !isPasswordStrong(password)) {
+        newErrors.password = "Le mot de passe n'est pas assez fort";
+      }
     } catch (e) {
       if (e instanceof z.ZodError) {
         newErrors.password = e.errors[0].message;
@@ -196,6 +201,7 @@ const Auth = () => {
                 {errors.password && (
                   <p className="text-sm text-destructive">{errors.password}</p>
                 )}
+                {!isLogin && <PasswordStrengthIndicator password={password} />}
               </div>
 
               {!isLogin && (
