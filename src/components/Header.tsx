@@ -8,10 +8,10 @@ const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const navLinks = [
-    { label: "Services", href: "#services" },
-    { label: "Promesse", href: "#promesse" },
+    { label: "Services", href: "/#services" },
+    { label: "Promesse", href: "/#promesse" },
     { label: "Osez IA", href: "/osez-ia", isRoute: true },
-    { label: "Contact", href: "#contact" },
+    { label: "Contact", href: "/#contact" },
   ];
 
   return (
