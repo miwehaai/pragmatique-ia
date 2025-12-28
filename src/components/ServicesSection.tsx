@@ -1,5 +1,6 @@
 import { Brain, Cog, GraduationCap, Shield } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 
 const services = [
   {
@@ -29,6 +30,9 @@ const services = [
 ];
 
 const ServicesSection = () => {
+  const { ref: headerRef, isVisible: headerVisible } = useScrollAnimation();
+  const { ref: cardsRef, isVisible: cardsVisible } = useScrollAnimation({ threshold: 0.05 });
+
   return (
     <section id="services" className="py-24 relative">
       {/* Background */}
@@ -36,7 +40,12 @@ const ServicesSection = () => {
       
       <div className="container mx-auto px-4 relative z-10">
         {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto mb-16">
+        <div 
+          ref={headerRef}
+          className={`text-center max-w-2xl mx-auto mb-16 transition-all duration-700 ${
+            headerVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
+          }`}
+        >
           <h2 className="text-3xl md:text-5xl font-display font-bold mb-4">
             Nos <span className="text-gradient">Services</span>
           </h2>
@@ -47,11 +56,19 @@ const ServicesSection = () => {
         </div>
 
         {/* Services Grid */}
-        <div className="grid md:grid-cols-2 gap-6 max-w-5xl mx-auto">
+        <div 
+          ref={cardsRef}
+          className="grid md:grid-cols-2 gap-6 max-w-5xl mx-auto"
+        >
           {services.map((service, index) => (
             <Card 
               key={index} 
-              className="bg-card/50 border-border/50 hover:border-primary/30 transition-all duration-300 group hover:glow-sm"
+              className={`bg-card/50 border-border/50 hover:border-primary/30 transition-all duration-500 group hover:glow-sm ${
+                cardsVisible 
+                  ? "opacity-100 translate-y-0" 
+                  : "opacity-0 translate-y-8"
+              }`}
+              style={{ transitionDelay: cardsVisible ? `${index * 100}ms` : "0ms" }}
             >
               <CardHeader>
                 <div className="w-12 h-12 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors">
