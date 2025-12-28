@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Mail, Phone, ArrowRight, Rocket } from "lucide-react";
+import { Mail, ArrowRight, Rocket } from "lucide-react";
 import ContactForm from "./ContactForm";
 
 const CTASection = () => {
@@ -41,28 +41,16 @@ const CTASection = () => {
                   </Button>
                 }
               />
-              <a href="tel:+33123456789">
-                <Button variant="outline" size="lg" className="text-lg px-8 py-6 border-border hover:bg-secondary">
-                  Nous appeler
-                </Button>
-              </a>
             </div>
 
             {/* Contact Info */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-6 pt-8 border-t border-border/50">
+            <div className="flex items-center justify-center pt-8 border-t border-border/50">
               <a 
                 href="mailto:contact@i-a.partners" 
                 className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Mail className="w-5 h-5 text-primary" />
                 contact@i-a.partners
-              </a>
-              <a 
-                href="tel:+33123456789" 
-                className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <Phone className="w-5 h-5 text-primary" />
-                +33 1 23 45 67 89
               </a>
             </div>
           </div>
