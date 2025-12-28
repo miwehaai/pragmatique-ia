@@ -197,44 +197,44 @@ const handler = async (req: Request): Promise<Response> => {
       `;
     }
 
-    // Text-based logo for emails
+    // Text-based logo for emails - colors matching site theme (cyan primary #22d3ee)
     const textLogo = `
       <div style="display: inline-block;">
         <span style="display: inline-flex; align-items: center; gap: 8px;">
-          <span style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; background: #1a1a1a; border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.3);">
-            <span style="font-family: 'Noto Serif', Georgia, serif; color: #22d3ee; font-size: 18px;">α<sup style="font-size: 9px; font-style: italic;">i</sup></span>
+          <span style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0a0a0f; border-radius: 8px; border: 1px solid rgba(34, 211, 238, 0.3);">
+            <span style="font-family: Georgia, serif; color: #22d3ee; font-size: 26px; line-height: 1; position: relative; top: 2px;">α<sup style="font-size: 11px; font-style: italic; position: relative; top: -8px;">i</sup></span>
           </span>
           <span style="font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; color: #ffffff; font-size: 18px;">iα-partners</span>
         </span>
       </div>
     `;
 
-    // Professional email signature HTML
+    // Professional email signature HTML - cyan theme
     const emailSignature = `
-      <table cellpadding="0" cellspacing="0" style="font-family: 'Helvetica Neue', Arial, sans-serif; margin-top: 30px; border-top: 2px solid #6366f1; padding-top: 20px;">
+      <table cellpadding="0" cellspacing="0" style="font-family: 'Helvetica Neue', Arial, sans-serif; margin-top: 30px; border-top: 2px solid #22d3ee; padding-top: 20px;">
         <tr>
           <td style="vertical-align: top; padding-right: 15px;">
-            <div style="display: inline-flex; align-items: center; justify-content: center; width: 50px; height: 50px; background: #1a1a1a; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3);">
-              <span style="font-family: 'Noto Serif', Georgia, serif; color: #22d3ee; font-size: 24px;">α<sup style="font-size: 10px; font-style: italic;">i</sup></span>
+            <div style="display: inline-flex; align-items: center; justify-content: center; width: 54px; height: 54px; background: #0a0a0f; border-radius: 10px; border: 1px solid rgba(34, 211, 238, 0.3);">
+              <span style="font-family: Georgia, serif; color: #22d3ee; font-size: 32px; line-height: 1;">α<sup style="font-size: 13px; font-style: italic; position: relative; top: -10px;">i</sup></span>
             </div>
           </td>
           <td style="vertical-align: top;">
             <p style="margin: 0 0 5px 0; font-size: 16px; font-weight: 600; color: #1a1a1a;">L'équipe ia-partners</p>
-            <p style="margin: 0 0 10px 0; font-size: 13px; color: #6366f1; font-weight: 500;">Votre partenaire pour la transformation IA</p>
+            <p style="margin: 0 0 10px 0; font-size: 13px; color: #22d3ee; font-weight: 500;">Votre partenaire pour la transformation IA</p>
             <table cellpadding="0" cellspacing="0" style="font-size: 13px; color: #666;">
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #6366f1;">🌐</span> <a href="https://i-a.partners" style="color: #1a1a1a; text-decoration: none;">i-a.partners</a>
+                  <span style="color: #22d3ee;">🌐</span> <a href="https://i-a.partners" style="color: #1a1a1a; text-decoration: none;">i-a.partners</a>
                 </td>
               </tr>
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #6366f1;">✉️</span> <a href="mailto:contact@i-a.partners" style="color: #1a1a1a; text-decoration: none;">contact@i-a.partners</a>
+                  <span style="color: #22d3ee;">✉️</span> <a href="mailto:contact@i-a.partners" style="color: #1a1a1a; text-decoration: none;">contact@i-a.partners</a>
                 </td>
               </tr>
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #6366f1;">📍</span> 50 avenue des Champs Élysées, 75008 Paris
+                  <span style="color: #22d3ee;">📍</span> 50 avenue des Champs Élysées, 75008 Paris
                 </td>
               </tr>
             </table>
@@ -261,16 +261,16 @@ const handler = async (req: Request): Promise<Response> => {
               <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
                 <!-- Header -->
                 <tr>
-                  <td style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px 40px; text-align: center;">
+                  <td style="background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%); padding: 30px 40px; text-align: center; border-bottom: 2px solid #22d3ee;">
                     <div style="margin-bottom: 15px;">
-                      <span style="display: inline-flex; align-items: center; justify-content: center; width: 50px; height: 50px; background: #1a1a1a; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.2);">
-                        <span style="font-family: 'Noto Serif', Georgia, serif; color: #22d3ee; font-size: 26px;">α<sup style="font-size: 11px; font-style: italic;">i</sup></span>
+                      <span style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; background: #0a0a0f; border-radius: 12px; border: 1px solid rgba(34, 211, 238, 0.4);">
+                        <span style="font-family: Georgia, serif; color: #22d3ee; font-size: 34px; line-height: 1;">α<sup style="font-size: 14px; font-style: italic; position: relative; top: -12px;">i</sup></span>
                       </span>
                     </div>
                     <h1 style="color: #ffffff; margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 24px; font-weight: 600;">
                       🎯 Nouveau Lead
                     </h1>
-                    <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 14px;">
+                    <p style="color: rgba(34, 211, 238, 0.9); margin: 10px 0 0 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 14px;">
                       ${sourceLabel}
                     </p>
                   </td>
@@ -286,13 +286,13 @@ const handler = async (req: Request): Promise<Response> => {
                           <table width="100%" cellpadding="0" cellspacing="0">
                             <tr>
                               <td style="width: 60px; vertical-align: top;">
-                                <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); border-radius: 50%; text-align: center; line-height: 50px; color: white; font-size: 20px; font-weight: 600;">
+                                <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); border-radius: 50%; text-align: center; line-height: 50px; color: #0a0a0f; font-size: 20px; font-weight: 600;">
                                   ${safeFirstName.charAt(0)}${safeLastName.charAt(0)}
                                 </div>
                               </td>
                               <td style="vertical-align: top;">
                                 <p style="margin: 0; font-size: 18px; font-weight: 600; color: #1a1a1a;">${fullName}</p>
-                                <p style="margin: 5px 0 0 0; font-size: 14px; color: #6366f1;">${safePosition || "Poste non renseigné"}</p>
+                                <p style="margin: 5px 0 0 0; font-size: 14px; color: #22d3ee;">${safePosition || "Poste non renseigné"}</p>
                                 <p style="margin: 5px 0 0 0; font-size: 14px; color: #666;">${safeCompanyName}</p>
                               </td>
                             </tr>
@@ -311,7 +311,7 @@ const handler = async (req: Request): Promise<Response> => {
                             </tr>
                             <tr>
                               <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; width: 40%; color: #6b7280; font-size: 14px;">Email</td>
-                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 14px;"><a href="mailto:${safeEmail}" style="color: #6366f1; text-decoration: none;">${safeEmail}</a></td>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 14px;"><a href="mailto:${safeEmail}" style="color: #22d3ee; text-decoration: none;">${safeEmail}</a></td>
                             </tr>
                             <tr>
                               <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; color: #6b7280; font-size: 14px;">Téléphone</td>
@@ -389,10 +389,10 @@ const handler = async (req: Request): Promise<Response> => {
               <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
                 <!-- Header -->
                 <tr>
-                  <td style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px 40px; text-align: center;">
-                    <div style="display: inline-flex; align-items: center; gap: 10px;">
-                      <span style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: #1a1a1a; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2);">
-                        <span style="font-family: 'Noto Serif', Georgia, serif; color: #22d3ee; font-size: 22px;">α<sup style="font-size: 10px; font-style: italic;">i</sup></span>
+                  <td style="background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%); padding: 30px 40px; text-align: center; border-bottom: 2px solid #22d3ee;">
+                    <div style="display: inline-flex; align-items: center; gap: 12px;">
+                      <span style="display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #0a0a0f; border-radius: 10px; border: 1px solid rgba(34, 211, 238, 0.4);">
+                        <span style="font-family: Georgia, serif; color: #22d3ee; font-size: 30px; line-height: 1;">α<sup style="font-size: 12px; font-style: italic; position: relative; top: -10px;">i</sup></span>
                       </span>
                       <span style="font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; color: #ffffff; font-size: 20px;">iα-partners</span>
                     </div>
@@ -444,7 +444,7 @@ const handler = async (req: Request): Promise<Response> => {
                     </p>
                     
                     <div style="text-align: center; margin: 30px 0;">
-                      <a href="https://i-a.partners" style="display: inline-block; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: white; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 15px;">
+                      <a href="https://i-a.partners" style="display: inline-block; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); color: #0a0a0f; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 15px;">
                         Découvrir nos services
                       </a>
                     </div>
