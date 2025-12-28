@@ -2,7 +2,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import EligibilityForm from "@/components/EligibilityForm";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Euro, Users, TrendingUp, ArrowRight } from "lucide-react";
+import { Euro, Users, TrendingUp, ArrowRight } from "lucide-react";
 
 const OsezIA = () => {
   const advantages = [
@@ -23,12 +23,6 @@ const OsezIA = () => {
     }
   ];
 
-  const eligibilityCriteria = [
-    "Entreprise de plus de 10 salariés",
-    "Chiffre d'affaires supérieur à 1 000 000 €",
-    "Siège social en France",
-    "Projet de transformation digitale"
-  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -85,45 +79,24 @@ const OsezIA = () => {
         {/* Eligibility Section */}
         <section className="py-20">
           <div className="container mx-auto px-4">
-            <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-12 items-center">
-              {/* Criteria */}
-              <div>
-                <h2 className="text-3xl font-display font-bold mb-6">
-                  Critères d'éligibilité
-                </h2>
-                <p className="text-muted-foreground mb-8">
-                  Pour bénéficier du programme Osez l'IA de BPI France, 
-                  votre entreprise doit répondre aux critères suivants :
-                </p>
-                <ul className="space-y-4">
-                  {eligibilityCriteria.map((criteria, index) => (
-                    <li key={index} className="flex items-start gap-3">
-                      <CheckCircle className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
-                      <span className="text-foreground">{criteria}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
+            <div className="max-w-xl mx-auto">
               {/* Form Card */}
-              <div className="bg-card border border-border/50 rounded-2xl p-8">
-                <h3 className="text-2xl font-display font-semibold mb-4 text-center">
+              <div className="bg-card border border-border/50 rounded-2xl p-8 text-center">
+                <h3 className="text-2xl font-display font-semibold mb-4">
                   Testez votre éligibilité
                 </h3>
-                <p className="text-muted-foreground text-center mb-6">
+                <p className="text-muted-foreground mb-6">
                   Répondez à quelques questions pour savoir si vous pouvez 
                   bénéficier du programme.
                 </p>
-                <div className="flex justify-center">
-                  <EligibilityForm 
-                    trigger={
-                      <button className="w-full bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-4 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors">
-                        Faire le test d'éligibilité
-                        <ArrowRight className="w-5 h-5" />
-                      </button>
-                    }
-                  />
-                </div>
+                <EligibilityForm 
+                  trigger={
+                    <button className="w-full bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-4 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors">
+                      Faire le test d'éligibilité
+                      <ArrowRight className="w-5 h-5" />
+                    </button>
+                  }
+                />
               </div>
             </div>
           </div>
