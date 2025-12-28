@@ -33,9 +33,13 @@ const PrivacyPolicy = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">2. Responsable du traitement</h2>
               <p>
-                Le responsable du traitement des données personnelles est ia-partners. Pour toute question concernant 
-                vos données, vous pouvez nous contacter via le formulaire de contact sur notre site.
+                Le responsable du traitement des données personnelles est ia-partners.
               </p>
+              <ul className="list-disc pl-6 space-y-2">
+                <li><strong>Adresse :</strong> 50 avenue des Champs Élysées, 75008 Paris</li>
+                <li><strong>Email :</strong> <a href="mailto:contact@i-a.partners" className="text-primary hover:underline">contact@i-a.partners</a></li>
+                <li><strong>Site web :</strong> <a href="https://i-a.partners" className="text-primary hover:underline">i-a.partners</a></li>
+              </ul>
             </section>
 
             <section className="space-y-4">
@@ -134,9 +138,13 @@ const PrivacyPolicy = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">12. Contact</h2>
               <p>
-                Pour toute question concernant cette politique ou vos données personnelles, contactez-nous 
-                via le formulaire de contact sur notre site.
+                Pour toute question concernant cette politique ou vos données personnelles :
               </p>
+              <ul className="list-disc pl-6 space-y-2">
+                <li><strong>Adresse :</strong> 50 avenue des Champs Élysées, 75008 Paris</li>
+                <li><strong>Email :</strong> <a href="mailto:contact@i-a.partners" className="text-primary hover:underline">contact@i-a.partners</a></li>
+                <li><strong>Site web :</strong> <a href="https://i-a.partners" className="text-primary hover:underline">i-a.partners</a></li>
+              </ul>
             </section>
           </div>
         </article>

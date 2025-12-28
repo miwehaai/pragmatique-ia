@@ -109,9 +109,13 @@ const CGV = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">11. Contact</h2>
               <p>
-                Pour toute question relative aux présentes CGV, vous pouvez nous contacter via le formulaire de contact 
-                sur notre site ou par email.
+                Pour toute question relative aux présentes CGV, vous pouvez nous contacter :
               </p>
+              <ul className="list-disc pl-6 space-y-2">
+                <li><strong>Adresse :</strong> 50 avenue des Champs Élysées, 75008 Paris</li>
+                <li><strong>Email :</strong> <a href="mailto:contact@i-a.partners" className="text-primary hover:underline">contact@i-a.partners</a></li>
+                <li><strong>Site web :</strong> <a href="https://i-a.partners" className="text-primary hover:underline">i-a.partners</a></li>
+              </ul>
             </section>
           </div>
         </article>
