@@ -3,6 +3,7 @@ import Footer from "@/components/Footer";
 import EligibilityForm from "@/components/EligibilityForm";
 import { Badge } from "@/components/ui/badge";
 import { Euro, Users, TrendingUp, ArrowRight } from "lucide-react";
+import SEO from "@/components/SEO";
 
 const OsezIA = () => {
   const advantages = [
@@ -23,9 +24,27 @@ const OsezIA = () => {
     }
   ];
 
+  const programSchema = {
+    "@context": "https://schema.org",
+    "@type": "GovernmentService",
+    name: "Programme Osez l'IA",
+    description: "Programme BPI France d'accompagnement des PME et ETI dans leur transformation IA avec financement jusqu'à 50%",
+    provider: {
+      "@type": "Organization",
+      name: "ia-partners",
+    },
+    areaServed: "France",
+    serviceType: "Diagnostic IA",
+  };
 
   return (
     <div className="min-h-screen bg-background">
+      <SEO
+        title="Programme Osez l'IA - Financement BPI France jusqu'à 50%"
+        description="Bénéficiez du programme Osez l'IA de BPI France. Nos experts qualifiés France Num réalisent votre diagnostic IA en 10 jours. Financement jusqu'à 50%. Testez votre éligibilité gratuitement."
+        canonical="/osez-ia"
+        structuredData={programSchema}
+      />
       <Header />
       <main>
         {/* Hero Section */}
@@ -55,14 +74,15 @@ const OsezIA = () => {
         {/* Advantages Section */}
         <section className="py-16 bg-secondary/30">
           <div className="container mx-auto px-4">
+            <h2 className="sr-only">Avantages du programme Osez l'IA</h2>
             <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
               {advantages.map((advantage, index) => (
-                <div 
+                <article 
                   key={index}
                   className="bg-card border border-border/50 rounded-xl p-6 text-center"
                 >
                   <div className="w-14 h-14 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-4">
-                    <advantage.icon className="w-7 h-7 text-primary" />
+                    <advantage.icon className="w-7 h-7 text-primary" aria-hidden="true" />
                   </div>
                   <h3 className="text-xl font-display font-semibold mb-2">
                     {advantage.title}
@@ -70,21 +90,21 @@ const OsezIA = () => {
                   <p className="text-muted-foreground">
                     {advantage.description}
                   </p>
-                </div>
+                </article>
               ))}
             </div>
           </div>
         </section>
 
         {/* Eligibility Section */}
-        <section className="py-20">
+        <section className="py-20" aria-labelledby="eligibility-title">
           <div className="container mx-auto px-4">
             <div className="max-w-xl mx-auto">
               {/* Form Card */}
               <div className="bg-card border border-border/50 rounded-2xl p-8 text-center">
-                <h3 className="text-2xl font-display font-semibold mb-4">
+                <h2 id="eligibility-title" className="text-2xl font-display font-semibold mb-4">
                   Testez votre éligibilité
-                </h3>
+                </h2>
                 <p className="text-muted-foreground mb-6">
                   Répondez à quelques questions pour savoir si vous pouvez 
                   bénéficier du programme.
@@ -93,7 +113,7 @@ const OsezIA = () => {
                   trigger={
                     <button className="w-full bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-4 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors">
                       Faire le test d'éligibilité
-                      <ArrowRight className="w-5 h-5" />
+                      <ArrowRight className="w-5 h-5" aria-hidden="true" />
                     </button>
                   }
                 />
@@ -103,40 +123,40 @@ const OsezIA = () => {
         </section>
 
         {/* How it works */}
-        <section className="py-20 bg-secondary/30">
+        <section className="py-20 bg-secondary/30" aria-labelledby="process-title">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto text-center">
-              <h2 className="text-3xl font-display font-bold mb-12">
+              <h2 id="process-title" className="text-3xl font-display font-bold mb-12">
                 Notre accompagnement
               </h2>
               <div className="grid md:grid-cols-3 gap-8">
-                <div className="relative">
-                  <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center mx-auto mb-4">
+                <article className="relative">
+                  <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center mx-auto mb-4" aria-hidden="true">
                     1
                   </div>
                   <h3 className="font-semibold mb-2">Test d'éligibilité</h3>
                   <p className="text-muted-foreground text-sm">
                     Vérifiez en quelques clics si votre entreprise peut bénéficier du programme
                   </p>
-                </div>
-                <div className="relative">
-                  <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center mx-auto mb-4">
+                </article>
+                <article className="relative">
+                  <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center mx-auto mb-4" aria-hidden="true">
                     2
                   </div>
                   <h3 className="font-semibold mb-2">Audit & Diagnostic IA (10 jours)</h3>
                   <p className="text-muted-foreground text-sm">
                     Nos experts qualifiés France Num et BPI France analysent vos besoins et opportunités
                   </p>
-                </div>
-                <div className="relative">
-                  <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center mx-auto mb-4">
+                </article>
+                <article className="relative">
+                  <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center mx-auto mb-4" aria-hidden="true">
                     3
                   </div>
                   <h3 className="font-semibold mb-2">Accompagnement sur mesure</h3>
                   <p className="text-muted-foreground text-sm">
                     Montage du dossier de financement et déploiement de solutions IA adaptées
                   </p>
-                </div>
+                </article>
               </div>
             </div>
           </div>

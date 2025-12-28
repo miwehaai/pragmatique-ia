@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 import { z } from "zod";
 import { PasswordStrengthIndicator, isPasswordStrong } from "@/components/PasswordStrengthIndicator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import SEO from "@/components/SEO";
 
 const emailSchema = z.string().email("Email invalide");
 const passwordSchema = z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères");
@@ -244,9 +245,14 @@ const Auth = () => {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <SEO
+        title="Connexion Admin"
+        description="Espace de connexion réservé aux administrateurs ia-partners."
+        noindex={true}
+      />
       <div className="w-full max-w-md space-y-6">
         <Link to="/" className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors">
-          <ArrowLeft className="w-4 h-4 mr-2" />
+          <ArrowLeft className="w-4 h-4 mr-2" aria-hidden="true" />
           Retour au site
         </Link>
 
@@ -264,7 +270,7 @@ const Auth = () => {
           <CardContent>
             {loginBlocked.blocked && isLogin && (
               <Alert variant="destructive" className="mb-4">
-                <AlertTriangle className="h-4 w-4" />
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
                 <AlertDescription>
                   {loginBlocked.message}
                 </AlertDescription>
@@ -273,7 +279,7 @@ const Auth = () => {
             
             {attemptsRemaining !== null && attemptsRemaining <= 2 && !loginBlocked.blocked && isLogin && (
               <Alert className="mb-4 border-yellow-500/50 bg-yellow-500/10">
-                <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                <AlertTriangle className="h-4 w-4 text-yellow-500" aria-hidden="true" />
                 <AlertDescription className="text-yellow-600 dark:text-yellow-400">
                   Attention : {attemptsRemaining} tentative{attemptsRemaining > 1 ? 's' : ''} restante{attemptsRemaining > 1 ? 's' : ''} avant blocage temporaire.
                 </AlertDescription>
@@ -284,7 +290,7 @@ const Auth = () => {
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                   <Input
                     id="email"
                     type="email"
@@ -303,7 +309,7 @@ const Auth = () => {
               <div className="space-y-2">
                 <Label htmlFor="password">Mot de passe</Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                   <Input
                     id="password"
                     type="password"
@@ -324,7 +330,7 @@ const Auth = () => {
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">Confirmer le mot de passe</Label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                     <Input
                       id="confirmPassword"
                       type="password"
@@ -342,7 +348,7 @@ const Auth = () => {
               )}
 
               <Button type="submit" className="w-full" disabled={isLoading || loginBlocked.blocked}>
-                {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />}
                 {loginBlocked.blocked && isLogin ? "Connexion bloquée" : isLogin ? "Se connecter" : "Créer un compte"}
               </Button>
             </form>

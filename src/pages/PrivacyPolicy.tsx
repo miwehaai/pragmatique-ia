@@ -1,13 +1,19 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ChatBot from "@/components/ChatBot";
+import SEO from "@/components/SEO";
 
 const PrivacyPolicy = () => {
   return (
     <div className="min-h-screen bg-background">
+      <SEO
+        title="Politique de Confidentialité - Protection des données RGPD"
+        description="Découvrez comment ia-partners protège vos données personnelles conformément au RGPD. Informations sur la collecte, l'utilisation et vos droits sur vos données."
+        canonical="/politique-de-confidentialite"
+      />
       <Header />
       <main className="container mx-auto px-4 py-24">
-        <div className="max-w-3xl mx-auto">
+        <article className="max-w-3xl mx-auto">
           <h1 className="font-display text-4xl font-bold text-foreground mb-8">
             Politique de Confidentialité
           </h1>
@@ -133,7 +139,7 @@ const PrivacyPolicy = () => {
               </p>
             </section>
           </div>
-        </div>
+        </article>
       </main>
       <Footer />
       <ChatBot />
