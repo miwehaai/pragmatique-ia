@@ -40,6 +40,16 @@ const Footer = () => {
             </nav>
           </div>
 
+          {/* Address */}
+          <div className="text-center text-sm text-muted-foreground">
+            <p>50 avenue des Champs Élysées, 75008 Paris</p>
+            <p className="mt-1">
+              <a href="mailto:contact@i-a.partners" className="hover:text-foreground transition-colors">
+                contact@i-a.partners
+              </a>
+            </p>
+          </div>
+
           {/* Legal Links & Copyright */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-border/30">
             <nav className="flex flex-wrap items-center justify-center gap-4 md:gap-6 text-xs">
