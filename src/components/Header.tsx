@@ -3,6 +3,7 @@ import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import ContactForm from "./ContactForm";
+import logoIaPartners from "@/assets/logo-ia-partners.png";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -20,9 +21,7 @@ const Header = () => {
         <nav className="flex items-center justify-between">
           {/* Logo */}
           <a href="/" className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center">
-              <span className="text-primary font-display font-bold text-lg">ia</span>
-            </div>
+            <img src={logoIaPartners} alt="ia-partners logo" className="h-10 w-10 rounded-lg" />
             <span className="font-display font-semibold text-xl text-foreground">
               ia-partners
             </span>
