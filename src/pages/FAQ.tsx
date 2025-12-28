@@ -19,15 +19,15 @@ const faqs = [
   },
   {
     question: "Quels types d'entreprises accompagnez-vous ?",
-    answer: "Nous accompagnons principalement les PME, ETI et cabinets professionnels (experts-comptables, avocats, notaires). Notre approche pragmatique s'adapte à toutes les tailles d'entreprise, de 10 à 500 collaborateurs."
+    answer: "Nous accompagnons toutes les entreprises, quelle que soit leur taille : entrepreneurs individuels, freelances, TPE, PME, ETI et grands groupes. Notre approche sur-mesure s'adapte à vos besoins spécifiques, que vous soyez seul ou avec plusieurs centaines de collaborateurs."
   },
   {
     question: "Combien de temps dure un diagnostic Data & IA ?",
-    answer: "Notre diagnostic complet se réalise en 10 jours ouvrés. Il comprend l'audit de vos données existantes, l'identification des cas d'usage les plus rentables et la création d'une roadmap personnalisée avec un ROI estimé."
+    answer: "La durée d'un diagnostic varie selon la complexité de votre organisation et vos objectifs. Nous adaptons notre méthodologie à votre contexte pour vous fournir une analyse pertinente et des recommandations actionnables dans les meilleurs délais."
   },
   {
     question: "Quels sont les délais pour déployer une solution IA ?",
-    answer: "Le délai dépend de la complexité du projet. Un premier cas d'usage peut être déployé en 4 à 8 semaines. Pour des projets plus ambitieux impliquant plusieurs processus, comptez 3 à 6 mois avec des résultats intermédiaires visibles."
+    answer: "Chaque projet est unique et les délais dépendent de nombreux facteurs : complexité, périmètre, disponibilité des équipes. Nous privilégions une approche itérative avec des résultats visibles rapidement, tout en construisant des solutions pérennes."
   },
   {
     question: "Mes données sont-elles sécurisées ?",
@@ -39,7 +39,7 @@ const faqs = [
   },
   {
     question: "Quel est le coût d'un projet IA ?",
-    answer: "Chaque projet est unique. Nous proposons des formules adaptées à votre budget, du diagnostic initial (à partir de 3 000€) aux projets d'intégration complets. Nous privilégions toujours un ROI rapide et mesurable."
+    answer: "Le coût d'un projet dépend de vos objectifs, de la complexité et du périmètre souhaité. Nous proposons des solutions adaptées à différents budgets et privilégions toujours une approche orientée retour sur investissement. Contactez-nous pour obtenir une estimation personnalisée."
   },
   {
     question: "Comment mesurez-vous le retour sur investissement ?",
