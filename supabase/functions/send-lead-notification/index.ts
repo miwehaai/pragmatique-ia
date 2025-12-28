@@ -261,8 +261,8 @@ const handler = async (req: Request): Promise<Response> => {
         Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: "Boost IA <onboarding@resend.dev>",
-        to: ["contact@boost-ia.fr"],
+        from: "ia-partners <contact@i-a.partners>",
+        to: ["contact@i-a.partners"],
         subject: `Nouveau lead - ${fullName} (${safeCompanyName})`,
         html: teamEmailHtml,
       }),
@@ -296,14 +296,13 @@ const handler = async (req: Request): Promise<Response> => {
         `}
         
         <p style="margin-top: 30px;">À très bientôt,</p>
-        <p><strong>L'équipe Boost IA</strong></p>
+        <p><strong>L'équipe ia-partners</strong></p>
         
         <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;" />
         
         <p style="color: #666; font-size: 12px;">
-          Boost IA - Votre partenaire pour la transformation IA<br />
-          📞 07 66 80 69 16<br />
-          📧 contact@boost-ia.fr
+          ia-partners - Votre partenaire pour la transformation IA<br />
+          📧 contact@i-a.partners
         </p>
       </div>
     `;
@@ -316,7 +315,7 @@ const handler = async (req: Request): Promise<Response> => {
         Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: "Boost IA <onboarding@resend.dev>",
+        from: "ia-partners <contact@i-a.partners>",
         to: [data.email],
         subject: data.source === "eligibility_form" 
           ? `Résultat de votre test d'éligibilité Osez l'IA` 
