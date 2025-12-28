@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
 import { MessageCircle, X, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,18 +15,34 @@ const QUICK_QUESTIONS = [
   "Comment démarrer un projet IA ?",
 ];
 
-const ChatBot = () => {
-  const [isOpen, setIsOpen] = useState(false);
+export interface ChatBotRef {
+  open: () => void;
+  close: () => void;
+  toggle: () => void;
+}
+
+interface ChatBotProps {
+  defaultOpen?: boolean;
+}
+
+const ChatBot = forwardRef<ChatBotRef, ChatBotProps>(({ defaultOpen = false }, ref) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content: "Bonjour ! 👋 Je suis l'assistant d'αi Agency. Comment puis-je vous aider à découvrir les opportunités de l'IA pour votre entreprise ?",
+      content: "Bonjour ! 👋 Je suis l'assistant d'ia-partners. Comment puis-je vous aider à découvrir les opportunités de l'IA pour votre entreprise ?",
     },
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    open: () => setIsOpen(true),
+    close: () => setIsOpen(false),
+    toggle: () => setIsOpen(prev => !prev),
+  }));
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -98,10 +114,10 @@ const ChatBot = () => {
           <div className="p-4 border-b border-border bg-secondary/50">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center">
-                <span className="text-primary font-display font-bold text-sm">αi</span>
+                <span className="text-primary font-display font-bold text-sm">ia</span>
               </div>
               <div>
-                <h3 className="font-display font-semibold text-foreground">Assistant αi</h3>
+                <h3 className="font-display font-semibold text-foreground">Assistant ia-partners</h3>
                 <p className="text-xs text-muted-foreground">Toujours disponible</p>
               </div>
             </div>
@@ -179,6 +195,8 @@ const ChatBot = () => {
       )}
     </>
   );
-};
+});
+
+ChatBot.displayName = "ChatBot";
 
 export default ChatBot;

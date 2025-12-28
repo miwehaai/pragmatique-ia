@@ -1,12 +1,14 @@
+import { useRef } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import ChatBot, { ChatBotRef } from "@/components/ChatBot";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { HelpCircle } from "lucide-react";
+import { HelpCircle, MessageCircle, ArrowRight } from "lucide-react";
 import SEO from "@/components/SEO";
 
 const faqs = [
@@ -53,6 +55,12 @@ const faqs = [
 ];
 
 const FAQ = () => {
+  const chatBotRef = useRef<ChatBotRef>(null);
+
+  const handleOpenChatBot = () => {
+    chatBotRef.current?.open();
+  };
+
   const faqSchema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -115,20 +123,34 @@ const FAQ = () => {
           </section>
 
           {/* Contact CTA */}
-          <aside className="max-w-3xl mx-auto mt-16 text-center">
-            <p className="text-muted-foreground mb-4">
+          <aside className="max-w-3xl mx-auto mt-16 text-center p-8 bg-secondary/30 rounded-2xl border border-border/50">
+            <h2 className="text-xl font-display font-semibold mb-2">
               Vous n'avez pas trouvé la réponse à votre question ?
+            </h2>
+            <p className="text-muted-foreground mb-6">
+              Notre équipe et notre assistant IA sont là pour vous aider.
             </p>
-            <a 
-              href="/#contact" 
-              className="text-primary hover:underline font-medium"
-            >
-              Contactez-nous directement →
-            </a>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <button
+                onClick={handleOpenChatBot}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                Demander à notre agent IA
+              </button>
+              <a
+                href="/#contact"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-secondary text-secondary-foreground rounded-lg font-medium hover:bg-secondary/80 transition-colors border border-border"
+              >
+                Contactez-nous directement
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </a>
+            </div>
           </aside>
         </div>
       </main>
       <Footer />
+      <ChatBot ref={chatBotRef} />
     </div>
   );
 };
