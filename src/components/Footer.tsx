@@ -18,13 +18,13 @@ const Footer = () => {
 
             {/* Links */}
             <div className="flex items-center gap-6 text-sm">
-              <a href="#services" className="text-muted-foreground hover:text-foreground transition-colors">
+              <a href="/#services" className="text-muted-foreground hover:text-foreground transition-colors">
                 Services
               </a>
-              <a href="#promesse" className="text-muted-foreground hover:text-foreground transition-colors">
+              <a href="/#promesse" className="text-muted-foreground hover:text-foreground transition-colors">
                 Promesse
               </a>
-              <a href="#contact" className="text-muted-foreground hover:text-foreground transition-colors">
+              <a href="/#contact" className="text-muted-foreground hover:text-foreground transition-colors">
                 Contact
               </a>
             </div>
