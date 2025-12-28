@@ -220,7 +220,7 @@ const handler = async (req: Request): Promise<Response> => {
               </tr>
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #6366f1;">📍</span> Paris, France
+                  <span style="color: #6366f1;">📍</span> 50 avenue des Champs Élysées, 75008 Paris
                 </td>
               </tr>
             </table>
