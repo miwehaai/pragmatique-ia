@@ -13,13 +13,13 @@ const OsezIA = () => {
     },
     {
       icon: Users,
-      title: "Accompagnement expert",
-      description: "Notre équipe vous guide de A à Z dans l'intégration de l'IA"
+      title: "Experts France Num & BPI France",
+      description: "Nos experts IA sont reconnus et qualifiés par France Num et BPI France"
     },
     {
       icon: TrendingUp,
-      title: "ROI mesurable",
-      description: "Des résultats concrets et mesurables dès les premières semaines"
+      title: "Diagnostic IA complet (10 jours)",
+      description: "Audit approfondi de votre entreprise pour identifier les opportunités IA"
     }
   ];
 
@@ -51,8 +51,8 @@ const OsezIA = () => {
                 <span className="text-gradient">Osez l'IA</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-8 leading-relaxed">
-                Accélérez votre transformation digitale avec le soutien de BPI France. 
-                Nous vous accompagnons pour bénéficier des aides et intégrer l'IA dans votre entreprise.
+                Nos experts IA, reconnus et qualifiés France Num et BPI France, vous accompagnent 
+                dans votre diagnostic IA et audit en entreprise (10 jours) pour accélérer votre transformation digitale.
               </p>
             </div>
           </div>
@@ -150,18 +150,18 @@ const OsezIA = () => {
                   <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center mx-auto mb-4">
                     2
                   </div>
-                  <h3 className="font-semibold mb-2">Diagnostic IA</h3>
+                  <h3 className="font-semibold mb-2">Audit & Diagnostic IA (10 jours)</h3>
                   <p className="text-muted-foreground text-sm">
-                    Nous analysons vos besoins et opportunités d'intégration de l'IA
+                    Nos experts qualifiés France Num et BPI France analysent vos besoins et opportunités
                   </p>
                 </div>
                 <div className="relative">
                   <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-display font-bold text-xl flex items-center justify-center mx-auto mb-4">
                     3
                   </div>
-                  <h3 className="font-semibold mb-2">Accompagnement</h3>
+                  <h3 className="font-semibold mb-2">Accompagnement sur mesure</h3>
                   <p className="text-muted-foreground text-sm">
-                    Montage du dossier et déploiement de solutions IA sur mesure
+                    Montage du dossier de financement et déploiement de solutions IA adaptées
                   </p>
                 </div>
               </div>

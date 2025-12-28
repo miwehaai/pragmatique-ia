@@ -22,9 +22,9 @@ const OsezIASection = () => {
                 <span className="text-gradient">Osez l'IA</span> ?
               </h2>
               <p className="text-muted-foreground mb-6 leading-relaxed">
-                Bénéficiez d'aides pour financer votre transformation digitale. 
-                Nous vous accompagnons dans le montage de votre dossier et 
-                l'intégration de l'IA dans votre entreprise.
+                Nos experts IA, reconnus et qualifiés France Num et BPI France, vous accompagnent 
+                dans votre diagnostic IA et audit en entreprise (10 jours). 
+                Bénéficiez d'aides pour financer votre transformation digitale.
               </p>
               <div className="flex flex-col sm:flex-row gap-3">
                 <EligibilityForm 
@@ -62,11 +62,11 @@ const OsezIASection = () => {
                   </li>
                   <li className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                    Accompagnement personnalisé
+                    Experts qualifiés France Num & BPI France
                   </li>
                   <li className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                    Expertise IA souveraine
+                    Diagnostic IA complet (10 jours)
                   </li>
                 </ul>
               </div>
