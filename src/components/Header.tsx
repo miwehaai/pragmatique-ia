@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import ContactForm from "./ContactForm";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -48,9 +49,9 @@ const Header = () => {
                 </a>
               )
             ))}
-            <a href="#contact">
-              <Button className="glow-sm">Nous contacter</Button>
-            </a>
+            <ContactForm
+              trigger={<Button className="glow-sm">Nous contacter</Button>}
+            />
           </div>
 
           {/* Mobile Menu Button */}
@@ -87,9 +88,9 @@ const Header = () => {
                   </a>
                 )
               ))}
-              <a href="#contact" onClick={() => setIsMenuOpen(false)}>
-                <Button className="w-full glow-sm">Nous contacter</Button>
-              </a>
+              <ContactForm
+                trigger={<Button className="w-full glow-sm">Nous contacter</Button>}
+              />
             </div>
           </div>
         )}
