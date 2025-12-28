@@ -37,7 +37,7 @@ const Header = () => {
               </a>
             ))}
             <Button className="glow-sm">
-              Demander un diagnostic
+              Test d'éligibilité Osez IA
             </Button>
           </div>
 
@@ -65,7 +65,7 @@ const Header = () => {
                 </a>
               ))}
               <Button className="w-full glow-sm">
-                Demander un diagnostic
+                Test d'éligibilité Osez IA
               </Button>
             </div>
           </div>
