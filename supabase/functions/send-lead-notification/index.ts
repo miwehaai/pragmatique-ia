@@ -1,4 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 
@@ -7,19 +9,84 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-interface LeadNotificationRequest {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone?: string;
-  position?: string;
-  companyName: string;
-  sector?: string;
-  employeeCount?: string;
-  annualRevenue?: string;
-  message?: string;
-  source: "contact_form" | "eligibility_form";
-  isEligible?: boolean;
+// Validation schema
+const LeadSchema = z.object({
+  firstName: z.string().trim().min(1, "Prénom requis").max(50, "Prénom trop long"),
+  lastName: z.string().trim().min(1, "Nom requis").max(50, "Nom trop long"),
+  email: z.string().email("Email invalide").max(255, "Email trop long"),
+  phone: z.string().max(20, "Téléphone trop long").optional().nullable(),
+  position: z.string().max(100, "Poste trop long").optional().nullable(),
+  companyName: z.string().trim().min(1, "Entreprise requise").max(100, "Nom d'entreprise trop long"),
+  sector: z.string().max(100, "Secteur trop long").optional().nullable(),
+  employeeCount: z.string().max(50).optional().nullable(),
+  annualRevenue: z.string().max(50).optional().nullable(),
+  message: z.string().max(2000, "Message trop long").optional().nullable(),
+  source: z.enum(["contact_form", "eligibility_form"]),
+  isEligible: z.boolean().optional(),
+});
+
+// HTML escape function to prevent XSS
+function escapeHtml(unsafe: string | undefined | null): string {
+  if (!unsafe) return "";
+  return unsafe
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+// Rate limiting configuration
+const RATE_LIMIT_MAX_REQUESTS = 5;
+const RATE_LIMIT_WINDOW_SECONDS = 60;
+
+async function checkAndRecordRateLimit(ip: string, functionName: string): Promise<{ blocked: boolean; error?: string }> {
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Check if rate limited
+    const { data: isLimited, error: checkError } = await supabase.rpc('check_rate_limit', {
+      check_ip: ip,
+      check_function: functionName,
+      max_requests: RATE_LIMIT_MAX_REQUESTS,
+      window_seconds: RATE_LIMIT_WINDOW_SECONDS
+    });
+
+    if (checkError) {
+      console.error('Rate limit check error:', checkError);
+      return { blocked: false };
+    }
+
+    if (isLimited) {
+      console.log(`Rate limit exceeded for IP: ${ip}, function: ${functionName}`);
+      return { blocked: true };
+    }
+
+    // Record this request
+    const { error: insertError } = await supabase
+      .from('rate_limits')
+      .insert({
+        ip_address: ip,
+        function_name: functionName
+      });
+
+    if (insertError) {
+      console.error('Rate limit insert error:', insertError);
+    }
+
+    // Cleanup old entries periodically (1% chance)
+    if (Math.random() < 0.01) {
+      console.log('Running periodic cleanup of rate limits');
+      await supabase.rpc('cleanup_old_rate_limits');
+    }
+
+    return { blocked: false };
+  } catch (error) {
+    console.error('Rate limit error:', error);
+    return { blocked: false };
+  }
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -31,10 +98,52 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const data: LeadNotificationRequest = await req.json();
-    console.log("Lead data received:", { ...data, email: data.email.substring(0, 3) + "***" });
+    // Get IP for rate limiting
+    const ipAddress = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 
+                      req.headers.get('cf-connecting-ip') || 
+                      'unknown';
 
-    const fullName = `${data.firstName} ${data.lastName}`;
+    // Check rate limit
+    const rateLimitResult = await checkAndRecordRateLimit(ipAddress, 'send-lead-notification');
+    if (rateLimitResult.blocked) {
+      console.log(`Rate limit blocked for IP: ${ipAddress}`);
+      return new Response(
+        JSON.stringify({ error: "Trop de requêtes. Veuillez réessayer dans une minute." }),
+        { status: 429, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    // Parse and validate input
+    const rawData = await req.json();
+    const validationResult = LeadSchema.safeParse(rawData);
+
+    if (!validationResult.success) {
+      console.error('Validation error:', validationResult.error.errors);
+      return new Response(
+        JSON.stringify({ 
+          error: "Données invalides", 
+          details: validationResult.error.errors.map(e => e.message) 
+        }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
+      );
+    }
+
+    const data = validationResult.data;
+    console.log("Lead data validated:", { ...data, email: data.email.substring(0, 3) + "***" });
+
+    // Escape all user input for HTML
+    const safeFirstName = escapeHtml(data.firstName);
+    const safeLastName = escapeHtml(data.lastName);
+    const safeEmail = escapeHtml(data.email);
+    const safePhone = escapeHtml(data.phone);
+    const safePosition = escapeHtml(data.position);
+    const safeCompanyName = escapeHtml(data.companyName);
+    const safeSector = escapeHtml(data.sector);
+    const safeEmployeeCount = escapeHtml(data.employeeCount);
+    const safeAnnualRevenue = escapeHtml(data.annualRevenue);
+    const safeMessage = escapeHtml(data.message);
+
+    const fullName = `${safeFirstName} ${safeLastName}`;
     const sourceLabel = data.source === "contact_form" ? "Formulaire de contact" : "Test d'éligibilité";
     
     // Build eligibility info if applicable
@@ -64,39 +173,39 @@ const handler = async (req: Request): Promise<Response> => {
           </tr>
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Email</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;"><a href="mailto:${data.email}">${data.email}</a></td>
+            <td style="padding: 8px; border-bottom: 1px solid #eee;"><a href="mailto:${safeEmail}">${safeEmail}</a></td>
           </tr>
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Téléphone</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${data.phone || "Non renseigné"}</td>
+            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safePhone || "Non renseigné"}</td>
           </tr>
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Poste</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${data.position || "Non renseigné"}</td>
+            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safePosition || "Non renseigné"}</td>
           </tr>
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Entreprise</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${data.companyName}</td>
+            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safeCompanyName}</td>
           </tr>
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Secteur</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${data.sector || "Non renseigné"}</td>
+            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safeSector || "Non renseigné"}</td>
           </tr>
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>Effectif</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${data.employeeCount || "Non renseigné"}</td>
+            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safeEmployeeCount || "Non renseigné"}</td>
           </tr>
           <tr>
             <td style="padding: 8px; border-bottom: 1px solid #eee;"><strong>CA annuel</strong></td>
-            <td style="padding: 8px; border-bottom: 1px solid #eee;">${data.annualRevenue || "Non renseigné"}</td>
+            <td style="padding: 8px; border-bottom: 1px solid #eee;">${safeAnnualRevenue || "Non renseigné"}</td>
           </tr>
           ${eligibilityInfo}
         </table>
         
-        ${data.message ? `
+        ${safeMessage ? `
           <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0;">
             <strong>Message :</strong>
-            <p style="margin: 10px 0 0 0; white-space: pre-wrap;">${data.message}</p>
+            <p style="margin: 10px 0 0 0; white-space: pre-wrap;">${safeMessage}</p>
           </div>
         ` : ""}
         
@@ -116,7 +225,7 @@ const handler = async (req: Request): Promise<Response> => {
       body: JSON.stringify({
         from: "Boost IA <onboarding@resend.dev>",
         to: ["contact@boost-ia.fr"],
-        subject: `Nouveau lead - ${fullName} (${data.companyName})`,
+        subject: `Nouveau lead - ${fullName} (${safeCompanyName})`,
         html: teamEmailHtml,
       }),
     });
@@ -127,7 +236,7 @@ const handler = async (req: Request): Promise<Response> => {
     // Send confirmation email to prospect
     const confirmationHtml = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h1 style="color: #1a1a1a;">Merci ${data.firstName} !</h1>
+        <h1 style="color: #1a1a1a;">Merci ${safeFirstName} !</h1>
         
         <p>Nous avons bien reçu votre demande et nous vous recontacterons dans les plus brefs délais.</p>
         
@@ -192,10 +301,11 @@ const handler = async (req: Request): Promise<Response> => {
         headers: { "Content-Type": "application/json", ...corsHeaders },
       }
     );
-  } catch (error: any) {
-    console.error("Error in send-lead-notification function:", error);
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    console.error("Error in send-lead-notification function:", errorMessage);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Une erreur s'est produite. Veuillez réessayer." }),
       {
         status: 500,
         headers: { "Content-Type": "application/json", ...corsHeaders },

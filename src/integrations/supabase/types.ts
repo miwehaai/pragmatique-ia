@@ -98,6 +98,27 @@ export type Database = {
         }
         Relationships: []
       }
+      rate_limits: {
+        Row: {
+          attempted_at: string
+          function_name: string
+          id: string
+          ip_address: string
+        }
+        Insert: {
+          attempted_at?: string
+          function_name: string
+          id?: string
+          ip_address: string
+        }
+        Update: {
+          attempted_at?: string
+          function_name?: string
+          id?: string
+          ip_address?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -124,7 +145,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_rate_limit: {
+        Args: {
+          check_function: string
+          check_ip: string
+          max_requests: number
+          window_seconds: number
+        }
+        Returns: boolean
+      }
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
+      cleanup_old_rate_limits: { Args: never; Returns: undefined }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
       has_role: {
         Args: {
