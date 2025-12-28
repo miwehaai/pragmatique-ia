@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
-import EligibilityForm from "./EligibilityForm";
+import { Link } from "react-router-dom";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -9,6 +9,7 @@ const Header = () => {
   const navLinks = [
     { label: "Services", href: "#services" },
     { label: "Promesse", href: "#promesse" },
+    { label: "Osez IA", href: "/osez-ia", isRoute: true },
     { label: "Contact", href: "#contact" },
   ];
 
@@ -29,17 +30,27 @@ const Header = () => {
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center gap-8">
             {navLinks.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
-              >
-                {link.label}
-              </a>
+              link.isRoute ? (
+                <Link
+                  key={link.label}
+                  to={link.href}
+                  className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
+                >
+                  {link.label}
+                </Link>
+              ) : (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
+                >
+                  {link.label}
+                </a>
+              )
             ))}
-            <EligibilityForm 
-              trigger={<Button className="glow-sm">Test d'éligibilité Osez IA</Button>}
-            />
+            <a href="#contact">
+              <Button className="glow-sm">Nous contacter</Button>
+            </a>
           </div>
 
           {/* Mobile Menu Button */}
@@ -56,18 +67,29 @@ const Header = () => {
           <div className="md:hidden mt-4 pb-4 border-t border-border/50 pt-4">
             <div className="flex flex-col gap-4">
               {navLinks.map((link) => (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  {link.label}
-                </a>
+                link.isRoute ? (
+                  <Link
+                    key={link.label}
+                    to={link.href}
+                    className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    {link.label}
+                  </Link>
+                ) : (
+                  <a
+                    key={link.label}
+                    href={link.href}
+                    className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    {link.label}
+                  </a>
+                )
               ))}
-              <EligibilityForm 
-                trigger={<Button className="w-full glow-sm">Test d'éligibilité Osez IA</Button>}
-              />
+              <a href="#contact" onClick={() => setIsMenuOpen(false)}>
+                <Button className="w-full glow-sm">Nous contacter</Button>
+              </a>
             </div>
           </div>
         )}
