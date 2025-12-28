@@ -22,6 +22,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { CheckCircle, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 const contactSchema = z.object({
   // Contact info
@@ -98,24 +99,72 @@ const ContactForm = ({ trigger }: ContactFormProps) => {
   const onSubmit = async (data: ContactFormData) => {
     setIsSubmitting(true);
     
-    // Simulate form submission
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    
-    console.log("Contact form submitted:", data);
-    
-    setIsSubmitting(false);
-    setIsSuccess(true);
-    
-    toast({
-      title: "Demande envoyée !",
-      description: "Nous vous recontacterons dans les plus brefs délais.",
-    });
+    try {
+      // Save lead to database
+      const { error: insertError } = await supabase.from("leads").insert({
+        first_name: data.firstName,
+        last_name: data.lastName,
+        email: data.email,
+        phone: data.phone,
+        position: data.position,
+        company_name: data.companyName,
+        siret: data.siret,
+        sector: data.sector,
+        employee_count: data.employees,
+        annual_revenue: data.revenue,
+        message: data.message || null,
+        source: "contact_form",
+      });
 
-    setTimeout(() => {
-      setOpen(false);
-      setIsSuccess(false);
-      reset();
-    }, 2000);
+      if (insertError) {
+        console.error("Error saving lead:", insertError);
+        throw new Error("Erreur lors de l'enregistrement");
+      }
+
+      // Send notification emails
+      const { error: functionError } = await supabase.functions.invoke("send-lead-notification", {
+        body: {
+          firstName: data.firstName,
+          lastName: data.lastName,
+          email: data.email,
+          phone: data.phone,
+          position: data.position,
+          companyName: data.companyName,
+          sector: data.sector,
+          employeeCount: data.employees,
+          annualRevenue: data.revenue,
+          message: data.message,
+          source: "contact_form",
+        },
+      });
+
+      if (functionError) {
+        console.error("Error sending notification:", functionError);
+        // Don't throw - the lead is saved, notification is secondary
+      }
+
+      setIsSuccess(true);
+      
+      toast({
+        title: "Demande envoyée !",
+        description: "Nous vous recontacterons dans les plus brefs délais.",
+      });
+
+      setTimeout(() => {
+        setOpen(false);
+        setIsSuccess(false);
+        reset();
+      }, 2000);
+    } catch (error) {
+      console.error("Form submission error:", error);
+      toast({
+        title: "Erreur",
+        description: "Une erreur est survenue. Veuillez réessayer.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

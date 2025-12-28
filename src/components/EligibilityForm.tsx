@@ -29,7 +29,9 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { ArrowRight, CheckCircle, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle, XCircle, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 const secteurs = [
   "Agriculture / Agroalimentaire",
@@ -52,6 +54,7 @@ const employeesOptions = [
 
 const formSchema = z.object({
   nom: z.string().min(2, "Le nom doit contenir au moins 2 caractères").max(100),
+  email: z.string().email("Email invalide").max(255),
   telephone: z.string().min(10, "Numéro de téléphone invalide").max(20),
   raisonSociale: z.string().min(2, "La raison sociale est requise").max(200),
   poste: z.string().min(2, "Le poste est requis").max(100),
@@ -71,11 +74,16 @@ interface EligibilityFormProps {
 const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [result, setResult] = useState<"eligible" | "non-eligible" | null>(null);
+  const [showContactOption, setShowContactOption] = useState(false);
+  const [isSubmittingContact, setIsSubmittingContact] = useState(false);
+  const [formData, setFormData] = useState<FormValues | null>(null);
+  const { toast } = useToast();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       nom: "",
+      email: "",
       telephone: "",
       raisonSociale: "",
       poste: "",
@@ -94,12 +102,95 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
 
   const onSubmit = (data: FormValues) => {
     const isEligible = checkEligibility(data);
+    setFormData(data);
     setResult(isEligible ? "eligible" : "non-eligible");
+    setShowContactOption(true);
+  };
+
+  const handleContactRequest = async (wantsContact: boolean) => {
+    if (!formData || !wantsContact) {
+      setIsOpen(false);
+      resetForm();
+      return;
+    }
+
+    setIsSubmittingContact(true);
+    const isEligible = result === "eligible";
+
+    try {
+      // Parse name into first and last
+      const nameParts = formData.nom.trim().split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts.slice(1).join(" ") || "";
+
+      // Save lead to database
+      const { error: insertError } = await supabase.from("leads").insert({
+        first_name: firstName,
+        last_name: lastName,
+        email: formData.email,
+        phone: formData.telephone,
+        position: formData.poste,
+        company_name: formData.raisonSociale,
+        sector: formData.secteur,
+        employee_count: formData.nombreEmployes,
+        annual_revenue: formData.chiffreAffaires === "superieur" ? "1m+" : "0-1m",
+        source: "eligibility_form",
+        is_eligible: isEligible,
+        wants_contact: true,
+      });
+
+      if (insertError) {
+        console.error("Error saving lead:", insertError);
+        throw new Error("Erreur lors de l'enregistrement");
+      }
+
+      // Send notification emails
+      const { error: functionError } = await supabase.functions.invoke("send-lead-notification", {
+        body: {
+          firstName,
+          lastName,
+          email: formData.email,
+          phone: formData.telephone,
+          position: formData.poste,
+          companyName: formData.raisonSociale,
+          sector: formData.secteur,
+          employeeCount: formData.nombreEmployes,
+          annualRevenue: formData.chiffreAffaires === "superieur" ? "Supérieur à 1M€" : "Inférieur à 1M€",
+          source: "eligibility_form",
+          isEligible,
+        },
+      });
+
+      if (functionError) {
+        console.error("Error sending notification:", functionError);
+      }
+
+      toast({
+        title: "Demande enregistrée !",
+        description: "Nous vous recontacterons dans les plus brefs délais.",
+      });
+
+      setTimeout(() => {
+        setIsOpen(false);
+        resetForm();
+      }, 1500);
+    } catch (error) {
+      console.error("Form submission error:", error);
+      toast({
+        title: "Erreur",
+        description: "Une erreur est survenue. Veuillez réessayer.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingContact(false);
+    }
   };
 
   const resetForm = () => {
     form.reset();
     setResult(null);
+    setShowContactOption(false);
+    setFormData(null);
   };
 
   return (
@@ -137,6 +228,20 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
                       <FormLabel>Nom complet</FormLabel>
                       <FormControl>
                         <Input placeholder="Jean Dupont" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email professionnel</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="jean.dupont@entreprise.fr" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -283,12 +388,33 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
             </DialogTitle>
             <DialogDescription className="text-base mb-6">
               Votre entreprise semble éligible au programme Osez IA de BPI France. 
-              Nous allons vous recontacter pour finaliser votre dossier et démarrer 
-              votre diagnostic Data & IA.
+              {showContactOption && " Souhaitez-vous être recontacté pour finaliser votre dossier ?"}
             </DialogDescription>
-            <Button onClick={() => setIsOpen(false)} className="glow">
-              Fermer
-            </Button>
+            {showContactOption && (
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <Button 
+                  variant="outline" 
+                  onClick={() => handleContactRequest(false)}
+                  disabled={isSubmittingContact}
+                >
+                  Non merci
+                </Button>
+                <Button 
+                  onClick={() => handleContactRequest(true)} 
+                  className="glow"
+                  disabled={isSubmittingContact}
+                >
+                  {isSubmittingContact ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Envoi...
+                    </>
+                  ) : (
+                    "Oui, recontactez-moi"
+                  )}
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="text-center py-6">
@@ -296,21 +422,38 @@ const EligibilityForm = ({ trigger }: EligibilityFormProps) => {
               <XCircle className="w-8 h-8 text-destructive" />
             </div>
             <DialogTitle className="font-display text-2xl mb-2">
-              Non éligible
+              Non éligible au programme Osez IA
             </DialogTitle>
             <DialogDescription className="text-base mb-6">
-              Malheureusement, le programme Osez IA de BPI France est réservé aux 
-              entreprises de plus de 10 salariés avec un chiffre d'affaires supérieur 
-              à 1 000 000 €. Contactez-nous pour découvrir nos autres accompagnements.
+              Le programme BPI France est réservé aux entreprises de plus de 10 salariés 
+              avec un CA supérieur à 1M€. Mais nous pouvons vous accompagner autrement !
+              {showContactOption && " Souhaitez-vous être recontacté pour découvrir nos autres solutions ?"}
             </DialogDescription>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Button variant="outline" onClick={resetForm}>
-                Refaire le test
-              </Button>
-              <Button onClick={() => setIsOpen(false)} className="glow">
-                Nous contacter
-              </Button>
-            </div>
+            {showContactOption && (
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <Button 
+                  variant="outline" 
+                  onClick={resetForm}
+                  disabled={isSubmittingContact}
+                >
+                  Refaire le test
+                </Button>
+                <Button 
+                  onClick={() => handleContactRequest(true)} 
+                  className="glow"
+                  disabled={isSubmittingContact}
+                >
+                  {isSubmittingContact ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Envoi...
+                    </>
+                  ) : (
+                    "Être recontacté"
+                  )}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </DialogContent>
