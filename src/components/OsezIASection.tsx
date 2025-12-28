@@ -35,17 +35,17 @@ const OsezIASection = () => {
                 dans votre diagnostic IA et audit en entreprise (10 jours). 
                 Bénéficiez d'aides pour financer votre transformation digitale.
               </p>
-              <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex flex-col gap-3">
                 <EligibilityForm 
                   trigger={
-                    <Button variant="outline" className="border-primary/30 hover:bg-primary/10">
+                    <Button variant="outline" className="w-full sm:w-auto border-primary/30 hover:bg-primary/10">
                       Tester mon éligibilité
                       <ArrowRight className="w-4 h-4 ml-2" />
                     </Button>
                   }
                 />
-                <Link to="/osez-ia">
-                  <Button variant="ghost" className="text-muted-foreground hover:text-foreground">
+                <Link to="/osez-ia" className="w-full sm:w-auto">
+                  <Button variant="ghost" className="w-full text-muted-foreground hover:text-foreground">
                     En savoir plus
                   </Button>
                 </Link>

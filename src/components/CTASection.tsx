@@ -19,7 +19,7 @@ const CTASection = () => {
           {/* Main CTA Card */}
           <div 
             ref={ref}
-            className={`relative rounded-2xl border border-primary/20 bg-card/80 backdrop-blur-sm p-8 md:p-12 text-center glow transition-all duration-700 ${
+            className={`relative rounded-2xl border border-primary/20 bg-card/80 backdrop-blur-sm p-6 sm:p-8 md:p-12 text-center glow transition-all duration-700 ${
               isVisible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-12 scale-95"
             }`}
           >
@@ -35,7 +35,7 @@ const CTASection = () => {
             </div>
 
             <h2 
-              className={`text-3xl md:text-5xl font-display font-bold mb-4 transition-all duration-500 delay-300 ${
+              className={`text-2xl sm:text-3xl md:text-5xl font-display font-bold mb-4 transition-all duration-500 delay-300 ${
                 isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
               }`}
             >
