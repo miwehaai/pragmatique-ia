@@ -1,0 +1,116 @@
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { HelpCircle } from "lucide-react";
+
+const faqs = [
+  {
+    question: "Qu'est-ce que l'IA souveraine ?",
+    answer: "L'IA souveraine désigne des solutions d'intelligence artificielle hébergées en France, respectant la réglementation européenne (RGPD) et garantissant la confidentialité de vos données. Contrairement aux solutions américaines, vos données restent sur le territoire français et ne sont pas soumises au Cloud Act."
+  },
+  {
+    question: "Quels types d'entreprises accompagnez-vous ?",
+    answer: "Nous accompagnons principalement les PME, ETI et cabinets professionnels (experts-comptables, avocats, notaires). Notre approche pragmatique s'adapte à toutes les tailles d'entreprise, de 10 à 500 collaborateurs."
+  },
+  {
+    question: "Combien de temps dure un diagnostic Data & IA ?",
+    answer: "Notre diagnostic complet se réalise en 10 jours ouvrés. Il comprend l'audit de vos données existantes, l'identification des cas d'usage les plus rentables et la création d'une roadmap personnalisée avec un ROI estimé."
+  },
+  {
+    question: "Quels sont les délais pour déployer une solution IA ?",
+    answer: "Le délai dépend de la complexité du projet. Un premier cas d'usage peut être déployé en 4 à 8 semaines. Pour des projets plus ambitieux impliquant plusieurs processus, comptez 3 à 6 mois avec des résultats intermédiaires visibles."
+  },
+  {
+    question: "Mes données sont-elles sécurisées ?",
+    answer: "Absolument. Nous déployons des modèles IA en local ou sur des serveurs cloud français. Vos données ne quittent jamais votre infrastructure ou le territoire français. Nous sommes conformes RGPD et appliquons les meilleures pratiques de cybersécurité."
+  },
+  {
+    question: "Faut-il des compétences techniques en interne ?",
+    answer: "Non, notre accompagnement inclut la formation de vos équipes. Nous rendons l'IA accessible à tous, des dirigeants aux opérationnels. Nos solutions sont conçues pour être utilisées sans expertise technique particulière."
+  },
+  {
+    question: "Quel est le coût d'un projet IA ?",
+    answer: "Chaque projet est unique. Nous proposons des formules adaptées à votre budget, du diagnostic initial (à partir de 3 000€) aux projets d'intégration complets. Nous privilégions toujours un ROI rapide et mesurable."
+  },
+  {
+    question: "Comment mesurez-vous le retour sur investissement ?",
+    answer: "Nous définissons ensemble des KPIs clairs dès le départ : temps gagné, réduction des erreurs, augmentation de la productivité, satisfaction client. Nous suivons ces indicateurs tout au long du projet et vous fournissons des rapports réguliers."
+  },
+  {
+    question: "Qu'est-ce que le programme Osez IA ?",
+    answer: "Osez IA est un programme de subventions de l'État permettant aux entreprises éligibles de financer jusqu'à 50% de leur projet d'intégration IA. Nous vous accompagnons dans le montage du dossier et la mise en œuvre du projet."
+  },
+  {
+    question: "Proposez-vous un support après le déploiement ?",
+    answer: "Oui, nous proposons plusieurs formules de support : maintenance corrective, évolutions fonctionnelles, formation continue des équipes. Notre objectif est de vous rendre autonomes tout en restant disponibles pour vous accompagner."
+  }
+];
+
+const FAQ = () => {
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <Header />
+      <main className="pt-24 pb-16">
+        <div className="container mx-auto px-4">
+          {/* Header */}
+          <div className="max-w-3xl mx-auto text-center mb-16">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6">
+              <HelpCircle className="w-4 h-4 text-primary" />
+              <span className="text-sm font-medium text-primary">
+                Questions fréquentes
+              </span>
+            </div>
+            <h1 className="text-4xl md:text-5xl font-display font-bold mb-6">
+              Foire aux <span className="text-gradient">Questions</span>
+            </h1>
+            <p className="text-lg text-muted-foreground">
+              Retrouvez les réponses aux questions les plus fréquentes sur nos services 
+              d'accompagnement en intelligence artificielle.
+            </p>
+          </div>
+
+          {/* FAQ Accordion */}
+          <div className="max-w-3xl mx-auto">
+            <Accordion type="single" collapsible className="space-y-4">
+              {faqs.map((faq, index) => (
+                <AccordionItem 
+                  key={index} 
+                  value={`item-${index}`}
+                  className="bg-card/50 border border-border/50 rounded-xl px-6 data-[state=open]:border-primary/30 transition-colors"
+                >
+                  <AccordionTrigger className="text-left font-display font-semibold hover:text-primary transition-colors py-6">
+                    {faq.question}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground pb-6 leading-relaxed">
+                    {faq.answer}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+
+          {/* Contact CTA */}
+          <div className="max-w-3xl mx-auto mt-16 text-center">
+            <p className="text-muted-foreground mb-4">
+              Vous n'avez pas trouvé la réponse à votre question ?
+            </p>
+            <a 
+              href="/#contact" 
+              className="text-primary hover:underline font-medium"
+            >
+              Contactez-nous directement →
+            </a>
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default FAQ;
