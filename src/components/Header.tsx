@@ -21,7 +21,7 @@ const Header = () => {
           {/* Logo */}
           <a href="/" className="flex items-center gap-2">
             <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
-              <span className="text-primary-foreground font-serif italic font-bold tracking-tight"><span className="text-sm">i</span><span className="text-xl">α</span></span>
+              <span className="text-primary-foreground font-serif font-bold tracking-tight"><span className="text-xl">α</span><sup className="text-xs italic -ml-0.5">i</sup></span>
             </div>
             <span className="font-display font-semibold text-xl text-foreground">
               iα-partners
