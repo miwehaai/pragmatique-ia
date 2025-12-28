@@ -33,6 +33,9 @@ const Footer = () => {
           {/* Legal Links & Copyright */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-border/30">
             <div className="flex items-center gap-6 text-xs">
+              <Link to="/faq" className="text-muted-foreground hover:text-foreground transition-colors">
+                FAQ
+              </Link>
               <Link to="/cgv" className="text-muted-foreground hover:text-foreground transition-colors">
                 Conditions Générales de Vente
               </Link>
