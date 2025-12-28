@@ -5,46 +5,53 @@ const Footer = () => {
     <footer className="py-12 border-t border-border/50">
       <div className="container mx-auto px-4">
         <div className="flex flex-col gap-8">
+          {/* Top section */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             {/* Logo */}
-            <div className="flex items-center gap-2">
+            <Link to="/" className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-black flex items-center justify-center shadow-lg shadow-primary/20 border border-primary/30">
-                <span className="text-primary font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}><span className="text-xl">α</span><sup className="text-[9px] italic ml-0.5">i</sup></span>
+                <span className="text-primary font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}>
+                  <span className="text-xl">α</span>
+                  <sup className="text-[9px] italic ml-0.5">i</sup>
+                </span>
               </div>
               <span className="font-display font-semibold text-foreground">
                 iα-partners
               </span>
-            </div>
+            </Link>
 
-            {/* Links */}
-            <div className="flex items-center gap-6 text-sm">
-              <a href="/#services" className="text-muted-foreground hover:text-foreground transition-colors">
+            {/* Main Links */}
+            <nav className="flex flex-wrap items-center justify-center gap-4 md:gap-6 text-sm">
+              <a href="/#services" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 Services
               </a>
-              <a href="/#promesse" className="text-muted-foreground hover:text-foreground transition-colors">
+              <a href="/#promesse" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 Promesse
               </a>
-              <a href="/#contact" className="text-muted-foreground hover:text-foreground transition-colors">
+              <Link to="/osez-ia" className="text-muted-foreground hover:text-foreground transition-colors py-1">
+                Osez IA
+              </Link>
+              <Link to="/faq" className="text-muted-foreground hover:text-foreground transition-colors py-1">
+                FAQ
+              </Link>
+              <a href="/#contact" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 Contact
               </a>
-            </div>
+            </nav>
           </div>
 
           {/* Legal Links & Copyright */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-border/30">
-            <div className="flex items-center gap-6 text-xs">
-              <Link to="/faq" className="text-muted-foreground hover:text-foreground transition-colors">
-                FAQ
+            <nav className="flex flex-wrap items-center justify-center gap-4 md:gap-6 text-xs">
+              <Link to="/cgv" className="text-muted-foreground hover:text-foreground transition-colors py-1">
+                CGV
               </Link>
-              <Link to="/cgv" className="text-muted-foreground hover:text-foreground transition-colors">
-                Conditions Générales de Vente
-              </Link>
-              <Link to="/politique-de-confidentialite" className="text-muted-foreground hover:text-foreground transition-colors">
+              <Link to="/politique-de-confidentialite" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 Politique de Confidentialité
               </Link>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              © 2024 ia-partners. Tous droits réservés.
+            </nav>
+            <p className="text-xs text-muted-foreground text-center">
+              © {new Date().getFullYear()} ia-partners. Tous droits réservés.
             </p>
           </div>
         </div>

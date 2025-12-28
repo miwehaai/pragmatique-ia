@@ -52,18 +52,18 @@ const HeroSection = () => {
 
           {/* CTA Buttons */}
           <div 
-            className={`flex flex-col sm:flex-row items-center justify-center gap-4 transition-all duration-700 delay-300 ${
+            className={`flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 transition-all duration-700 delay-300 ${
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
             }`}
           >
-            <a href="#contact">
-              <Button size="lg" className="glow-sm text-lg px-8 py-6">
+            <a href="#contact" className="w-full sm:w-auto">
+              <Button size="lg" className="w-full sm:w-auto glow-sm text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6">
                 Transformez votre entreprise
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
             </a>
-            <a href="#services">
-              <Button variant="outline" size="lg" className="text-lg px-8 py-6 border-border hover:bg-secondary">
+            <a href="#services" className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 border-border hover:bg-secondary">
                 Découvrir nos services
               </Button>
             </a>

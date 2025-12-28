@@ -131,19 +131,19 @@ const FAQ = () => {
             <p className="text-muted-foreground mb-6">
               Notre équipe et notre assistant IA sont là pour vous aider.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
               <button
                 onClick={handleOpenChatBot}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-colors"
               >
                 <MessageCircle className="w-4 h-4" aria-hidden="true" />
                 Demander à notre agent IA
               </button>
               <ContactForm
                 trigger={
-                  <button className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-secondary text-secondary-foreground rounded-lg font-medium hover:bg-secondary/80 transition-colors border border-border">
+                  <button className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-secondary text-secondary-foreground rounded-lg font-medium hover:bg-secondary/80 transition-colors border border-border">
                     <Mail className="w-4 h-4" aria-hidden="true" />
-                    Contactez-nous directement
+                    Contactez-nous
                   </button>
                 }
               />
