@@ -2,15 +2,24 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Award } from "lucide-react";
 import { Link } from "react-router-dom";
 import EligibilityForm from "./EligibilityForm";
+import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 
 const OsezIASection = () => {
+  const { ref: contentRef, isVisible: contentVisible } = useScrollAnimation();
+  const { ref: cardRef, isVisible: cardVisible } = useScrollAnimation();
+
   return (
     <section className="py-20 bg-secondary/30">
       <div className="container mx-auto px-4">
         <div className="max-w-5xl mx-auto">
           <div className="grid md:grid-cols-2 gap-10 items-center">
             {/* Content */}
-            <div>
+            <div
+              ref={contentRef}
+              className={`transition-all duration-700 ${
+                contentVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
+              }`}
+            >
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 mb-4">
                 <Award className="w-4 h-4 text-primary" />
                 <span className="text-sm font-medium text-primary">
@@ -44,7 +53,12 @@ const OsezIASection = () => {
             </div>
 
             {/* Visual */}
-            <div className="relative">
+            <div 
+              ref={cardRef}
+              className={`relative transition-all duration-700 delay-200 ${
+                cardVisible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-8 scale-95"
+              }`}
+            >
               <div className="bg-card border border-border/50 rounded-2xl p-6">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -56,18 +70,22 @@ const OsezIASection = () => {
                   </div>
                 </div>
                 <ul className="space-y-2 text-sm">
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                    Financement jusqu'à 50%
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                    Experts qualifiés France Num & BPI France
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                    Diagnostic IA complet (10 jours)
-                  </li>
+                  {[
+                    "Financement jusqu'à 50%",
+                    "Experts qualifiés France Num & BPI France",
+                    "Diagnostic IA complet (10 jours)",
+                  ].map((item, index) => (
+                    <li 
+                      key={index} 
+                      className={`flex items-center gap-2 transition-all duration-500 ${
+                        cardVisible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4"
+                      }`}
+                      style={{ transitionDelay: cardVisible ? `${400 + index * 100}ms` : "0ms" }}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                      {item}
+                    </li>
+                  ))}
                 </ul>
               </div>
             </div>
