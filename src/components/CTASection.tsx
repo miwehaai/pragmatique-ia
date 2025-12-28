@@ -51,11 +51,11 @@ const CTASection = () => {
             {/* Contact Info */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-6 pt-8 border-t border-border/50">
               <a 
-                href="mailto:contact@aiagency.fr" 
+                href="mailto:contact@i-a.partners" 
                 className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Mail className="w-5 h-5 text-primary" />
-                contact@aiagency.fr
+                contact@i-a.partners
               </a>
               <a 
                 href="tel:+33123456789" 
