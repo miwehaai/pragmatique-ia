@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import EligibilityForm from "./EligibilityForm";
 
 const HeroSection = () => {
   return (
@@ -37,10 +38,7 @@ const HeroSection = () => {
 
           {/* CTA Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button size="lg" className="glow text-lg px-8 py-6 group">
-              Test d'éligibilité Osez IA
-              <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </Button>
+            <EligibilityForm />
             <Button variant="outline" size="lg" className="text-lg px-8 py-6 border-border hover:bg-secondary">
               Découvrir nos services
             </Button>

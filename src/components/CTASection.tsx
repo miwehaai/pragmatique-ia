@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/button";
-import { ArrowRight, Mail, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
+import EligibilityForm from "./EligibilityForm";
 
 const CTASection = () => {
   return (
@@ -24,10 +24,7 @@ const CTASection = () => {
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
-              <Button size="lg" className="glow text-lg px-8 py-6 group">
-                Tester mon éligibilité
-                <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </Button>
+              <EligibilityForm />
             </div>
 
             {/* Contact Info */}
