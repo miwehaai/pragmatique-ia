@@ -185,11 +185,24 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
   const onSubmit = async (data: FormData) => {
     setIsSubmitting(true);
     try {
+      // Refresh session to ensure valid JWT
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      
+      if (sessionError || !sessionData.session) {
+        throw new Error("Session expirée. Veuillez vous reconnecter.");
+      }
+
       const { error } = await supabase.functions.invoke("send-document", {
         body: data,
       });
 
-      if (error) throw error;
+      if (error) {
+        // Handle specific JWT errors
+        if (error.message?.includes("Invalid JWT") || error.message?.includes("401")) {
+          throw new Error("Session expirée. Veuillez vous reconnecter.");
+        }
+        throw error;
+      }
 
       toast({
         title: "Document envoyé",
