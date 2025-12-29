@@ -23,7 +23,8 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Send, FileText, ArrowLeft } from "lucide-react";
+import { Loader2, Send, FileText, ArrowLeft, Download } from "lucide-react";
+import { generatePDF } from "@/lib/pdfGenerator";
 
 const documentTypes = [
   { value: "nda", label: "NDA (Accord de confidentialité)" },
@@ -112,6 +113,7 @@ interface DocumentGeneratorProps {
 
 export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [selectedType, setSelectedType] = useState<DocumentType | null>(null);
   const { toast } = useToast();
 
@@ -126,6 +128,59 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
   });
 
   const watchedType = form.watch("documentType");
+
+  const handleDownloadPDF = async () => {
+    const isValid = await form.trigger();
+    if (!isValid) {
+      toast({
+        title: "Formulaire incomplet",
+        description: "Veuillez remplir tous les champs obligatoires",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsGeneratingPDF(true);
+    try {
+      const data = form.getValues();
+      if (!data.documentType || !data.recipientName || !data.recipientEmail) {
+        throw new Error("Données manquantes");
+      }
+      generatePDF({
+        documentType: data.documentType,
+        recipientName: data.recipientName,
+        recipientEmail: data.recipientEmail,
+        recipientCompany: data.recipientCompany,
+        projectDescription: data.projectDescription,
+        confidentialityDuration: data.confidentialityDuration,
+        description: data.description,
+        amount: data.amount,
+        paymentTerms: data.paymentTerms,
+        validityDays: data.validityDays,
+        serviceDescription: data.serviceDescription,
+        startDate: data.startDate,
+        endDate: data.endDate,
+        paymentSchedule: data.paymentSchedule,
+        projectName: data.projectName,
+        fundingAmount: data.fundingAmount,
+        projectDuration: data.projectDuration,
+        objectives: data.objectives,
+      });
+      toast({
+        title: "PDF généré",
+        description: "Le document a été téléchargé",
+      });
+    } catch (error: any) {
+      console.error("Error generating PDF:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de générer le PDF",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGeneratingPDF(false);
+    }
+  };
 
   const onSubmit = async (data: FormData) => {
     setIsSubmitting(true);
@@ -536,24 +591,45 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
                 </div>
               )}
 
-              {/* Submit Button */}
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={isSubmitting || !watchedType}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Envoi en cours...
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-4 h-4 mr-2" />
-                    Générer et envoyer par email
-                  </>
-                )}
-              </Button>
+              {/* Action Buttons */}
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  disabled={isGeneratingPDF || !watchedType}
+                  onClick={handleDownloadPDF}
+                >
+                  {isGeneratingPDF ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Génération...
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-4 h-4 mr-2" />
+                      Télécharger PDF
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1"
+                  disabled={isSubmitting || !watchedType}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Envoi...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4 mr-2" />
+                      Envoyer par email
+                    </>
+                  )}
+                </Button>
+              </div>
             </form>
           </Form>
         </CardContent>
