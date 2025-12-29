@@ -3,6 +3,7 @@ import { Menu, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactForm from "./ContactForm";
+import logoSvg from "@/assets/logo-ia-partners.svg";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -42,13 +43,12 @@ const Header = () => {
       <div className="container mx-auto px-4 py-4">
         <nav className="flex items-center justify-between">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2" onClick={handleLinkClick}>
-            <div className="w-10 h-10 rounded-lg bg-black flex items-center justify-center shadow-lg shadow-primary/20 border border-primary/30">
-              <span className="text-primary font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}>
-                <span className="text-2xl">α</span>
-                <sup className="text-[11px] italic ml-0.5">i</sup>
-              </span>
-            </div>
+          <Link to="/" className="flex items-center gap-2 group" onClick={handleLinkClick}>
+            <img 
+              src={logoSvg} 
+              alt="iα-partners logo" 
+              className="w-10 h-10 logo-glow transition-all duration-300 group-hover:scale-105"
+            />
             <span className="font-display font-semibold text-xl text-foreground">
               iα-partners
             </span>
