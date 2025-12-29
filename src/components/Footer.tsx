@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Instagram, Linkedin } from "lucide-react";
 
 const Footer = () => {
   return (
@@ -7,18 +8,40 @@ const Footer = () => {
         <div className="flex flex-col gap-8">
           {/* Top section */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            {/* Logo */}
-            <Link to="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-black flex items-center justify-center shadow-lg shadow-primary/20 border border-primary/30">
-                <span className="text-primary font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}>
-                  <span className="text-xl">α</span>
-                  <sup className="text-[9px] italic ml-0.5">i</sup>
+            {/* Logo + Social */}
+            <div className="flex items-center gap-4">
+              <Link to="/" className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-black flex items-center justify-center shadow-lg shadow-primary/20 border border-primary/30">
+                  <span className="text-primary font-bold tracking-tight" style={{ fontFamily: "'Noto Serif', serif" }}>
+                    <span className="text-xl">α</span>
+                    <sup className="text-[9px] italic ml-0.5">i</sup>
+                  </span>
+                </div>
+                <span className="font-display font-semibold text-foreground">
+                  iα-partners
                 </span>
+              </Link>
+              <div className="flex items-center gap-3 ml-2">
+                <a 
+                  href="https://www.instagram.com/mypartners.ai/" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label="Instagram"
+                >
+                  <Instagram size={20} />
+                </a>
+                <a 
+                  href="https://www.linkedin.com/company/i-a-partners" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label="LinkedIn"
+                >
+                  <Linkedin size={20} />
+                </a>
               </div>
-              <span className="font-display font-semibold text-foreground">
-                iα-partners
-              </span>
-            </Link>
+            </div>
 
             {/* Main Links */}
             <nav className="flex flex-wrap items-center justify-center gap-4 md:gap-6 text-sm">
