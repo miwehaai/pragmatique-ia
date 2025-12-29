@@ -94,7 +94,7 @@ const Header = () => {
 
       {/* Mobile Navigation Overlay */}
       <div 
-        className={`md:hidden fixed inset-0 top-[73px] bg-background/98 backdrop-blur-lg transition-all duration-300 ${
+        className={`md:hidden fixed inset-0 top-[73px] bg-background transition-all duration-300 ${
           isMenuOpen ? "opacity-100 visible" : "opacity-0 invisible"
         }`}
       >
