@@ -130,4 +130,14 @@
     @apply backdrop-blur-md;
     background: hsl(var(--card) / 0.7);
   }
+
+  .logo-glow {
+    filter: drop-shadow(0 0 8px hsl(var(--glow-primary) / 0.6)) 
+            drop-shadow(0 0 20px hsl(var(--glow-primary) / 0.3));
+  }
+
+  .logo-glow:hover {
+    filter: drop-shadow(0 0 12px hsl(var(--glow-primary) / 0.8)) 
+            drop-shadow(0 0 30px hsl(var(--glow-primary) / 0.5));
+  }
 }
