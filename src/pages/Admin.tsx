@@ -472,6 +472,27 @@ const Admin = () => {
             )}
           </CardContent>
         </Card>
+          </TabsContent>
+
+          <TabsContent value="documents" className="space-y-6">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-semibold">Génération de documents</h2>
+              <Button onClick={() => setShowDocumentForm(!showDocumentForm)}>
+                <FileText className="w-4 h-4 mr-2" />
+                {showDocumentForm ? "Voir l'historique" : "Nouveau document"}
+              </Button>
+            </div>
+
+            {showDocumentForm ? (
+              <DocumentGenerator 
+                onBack={() => setShowDocumentForm(false)} 
+                onSuccess={() => setShowDocumentForm(false)} 
+              />
+            ) : (
+              <DocumentHistory onNewDocument={() => setShowDocumentForm(true)} />
+            )}
+          </TabsContent>
+        </Tabs>
       </main>
 
       {/* Lead Detail Modal */}
