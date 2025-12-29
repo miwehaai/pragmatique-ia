@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      generated_documents: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          document_data: Json
+          document_type: Database["public"]["Enums"]["document_type"]
+          id: string
+          recipient_company: string | null
+          recipient_email: string
+          recipient_name: string
+          sent_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          document_data: Json
+          document_type: Database["public"]["Enums"]["document_type"]
+          id?: string
+          recipient_company?: string | null
+          recipient_email: string
+          recipient_name: string
+          sent_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          document_data?: Json
+          document_type?: Database["public"]["Enums"]["document_type"]
+          id?: string
+          recipient_company?: string | null
+          recipient_email?: string
+          recipient_name?: string
+          sent_at?: string
+        }
+        Relationships: []
+      }
       leads: {
         Row: {
           annual_revenue: string | null
@@ -168,6 +204,13 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
+      document_type:
+        | "nda"
+        | "subcontract"
+        | "quote"
+        | "invoice"
+        | "support_contract"
+        | "bpi_file"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -296,6 +339,14 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      document_type: [
+        "nda",
+        "subcontract",
+        "quote",
+        "invoice",
+        "support_contract",
+        "bpi_file",
+      ],
     },
   },
 } as const

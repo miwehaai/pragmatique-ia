@@ -1,0 +1,563 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Send, FileText, ArrowLeft } from "lucide-react";
+
+const documentTypes = [
+  { value: "nda", label: "NDA (Accord de confidentialité)" },
+  { value: "subcontract", label: "Contrat de sous-traitance" },
+  { value: "quote", label: "Devis" },
+  { value: "invoice", label: "Facture" },
+  { value: "support_contract", label: "Contrat d'accompagnement" },
+  { value: "bpi_file", label: "Dossier BPI" },
+] as const;
+
+type DocumentType = typeof documentTypes[number]["value"];
+
+// Base schema for all documents
+const baseSchema = z.object({
+  documentType: z.enum(["nda", "subcontract", "quote", "invoice", "support_contract", "bpi_file"]),
+  recipientName: z.string().min(2, "Le nom est requis"),
+  recipientEmail: z.string().email("Email invalide"),
+  recipientCompany: z.string().optional(),
+});
+
+// NDA specific fields
+const ndaSchema = baseSchema.extend({
+  documentType: z.literal("nda"),
+  projectDescription: z.string().min(10, "Description du projet requise"),
+  confidentialityDuration: z.string().min(1, "Durée requise"),
+});
+
+// Quote/Invoice specific fields
+const financialSchema = baseSchema.extend({
+  documentType: z.enum(["quote", "invoice"]),
+  description: z.string().min(10, "Description requise"),
+  amount: z.string().min(1, "Montant requis"),
+  paymentTerms: z.string().min(1, "Conditions de paiement requises"),
+  validityDays: z.string().optional(),
+});
+
+// Contract specific fields
+const contractSchema = baseSchema.extend({
+  documentType: z.enum(["subcontract", "support_contract"]),
+  serviceDescription: z.string().min(10, "Description des services requise"),
+  startDate: z.string().min(1, "Date de début requise"),
+  endDate: z.string().optional(),
+  amount: z.string().min(1, "Montant requis"),
+  paymentSchedule: z.string().min(1, "Échéancier requis"),
+});
+
+// BPI file specific fields
+const bpiSchema = baseSchema.extend({
+  documentType: z.literal("bpi_file"),
+  projectName: z.string().min(2, "Nom du projet requis"),
+  projectDescription: z.string().min(20, "Description détaillée requise"),
+  fundingAmount: z.string().min(1, "Montant du financement requis"),
+  projectDuration: z.string().min(1, "Durée du projet requise"),
+  objectives: z.string().min(10, "Objectifs requis"),
+});
+
+// Generic form schema (union would be complex, so we'll validate per type)
+const formSchema = z.object({
+  documentType: z.enum(["nda", "subcontract", "quote", "invoice", "support_contract", "bpi_file"]),
+  recipientName: z.string().min(2, "Le nom est requis"),
+  recipientEmail: z.string().email("Email invalide"),
+  recipientCompany: z.string().optional(),
+  // Optional fields based on document type
+  projectDescription: z.string().optional(),
+  confidentialityDuration: z.string().optional(),
+  description: z.string().optional(),
+  amount: z.string().optional(),
+  paymentTerms: z.string().optional(),
+  validityDays: z.string().optional(),
+  serviceDescription: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  paymentSchedule: z.string().optional(),
+  projectName: z.string().optional(),
+  fundingAmount: z.string().optional(),
+  projectDuration: z.string().optional(),
+  objectives: z.string().optional(),
+});
+
+type FormData = z.infer<typeof formSchema>;
+
+interface DocumentGeneratorProps {
+  onBack: () => void;
+  onSuccess: () => void;
+}
+
+export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedType, setSelectedType] = useState<DocumentType | null>(null);
+  const { toast } = useToast();
+
+  const form = useForm<FormData>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      documentType: undefined,
+      recipientName: "",
+      recipientEmail: "",
+      recipientCompany: "",
+    },
+  });
+
+  const watchedType = form.watch("documentType");
+
+  const onSubmit = async (data: FormData) => {
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.functions.invoke("send-document", {
+        body: data,
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Document envoyé",
+        description: `Le document a été envoyé à ${data.recipientEmail}`,
+      });
+
+      form.reset();
+      setSelectedType(null);
+      onSuccess();
+    } catch (error: any) {
+      console.error("Error sending document:", error);
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible d'envoyer le document",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const renderTypeSpecificFields = () => {
+    switch (watchedType) {
+      case "nda":
+        return (
+          <>
+            <FormField
+              control={form.control}
+              name="projectDescription"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description du projet *</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Décrivez le projet concerné par cet accord..."
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="confidentialityDuration"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Durée de confidentialité *</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Ex: 2 ans" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </>
+        );
+
+      case "quote":
+      case "invoice":
+        return (
+          <>
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description des prestations *</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Détaillez les prestations..."
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="amount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Montant HT (€) *</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="1000" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="paymentTerms"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Conditions de paiement *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="30 jours fin de mois" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            {watchedType === "quote" && (
+              <FormField
+                control={form.control}
+                name="validityDays"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Validité du devis (jours)</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="30" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </>
+        );
+
+      case "subcontract":
+      case "support_contract":
+        return (
+          <>
+            <FormField
+              control={form.control}
+              name="serviceDescription"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description des services *</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Détaillez les services fournis..."
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="startDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Date de début *</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="endDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Date de fin</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="amount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Montant HT (€) *</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="5000" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="paymentSchedule"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Échéancier de paiement *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="50% à la signature, 50% à la livraison" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </>
+        );
+
+      case "bpi_file":
+        return (
+          <>
+            <FormField
+              control={form.control}
+              name="projectName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Nom du projet *</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Projet Innovation IA" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="projectDescription"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description détaillée du projet *</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Décrivez votre projet en détail..."
+                      className="min-h-[100px]"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="fundingAmount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Montant du financement (€) *</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="50000" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="projectDuration"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Durée du projet *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="12 mois" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <FormField
+              control={form.control}
+              name="objectives"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Objectifs principaux *</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Listez les objectifs clés du projet..."
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Retour
+        </Button>
+        <h2 className="text-xl font-display font-bold">Générer un document</h2>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="w-5 h-5" />
+            Nouveau document
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              {/* Document Type Selection */}
+              <FormField
+                control={form.control}
+                name="documentType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Type de document *</FormLabel>
+                    <Select
+                      onValueChange={(value) => {
+                        field.onChange(value);
+                        setSelectedType(value as DocumentType);
+                      }}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionnez un type de document" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {documentTypes.map((type) => (
+                          <SelectItem key={type.value} value={type.value}>
+                            {type.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Recipient Information */}
+              <div className="space-y-4 p-4 bg-muted/50 rounded-lg">
+                <h3 className="font-semibold">Destinataire</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="recipientName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nom complet *</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Jean Dupont" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="recipientEmail"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            placeholder="jean@entreprise.com"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <FormField
+                  control={form.control}
+                  name="recipientCompany"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Entreprise</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Nom de l'entreprise" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* Type-specific fields */}
+              {watchedType && (
+                <div className="space-y-4 p-4 bg-muted/50 rounded-lg">
+                  <h3 className="font-semibold">
+                    Détails du{" "}
+                    {documentTypes.find((t) => t.value === watchedType)?.label}
+                  </h3>
+                  {renderTypeSpecificFields()}
+                </div>
+              )}
+
+              {/* Submit Button */}
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={isSubmitting || !watchedType}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Envoi en cours...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 mr-2" />
+                    Générer et envoyer par email
+                  </>
+                )}
+              </Button>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

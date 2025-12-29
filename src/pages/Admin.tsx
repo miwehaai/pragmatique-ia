@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import {
   Search,
@@ -45,10 +46,13 @@ import {
   LogOut,
   Shield,
   Loader2,
+  FileText,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { DocumentGenerator } from "@/components/admin/DocumentGenerator";
+import { DocumentHistory } from "@/components/admin/DocumentHistory";
 
 interface Lead {
   id: string;
@@ -77,6 +81,8 @@ const Admin = () => {
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [eligibilityFilter, setEligibilityFilter] = useState<string>("all");
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [activeTab, setActiveTab] = useState("leads");
+  const [showDocumentForm, setShowDocumentForm] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -234,7 +240,7 @@ const Admin = () => {
                 Retour au site
               </Button>
             </Link>
-            <h1 className="text-xl font-display font-bold">Administration des Leads</h1>
+            <h1 className="text-xl font-display font-bold">Administration</h1>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground hidden md:block">
@@ -252,6 +258,19 @@ const Admin = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="leads" className="flex items-center gap-2">
+              <Users className="w-4 h-4" />
+              Leads
+            </TabsTrigger>
+            <TabsTrigger value="documents" className="flex items-center gap-2">
+              <FileText className="w-4 h-4" />
+              Documents
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="leads" className="space-y-6">
         {/* Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <Card>
