@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.check-login-attempt]
 verify_jwt = false
+
+[functions.send-document]
+verify_jwt = true
