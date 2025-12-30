@@ -9,12 +9,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Logo IA-Partners en base64 (PNG 100x100 - icône simplifiée)
-// Cette image représente un carré noir avec bordure cyan et le symbole stylisé
-const LOGO_PNG_BASE64 = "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";
-
 const documentTypeLabels: Record<string, string> = {
-  nda: "Accord de confidentialité (NDA)",
+  nda: "Accord de confidentialite (NDA)",
   subcontract: "Contrat de sous-traitance",
   quote: "Devis",
   invoice: "Facture",
@@ -60,10 +56,6 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   
-  // Charger le logo PNG
-  const logoBytes = Uint8Array.from(atob(LOGO_PNG_BASE64), c => c.charCodeAt(0));
-  const logoImage = await pdfDoc.embedPng(logoBytes);
-  
   const pageWidth = 595; // A4
   const pageHeight = 842;
   const margin = 50;
@@ -92,32 +84,50 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
       color: CYAN,
     });
     
-    // ===== LOGO IA-Partners (image PNG) =====
+    // ===== LOGO IA-Partners (primitives) =====
     const logoX = margin;
     const logoY = pageHeight - 78;
-    const logoDisplaySize = 55;
+    const logoSize = 55;
     
-    // Dessiner le logo PNG
-    page.drawImage(logoImage, {
+    // Fond noir du logo
+    page.drawRectangle({
       x: logoX,
       y: logoY,
-      width: logoDisplaySize,
-      height: logoDisplaySize,
+      width: logoSize,
+      height: logoSize,
+      color: BLACK,
     });
     
-    // ===== Texte à côté du logo =====
-    // Company name
+    // Bordure cyan du logo
+    page.drawRectangle({
+      x: logoX,
+      y: logoY,
+      width: logoSize,
+      height: logoSize,
+      borderColor: CYAN,
+      borderWidth: 2,
+    });
+    
+    // Texte "IA" stylise dans le logo
+    page.drawText("IA", {
+      x: logoX + 10,
+      y: logoY + 18,
+      size: 28,
+      font: helveticaBold,
+      color: CYAN,
+    });
+    
+    // ===== Texte a cote du logo =====
     page.drawText("IA-Partners", {
-      x: logoX + logoDisplaySize + 15,
+      x: logoX + logoSize + 15,
       y: pageHeight - 40,
       size: 22,
       font: helveticaBold,
       color: CYAN,
     });
     
-    // Tagline
     page.drawText("L'IA au service de votre performance", {
-      x: logoX + logoDisplaySize + 15,
+      x: logoX + logoSize + 15,
       y: pageHeight - 58,
       size: 10,
       font: helvetica,
@@ -125,7 +135,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
     });
     
     page.drawText("50 avenue des Champs-Elysees, 75008 Paris", {
-      x: logoX + logoDisplaySize + 15,
+      x: logoX + logoSize + 15,
       y: pageHeight - 72,
       size: 9,
       font: helvetica,
