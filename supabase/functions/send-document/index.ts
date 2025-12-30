@@ -100,9 +100,9 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
       borderWidth: 2,
     });
     
-    // Texte "αi" dans le logo (symbole du logo IA-Partners)
-    page.drawText("αi", {
-      x: logoX + 10,
+    // Texte "AI" dans le logo (symbole du logo IA-Partners)
+    page.drawText("AI", {
+      x: logoX + 12,
       y: logoY + 14,
       size: 26,
       font: helveticaBold,
