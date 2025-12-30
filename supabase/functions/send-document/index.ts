@@ -69,32 +69,66 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
     // Header background
     page.drawRectangle({
       x: 0,
-      y: pageHeight - 80,
+      y: pageHeight - 90,
       width: pageWidth,
-      height: 80,
+      height: 90,
       color: DARK,
     });
     
-    // Company name
+    // Bordure cyan en haut
+    page.drawRectangle({
+      x: 0,
+      y: pageHeight - 4,
+      width: pageWidth,
+      height: 4,
+      color: CYAN,
+    });
+    
+    // Logo - cadre noir avec bordure cyan
+    const logoX = margin;
+    const logoY = pageHeight - 75;
+    const logoSize = 50;
+    
+    // Fond noir du logo avec coins arrondis simulés
+    page.drawRectangle({
+      x: logoX,
+      y: logoY,
+      width: logoSize,
+      height: logoSize,
+      color: BLACK,
+      borderColor: CYAN,
+      borderWidth: 2,
+    });
+    
+    // Texte "αi" dans le logo (symbole du logo IA-Partners)
+    page.drawText("αi", {
+      x: logoX + 10,
+      y: logoY + 14,
+      size: 26,
+      font: helveticaBold,
+      color: CYAN,
+    });
+    
+    // Company name à côté du logo
     page.drawText("IA-Partners", {
-      x: margin,
-      y: pageHeight - 45,
-      size: 20,
+      x: logoX + logoSize + 15,
+      y: pageHeight - 40,
+      size: 22,
       font: helveticaBold,
       color: CYAN,
     });
     
     // Tagline
-    page.drawText("Experts en Intelligence Artificielle", {
-      x: margin,
-      y: pageHeight - 60,
-      size: 9,
+    page.drawText("L'IA au service de votre performance", {
+      x: logoX + logoSize + 15,
+      y: pageHeight - 58,
+      size: 10,
       font: helvetica,
-      color: GRAY,
+      color: WHITE,
     });
     
     page.drawText("50 avenue des Champs-Élysées, 75008 Paris", {
-      x: margin,
+      x: logoX + logoSize + 15,
       y: pageHeight - 72,
       size: 9,
       font: helvetica,
@@ -147,7 +181,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
     if (y - neededSpace < bottomMargin + 20) {
       currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
       addHeader(currentPage);
-      y = pageHeight - 100;
+      y = pageHeight - 110;
     }
   };
   
@@ -221,7 +255,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
   
   // Add first header
   addHeader(currentPage);
-  y = pageHeight - 100;
+  y = pageHeight - 110;
   
   // Document title
   const docLabel = documentTypeLabels[data.documentType] || data.documentType;
