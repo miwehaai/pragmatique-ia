@@ -44,6 +44,21 @@ interface DocumentRequest {
   objectives?: string;
 }
 
+// Helper functions for formatting (avoid special characters that PDF fonts can't encode)
+const formatDate = (date: Date): string => {
+  const day = date.getDate().toString().padStart(2, '0');
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
+};
+
+const formatNumber = (num: number, decimals: number = 0): string => {
+  const fixed = num.toFixed(decimals);
+  const [intPart, decPart] = fixed.split('.');
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return decPart ? `${formattedInt},${decPart}` : formattedInt;
+};
+
 // Colors
 const CYAN = rgb(0.047, 0.773, 0.867); // #0cc5dd
 const BLACK = rgb(0, 0, 0);
@@ -144,7 +159,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
   };
   
   const addFooter = (page: typeof currentPage, pageNum: number, totalPages: number) => {
-    const footerText = `Page ${pageNum} sur ${totalPages} - Document généré le ${new Date().toLocaleDateString("fr-FR")}`;
+    const footerText = `Page ${pageNum} sur ${totalPages} - Document genere le ${formatDate(new Date())}`;
     const textWidth = helvetica.widthOfTextAtSize(footerText, 8);
     page.drawText(footerText, {
       x: (pageWidth - textWidth) / 2,
@@ -270,7 +285,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
   y -= 5;
   
   // Date
-  const dateText = `Date: ${new Date().toLocaleDateString("fr-FR")}`;
+  const dateText = `Date: ${formatDate(new Date())}`;
   const dateWidth = helvetica.widthOfTextAtSize(dateText, 10);
   currentPage.drawText(dateText, {
     x: pageWidth - margin - dateWidth,
@@ -303,7 +318,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
   drawLine();
   y -= 10;
   drawSubtitle("Signatures");
-  drawText(`Fait à Paris, le ${new Date().toLocaleDateString("fr-FR")}`);
+  drawText(`Fait a Paris, le ${formatDate(new Date())}`);
   y -= 20;
   
   drawBoldText("IA-Partners");
@@ -390,7 +405,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
     addLine();
     addSubtitle("5. Non-sollicitation");
     addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire d'IA-Partners.");
-    addBoldText(`Indemnité forfaitaire en cas de violation : ${parseFloat(nonSolicitationAmount).toLocaleString("fr-FR")} €.`);
+    addBoldText(`Indemnite forfaitaire en cas de violation : ${formatNumber(parseFloat(nonSolicitationAmount))} euros.`);
     
     addLine();
     addSubtitle("6. Droit applicable");
@@ -423,9 +438,9 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
     
     addLine();
     addSubtitle("Montants");
-    addText(`Montant HT : ${amountHT.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`);
-    addText(`TVA (20%) : ${tva.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`);
-    addBoldText(`Total TTC : ${totalTTC.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`);
+    addText(`Montant HT : ${formatNumber(amountHT, 2)} euros`);
+    addText(`TVA (20%) : ${formatNumber(tva, 2)} euros`);
+    addBoldText(`Total TTC : ${formatNumber(totalTTC, 2)} euros`);
     y -= 10;
     
     if (data.paymentTerms) {
@@ -475,7 +490,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
     if (data.amount) {
       addLine();
       addSubtitle("Rémunération");
-      addText(`Montant : ${parseFloat(data.amount).toLocaleString("fr-FR")} € HT`);
+      addText(`Montant : ${formatNumber(parseFloat(data.amount))} euros HT`);
       if (data.paymentSchedule) addText(`Échéancier : ${data.paymentSchedule}`);
     }
     
@@ -505,7 +520,7 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
     
     addLine();
     addSubtitle("Financement demandé");
-    addText(`Montant : ${data.fundingAmount ? parseFloat(data.fundingAmount).toLocaleString("fr-FR") + " €" : "À définir"}`);
+    addText(`Montant : ${data.fundingAmount ? formatNumber(parseFloat(data.fundingAmount)) + " euros" : "A definir"}`);
     addText(`Durée du projet : ${data.projectDuration || "À définir"}`);
     
     addLine();
