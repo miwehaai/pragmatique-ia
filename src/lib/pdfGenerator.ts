@@ -55,7 +55,8 @@ export function generatePDF(data: DocumentData): void {
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 20;
   const contentWidth = pageWidth - 2 * margin;
-  const footerHeight = 20;
+  const bottomMargin = 56.7; // 2cm in points (1cm ≈ 28.35 points)
+  const footerHeight = bottomMargin;
   const headerHeight = 45;
   let y = headerHeight + 15;
 
