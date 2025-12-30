@@ -66,10 +66,23 @@ const GRAY = rgb(0.4, 0.4, 0.4);
 const WHITE = rgb(1, 1, 1);
 const DARK = rgb(0.04, 0.06, 0.08);
 
+// Logo PNG 50x50px encodé en base64 (optimisé pour éviter les limites CPU)
+const LOGO_PNG_BASE64 = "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";
+
 async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  
+  // Charger le logo PNG depuis le base64
+  let logoImage: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
+  try {
+    const logoBytes = Uint8Array.from(atob(LOGO_PNG_BASE64), c => c.charCodeAt(0));
+    logoImage = await pdfDoc.embedPng(logoBytes);
+    console.log("Logo PNG loaded successfully");
+  } catch (logoError) {
+    console.error("Error loading logo PNG:", logoError);
+  }
   
   const pageWidth = 595; // A4
   const pageHeight = 842;
@@ -99,38 +112,44 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
       color: CYAN,
     });
     
-    // ===== LOGO IA-Partners (primitives) =====
+    // ===== LOGO IA-Partners (PNG) =====
     const logoX = margin;
     const logoY = pageHeight - 78;
     const logoSize = 55;
     
-    // Fond noir du logo
-    page.drawRectangle({
-      x: logoX,
-      y: logoY,
-      width: logoSize,
-      height: logoSize,
-      color: BLACK,
-    });
-    
-    // Bordure cyan du logo
-    page.drawRectangle({
-      x: logoX,
-      y: logoY,
-      width: logoSize,
-      height: logoSize,
-      borderColor: CYAN,
-      borderWidth: 2,
-    });
-    
-    // Texte "IA" stylise dans le logo
-    page.drawText("IA", {
-      x: logoX + 10,
-      y: logoY + 18,
-      size: 28,
-      font: helveticaBold,
-      color: CYAN,
-    });
+    if (logoImage) {
+      // Utiliser le logo PNG
+      page.drawImage(logoImage, {
+        x: logoX,
+        y: logoY,
+        width: logoSize,
+        height: logoSize,
+      });
+    } else {
+      // Fallback: dessiner un logo simple si le PNG n'est pas disponible
+      page.drawRectangle({
+        x: logoX,
+        y: logoY,
+        width: logoSize,
+        height: logoSize,
+        color: BLACK,
+      });
+      page.drawRectangle({
+        x: logoX,
+        y: logoY,
+        width: logoSize,
+        height: logoSize,
+        borderColor: CYAN,
+        borderWidth: 2,
+      });
+      page.drawText("IA", {
+        x: logoX + 10,
+        y: logoY + 18,
+        size: 28,
+        font: helveticaBold,
+        color: CYAN,
+      });
+    }
     
     // ===== Texte a cote du logo =====
     page.drawText("IA-Partners", {
