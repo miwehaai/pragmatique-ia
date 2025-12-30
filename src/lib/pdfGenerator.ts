@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import logoBase64 from "@/assets/logo-ia-partners.png";
 
 interface DocumentData {
   documentType: string;
@@ -37,18 +38,74 @@ const documentTypeLabels: Record<string, string> = {
   bpi_file: "Dossier BPI",
 };
 
+// Theme colors (matching website)
+const COLORS = {
+  dark: { r: 10, g: 15, b: 20 },
+  cyan: { r: 0, g: 180, b: 180 },
+  cyanDark: { r: 0, g: 80, b: 80 },
+  gray: { r: 156, g: 163, b: 175 },
+  grayDark: { r: 100, g: 100, b: 100 },
+  white: { r: 255, g: 255, b: 255 },
+  black: { r: 0, g: 0, b: 0 },
+};
+
 export function generatePDF(data: DocumentData): void {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 20;
   const contentWidth = pageWidth - 2 * margin;
-  let y = 20;
+  const footerHeight = 20;
+  const headerHeight = 45;
+  let y = headerHeight + 15;
+
+  // Add header to current page
+  const addHeader = () => {
+    // Dark background header
+    doc.setFillColor(COLORS.dark.r, COLORS.dark.g, COLORS.dark.b);
+    doc.rect(0, 0, pageWidth, headerHeight, "F");
+    
+    // Try to add logo
+    try {
+      doc.addImage(logoBase64, "PNG", margin, 8, 30, 30);
+    } catch (e) {
+      // If logo fails, just use text
+    }
+    
+    // Company name in cyan
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
+    doc.text("IA-Partners", margin + 35, 22);
+    
+    // Tagline
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
+    doc.text("Experts en Intelligence Artificielle", margin + 35, 30);
+    doc.text("50 avenue des Champs-Élysées, 75008 Paris", margin + 35, 37);
+  };
+
+  // Add footer to current page
+  const addFooter = (pageNum: number, totalPages: number) => {
+    doc.setFontSize(8);
+    doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
+    doc.text(
+      `Page ${pageNum} sur ${totalPages} - Document généré le ${new Date().toLocaleDateString("fr-FR")}`,
+      pageWidth / 2,
+      pageHeight - 10,
+      { align: "center" }
+    );
+    // Footer line
+    doc.setDrawColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
+    doc.line(margin, pageHeight - footerHeight, pageWidth - margin, pageHeight - footerHeight);
+  };
 
   // Helper functions
   const addTitle = (text: string, size: number = 16) => {
     doc.setFontSize(size);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(0, 180, 180); // Cyan color matching website
+    doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
     doc.text(text, pageWidth / 2, y, { align: "center" });
     y += size * 0.5;
   };
@@ -56,7 +113,7 @@ export function generatePDF(data: DocumentData): void {
   const addSubtitle = (text: string) => {
     doc.setFontSize(12);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(51, 51, 51);
+    doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
     doc.text(text, margin, y);
     y += 8;
   };
@@ -64,83 +121,131 @@ export function generatePDF(data: DocumentData): void {
   const addText = (text: string, indent: number = 0) => {
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(0, 0, 0);
+    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
     const lines = doc.splitTextToSize(text, contentWidth - indent);
     doc.text(lines, margin + indent, y);
     y += lines.length * 5 + 3;
   };
 
   const addLine = () => {
-    doc.setDrawColor(0, 180, 180); // Cyan color matching website
+    doc.setDrawColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
     doc.line(margin, y, pageWidth - margin, y);
     y += 5;
   };
 
   const checkPageBreak = (neededSpace: number = 30) => {
-    if (y > 270 - neededSpace) {
+    const availableSpace = pageHeight - footerHeight - y;
+    if (availableSpace < neededSpace) {
       doc.addPage();
-      y = 20;
+      addHeader();
+      y = headerHeight + 15;
     }
   };
 
-  // Header - Dark background with cyan text (matching website)
-  doc.setFillColor(10, 15, 20); // Dark background
-  doc.rect(0, 0, pageWidth, 40, "F");
-  
-  doc.setFontSize(20);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(0, 180, 180); // Cyan color
-  doc.text("IA-Partners", pageWidth / 2, 18, { align: "center" });
-  
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(156, 163, 175); // Muted gray
-  doc.text("Experts en Intelligence Artificielle", pageWidth / 2, 28, { align: "center" });
+  // Add signature block with pre-signed IA-Partners
+  const addSignatureBlock = (recipientName: string) => {
+    checkPageBreak(70);
+    addLine();
+    
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+    doc.text("Signatures", pageWidth / 2, y, { align: "center" });
+    y += 8;
 
-  y = 55;
+    addText(`Fait à Paris, le ${new Date().toLocaleDateString("fr-FR")}`);
+    y += 10;
+
+    const signY = y;
+    
+    // IA-Partners side
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
+    doc.text("IA-Partners", margin, signY);
+    
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+    doc.text("Nom : Mimouni Rubens", margin, signY + 8);
+    doc.text("Fonction : Directeur commercial", margin, signY + 14);
+    doc.text("Signature :", margin, signY + 24);
+    
+    // Pre-signed signature for IA-Partners
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(COLORS.cyanDark.r, COLORS.cyanDark.g, COLORS.cyanDark.b);
+    doc.setFontSize(12);
+    doc.text("Mimouni Rubens", margin + 5, signY + 34);
+    doc.setFontSize(9);
+    doc.text("Pour IA-Partners", margin + 5, signY + 40);
+    
+    // Recipient side
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
+    doc.text("Partie Cocontractante", pageWidth / 2 + 10, signY);
+    
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+    doc.text(`Nom : ${recipientName}`, pageWidth / 2 + 10, signY + 8);
+    doc.text("Fonction :", pageWidth / 2 + 10, signY + 14);
+    doc.text("Signature :", pageWidth / 2 + 10, signY + 24);
+    
+    // Signature line for recipient
+    doc.setDrawColor(COLORS.grayDark.r, COLORS.grayDark.g, COLORS.grayDark.b);
+    doc.line(pageWidth / 2 + 10, signY + 42, pageWidth / 2 + 70, signY + 42);
+    
+    y = signY + 50;
+  };
+
+  // Add first header
+  addHeader();
 
   // Document type title
   const docLabel = documentTypeLabels[data.documentType] || data.documentType;
-  addTitle(docLabel.toUpperCase(), 18);
-  y += 10;
+  addTitle(docLabel.toUpperCase(), 16);
+  y += 5;
 
-  // Date
+  // Date aligned right
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(100, 100, 100);
+  doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
   doc.text(`Date: ${new Date().toLocaleDateString("fr-FR")}`, pageWidth - margin, y, { align: "right" });
   y += 15;
 
   // Content based on document type
+  const helpers: PDFHelpers = {
+    addSubtitle,
+    addText,
+    addLine,
+    checkPageBreak,
+    margin,
+    y: () => y,
+    setY: (val: number) => { y = val; },
+  };
+
   switch (data.documentType) {
     case "nda":
-      generateNDAPDF(doc, data, { addSubtitle, addText, addLine, checkPageBreak, margin, y: () => y, setY: (val: number) => { y = val; } });
+      generateNDAPDF(doc, data, { ...helpers, pageWidth });
       break;
     case "quote":
     case "invoice":
-      generateQuoteInvoicePDF(doc, data, data.documentType === "invoice", { addSubtitle, addText, addLine, checkPageBreak, margin, pageWidth, y: () => y, setY: (val: number) => { y = val; } });
+      generateQuoteInvoicePDF(doc, data, data.documentType === "invoice", { ...helpers, pageWidth });
+      addSignatureBlock(data.recipientName);
       break;
     case "subcontract":
     case "support_contract":
-      generateContractPDF(doc, data, data.documentType === "support_contract", { addSubtitle, addText, addLine, checkPageBreak, margin, y: () => y, setY: (val: number) => { y = val; } });
+      generateContractPDF(doc, data, data.documentType === "support_contract", { ...helpers, pageWidth });
+      addSignatureBlock(data.recipientName);
       break;
     case "bpi_file":
-      generateBPIPDF(doc, data, { addSubtitle, addText, addLine, checkPageBreak, margin, y: () => y, setY: (val: number) => { y = val; } });
+      generateBPIPDF(doc, data, helpers);
       break;
   }
 
-  // Footer
+  // Add footers to all pages
   const pageCount = doc.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
-    doc.setFontSize(8);
-    doc.setTextColor(128, 128, 128);
-    doc.text(
-      `Page ${i} sur ${pageCount} - Document généré le ${new Date().toLocaleDateString("fr-FR")}`,
-      pageWidth / 2,
-      285,
-      { align: "center" }
-    );
+    addFooter(i, pageCount);
   }
 
   // Download
@@ -159,9 +264,8 @@ interface PDFHelpers {
   pageWidth?: number;
 }
 
-function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
-  const { addSubtitle, addText, addLine, checkPageBreak, setY, y, margin } = helpers;
-  const pageWidth = doc.internal.pageSize.getWidth();
+function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers & { pageWidth: number }) {
+  const { addSubtitle, addText, addLine, checkPageBreak, setY, y, margin, pageWidth } = helpers;
   const nonSolicitationAmount = data.nonSolicitationAmount || "30000";
 
   // En-tête IA-Partners
@@ -174,7 +278,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   // Titre centré
   doc.setFontSize(14);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(0, 180, 180);
+  doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
   doc.text("ACCORD DE CONFIDENTIALITÉ", pageWidth / 2, y(), { align: "center" });
   setY(y() + 12);
 
@@ -231,6 +335,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("La Partie Réceptrice s'engage à :");
   setY(y() + 3);
   doc.setFont("helvetica", "bold");
+  doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
   addText("3.1. Confidentialité stricte", 5);
   doc.setFont("helvetica", "normal");
   addText("• ne divulguer aucune Information Confidentielle à des tiers, sauf autorisation écrite d'IA-Partners ;", 10);
@@ -238,6 +343,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("• ne pas exploiter ces informations pour son propre compte ou celui d'un tiers.", 10);
   setY(y() + 3);
 
+  checkPageBreak(40);
   doc.setFont("helvetica", "bold");
   addText("3.2. Sécurité et protection", 5);
   doc.setFont("helvetica", "normal");
@@ -247,6 +353,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("• prévention contre la perte, la fuite ou l'accès non autorisé.", 10);
   setY(y() + 3);
 
+  checkPageBreak(30);
   doc.setFont("helvetica", "bold");
   addText("3.3. Accès limité", 5);
   doc.setFont("helvetica", "normal");
@@ -255,6 +362,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("• tenus à une obligation équivalente de confidentialité.", 10);
   setY(y() + 3);
 
+  checkPageBreak(40);
   doc.setFont("helvetica", "bold");
   addText("3.4. Prévention des usages dérivés", 5);
   doc.setFont("helvetica", "normal");
@@ -318,7 +426,9 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addSubtitle("8. Non-sollicitation");
   addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de :");
   addText("• solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire d'IA-Partners.", 5);
+  doc.setFont("helvetica", "bold");
   addText(`Indemnité forfaitaire en cas de violation : ${parseFloat(nonSolicitationAmount).toLocaleString("fr-FR")} €.`);
+  doc.setFont("helvetica", "normal");
   setY(y() + 5);
 
   // Article 9
@@ -344,7 +454,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   setY(y() + 5);
 
   // Article 11
-  checkPageBreak(20);
+  checkPageBreak(25);
   addLine();
   addSubtitle("11. Audit et vérification");
   addText("IA-Partners se réserve le droit :");
@@ -353,7 +463,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   setY(y() + 5);
 
   // Article 12
-  checkPageBreak(20);
+  checkPageBreak(25);
   addLine();
   addSubtitle("12. Résiliation");
   addText("Le présent accord peut être résilié unilatéralement par IA-Partners en cas de manquement grave.");
@@ -361,7 +471,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   setY(y() + 5);
 
   // Article 13
-  checkPageBreak(20);
+  checkPageBreak(25);
   addLine();
   addSubtitle("13. Droit applicable – Tribunal compétent");
   addText("Le présent accord est soumis au droit français.");
@@ -369,47 +479,53 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   setY(y() + 5);
 
   // Article 14
-  checkPageBreak(20);
+  checkPageBreak(25);
   addLine();
   addSubtitle("14. Intégralité de l'accord");
   addText("Le présent accord constitue l'intégralité de l'entente entre les Parties et remplace tout document antérieur portant sur le même objet.");
   setY(y() + 15);
 
   // Signatures
-  checkPageBreak(60);
+  checkPageBreak(70);
   addLine();
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
-  doc.text("Signature", pageWidth / 2, y(), { align: "center" });
+  doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+  doc.text("Signatures", pageWidth / 2, y(), { align: "center" });
   setY(y() + 8);
 
   addText(`Fait à Paris, le ${new Date().toLocaleDateString("fr-FR")}`);
-  setY(y() + 15);
+  setY(y() + 10);
 
   // Bloc signatures côte à côte
   const signY = y();
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(0, 180, 180);
+  doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
   doc.text("IA-Partners", margin, signY);
   doc.text("Partie Réceptrice", pageWidth / 2 + 10, signY);
 
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(0, 0, 0);
+  doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
   doc.text("Nom : Mimouni Rubens", margin, signY + 8);
   doc.text(`Nom : ${data.recipientRepresentative || data.recipientName}`, pageWidth / 2 + 10, signY + 8);
 
-  doc.text("Signature :", margin, signY + 20);
-  doc.text("Signature :", pageWidth / 2 + 10, signY + 20);
+  doc.text("Fonction : Directeur commercial", margin, signY + 14);
+  doc.text(`Fonction : ${data.recipientFunction || ""}`, pageWidth / 2 + 10, signY + 14);
+
+  doc.text("Signature :", margin, signY + 24);
+  doc.text("Signature :", pageWidth / 2 + 10, signY + 24);
 
   // Signature pré-remplie pour IA-Partners
   doc.setFont("helvetica", "italic");
-  doc.setTextColor(0, 80, 80);
-  doc.text("Mimouni Rubens", margin + 5, signY + 30);
-  doc.text("Directeur commercial", margin + 5, signY + 36);
+  doc.setTextColor(COLORS.cyanDark.r, COLORS.cyanDark.g, COLORS.cyanDark.b);
+  doc.setFontSize(12);
+  doc.text("Mimouni Rubens", margin + 5, signY + 34);
+  doc.setFontSize(9);
+  doc.text("Pour IA-Partners", margin + 5, signY + 40);
   
   // Ligne de signature pour la partie réceptrice uniquement
-  doc.setDrawColor(100, 100, 100);
-  doc.line(pageWidth / 2 + 10, signY + 35, pageWidth / 2 + 70, signY + 35);
+  doc.setDrawColor(COLORS.grayDark.r, COLORS.grayDark.g, COLORS.grayDark.b);
+  doc.line(pageWidth / 2 + 10, signY + 42, pageWidth / 2 + 70, signY + 42);
 }
 
 function generateQuoteInvoicePDF(doc: jsPDF, data: DocumentData, isInvoice: boolean, helpers: PDFHelpers & { pageWidth: number }) {
@@ -419,43 +535,58 @@ function generateQuoteInvoicePDF(doc: jsPDF, data: DocumentData, isInvoice: bool
   const tva = amountHT * 0.20;
   const totalTTC = amountHT + tva;
 
+  // Émetteur
+  addSubtitle("Émetteur");
+  addText("IA-Partners");
+  addText("50 avenue des Champs-Élysées, 75008 Paris");
+  addText("SIREN en cours d'obtention");
+  setY(y() + 10);
+
+  // Destinataire
   addSubtitle("Destinataire");
   addText(data.recipientName);
   if (data.recipientCompany) addText(data.recipientCompany);
   addText(data.recipientEmail);
   setY(y() + 10);
 
+  // Numéro et date
+  const docNumber = `${isInvoice ? "FAC" : "DEV"}-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
+  addText(`Référence : ${docNumber}`);
+  
   if (data.validityDays && !isInvoice) {
     const validUntil = new Date(Date.now() + parseInt(data.validityDays) * 24 * 60 * 60 * 1000);
     addText(`Valide jusqu'au : ${validUntil.toLocaleDateString("fr-FR")}`);
-    setY(y() + 5);
   }
+  setY(y() + 10);
 
-  checkPageBreak();
+  checkPageBreak(60);
   addLine();
-  addSubtitle("Description");
+  addSubtitle("Description des prestations");
   addText(data.description || "");
   setY(y() + 10);
 
   // Table
+  checkPageBreak(50);
   const tableY = y();
-  doc.setFillColor(0, 102, 204);
+  doc.setFillColor(COLORS.dark.r, COLORS.dark.g, COLORS.dark.b);
   doc.rect(margin, tableY, pageWidth - 2 * margin, 10, "F");
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(255, 255, 255);
+  doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
   doc.text("Description", margin + 5, tableY + 7);
   doc.text("Montant HT", pageWidth - margin - 5, tableY + 7, { align: "right" });
 
   setY(tableY + 15);
-  doc.setTextColor(0, 0, 0);
+  doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
   doc.setFont("helvetica", "normal");
-  doc.text(data.description || "Prestation", margin + 5, y());
+  const descLines = doc.splitTextToSize(data.description || "Prestation", pageWidth - 2 * margin - 60);
+  doc.text(descLines, margin + 5, y());
   doc.text(`${amountHT.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`, pageWidth - margin - 5, y(), { align: "right" });
 
-  setY(y() + 15);
+  setY(y() + descLines.length * 5 + 10);
   addLine();
 
+  // Totaux
   doc.setFont("helvetica", "normal");
   doc.text("Total HT", margin + 5, y());
   doc.text(`${amountHT.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`, pageWidth - margin - 5, y(), { align: "right" });
@@ -465,81 +596,176 @@ function generateQuoteInvoicePDF(doc: jsPDF, data: DocumentData, isInvoice: bool
   doc.text(`${tva.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`, pageWidth - margin - 5, y(), { align: "right" });
   setY(y() + 6);
 
+  doc.setFillColor(240, 240, 240);
+  doc.rect(margin, y() - 2, pageWidth - 2 * margin, 10, "F");
   doc.setFont("helvetica", "bold");
-  doc.text("Total TTC", margin + 5, y());
-  doc.text(`${totalTTC.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`, pageWidth - margin - 5, y(), { align: "right" });
-  setY(y() + 15);
+  doc.text("Total TTC", margin + 5, y() + 5);
+  doc.text(`${totalTTC.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`, pageWidth - margin - 5, y() + 5, { align: "right" });
+  setY(y() + 20);
 
   if (data.paymentTerms) {
+    checkPageBreak(30);
+    addLine();
     addSubtitle("Conditions de paiement");
     addText(data.paymentTerms);
   }
+
+  // Mentions légales
+  setY(y() + 10);
+  checkPageBreak(30);
+  doc.setFontSize(8);
+  doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
+  doc.text("En cas de retard de paiement, une pénalité de 3 fois le taux d'intérêt légal sera appliquée.", margin, y());
+  setY(y() + 4);
+  doc.text("Indemnité forfaitaire pour frais de recouvrement : 40€ (art. L441-6 du Code de commerce).", margin, y());
 }
 
-function generateContractPDF(doc: jsPDF, data: DocumentData, isSupport: boolean, helpers: PDFHelpers) {
-  const { addSubtitle, addText, addLine, checkPageBreak, setY, y } = helpers;
+function generateContractPDF(doc: jsPDF, data: DocumentData, isSupport: boolean, helpers: PDFHelpers & { pageWidth: number }) {
+  const { addSubtitle, addText, addLine, checkPageBreak, margin, pageWidth, setY, y } = helpers;
 
+  const contractType = isSupport ? "CONTRAT D'ACCOMPAGNEMENT" : "CONTRAT DE SOUS-TRAITANCE";
+  
+  // Titre
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(COLORS.cyan.r, COLORS.cyan.g, COLORS.cyan.b);
+  doc.text(contractType, pageWidth / 2, y(), { align: "center" });
+  setY(y() + 15);
+
+  // Parties
   addSubtitle("Entre les soussignés :");
-  addText('I.A. Partners, ci-après dénommée "Le Prestataire"');
+  setY(y() + 3);
+  
+  addText("1. IA-Partners,");
+  addText("Société SAS, située 50 avenue des Champs-Élysées, 75008 Paris, en cours d'immatriculation au RCS de Paris, représentée par Mimouni Rubens, en qualité de Directeur commercial,", 5);
+  addText('(ci-après dénommée « Le Prestataire »),', 5);
   setY(y() + 5);
 
-  addSubtitle("Et :");
-  addText(`${data.recipientName}${data.recipientCompany ? ` (${data.recipientCompany})` : ""}, ci-après dénommée "Le Client"`);
+  addText(`2. ${data.recipientCompany || data.recipientName},`);
+  if (data.recipientCompany) {
+    addText(`Représentée par ${data.recipientName},`, 5);
+  }
+  addText('(ci-après dénommée « Le Client »),', 5);
   setY(y() + 10);
 
-  checkPageBreak();
+  // Article 1 - Objet
+  checkPageBreak(40);
   addLine();
   addSubtitle("Article 1 - Objet");
   addText("Le présent contrat a pour objet les prestations suivantes :");
   addText(data.serviceDescription || "", 10);
   setY(y() + 5);
 
-  checkPageBreak();
+  // Article 2 - Durée
+  checkPageBreak(30);
   addLine();
   addSubtitle("Article 2 - Durée");
-  addText(`Date de début : ${data.startDate}`);
+  addText(`Date de début : ${data.startDate ? new Date(data.startDate).toLocaleDateString("fr-FR") : "[À définir]"}`);
   if (data.endDate) {
-    addText(`Date de fin : ${data.endDate}`);
+    addText(`Date de fin : ${new Date(data.endDate).toLocaleDateString("fr-FR")}`);
   } else {
-    addText("Durée : Indéterminée");
+    addText("Durée : Indéterminée, résiliable avec un préavis de 30 jours");
   }
   setY(y() + 5);
 
-  checkPageBreak();
+  // Article 3 - Rémunération
+  checkPageBreak(40);
   addLine();
   addSubtitle("Article 3 - Rémunération");
   const amount = parseFloat(data.amount || "0");
+  const tva = amount * 0.20;
+  const ttc = amount + tva;
   addText(`Montant HT : ${amount.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`);
+  addText(`TVA (20%) : ${tva.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`);
+  doc.setFont("helvetica", "bold");
+  addText(`Montant TTC : ${ttc.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €`);
+  doc.setFont("helvetica", "normal");
   if (data.paymentSchedule) {
     addText(`Échéancier de paiement : ${data.paymentSchedule}`);
   }
+  setY(y() + 5);
+
+  // Article 4 - Obligations
+  checkPageBreak(50);
+  addLine();
+  addSubtitle("Article 4 - Obligations du Prestataire");
+  addText("Le Prestataire s'engage à :");
+  addText("• Exécuter les prestations avec diligence et professionnalisme ;", 5);
+  addText("• Respecter les délais convenus ;", 5);
+  addText("• Informer le Client de tout obstacle rencontré ;", 5);
+  addText("• Garantir la confidentialité des informations transmises.", 5);
+  setY(y() + 5);
+
+  // Article 5 - Confidentialité
+  checkPageBreak(30);
+  addLine();
+  addSubtitle("Article 5 - Confidentialité");
+  addText("Les Parties s'engagent à maintenir strictement confidentielles toutes les informations échangées dans le cadre du présent contrat, conformément aux dispositions d'un éventuel accord de confidentialité signé entre les Parties.");
+  setY(y() + 5);
+
+  // Article 6 - Résiliation
+  checkPageBreak(30);
+  addLine();
+  addSubtitle("Article 6 - Résiliation");
+  addText("Le présent contrat peut être résilié par l'une ou l'autre des Parties moyennant un préavis de 30 jours notifié par écrit. En cas de manquement grave d'une Partie à ses obligations, l'autre Partie pourra résilier le contrat sans préavis.");
+  setY(y() + 5);
+
+  // Article 7 - Droit applicable
+  checkPageBreak(25);
+  addLine();
+  addSubtitle("Article 7 - Droit applicable");
+  addText("Le présent contrat est soumis au droit français. Tout litige sera porté devant les tribunaux compétents de Paris.");
 }
 
 function generateBPIPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   const { addSubtitle, addText, addLine, checkPageBreak, setY, y } = helpers;
 
-  addSubtitle("1. Identification du projet");
-  addText(`Nom du projet : ${data.projectName}`);
-  addText(`Porteur du projet : ${data.recipientName}${data.recipientCompany ? ` - ${data.recipientCompany}` : ""}`);
-  addText(`Montant demandé : ${parseFloat(data.fundingAmount || "0").toLocaleString("fr-FR")} €`);
-  addText(`Durée du projet : ${data.projectDuration}`);
+  // Introduction
+  addText("Ce dossier est préparé dans le cadre d'une demande de financement auprès de BPI France, avec l'accompagnement d'IA-Partners.");
   setY(y() + 10);
 
-  checkPageBreak();
+  // Section 1
+  checkPageBreak(50);
+  addLine();
+  addSubtitle("1. Identification du projet");
+  addText(`Nom du projet : ${data.projectName || "[À définir]"}`);
+  addText(`Porteur du projet : ${data.recipientName}${data.recipientCompany ? ` - ${data.recipientCompany}` : ""}`);
+  addText(`Montant du financement demandé : ${parseFloat(data.fundingAmount || "0").toLocaleString("fr-FR")} €`);
+  addText(`Durée prévisionnelle du projet : ${data.projectDuration || "[À définir]"}`);
+  setY(y() + 10);
+
+  // Section 2
+  checkPageBreak(50);
   addLine();
   addSubtitle("2. Description du projet");
-  addText(data.projectDescription || "");
+  addText(data.projectDescription || "[Description détaillée du projet à compléter]");
   setY(y() + 10);
 
-  checkPageBreak();
+  // Section 3
+  checkPageBreak(50);
   addLine();
   addSubtitle("3. Objectifs");
-  addText(data.objectives || "");
+  addText(data.objectives || "[Objectifs du projet à compléter]");
   setY(y() + 10);
 
-  checkPageBreak();
+  // Section 4
+  checkPageBreak(40);
   addLine();
-  addSubtitle("4. Accompagnement I.A. Partners");
-  addText("Ce dossier est préparé avec l'accompagnement de I.A. Partners, expert en solutions d'Intelligence Artificielle pour les entreprises.");
-  addText(`Contact : ${data.recipientEmail}`);
+  addSubtitle("4. Accompagnement IA-Partners");
+  addText("Ce dossier est préparé avec l'accompagnement de IA-Partners, expert en solutions d'Intelligence Artificielle pour les entreprises.");
+  addText("Nos services d'accompagnement comprennent :");
+  addText("• Analyse de l'éligibilité au financement BPI ;", 5);
+  addText("• Rédaction et structuration du dossier ;", 5);
+  addText("• Définition de la stratégie IA adaptée au projet ;", 5);
+  addText("• Support technique et méthodologique.", 5);
+  setY(y() + 10);
+
+  // Contact
+  checkPageBreak(30);
+  addLine();
+  addSubtitle("5. Contact");
+  addText("IA-Partners");
+  addText("50 avenue des Champs-Élysées, 75008 Paris");
+  addText("Représenté par : Mimouni Rubens, Directeur commercial");
+  addText(`Contact porteur de projet : ${data.recipientEmail}`);
 }
