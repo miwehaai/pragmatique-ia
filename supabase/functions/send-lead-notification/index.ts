@@ -197,15 +197,15 @@ const handler = async (req: Request): Promise<Response> => {
       `;
     }
 
-    // Text-based logo for emails - colors matching site theme (cyan primary #22d3ee)
-    const textLogo = `
-      <div style="display: inline-block;">
-        <span style="display: inline-flex; align-items: center; gap: 8px;">
-          <span style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0a0a0f; border-radius: 8px; border: 1px solid rgba(34, 211, 238, 0.3);">
-            <span style="font-family: Georgia, serif; color: #22d3ee; font-size: 26px; line-height: 1; position: relative; top: 2px;">α<sup style="font-size: 11px; font-style: italic; position: relative; top: -8px;">i</sup></span>
-          </span>
-          <span style="font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; color: #ffffff; font-size: 18px;">iα-partners</span>
-        </span>
+    // Logo HTML basé sur le nouveau design ia-partners (αi icon)
+    const logoHtml = `
+      <div style="display: inline-block; background: #000; border-radius: 12px; padding: 8px; border: 1px solid rgba(12, 197, 221, 0.4);">
+        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 224.88 225">
+          <rect fill="#000" width="224.88" height="225"/>
+          <path stroke-linecap="butt" transform="matrix(.75 0 0 .75 6.15 12.44)" fill="none" stroke-linejoin="miter" d="M 60 0 L 223.58 0 C 256.72 0 283.58 26.86 283.58 60 L 283.58 206.95 C 283.58 240.09 256.72 266.95 223.58 266.95 L 60 266.95 C 26.86 266.95 0 240.09 0 206.95 L 0 60 C 0 26.86 26.86 0 60 0 Z" stroke="#0cc5dd" stroke-width="2" stroke-miterlimit="4"/>
+          <path fill="#0cc5dd" d="M 137.79 58.16 L 157.71 58.16 L 142.14 112.83 C 141.07 116.27 139.43 121.68 137.22 129.06 C 140.25 141.35 142.55 148.73 144.02 151.18 C 146.89 155.61 150.58 157.82 154.92 157.82 C 158.12 157.82 161.07 156.51 163.77 153.89 C 166.48 151.27 168.28 147.09 169.18 141.52 L 174.02 141.52 C 172.87 153.07 170.49 161.02 166.72 165.45 C 163.04 169.87 158.69 172.09 153.86 172.09 C 149.27 172.09 145.17 170.2 141.4 166.35 C 137.71 162.5 134.35 154.3 131.4 141.6 C 127.88 148.56 124.43 153.81 121.07 157.41 C 116.32 162.41 111.24 166.1 105.66 168.48 C 100.18 170.94 93.86 172.17 86.82 172.17 C 69.11 172.17 56.08 166.27 47.8 154.55 C 39.45 142.74 35.35 129.39 35.35 114.3 C 35.35 96.68 40.26 82.42 50.02 71.52 C 59.77 60.62 71.24 55.13 84.36 55.13 C 93.45 55.13 101.48 57.92 108.45 63.49 C 115.42 69.06 121.73 79.39 127.38 94.55 Z M 123.29 107.75 C 118.94 91.27 113.37 79.72 106.57 73.24 C 99.77 66.69 92.88 63.49 85.83 63.49 C 77.96 63.49 71.49 67.84 66.24 76.36 C 61.08 84.96 58.46 98.65 58.46 117.5 C 58.46 128.65 59.61 137.34 61.82 143.73 C 64.03 150.12 67.47 155.04 71.98 158.48 C 76.49 161.92 81.32 163.73 86.32 163.73 C 92.47 163.73 98.13 160.86 103.29 155.2 C 110.17 147.5 116.81 131.68 123.29 107.75 Z"/>
+          <g transform="translate(162 6)" fill="#0cc5dd"><g transform="translate(1.19 76.45)"><path d="M 15.97 -45.33 C 13.3 -45.33 11.97 -46.63 11.97 -49.23 C 11.97 -50.73 12.35 -51.94 13.13 -52.86 C 13.91 -53.77 14.95 -54.23 16.25 -54.23 C 18.91 -54.23 20.25 -52.93 20.25 -50.31 C 20.25 -48.69 19.85 -47.45 19.05 -46.59 C 18.24 -45.75 17.22 -45.33 15.97 -45.33 Z M 4.42 -35.2 L 5.05 -38.2 L 17.81 -38.2 L 12.98 -15.31 C 12.25 -11.89 11.89 -9.26 11.89 -7.41 C 11.89 -5 12.68 -3.8 14.27 -3.8 C 15.63 -3.8 17.33 -4.41 19.38 -5.64 L 20.67 -3.55 C 17.37 -.71 14.16 .7 11.03 .7 C 9.27 .7 7.84 .07 6.75 -1.2 C 5.66 -2.48 5.11 -4.1 5.11 -6.05 C 5.11 -8.18 5.64 -11.91 6.72 -17.25 L 9.47 -30.34 C 9.63 -31.1 9.7 -31.73 9.7 -32.22 C 9.7 -34.21 8.25 -35.2 5.36 -35.2 Z"/></g></g>
+        </svg>
       </div>
     `;
 
@@ -220,21 +220,21 @@ const handler = async (req: Request): Promise<Response> => {
           </td>
           <td style="vertical-align: top;">
             <p style="margin: 0 0 5px 0; font-size: 16px; font-weight: 600; color: #1a1a1a;">L'équipe ia-partners</p>
-            <p style="margin: 0 0 10px 0; font-size: 13px; color: #22d3ee; font-weight: 500;">Votre partenaire pour la transformation IA</p>
+            <p style="margin: 0 0 10px 0; font-size: 13px; color: #0cc5dd; font-weight: 500;">Votre partenaire pour la transformation IA</p>
             <table cellpadding="0" cellspacing="0" style="font-size: 13px; color: #666;">
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #22d3ee;">🌐</span> <a href="https://i-a.partners" style="color: #1a1a1a; text-decoration: none;">i-a.partners</a>
+                  <span style="color: #0cc5dd;">🌐</span> <a href="https://i-a.partners" style="color: #1a1a1a; text-decoration: none;">i-a.partners</a>
                 </td>
               </tr>
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #22d3ee;">✉️</span> <a href="mailto:contact@i-a.partners" style="color: #1a1a1a; text-decoration: none;">contact@i-a.partners</a>
+                  <span style="color: #0cc5dd;">✉️</span> <a href="mailto:contact@i-a.partners" style="color: #1a1a1a; text-decoration: none;">contact@i-a.partners</a>
                 </td>
               </tr>
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #22d3ee;">📍</span> 50 avenue des Champs Élysées, 75008 Paris
+                  <span style="color: #0cc5dd;">📍</span> 50 avenue des Champs Élysées, 75008 Paris
                 </td>
               </tr>
             </table>
@@ -261,16 +261,14 @@ const handler = async (req: Request): Promise<Response> => {
               <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
                 <!-- Header -->
                 <tr>
-                  <td style="background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%); padding: 30px 40px; text-align: center; border-bottom: 2px solid #22d3ee;">
+                  <td style="background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%); padding: 30px 40px; text-align: center; border-bottom: 2px solid #0cc5dd;">
                     <div style="margin-bottom: 15px;">
-                      <span style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; background: #0a0a0f; border-radius: 12px; border: 1px solid rgba(34, 211, 238, 0.4);">
-                        <span style="font-family: Georgia, serif; color: #22d3ee; font-size: 34px; line-height: 1;">α<sup style="font-size: 14px; font-style: italic; position: relative; top: -12px;">i</sup></span>
-                      </span>
+                      ${logoHtml}
                     </div>
                     <h1 style="color: #ffffff; margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 24px; font-weight: 600;">
                       🎯 Nouveau Lead
                     </h1>
-                    <p style="color: rgba(34, 211, 238, 0.9); margin: 10px 0 0 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 14px;">
+                    <p style="color: rgba(12, 197, 221, 0.9); margin: 10px 0 0 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 14px;">
                       ${sourceLabel}
                     </p>
                   </td>
@@ -286,13 +284,13 @@ const handler = async (req: Request): Promise<Response> => {
                           <table width="100%" cellpadding="0" cellspacing="0">
                             <tr>
                               <td style="width: 60px; vertical-align: top;">
-                                <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); border-radius: 50%; text-align: center; line-height: 50px; color: #0a0a0f; font-size: 20px; font-weight: 600;">
+                                <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #0cc5dd 0%, #0aa5b5 100%); border-radius: 50%; text-align: center; line-height: 50px; color: #0a0a0f; font-size: 20px; font-weight: 600;">
                                   ${safeFirstName.charAt(0)}${safeLastName.charAt(0)}
                                 </div>
                               </td>
                               <td style="vertical-align: top;">
                                 <p style="margin: 0; font-size: 18px; font-weight: 600; color: #1a1a1a;">${fullName}</p>
-                                <p style="margin: 5px 0 0 0; font-size: 14px; color: #22d3ee;">${safePosition || "Poste non renseigné"}</p>
+                                <p style="margin: 5px 0 0 0; font-size: 14px; color: #0cc5dd;">${safePosition || "Poste non renseigné"}</p>
                                 <p style="margin: 5px 0 0 0; font-size: 14px; color: #666;">${safeCompanyName}</p>
                               </td>
                             </tr>
@@ -311,7 +309,7 @@ const handler = async (req: Request): Promise<Response> => {
                             </tr>
                             <tr>
                               <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; width: 40%; color: #6b7280; font-size: 14px;">Email</td>
-                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 14px;"><a href="mailto:${safeEmail}" style="color: #22d3ee; text-decoration: none;">${safeEmail}</a></td>
+                              <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 14px;"><a href="mailto:${safeEmail}" style="color: #0cc5dd; text-decoration: none;">${safeEmail}</a></td>
                             </tr>
                             <tr>
                               <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; color: #6b7280; font-size: 14px;">Téléphone</td>
