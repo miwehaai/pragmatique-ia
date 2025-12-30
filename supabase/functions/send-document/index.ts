@@ -84,32 +84,98 @@ async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
       color: CYAN,
     });
     
-    // Logo - cadre noir avec bordure cyan
+    // ===== LOGO IA-Partners (reproduction du SVG) =====
     const logoX = margin;
-    const logoY = pageHeight - 75;
-    const logoSize = 50;
+    const logoY = pageHeight - 78;
+    const logoSize = 55;
     
-    // Fond noir du logo avec coins arrondis simulés
+    // Fond noir du logo
     page.drawRectangle({
       x: logoX,
       y: logoY,
       width: logoSize,
       height: logoSize,
       color: BLACK,
+    });
+    
+    // Bordure cyan du logo (simuler les coins arrondis avec un rectangle)
+    page.drawRectangle({
+      x: logoX,
+      y: logoY,
+      width: logoSize,
+      height: logoSize,
       borderColor: CYAN,
       borderWidth: 2,
     });
     
-    // Texte "AI" dans le logo (symbole du logo IA-Partners)
-    page.drawText("AI", {
-      x: logoX + 12,
-      y: logoY + 14,
-      size: 26,
-      font: helveticaBold,
+    // Dessiner le symbole "alpha" stylisé avec des courbes et lignes
+    // Partie gauche du alpha - courbe principale
+    const alphaX = logoX + 10;
+    const alphaY = logoY + 12;
+    
+    // Dessiner un "a" stylisé qui ressemble au logo
+    // Arc gauche (simulé avec des lignes)
+    page.drawLine({
+      start: { x: alphaX + 8, y: alphaY + 28 },
+      end: { x: alphaX + 2, y: alphaY + 20 },
+      thickness: 3,
+      color: CYAN,
+    });
+    page.drawLine({
+      start: { x: alphaX + 2, y: alphaY + 20 },
+      end: { x: alphaX + 2, y: alphaY + 10 },
+      thickness: 3,
+      color: CYAN,
+    });
+    page.drawLine({
+      start: { x: alphaX + 2, y: alphaY + 10 },
+      end: { x: alphaX + 8, y: alphaY + 2 },
+      thickness: 3,
+      color: CYAN,
+    });
+    page.drawLine({
+      start: { x: alphaX + 8, y: alphaY + 2 },
+      end: { x: alphaX + 18, y: alphaY + 2 },
+      thickness: 3,
+      color: CYAN,
+    });
+    page.drawLine({
+      start: { x: alphaX + 18, y: alphaY + 2 },
+      end: { x: alphaX + 24, y: alphaY + 10 },
+      thickness: 3,
+      color: CYAN,
+    });
+    page.drawLine({
+      start: { x: alphaX + 24, y: alphaY + 10 },
+      end: { x: alphaX + 24, y: alphaY + 20 },
+      thickness: 3,
+      color: CYAN,
+    });
+    page.drawLine({
+      start: { x: alphaX + 24, y: alphaY + 20 },
+      end: { x: alphaX + 18, y: alphaY + 28 },
+      thickness: 3,
       color: CYAN,
     });
     
-    // Company name à côté du logo
+    // Barre verticale à droite (le "i")
+    page.drawLine({
+      start: { x: alphaX + 30, y: alphaY + 2 },
+      end: { x: alphaX + 30, y: alphaY + 22 },
+      thickness: 3,
+      color: CYAN,
+    });
+    
+    // Point du "i"
+    page.drawCircle({
+      x: alphaX + 30,
+      y: alphaY + 28,
+      size: 3,
+      color: CYAN,
+    });
+    
+    // ===== Texte à côté du logo =====
+    // Company name
     page.drawText("IA-Partners", {
       x: logoX + logoSize + 15,
       y: pageHeight - 40,
