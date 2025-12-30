@@ -48,8 +48,12 @@ const baseSchema = z.object({
 // NDA specific fields
 const ndaSchema = baseSchema.extend({
   documentType: z.literal("nda"),
-  projectDescription: z.string().min(10, "Description du projet requise"),
-  confidentialityDuration: z.string().min(1, "Durée requise"),
+  recipientLegalForm: z.string().min(1, "Forme juridique requise"),
+  recipientAddress: z.string().min(5, "Adresse requise"),
+  recipientRepresentative: z.string().min(2, "Représentant requis"),
+  recipientFunction: z.string().min(2, "Fonction requise"),
+  projectDescription: z.string().min(10, "Finalité de l'accord requise"),
+  nonSolicitationAmount: z.string().optional(),
 });
 
 // Quote/Invoice specific fields
@@ -87,7 +91,13 @@ const formSchema = z.object({
   recipientName: z.string().min(2, "Le nom est requis"),
   recipientEmail: z.string().email("Email invalide"),
   recipientCompany: z.string().optional(),
-  // Optional fields based on document type
+  // NDA specific fields
+  recipientLegalForm: z.string().optional(),
+  recipientAddress: z.string().optional(),
+  recipientRepresentative: z.string().optional(),
+  recipientFunction: z.string().optional(),
+  nonSolicitationAmount: z.string().optional(),
+  // Shared optional fields based on document type
   projectDescription: z.string().optional(),
   confidentialityDuration: z.string().optional(),
   description: z.string().optional(),
@@ -151,6 +161,11 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
         recipientName: data.recipientName,
         recipientEmail: data.recipientEmail,
         recipientCompany: data.recipientCompany,
+        recipientLegalForm: data.recipientLegalForm,
+        recipientAddress: data.recipientAddress,
+        recipientRepresentative: data.recipientRepresentative,
+        recipientFunction: data.recipientFunction,
+        nonSolicitationAmount: data.nonSolicitationAmount,
         projectDescription: data.projectDescription,
         confidentialityDuration: data.confidentialityDuration,
         description: data.description,
@@ -229,15 +244,71 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
       case "nda":
         return (
           <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="recipientLegalForm"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Forme juridique *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ex: SARL, SAS, Auto-entrepreneur..." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="recipientAddress"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Adresse / Siège social *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="123 rue de la Paix, 75001 Paris" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="recipientRepresentative"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Représentant (Nom) *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Nom du représentant légal" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="recipientFunction"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Fonction du représentant *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ex: Président, Gérant, CEO..." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             <FormField
               control={form.control}
               name="projectDescription"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description du projet *</FormLabel>
+                  <FormLabel>Finalité de l'accord *</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Décrivez le projet concerné par cet accord..."
+                      placeholder="Ex: l'étude d'un partenariat, une démonstration technique, une mission de conseil IA..."
                       {...field}
                     />
                   </FormControl>
@@ -247,13 +318,14 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
             />
             <FormField
               control={form.control}
-              name="confidentialityDuration"
+              name="nonSolicitationAmount"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Durée de confidentialité *</FormLabel>
+                  <FormLabel>Indemnité de non-sollicitation (€)</FormLabel>
                   <FormControl>
-                    <Input placeholder="Ex: 2 ans" {...field} />
+                    <Input type="number" placeholder="30000" {...field} />
                   </FormControl>
+                  <p className="text-xs text-muted-foreground">Montant forfaitaire en cas de violation (par défaut : 30 000 €)</p>
                   <FormMessage />
                 </FormItem>
               )}
