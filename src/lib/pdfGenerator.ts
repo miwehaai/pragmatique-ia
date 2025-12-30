@@ -48,7 +48,7 @@ export function generatePDF(data: DocumentData): void {
   const addTitle = (text: string, size: number = 16) => {
     doc.setFontSize(size);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(0, 102, 204);
+    doc.setTextColor(0, 180, 180); // Cyan color matching website
     doc.text(text, pageWidth / 2, y, { align: "center" });
     y += size * 0.5;
   };
@@ -71,7 +71,7 @@ export function generatePDF(data: DocumentData): void {
   };
 
   const addLine = () => {
-    doc.setDrawColor(0, 102, 204);
+    doc.setDrawColor(0, 180, 180); // Cyan color matching website
     doc.line(margin, y, pageWidth - margin, y);
     y += 5;
   };
@@ -83,17 +83,18 @@ export function generatePDF(data: DocumentData): void {
     }
   };
 
-  // Header
-  doc.setFillColor(0, 102, 204);
+  // Header - Dark background with cyan text (matching website)
+  doc.setFillColor(10, 15, 20); // Dark background
   doc.rect(0, 0, pageWidth, 40, "F");
   
   doc.setFontSize(20);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(255, 255, 255);
-  doc.text("I.A. Partners", pageWidth / 2, 18, { align: "center" });
+  doc.setTextColor(0, 180, 180); // Cyan color
+  doc.text("IA-Partners", pageWidth / 2, 18, { align: "center" });
   
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
+  doc.setTextColor(156, 163, 175); // Muted gray
   doc.text("Experts en Intelligence Artificielle", pageWidth / 2, 28, { align: "center" });
 
   y = 55;
@@ -388,18 +389,26 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   // Bloc signatures côte à côte
   const signY = y();
   doc.setFont("helvetica", "bold");
+  doc.setTextColor(0, 180, 180);
   doc.text("IA-Partners", margin, signY);
   doc.text("Partie Réceptrice", pageWidth / 2 + 10, signY);
 
   doc.setFont("helvetica", "normal");
+  doc.setTextColor(0, 0, 0);
   doc.text("Nom : Mimouni Rubens", margin, signY + 8);
   doc.text(`Nom : ${data.recipientRepresentative || data.recipientName}`, pageWidth / 2 + 10, signY + 8);
 
   doc.text("Signature :", margin, signY + 20);
   doc.text("Signature :", pageWidth / 2 + 10, signY + 20);
 
-  // Lignes de signature
-  doc.line(margin, signY + 35, margin + 60, signY + 35);
+  // Signature pré-remplie pour IA-Partners
+  doc.setFont("helvetica", "italic");
+  doc.setTextColor(0, 80, 80);
+  doc.text("Mimouni Rubens", margin + 5, signY + 30);
+  doc.text("Directeur commercial", margin + 5, signY + 36);
+  
+  // Ligne de signature pour la partie réceptrice uniquement
+  doc.setDrawColor(100, 100, 100);
   doc.line(pageWidth / 2 + 10, signY + 35, pageWidth / 2 + 70, signY + 35);
 }
 
