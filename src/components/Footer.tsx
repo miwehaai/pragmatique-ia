@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { Instagram, Linkedin } from "lucide-react";
+import { Instagram, Linkedin, LogIn } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const Footer = () => {
   return (
@@ -63,6 +64,12 @@ const Footer = () => {
               <a href="/#contact" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 Contact
               </a>
+              <Link to="/auth">
+                <Button variant="outline" size="sm" className="gap-2">
+                  <LogIn size={14} />
+                  Connexion
+                </Button>
+              </Link>
             </nav>
           </div>
 

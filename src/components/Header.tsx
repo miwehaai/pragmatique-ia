@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Menu, X } from "lucide-react";
+import { Menu, X, LogIn } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactForm from "./ContactForm";
@@ -78,6 +78,12 @@ const Header = () => {
             <ContactForm
               trigger={<Button className="glow-sm">Nous contacter</Button>}
             />
+            <Link to="/auth">
+              <Button variant="outline" size="sm" className="gap-2">
+                <LogIn size={16} />
+                Connexion
+              </Button>
+            </Link>
           </div>
 
           {/* Mobile Menu Button */}
@@ -128,7 +134,7 @@ const Header = () => {
               )
             ))}
             <div 
-              className={`mt-4 transition-all duration-300 ${
+              className={`mt-4 flex flex-col gap-3 transition-all duration-300 ${
                 isMenuOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
               }`}
               style={{ transitionDelay: isMenuOpen ? "250ms" : "0ms" }}
@@ -136,6 +142,12 @@ const Header = () => {
               <ContactForm
                 trigger={<Button className="w-full glow-sm text-lg py-6">Nous contacter</Button>}
               />
+              <Link to="/auth" onClick={handleLinkClick}>
+                <Button variant="outline" className="w-full gap-2 text-lg py-6">
+                  <LogIn size={20} />
+                  Connexion
+                </Button>
+              </Link>
             </div>
           </div>
         </div>
