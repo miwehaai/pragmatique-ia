@@ -59,6 +59,7 @@ export default function AdminClientDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showCreateUser, setShowCreateUser] = useState(false);
+  const [showCreateProjet, setShowCreateProjet] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [userForm, setUserForm] = useState({
     email: "",
@@ -66,6 +67,11 @@ export default function AdminClientDetail() {
     nom_complet: "",
     role_client: "utilisateur" as "admin_client" | "utilisateur" | "referent_ia" | "finance",
     telephone: "",
+  });
+  const [projetForm, setProjetForm] = useState({
+    nom_projet: "",
+    date_debut: "",
+    statut: "en_preparation" as "en_preparation" | "en_cours" | "suspendu" | "termine",
   });
 
   // Fetch client details
@@ -251,6 +257,28 @@ export default function AdminClientDetail() {
     },
     onError: (error: any) => {
       toast.error(error.message || "Erreur lors de la création");
+    },
+  });
+
+  // Create project mutation
+  const createProjetMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("projets").insert({
+        client_id: clientId,
+        nom_projet: projetForm.nom_projet,
+        date_debut: projetForm.date_debut || null,
+        statut: projetForm.statut,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["client-projets", clientId] });
+      toast.success("Projet créé avec succès");
+      setShowCreateProjet(false);
+      setProjetForm({ nom_projet: "", date_debut: "", statut: "en_preparation" });
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Erreur lors de la création du projet");
     },
   });
 
@@ -481,8 +509,12 @@ export default function AdminClientDetail() {
         {/* Projets Tab */}
         <TabsContent value="projets">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Projets</CardTitle>
+              <Button onClick={() => setShowCreateProjet(true)}>
+                <Plus className="w-4 h-4 mr-2" />
+                Nouveau projet
+              </Button>
             </CardHeader>
             <CardContent>
               {projets.length === 0 ? (
@@ -900,6 +932,67 @@ export default function AdminClientDetail() {
                 <>
                   <UserPlus className="w-4 h-4 mr-2" />
                   Créer l'utilisateur
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Project Dialog */}
+      <Dialog open={showCreateProjet} onOpenChange={setShowCreateProjet}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nouveau projet</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Nom du projet *</Label>
+              <Input
+                value={projetForm.nom_projet}
+                onChange={(e) => setProjetForm({ ...projetForm, nom_projet: e.target.value })}
+                placeholder="Projet IA Assistant"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Date de début</Label>
+              <Input
+                type="date"
+                value={projetForm.date_debut}
+                onChange={(e) => setProjetForm({ ...projetForm, date_debut: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Statut</Label>
+              <Select
+                value={projetForm.statut}
+                onValueChange={(v: any) => setProjetForm({ ...projetForm, statut: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="en_preparation">En préparation</SelectItem>
+                  <SelectItem value="en_cours">En cours</SelectItem>
+                  <SelectItem value="suspendu">Suspendu</SelectItem>
+                  <SelectItem value="termine">Terminé</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              className="w-full"
+              onClick={() => createProjetMutation.mutate()}
+              disabled={!projetForm.nom_projet || createProjetMutation.isPending}
+            >
+              {createProjetMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Création...
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Créer le projet
                 </>
               )}
             </Button>
