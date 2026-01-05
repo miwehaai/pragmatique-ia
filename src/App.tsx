@@ -20,6 +20,16 @@ import AdminClients from "./pages/admin/AdminClients";
 import AdminProjets from "./pages/admin/AdminProjets";
 import AdminDocuments from "./pages/admin/AdminDocuments";
 import AdminPlaceholder from "./pages/admin/AdminPlaceholder";
+import AdminWorkflows from "./pages/admin/AdminWorkflows";
+import AdminAgents from "./pages/admin/AdminAgents";
+import AdminMonitoring from "./pages/admin/AdminMonitoring";
+import AdminImpact from "./pages/admin/AdminImpact";
+import AdminApiLicences from "./pages/admin/AdminApiLicences";
+import AdminIntegrations from "./pages/admin/AdminIntegrations";
+import AdminFormation from "./pages/admin/AdminFormation";
+import AdminRessources from "./pages/admin/AdminRessources";
+import AdminSupport from "./pages/admin/AdminSupport";
+import AdminJournal from "./pages/admin/AdminJournal";
 
 // Client imports
 import { ClientLayout } from "./components/client/ClientLayout";
@@ -56,16 +66,16 @@ const App = () => (
             <Route path="projets" element={<AdminProjets />} />
             <Route path="documents" element={<AdminDocuments />} />
             <Route path="documents-clients" element={<AdminPlaceholder />} />
-            <Route path="workflows" element={<AdminPlaceholder />} />
-            <Route path="agents" element={<AdminPlaceholder />} />
-            <Route path="monitoring" element={<AdminPlaceholder />} />
-            <Route path="impact" element={<AdminPlaceholder />} />
-            <Route path="api-licences" element={<AdminPlaceholder />} />
-            <Route path="integrations" element={<AdminPlaceholder />} />
-            <Route path="formation" element={<AdminPlaceholder />} />
-            <Route path="ressources" element={<AdminPlaceholder />} />
-            <Route path="support" element={<AdminPlaceholder />} />
-            <Route path="journal" element={<AdminPlaceholder />} />
+            <Route path="workflows" element={<AdminWorkflows />} />
+            <Route path="agents" element={<AdminAgents />} />
+            <Route path="monitoring" element={<AdminMonitoring />} />
+            <Route path="impact" element={<AdminImpact />} />
+            <Route path="api-licences" element={<AdminApiLicences />} />
+            <Route path="integrations" element={<AdminIntegrations />} />
+            <Route path="formation" element={<AdminFormation />} />
+            <Route path="ressources" element={<AdminRessources />} />
+            <Route path="support" element={<AdminSupport />} />
+            <Route path="journal" element={<AdminJournal />} />
           </Route>
           
           {/* Client Portal Routes */}
