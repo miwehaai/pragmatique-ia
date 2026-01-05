@@ -32,6 +32,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ArrowLeft,
   Building,
@@ -52,6 +53,8 @@ import {
   CheckCircle,
   Clock,
   XCircle,
+  Bell,
+  Send,
 } from "lucide-react";
 
 export default function AdminClientDetail() {
@@ -60,6 +63,7 @@ export default function AdminClientDetail() {
   const queryClient = useQueryClient();
   const [showCreateUser, setShowCreateUser] = useState(false);
   const [showCreateProjet, setShowCreateProjet] = useState(false);
+  const [showSendNotification, setShowSendNotification] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [userForm, setUserForm] = useState({
     email: "",
@@ -72,6 +76,12 @@ export default function AdminClientDetail() {
     nom_projet: "",
     date_debut: "",
     statut: "en_preparation" as "en_preparation" | "en_cours" | "suspendu" | "termine",
+  });
+  const [notificationForm, setNotificationForm] = useState({
+    type: "general" as "document" | "ticket" | "agent" | "projet" | "general",
+    titre: "",
+    message: "",
+    lien: "",
   });
 
   // Fetch client details
@@ -282,6 +292,28 @@ export default function AdminClientDetail() {
     },
   });
 
+  // Send notification mutation
+  const sendNotificationMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("notifications_client").insert({
+        client_id: clientId,
+        type: notificationForm.type,
+        titre: notificationForm.titre,
+        message: notificationForm.message || null,
+        lien: notificationForm.lien || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Notification envoyée avec succès");
+      setShowSendNotification(false);
+      setNotificationForm({ type: "general", titre: "", message: "", lien: "" });
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Erreur lors de l'envoi de la notification");
+    },
+  });
+
   const generatePassword = () => {
     const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%";
     let password = "";
@@ -354,6 +386,10 @@ export default function AdminClientDetail() {
           <h1 className="text-2xl font-display font-bold">{client.nom_entreprise}</h1>
           <p className="text-muted-foreground">Fiche client détaillée</p>
         </div>
+        <Button onClick={() => setShowSendNotification(true)} variant="outline">
+          <Bell className="w-4 h-4 mr-2" />
+          Envoyer une notification
+        </Button>
       </div>
 
       {/* Client Info Card */}
@@ -993,6 +1029,80 @@ export default function AdminClientDetail() {
                 <>
                   <Plus className="w-4 h-4 mr-2" />
                   Créer le projet
+                </>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Send Notification Dialog */}
+      <Dialog open={showSendNotification} onOpenChange={setShowSendNotification}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Envoyer une notification</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Type de notification</Label>
+              <Select
+                value={notificationForm.type}
+                onValueChange={(v: any) => setNotificationForm({ ...notificationForm, type: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="general">Général</SelectItem>
+                  <SelectItem value="document">Document</SelectItem>
+                  <SelectItem value="projet">Projet</SelectItem>
+                  <SelectItem value="ticket">Support</SelectItem>
+                  <SelectItem value="agent">Agent IA</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Titre *</Label>
+              <Input
+                value={notificationForm.titre}
+                onChange={(e) => setNotificationForm({ ...notificationForm, titre: e.target.value })}
+                placeholder="Nouveau document disponible"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Message</Label>
+              <Textarea
+                value={notificationForm.message}
+                onChange={(e) => setNotificationForm({ ...notificationForm, message: e.target.value })}
+                placeholder="Description détaillée de la notification..."
+                rows={3}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Lien (optionnel)</Label>
+              <Input
+                value={notificationForm.lien}
+                onChange={(e) => setNotificationForm({ ...notificationForm, lien: e.target.value })}
+                placeholder="/portail/documents"
+              />
+              <p className="text-xs text-muted-foreground">
+                Lien vers lequel l'utilisateur sera redirigé en cliquant sur la notification
+              </p>
+            </div>
+            <Button
+              className="w-full"
+              onClick={() => sendNotificationMutation.mutate()}
+              disabled={!notificationForm.titre || sendNotificationMutation.isPending}
+            >
+              {sendNotificationMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Envoi...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4 mr-2" />
+                  Envoyer la notification
                 </>
               )}
             </Button>
