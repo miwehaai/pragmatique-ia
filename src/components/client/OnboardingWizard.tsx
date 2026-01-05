@@ -105,6 +105,16 @@ export function OnboardingWizard() {
     }
   }, [currentStep, steps]);
 
+  // Auto-complete documents step when all required documents are uploaded
+  useEffect(() => {
+    if (allDocsUploaded && totalRequired > 0) {
+      const documentsStep = steps.find((s) => s.code === "documents");
+      if (documentsStep && documentsStep.statut !== "terminee") {
+        completeStep(documentsStep.id);
+      }
+    }
+  }, [allDocsUploaded, totalRequired, steps, completeStep]);
+
   const activeStep = steps[activeStepIndex];
   const config = activeStep ? stepConfig[activeStep.code] : null;
   const Icon = config?.icon || Circle;
