@@ -1,0 +1,301 @@
+import { useState, useEffect } from "react";
+import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
+import { useClientAuth } from "@/hooks/useClientAuth";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
+import {
+  LayoutDashboard,
+  FolderKanban,
+  FileText,
+  GraduationCap,
+  LifeBuoy,
+  Bot,
+  LogOut,
+  ChevronLeft,
+  Menu,
+  User,
+  Shield,
+  Loader2,
+  ArrowLeft,
+  Settings,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+interface NavItem {
+  title: string;
+  href: string;
+  icon: React.ElementType;
+  badge?: number;
+  roles?: string[];
+}
+
+const navGroups: { title: string; items: NavItem[] }[] = [
+  {
+    title: "Général",
+    items: [
+      { title: "Tableau de bord", href: "/portail", icon: LayoutDashboard },
+      { title: "Mes projets", href: "/portail/projets", icon: FolderKanban },
+    ],
+  },
+  {
+    title: "Documents",
+    items: [
+      { title: "Documents", href: "/portail/documents", icon: FileText },
+    ],
+  },
+  {
+    title: "IA",
+    items: [
+      { title: "Agents IA", href: "/portail/agents", icon: Bot, roles: ["admin_client", "referent_ia"] },
+    ],
+  },
+  {
+    title: "Ressources",
+    items: [
+      { title: "Formation", href: "/portail/formation", icon: GraduationCap },
+    ],
+  },
+  {
+    title: "Support",
+    items: [
+      { title: "Tickets", href: "/portail/support", icon: LifeBuoy },
+    ],
+  },
+];
+
+export function ClientLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, clientUser, isLoading, signOut } = useClientAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      navigate("/auth?redirect=portail");
+    }
+  }, [isLoading, user, navigate]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
+          <p className="text-muted-foreground">Chargement du portail...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!clientUser) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Card className="max-w-md w-full mx-4">
+          <CardHeader className="text-center">
+            <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
+              <Shield className="w-8 h-8 text-destructive" />
+            </div>
+            <CardTitle className="text-xl">Accès non autorisé</CardTitle>
+          </CardHeader>
+          <CardContent className="text-center space-y-4">
+            <p className="text-muted-foreground">
+              Votre compte n'est pas associé à un espace client.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Connecté en tant que : {user?.email}
+            </p>
+            <div className="flex gap-2 justify-center">
+              <Link to="/">
+                <Button variant="outline">
+                  <ArrowLeft className="w-4 h-4 mr-2" />
+                  Retour au site
+                </Button>
+              </Link>
+              <Button variant="destructive" onClick={signOut}>
+                <LogOut className="w-4 h-4 mr-2" />
+                Déconnexion
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const filteredNavGroups = navGroups.map(group => ({
+    ...group,
+    items: group.items.filter(item => {
+      if (!item.roles) return true;
+      return item.roles.includes(clientUser.role_client);
+    }),
+  })).filter(group => group.items.length > 0);
+
+  const SidebarContent = () => (
+    <div className="flex flex-col h-full">
+      {/* Logo */}
+      <div className="p-4 border-b border-sidebar-border">
+        <Link to="/" className="flex items-center gap-3">
+          <img
+            src="/logo-ia-partners-50x50.png"
+            alt="IA Partners"
+            className="w-8 h-8"
+          />
+          {sidebarOpen && (
+            <span className="font-display font-bold text-lg text-sidebar-foreground">
+              Portail Client
+            </span>
+          )}
+        </Link>
+      </div>
+
+      {/* Navigation */}
+      <ScrollArea className="flex-1 px-3 py-4">
+        <nav className="space-y-6">
+          {filteredNavGroups.map((group) => (
+            <div key={group.title}>
+              {sidebarOpen && (
+                <h4 className="mb-2 px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  {group.title}
+                </h4>
+              )}
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const isActive = location.pathname === item.href;
+                  return (
+                    <Link key={item.href} to={item.href}>
+                      <Button
+                        variant="ghost"
+                        className={cn(
+                          "w-full justify-start gap-3 h-10",
+                          isActive
+                            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                            : "text-sidebar-foreground hover:bg-sidebar-accent/50"
+                        )}
+                      >
+                        <item.icon className="w-4 h-4 shrink-0" />
+                        {sidebarOpen && (
+                          <span className="truncate">{item.title}</span>
+                        )}
+                        {sidebarOpen && item.badge && (
+                          <span className="ml-auto bg-primary/20 text-primary text-xs px-2 py-0.5 rounded-full">
+                            {item.badge}
+                          </span>
+                        )}
+                      </Button>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </ScrollArea>
+
+      {/* Footer */}
+      <div className="p-4 border-t border-sidebar-border space-y-2">
+        <Link to="/portail/profil">
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-3 text-sidebar-foreground hover:bg-sidebar-accent/50"
+          >
+            <User className="w-4 h-4" />
+            {sidebarOpen && (
+              <span className="truncate">{clientUser.nom_complet}</span>
+            )}
+          </Button>
+        </Link>
+        <Button
+          variant="ghost"
+          className="w-full justify-start gap-3 text-sidebar-foreground hover:bg-sidebar-accent/50"
+          onClick={signOut}
+        >
+          <LogOut className="w-4 h-4" />
+          {sidebarOpen && "Déconnexion"}
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-background flex">
+      {/* Desktop Sidebar */}
+      <aside
+        className={cn(
+          "hidden lg:flex flex-col bg-sidebar-background border-r border-sidebar-border transition-all duration-300",
+          sidebarOpen ? "w-64" : "w-16"
+        )}
+      >
+        <SidebarContent />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute bottom-4 -right-3 w-6 h-6 rounded-full bg-sidebar-background border border-sidebar-border hidden lg:flex"
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+        >
+          <ChevronLeft
+            className={cn(
+              "w-3 h-3 transition-transform",
+              !sidebarOpen && "rotate-180"
+            )}
+          />
+        </Button>
+      </aside>
+
+      {/* Mobile Sidebar Overlay */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Mobile Sidebar */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar-background border-r border-sidebar-border transform transition-transform lg:hidden",
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <SidebarContent />
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar */}
+        <header className="h-14 border-b border-border bg-card/50 backdrop-blur-sm flex items-center justify-between px-4 lg:px-6 sticky top-0 z-30">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <Menu className="w-5 h-5" />
+            </Button>
+            <Link to="/">
+              <Button variant="ghost" size="sm" className="gap-2">
+                <ArrowLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">Retour au site</span>
+              </Button>
+            </Link>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground hidden md:block">
+              {clientUser.email}
+            </span>
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="flex-1 p-4 lg:p-6 overflow-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
