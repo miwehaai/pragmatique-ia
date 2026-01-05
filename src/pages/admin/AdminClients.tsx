@@ -1,0 +1,442 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import {
+  Search,
+  Plus,
+  Eye,
+  Edit,
+  Trash2,
+  RefreshCw,
+  Building,
+  Mail,
+  Phone,
+  MapPin,
+  Users,
+  FolderKanban,
+} from "lucide-react";
+
+interface Client {
+  id: string;
+  nom_entreprise: string;
+  siret: string | null;
+  secteur_activite: string | null;
+  email_contact: string;
+  telephone_contact: string | null;
+  adresse: string | null;
+  created_at: string;
+}
+
+interface ClientFormData {
+  nom_entreprise: string;
+  siret: string;
+  secteur_activite: string;
+  email_contact: string;
+  telephone_contact: string;
+  adresse: string;
+}
+
+const initialFormData: ClientFormData = {
+  nom_entreprise: "",
+  siret: "",
+  secteur_activite: "",
+  email_contact: "",
+  telephone_contact: "",
+  adresse: "",
+};
+
+export default function AdminClients() {
+  const [search, setSearch] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
+  const [formData, setFormData] = useState<ClientFormData>(initialFormData);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: clients = [], isLoading, refetch } = useQuery({
+    queryKey: ["clients", search],
+    queryFn: async () => {
+      let query = supabase
+        .from("clients")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      if (search) {
+        const searchLower = search.toLowerCase();
+        return (data as Client[]).filter(
+          (c) =>
+            c.nom_entreprise.toLowerCase().includes(searchLower) ||
+            c.email_contact.toLowerCase().includes(searchLower)
+        );
+      }
+
+      return data as Client[];
+    },
+  });
+
+  const { data: clientStats } = useQuery({
+    queryKey: ["client-stats"],
+    queryFn: async () => {
+      const [projetsRes, utilisateursRes] = await Promise.all([
+        supabase.from("projets").select("client_id"),
+        supabase.from("utilisateurs_client").select("client_id"),
+      ]);
+
+      const projets = projetsRes.data || [];
+      const utilisateurs = utilisateursRes.data || [];
+
+      const projetsByClient: Record<string, number> = {};
+      const utilisateursByClient: Record<string, number> = {};
+
+      projets.forEach((p) => {
+        projetsByClient[p.client_id] = (projetsByClient[p.client_id] || 0) + 1;
+      });
+
+      utilisateurs.forEach((u) => {
+        utilisateursByClient[u.client_id] = (utilisateursByClient[u.client_id] || 0) + 1;
+      });
+
+      return { projetsByClient, utilisateursByClient };
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: ClientFormData) => {
+      const { error } = await supabase.from("clients").insert({
+        nom_entreprise: data.nom_entreprise,
+        siret: data.siret || null,
+        secteur_activite: data.secteur_activite || null,
+        email_contact: data.email_contact,
+        telephone_contact: data.telephone_contact || null,
+        adresse: data.adresse || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      setShowForm(false);
+      setFormData(initialFormData);
+      toast({ title: "Client créé avec succès" });
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de créer le client", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: ClientFormData }) => {
+      const { error } = await supabase
+        .from("clients")
+        .update({
+          nom_entreprise: data.nom_entreprise,
+          siret: data.siret || null,
+          secteur_activite: data.secteur_activite || null,
+          email_contact: data.email_contact,
+          telephone_contact: data.telephone_contact || null,
+          adresse: data.adresse || null,
+        })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      setEditingClient(null);
+      setFormData(initialFormData);
+      toast({ title: "Client mis à jour" });
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de mettre à jour", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("clients").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      toast({ title: "Client supprimé" });
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de supprimer (vérifiez les dépendances)", variant: "destructive" });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.nom_entreprise || !formData.email_contact) {
+      toast({ title: "Erreur", description: "Nom et email requis", variant: "destructive" });
+      return;
+    }
+    if (editingClient) {
+      updateMutation.mutate({ id: editingClient.id, data: formData });
+    } else {
+      createMutation.mutate(formData);
+    }
+  };
+
+  const openEditForm = (client: Client) => {
+    setEditingClient(client);
+    setFormData({
+      nom_entreprise: client.nom_entreprise,
+      siret: client.siret || "",
+      secteur_activite: client.secteur_activite || "",
+      email_contact: client.email_contact,
+      telephone_contact: client.telephone_contact || "",
+      adresse: client.adresse || "",
+    });
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingClient(null);
+    setFormData(initialFormData);
+  };
+
+  const ClientForm = () => (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid md:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="nom_entreprise">Nom de l'entreprise *</Label>
+          <Input
+            id="nom_entreprise"
+            value={formData.nom_entreprise}
+            onChange={(e) => setFormData({ ...formData, nom_entreprise: e.target.value })}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="siret">SIRET</Label>
+          <Input
+            id="siret"
+            value={formData.siret}
+            onChange={(e) => setFormData({ ...formData, siret: e.target.value })}
+          />
+        </div>
+      </div>
+      <div className="grid md:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="email_contact">Email de contact *</Label>
+          <Input
+            id="email_contact"
+            type="email"
+            value={formData.email_contact}
+            onChange={(e) => setFormData({ ...formData, email_contact: e.target.value })}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="telephone_contact">Téléphone</Label>
+          <Input
+            id="telephone_contact"
+            value={formData.telephone_contact}
+            onChange={(e) => setFormData({ ...formData, telephone_contact: e.target.value })}
+          />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="secteur_activite">Secteur d'activité</Label>
+        <Input
+          id="secteur_activite"
+          value={formData.secteur_activite}
+          onChange={(e) => setFormData({ ...formData, secteur_activite: e.target.value })}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="adresse">Adresse</Label>
+        <Textarea
+          id="adresse"
+          value={formData.adresse}
+          onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
+          rows={2}
+        />
+      </div>
+      <div className="flex gap-2 justify-end">
+        <Button type="button" variant="outline" onClick={closeForm}>
+          Annuler
+        </Button>
+        <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+          {editingClient ? "Mettre à jour" : "Créer le client"}
+        </Button>
+      </div>
+    </form>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold">Clients</h1>
+          <p className="text-muted-foreground">Gérez les clients AI-Partners</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => refetch()}>
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Actualiser
+          </Button>
+          <Dialog open={showForm || !!editingClient} onOpenChange={(open) => !open && closeForm()}>
+            <DialogTrigger asChild>
+              <Button onClick={() => setShowForm(true)}>
+                <Plus className="w-4 h-4 mr-2" />
+                Nouveau client
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>
+                  {editingClient ? "Modifier le client" : "Nouveau client"}
+                </DialogTitle>
+              </DialogHeader>
+              <ClientForm />
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {/* Search */}
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          placeholder="Rechercher par nom ou email..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-10"
+        />
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Total clients</p>
+                <p className="text-2xl font-bold">{clients.length}</p>
+              </div>
+              <Building className="w-8 h-8 text-muted-foreground" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Table */}
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : clients.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              Aucun client trouvé
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Entreprise</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Secteur</TableHead>
+                    <TableHead>Projets</TableHead>
+                    <TableHead>Utilisateurs</TableHead>
+                    <TableHead>Créé le</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {clients.map((client) => (
+                    <TableRow key={client.id}>
+                      <TableCell>
+                        <div className="font-medium">{client.nom_entreprise}</div>
+                        {client.siret && (
+                          <div className="text-xs text-muted-foreground">
+                            SIRET: {client.siret}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-sm">{client.email_contact}</div>
+                        {client.telephone_contact && (
+                          <div className="text-xs text-muted-foreground">
+                            {client.telephone_contact}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>{client.secteur_activite || "-"}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <FolderKanban className="w-4 h-4 text-muted-foreground" />
+                          {clientStats?.projetsByClient[client.id] || 0}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Users className="w-4 h-4 text-muted-foreground" />
+                          {clientStats?.utilisateursByClient[client.id] || 0}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {format(new Date(client.created_at), "dd/MM/yyyy", { locale: fr })}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditForm(client)}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => {
+                              if (confirm("Supprimer ce client ? Cette action supprimera aussi ses projets.")) {
+                                deleteMutation.mutate(client.id);
+                              }
+                            }}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
