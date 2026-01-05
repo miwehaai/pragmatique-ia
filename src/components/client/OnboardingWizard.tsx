@@ -133,6 +133,7 @@ export function OnboardingWizard() {
     dismissOnboarding();
   };
 
+  console.log("OnboardingWizard: showOnboarding", showOnboarding, "steps.length", steps.length);
   if (!showOnboarding || steps.length === 0) return null;
 
   return (

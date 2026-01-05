@@ -95,6 +95,9 @@ export function OnboardingProgress() {
             <Button
               size="sm"
               onClick={() => {
+                console.log("OnboardingProgress: Continuer clicked");
+                console.log("OnboardingProgress: steps", steps);
+                console.log("OnboardingProgress: currentStep", currentStep);
                 resetOnboarding();
                 setShowOnboarding(true);
               }}
