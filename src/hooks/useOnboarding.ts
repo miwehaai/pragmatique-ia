@@ -169,6 +169,7 @@ export const useOnboarding = () => {
   }, [updateStepMutation]);
 
   const dismissOnboarding = useCallback(() => {
+    console.log("useOnboarding: dismissOnboarding called");
     if (clientUser?.id) {
       localStorage.setItem(`onboarding_dismissed_${clientUser.id}`, "true");
     }
@@ -176,9 +177,12 @@ export const useOnboarding = () => {
   }, [clientUser?.id]);
 
   const resetOnboarding = useCallback(() => {
+    console.log("useOnboarding: resetOnboarding called, clientUser:", clientUser?.id);
     if (clientUser?.id) {
       localStorage.removeItem(`onboarding_dismissed_${clientUser.id}`);
+      console.log("useOnboarding: localStorage cleared for dismissed key");
     }
+    console.log("useOnboarding: setting showOnboarding to true");
     setShowOnboarding(true);
   }, [clientUser?.id]);
 
