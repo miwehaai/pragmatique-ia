@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useOnboardingContext } from "@/contexts/OnboardingContext";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -11,7 +12,17 @@ import {
 import { CheckCircle2, Circle, Rocket, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Pages that are part of onboarding
+const onboardingPages = [
+  "/portail",
+  "/portail/profil",
+  "/portail/documents",
+  "/portail/formation",
+  "/portail/agents",
+];
+
 export function OnboardingProgress() {
+  const location = useLocation();
   const {
     steps,
     currentStep,
@@ -21,10 +32,13 @@ export function OnboardingProgress() {
     resetOnboarding,
   } = useOnboardingContext();
 
+  // Check if current page is part of onboarding
+  const isOnboardingPage = onboardingPages.includes(location.pathname);
+
   if (steps.length === 0) return null;
 
-  // Don't show if complete
-  if (isComplete) return null;
+  // Don't show if complete or not on an onboarding page
+  if (isComplete || !isOnboardingPage) return null;
 
   return (
     <Card className="border-primary/20 bg-gradient-to-r from-primary/5 to-transparent mb-6">
