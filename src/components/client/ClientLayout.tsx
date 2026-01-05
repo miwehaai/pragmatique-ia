@@ -24,6 +24,7 @@ import {
   TrendingUp,
   Sparkles,
   Puzzle,
+  FlaskConical,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NotificationsDropdown } from "./NotificationsDropdown";
@@ -55,6 +56,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { title: "Agents IA", href: "/portail/agents", icon: Bot, roles: ["admin_client", "referent_ia"] },
       { title: "Workflows IA", href: "/portail/workflows", icon: GitBranch, roles: ["admin_client", "referent_ia"] },
+      { title: "Sandbox", href: "/portail/sandbox", icon: FlaskConical, roles: ["admin_client", "referent_ia"] },
       { title: "Monitoring IA", href: "/portail/monitoring", icon: Activity, roles: ["admin_client", "referent_ia"] },
       { title: "Impact IA", href: "/portail/impact", icon: TrendingUp, roles: ["admin_client", "referent_ia", "finance"] },
     ],
