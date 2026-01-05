@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { TrendingUp, Clock, CheckSquare, Coins, Users, Target } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from "recharts";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 
 export default function ClientImpact() {
   const { clientUser } = useClientAuth();
@@ -60,10 +61,11 @@ export default function ClientImpact() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold">Impact IA</h1>
-          <p className="text-muted-foreground">Mesurez l'impact de l'IA sur votre activité</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Impact IA"
+          description="Mesurez l'impact de l'IA sur votre activité"
+          tooltip="Chargement des données d'impact..."
+        />
         <div className="grid gap-4 md:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-32" />
@@ -76,10 +78,11 @@ export default function ClientImpact() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Impact IA</h1>
-        <p className="text-muted-foreground">Mesurez l'impact de l'IA sur votre activité</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Impact IA"
+        description="Mesurez l'impact de l'IA sur votre activité"
+        tooltip="Suivez les gains concrets apportés par l'IA : heures économisées, tâches automatisées, économies réalisées et taux d'adoption par vos équipes."
+      />
 
       {impactData && impactData.length > 0 ? (
         <>

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { SectionTitleWithHelp, HelpTooltip } from "@/components/client/HelpTooltip";
 
 interface Agent {
   id: string;
@@ -45,10 +46,11 @@ export default function ClientAgents() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-display font-bold">Agents IA</h1>
-        <p className="text-muted-foreground">Vos assistants intelligents déployés</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Agents IA"
+        description="Vos assistants intelligents déployés"
+        tooltip="Les agents IA sont des assistants personnalisés qui automatisent vos tâches répétitives et améliorent votre productivité. Cliquez sur un agent actif pour y accéder."
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">

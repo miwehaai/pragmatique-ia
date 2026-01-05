@@ -10,6 +10,7 @@ import { format, differenceInDays, isPast } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 
 export default function ClientApiKeys() {
   const { clientUser } = useClientAuth();
@@ -70,10 +71,11 @@ export default function ClientApiKeys() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold">Clés API</h1>
-          <p className="text-muted-foreground">Gérez vos clés d'accès API</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Clés API"
+          description="Gérez vos clés d'accès API"
+          tooltip="Chargement des clés API..."
+        />
         <div className="space-y-4">
           {[1, 2].map((i) => (
             <Skeleton key={i} className="h-40" />
@@ -85,10 +87,11 @@ export default function ClientApiKeys() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Clés API</h1>
-        <p className="text-muted-foreground">Gérez vos clés d'accès API</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Clés API"
+        description="Gérez vos clés d'accès API"
+        tooltip="Vos clés API permettent d'authentifier les appels vers les services AI-Partners. Gardez-les confidentielles et surveillez leur date d'expiration."
+      />
 
       <Card className="bg-amber-500/10 border-amber-500/30">
         <CardContent className="flex items-start gap-3 pt-4">

@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Puzzle, Check, X, Zap, Settings, Calendar, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 
 const complexiteConfig = {
   simple: { label: "Simple", color: "bg-green-500/10 text-green-600" },
@@ -57,10 +58,11 @@ export default function ClientIntegrations() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold">Intégrations</h1>
-          <p className="text-muted-foreground">Marketplace et intégrations activées</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Intégrations"
+          description="Marketplace et intégrations activées"
+          tooltip="Chargement des intégrations..."
+        />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Skeleton key={i} className="h-48" />
@@ -72,10 +74,11 @@ export default function ClientIntegrations() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Intégrations</h1>
-        <p className="text-muted-foreground">Marketplace et intégrations activées</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Intégrations"
+        description="Marketplace et intégrations activées"
+        tooltip="Découvrez les intégrations disponibles pour connecter vos outils métiers (CRM, ERP, messagerie...) à vos agents IA. Contactez AI-Partners pour activer une intégration."
+      />
 
       {/* Summary cards */}
       <div className="grid gap-4 md:grid-cols-3">

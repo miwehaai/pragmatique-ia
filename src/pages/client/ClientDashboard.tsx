@@ -21,6 +21,7 @@ import { fr } from "date-fns/locale";
 import { AccompagnementTimeline } from "@/components/client/AccompagnementTimeline";
 import { OnboardingProgress } from "@/components/client/OnboardingProgress";
 import { OnboardingWizard } from "@/components/client/OnboardingWizard";
+import { HelpTooltip, StatCardWithHelp } from "@/components/client/HelpTooltip";
 
 export default function ClientDashboard() {
   const { clientUser } = useClientAuth();
@@ -143,58 +144,49 @@ export default function ClientDashboard() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Projets</p>
-                <p className="text-2xl font-bold">{stats?.projets.total || 0}</p>
-                {(stats?.projets.enCours ?? 0) > 0 && (
-                  <p className="text-xs text-muted-foreground">{stats?.projets.enCours} en cours</p>
-                )}
-              </div>
-              <FolderKanban className="w-8 h-8 text-primary" />
-            </div>
+            <StatCardWithHelp
+              label="Projets"
+              value={stats?.projets.total || 0}
+              tooltip="Nombre total de projets IA en cours ou terminés avec AI-Partners"
+              icon={<FolderKanban className="w-8 h-8 text-primary" />}
+              subtext={(stats?.projets.enCours ?? 0) > 0 ? `${stats?.projets.enCours} en cours` : undefined}
+            />
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="pt-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Documents</p>
-                <p className="text-2xl font-bold">{stats?.documents.total || 0}</p>
-              </div>
-              <FileText className="w-8 h-8 text-purple-500" />
-            </div>
+            <StatCardWithHelp
+              label="Documents"
+              value={stats?.documents.total || 0}
+              tooltip="Documents partagés par AI-Partners : contrats, livrables, spécifications..."
+              icon={<FileText className="w-8 h-8 text-purple-500" />}
+            />
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="pt-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Agents IA</p>
-                <p className="text-2xl font-bold">{stats?.agents.total || 0}</p>
-                {(stats?.agents.actifs ?? 0) > 0 && (
-                  <p className="text-xs text-muted-foreground">{stats?.agents.actifs} actifs</p>
-                )}
-              </div>
-              <Bot className="w-8 h-8 text-primary" />
-            </div>
+            <StatCardWithHelp
+              label="Agents IA"
+              value={stats?.agents.total || 0}
+              tooltip="Assistants IA déployés pour automatiser vos processus métier"
+              icon={<Bot className="w-8 h-8 text-primary" />}
+              subtext={(stats?.agents.actifs ?? 0) > 0 ? `${stats?.agents.actifs} actifs` : undefined}
+            />
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="pt-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Tickets</p>
-                <p className="text-2xl font-bold">{stats?.tickets.total || 0}</p>
-                {(stats?.tickets.ouverts ?? 0) > 0 && (
-                  <p className="text-xs text-yellow-500">{stats?.tickets.ouverts} ouverts</p>
-                )}
-              </div>
-              <LifeBuoy className="w-8 h-8 text-red-500" />
-            </div>
+            <StatCardWithHelp
+              label="Tickets"
+              value={stats?.tickets.total || 0}
+              tooltip="Demandes de support technique ou questions en cours de traitement"
+              icon={<LifeBuoy className="w-8 h-8 text-red-500" />}
+              subtext={(stats?.tickets.ouverts ?? 0) > 0 ? `${stats?.tickets.ouverts} ouverts` : undefined}
+              valueClassName={(stats?.tickets.ouverts ?? 0) > 0 ? "text-yellow-500" : undefined}
+            />
           </CardContent>
         </Card>
       </div>

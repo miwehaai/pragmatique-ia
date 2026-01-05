@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GitBranch, Play, FileEdit, Rocket, ArrowRight, Zap, Target, Users, Box } from "lucide-react";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 
 const statusConfig = {
   brouillon: { label: "Brouillon", variant: "secondary" as const, icon: FileEdit },
@@ -44,10 +45,11 @@ export default function ClientWorkflows() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold">Workflows IA</h1>
-          <p className="text-muted-foreground">Vos workflows d'automatisation IA</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Workflows IA"
+          description="Vos workflows d'automatisation IA"
+          tooltip="Chargement de vos workflows..."
+        />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-64" />
@@ -59,10 +61,11 @@ export default function ClientWorkflows() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Workflows IA</h1>
-        <p className="text-muted-foreground">Vos workflows d'automatisation IA</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Workflows IA"
+        description="Vos workflows d'automatisation IA"
+        tooltip="Les workflows décrivent les processus automatisés par l'IA : déclencheur, actions, acteurs impliqués et résultats attendus. Suivez leur statut de déploiement ici."
+      />
 
       {workflows && workflows.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

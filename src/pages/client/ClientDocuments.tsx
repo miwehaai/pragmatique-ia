@@ -52,6 +52,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
+import { SectionTitleWithHelp, HelpTooltip } from "@/components/client/HelpTooltip";
 
 interface Document {
   id: string;
@@ -308,10 +309,11 @@ export default function ClientDocuments() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-display font-bold">Documents</h1>
-          <p className="text-muted-foreground">Gérez vos documents et justificatifs</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Documents"
+          description="Gérez vos documents et justificatifs"
+          tooltip="Retrouvez ici les documents partagés par AI-Partners (contrats, livrables) et uploadez vos propres justificatifs pour validation."
+        />
       </div>
 
       <Tabs defaultValue="received" className="space-y-6">

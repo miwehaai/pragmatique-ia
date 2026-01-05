@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 
 interface Projet {
   id: string;
@@ -111,10 +112,11 @@ export default function ClientProjets() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-display font-bold">Mes projets</h1>
-        <p className="text-muted-foreground">Suivez l'avancement de vos projets IA</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Mes projets"
+        description="Suivez l'avancement de vos projets IA"
+        tooltip="Consultez le détail et la progression de chaque projet IA. Cliquez sur un projet pour voir les étapes d'accompagnement et leur statut."
+      />
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
