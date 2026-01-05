@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,8 @@ const Auth = () => {
   const [errors, setErrors] = useState<{ email?: string; password?: string; confirmPassword?: string }>({});
   const [loginBlocked, setLoginBlocked] = useState<{ blocked: boolean; message?: string; remainingSeconds?: number }>({ blocked: false });
   const [attemptsRemaining, setAttemptsRemaining] = useState<number | null>(null);
+  const [searchParams] = useSearchParams();
+  const redirectTo = searchParams.get("redirect") || "admin";
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -88,20 +90,22 @@ const Auth = () => {
 
   // Check if user is already logged in
   useEffect(() => {
+    const targetPath = redirectTo === "portail" ? "/portail" : "/admin";
+    
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) {
-        navigate("/admin");
+        navigate(targetPath);
       }
     });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        navigate("/admin");
+        navigate(targetPath);
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, redirectTo]);
 
   const validateForm = () => {
     const newErrors: { email?: string; password?: string; confirmPassword?: string } = {};
@@ -250,7 +254,7 @@ const Auth = () => {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/admin`,
+            emailRedirectTo: `${window.location.origin}/${redirectTo === "portail" ? "portail" : "admin"}`,
           },
         });
 
@@ -285,8 +289,8 @@ const Auth = () => {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <SEO
-        title="Connexion Admin"
-        description="Espace de connexion réservé aux administrateurs ia-partners."
+        title={redirectTo === "portail" ? "Connexion Espace Client" : "Connexion Admin"}
+        description={redirectTo === "portail" ? "Connectez-vous à votre espace client ia-partners." : "Espace de connexion réservé aux administrateurs ia-partners."}
         noindex={true}
       />
       <div className="w-full max-w-md space-y-6">
@@ -301,14 +305,14 @@ const Auth = () => {
               {isForgotPassword 
                 ? "Mot de passe oublié" 
                 : isLogin 
-                  ? "Connexion Admin" 
+                  ? (redirectTo === "portail" ? "Espace Client" : "Connexion Admin")
                   : "Créer un compte"}
             </CardTitle>
             <CardDescription>
               {isForgotPassword
                 ? "Entrez votre email pour recevoir un lien de réinitialisation"
                 : isLogin
-                  ? "Connectez-vous pour accéder au tableau de bord"
+                  ? (redirectTo === "portail" ? "Connectez-vous à votre espace client" : "Connectez-vous pour accéder au tableau de bord")
                   : "Créez un compte pour accéder au tableau de bord"}
             </CardDescription>
           </CardHeader>

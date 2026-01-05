@@ -78,10 +78,10 @@ const Header = () => {
             <ContactForm
               trigger={<Button className="glow-sm">Nous contacter</Button>}
             />
-            <Link to="/auth">
+            <Link to="/auth?redirect=portail">
               <Button variant="outline" size="sm" className="gap-2">
                 <LogIn size={16} />
-                Connexion
+                Espace Client
               </Button>
             </Link>
           </div>
@@ -142,10 +142,10 @@ const Header = () => {
               <ContactForm
                 trigger={<Button className="w-full glow-sm text-lg py-6">Nous contacter</Button>}
               />
-              <Link to="/auth" onClick={handleLinkClick}>
+              <Link to="/auth?redirect=portail" onClick={handleLinkClick}>
                 <Button variant="outline" className="w-full gap-2 text-lg py-6">
                   <LogIn size={20} />
-                  Connexion
+                  Espace Client
                 </Button>
               </Link>
             </div>
