@@ -18,9 +18,9 @@ import {
   Shield,
   Loader2,
   ArrowLeft,
-  Settings,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NotificationsDropdown } from "./NotificationsDropdown";
 
 interface NavItem {
   title: string;
@@ -284,7 +284,8 @@ export function ClientLayout() {
               </Button>
             </Link>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <NotificationsDropdown />
             <span className="text-sm text-muted-foreground hidden md:block">
               {clientUser.email}
             </span>
