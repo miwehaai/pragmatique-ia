@@ -1048,6 +1048,57 @@ export type Database = {
           },
         ]
       }
+      notifications_client: {
+        Row: {
+          client_id: string
+          created_at: string
+          id: string
+          lien: string | null
+          lu: boolean
+          message: string | null
+          titre: string
+          type: string
+          utilisateur_id: string | null
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          id?: string
+          lien?: string | null
+          lu?: boolean
+          message?: string | null
+          titre: string
+          type: string
+          utilisateur_id?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          id?: string
+          lien?: string | null
+          lu?: boolean
+          message?: string | null
+          titre?: string
+          type?: string
+          utilisateur_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_client_utilisateur_id_fkey"
+            columns: ["utilisateur_id"]
+            isOneToOne: false
+            referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       progressions_formation: {
         Row: {
           date_mise_a_jour: string
