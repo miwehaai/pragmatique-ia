@@ -21,6 +21,16 @@ import AdminProjets from "./pages/admin/AdminProjets";
 import AdminDocuments from "./pages/admin/AdminDocuments";
 import AdminPlaceholder from "./pages/admin/AdminPlaceholder";
 
+// Client imports
+import { ClientLayout } from "./components/client/ClientLayout";
+import ClientDashboard from "./pages/client/ClientDashboard";
+import ClientProjets from "./pages/client/ClientProjets";
+import ClientDocuments from "./pages/client/ClientDocuments";
+import ClientFormation from "./pages/client/ClientFormation";
+import ClientSupport from "./pages/client/ClientSupport";
+import ClientProfil from "./pages/client/ClientProfil";
+import ClientAgents from "./pages/client/ClientAgents";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -56,6 +66,17 @@ const App = () => (
             <Route path="ressources" element={<AdminPlaceholder />} />
             <Route path="support" element={<AdminPlaceholder />} />
             <Route path="journal" element={<AdminPlaceholder />} />
+          </Route>
+          
+          {/* Client Portal Routes */}
+          <Route path="/portail" element={<ClientLayout />}>
+            <Route index element={<ClientDashboard />} />
+            <Route path="projets" element={<ClientProjets />} />
+            <Route path="documents" element={<ClientDocuments />} />
+            <Route path="agents" element={<ClientAgents />} />
+            <Route path="formation" element={<ClientFormation />} />
+            <Route path="support" element={<ClientSupport />} />
+            <Route path="profil" element={<ClientProfil />} />
           </Route>
           
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
