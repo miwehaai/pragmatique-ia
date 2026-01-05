@@ -1,10 +1,11 @@
+import { forwardRef } from "react";
 import { Link } from "react-router-dom";
 import { Instagram, Linkedin, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const Footer = () => {
+const Footer = forwardRef<HTMLElement>((_, ref) => {
   return (
-    <footer className="py-12 border-t border-border/50">
+    <footer ref={ref} className="py-12 border-t border-border/50">
       <div className="container mx-auto px-4">
         <div className="flex flex-col gap-8">
           {/* Top section */}
@@ -101,6 +102,8 @@ const Footer = () => {
       </div>
     </footer>
   );
-};
+});
+
+Footer.displayName = "Footer";
 
 export default Footer;

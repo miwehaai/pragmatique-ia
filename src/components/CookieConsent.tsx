@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, forwardRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 
 const COOKIE_CONSENT_KEY = "ia-partners-cookie-consent";
 
-const CookieConsent = () => {
+const CookieConsent = forwardRef<HTMLDivElement>((_, ref) => {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -30,7 +30,7 @@ const CookieConsent = () => {
   if (!isVisible) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 p-4 animate-in slide-in-from-bottom-4 fade-in duration-500">
+    <div ref={ref} className="fixed bottom-0 left-0 right-0 z-40 p-4 animate-in slide-in-from-bottom-4 fade-in duration-500">
       <div className="container mx-auto">
         <div className="bg-card border border-border rounded-2xl p-4 md:p-6 shadow-2xl max-w-4xl mx-auto">
           <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
@@ -77,6 +77,8 @@ const CookieConsent = () => {
       </div>
     </div>
   );
-};
+});
+
+CookieConsent.displayName = "CookieConsent";
 
 export default CookieConsent;
