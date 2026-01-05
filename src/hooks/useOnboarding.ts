@@ -104,23 +104,38 @@ export const useOnboarding = () => {
       stepId: string; 
       statut: "non_demarree" | "en_cours" | "terminee" 
     }) => {
-      if (!clientUser?.id) throw new Error("No user");
+      if (!clientUser?.id) {
+        console.error("useOnboarding: No clientUser id");
+        throw new Error("No user");
+      }
+
+      console.log("useOnboarding: Updating step", stepId, "to", statut, "for user", clientUser.id);
 
       // Check if state exists
-      const { data: existing } = await supabase
+      const { data: existing, error: selectError } = await supabase
         .from("etats_onboarding")
         .select("id")
         .eq("utilisateur_id", clientUser.id)
         .eq("etape_onboarding_id", stepId)
-        .single();
+        .maybeSingle();
+
+      if (selectError) {
+        console.error("useOnboarding: Error checking existing state", selectError);
+        throw selectError;
+      }
 
       if (existing) {
+        console.log("useOnboarding: Updating existing state", existing.id);
         const { error } = await supabase
           .from("etats_onboarding")
           .update({ statut, date_mise_a_jour: new Date().toISOString() })
           .eq("id", existing.id);
-        if (error) throw error;
+        if (error) {
+          console.error("useOnboarding: Error updating state", error);
+          throw error;
+        }
       } else {
+        console.log("useOnboarding: Creating new state");
         const { error } = await supabase
           .from("etats_onboarding")
           .insert({
@@ -128,11 +143,20 @@ export const useOnboarding = () => {
             etape_onboarding_id: stepId,
             statut,
           });
-        if (error) throw error;
+        if (error) {
+          console.error("useOnboarding: Error inserting state", error);
+          throw error;
+        }
       }
+      
+      console.log("useOnboarding: Step updated successfully");
     },
     onSuccess: () => {
+      console.log("useOnboarding: Mutation success, invalidating queries");
       queryClient.invalidateQueries({ queryKey: ["onboarding", clientUser?.id] });
+    },
+    onError: (error) => {
+      console.error("useOnboarding: Mutation error", error);
     },
   });
 
