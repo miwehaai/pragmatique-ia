@@ -18,6 +18,7 @@ import {
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { AccompagnementTimeline } from "@/components/client/AccompagnementTimeline";
 
 export default function ClientDashboard() {
   const { clientUser } = useClientAuth();
@@ -232,6 +233,9 @@ export default function ClientDashboard() {
           </CardContent>
         </Card>
       )}
+
+      {/* Timeline Accompagnement */}
+      <AccompagnementTimeline />
 
       {/* Recent Activity */}
       <div className="grid lg:grid-cols-2 gap-6">
