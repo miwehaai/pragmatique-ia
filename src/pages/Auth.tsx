@@ -120,13 +120,16 @@ const Auth = () => {
 
     try {
       passwordSchema.parse(password);
-      // Additional strength check for signup
-      if (!isLogin && !isPasswordStrong(password)) {
+      // Additional strength check for signup (only for admin, not portal)
+      if (!isLogin && redirectTo !== "portail" && !isPasswordStrong(password)) {
         newErrors.password = "Le mot de passe n'est pas assez fort";
       }
     } catch (e) {
-      if (e instanceof z.ZodError) {
-        newErrors.password = e.errors[0].message;
+      // Skip password validation for portal login
+      if (redirectTo !== "portail" || !isLogin) {
+        if (e instanceof z.ZodError) {
+          newErrors.password = e.errors[0].message;
+        }
       }
     }
 
