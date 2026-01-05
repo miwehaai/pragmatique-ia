@@ -19,6 +19,8 @@ import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AccompagnementTimeline } from "@/components/client/AccompagnementTimeline";
+import { OnboardingProgress } from "@/components/client/OnboardingProgress";
+import { OnboardingWizard } from "@/components/client/OnboardingWizard";
 
 export default function ClientDashboard() {
   const { clientUser } = useClientAuth();
@@ -123,6 +125,10 @@ export default function ClientDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Onboarding */}
+      <OnboardingWizard />
+      <OnboardingProgress />
+
       {/* Welcome */}
       <div>
         <h1 className="text-2xl font-display font-bold">
