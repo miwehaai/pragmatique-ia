@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Sparkles, FileText, Code, GitBranch, Download, ExternalLink, Lock, Star } from "lucide-react";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 
 const categorieConfig = {
   prompts: { label: "Prompts", icon: Sparkles, color: "bg-purple-500/10 text-purple-500" },
@@ -70,10 +71,11 @@ export default function ClientRessources() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold">Ressources exclusives</h1>
-          <p className="text-muted-foreground">Prompts, modèles, scripts et workflows prêts à l'emploi</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Ressources exclusives"
+          description="Prompts, modèles, scripts et workflows prêts à l'emploi"
+          tooltip="Chargement des ressources..."
+        />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Skeleton key={i} className="h-48" />
@@ -133,10 +135,11 @@ export default function ClientRessources() {
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Ressources exclusives</h1>
-          <p className="text-muted-foreground">Prompts, modèles, scripts et workflows prêts à l'emploi</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Ressources exclusives"
+          description="Prompts, modèles, scripts et workflows prêts à l'emploi"
+          tooltip="Accédez à une bibliothèque de ressources prêtes à l'emploi selon votre plan. Les prompts, modèles et scripts optimisés vous aident à tirer le meilleur de l'IA."
+        />
         {licence?.plan && (
           <Badge variant="secondary" className="flex items-center gap-1">
             <Star className="h-3 w-3" />

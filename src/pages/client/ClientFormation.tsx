@@ -15,6 +15,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { useState } from "react";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 
 interface Module {
   id: string;
@@ -131,10 +132,11 @@ export default function ClientFormation() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-display font-bold">Formation</h1>
-        <p className="text-muted-foreground">Développez vos compétences en IA</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Formation"
+        description="Développez vos compétences en IA"
+        tooltip="Accédez à des modules de formation adaptés à votre niveau pour maîtriser l'utilisation des outils IA. Suivez votre progression et validez chaque module."
+      />
 
       {/* Progress Card */}
       <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">

@@ -41,6 +41,7 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+import { SectionTitleWithHelp, HelpTooltip } from "@/components/client/HelpTooltip";
 
 interface Ticket {
   id: string;
@@ -184,10 +185,11 @@ export default function ClientSupport() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-display font-bold">Support</h1>
-          <p className="text-muted-foreground">Besoin d'aide ? Créez un ticket</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Support"
+          description="Besoin d'aide ? Créez un ticket"
+          tooltip="Créez un ticket pour toute question technique, demande d'amélioration ou besoin de formation. Notre équipe vous répondra sous 24h ouvrées."
+        />
 
         <Dialog open={showForm} onOpenChange={setShowForm}>
           <DialogTrigger asChild>

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { SectionTitleWithHelp, HelpTooltip } from "@/components/client/HelpTooltip";
 
 export default function ClientProfil() {
   const { clientUser, user } = useClientAuth();
@@ -121,10 +122,11 @@ export default function ClientProfil() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-2xl font-display font-bold">Mon profil</h1>
-        <p className="text-muted-foreground">Gérez vos informations personnelles</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Mon profil"
+        description="Gérez vos informations personnelles"
+        tooltip="Mettez à jour vos coordonnées et consultez les informations de votre entreprise et de votre abonnement."
+      />
 
       {/* Profile Info */}
       <Card>

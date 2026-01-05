@@ -7,6 +7,7 @@ import { Activity, BarChart3, Clock, AlertCircle, TrendingUp, ThumbsUp } from "l
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { SectionTitleWithHelp, StatCardWithHelp } from "@/components/client/HelpTooltip";
 
 export default function ClientMonitoring() {
   const { clientUser } = useClientAuth();
@@ -75,10 +76,11 @@ export default function ClientMonitoring() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold">Monitoring IA</h1>
-          <p className="text-muted-foreground">Statistiques d'usage de vos agents IA</p>
-        </div>
+        <SectionTitleWithHelp
+          title="Monitoring IA"
+          description="Statistiques d'usage de vos agents IA"
+          tooltip="Chargement des statistiques..."
+        />
         <div className="grid gap-4 md:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-32" />
@@ -91,10 +93,11 @@ export default function ClientMonitoring() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Monitoring IA</h1>
-        <p className="text-muted-foreground">Statistiques d'usage de vos agents IA</p>
-      </div>
+      <SectionTitleWithHelp
+        title="Monitoring IA"
+        description="Statistiques d'usage de vos agents IA"
+        tooltip="Visualisez les performances de vos agents IA : nombre de requêtes, temps de réponse, taux d'erreur et score de satisfaction utilisateurs."
+      />
 
       {monitoringData?.stats && monitoringData.stats.length > 0 ? (
         <>
