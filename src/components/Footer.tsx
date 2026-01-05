@@ -64,10 +64,10 @@ const Footer = () => {
               <a href="/#contact" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 Contact
               </a>
-              <Link to="/auth">
+              <Link to="/auth?redirect=portail">
                 <Button variant="outline" size="sm" className="gap-2">
                   <LogIn size={14} />
-                  Connexion
+                  Espace Client
                 </Button>
               </Link>
             </nav>
