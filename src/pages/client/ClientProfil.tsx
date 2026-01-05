@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +16,12 @@ import {
   Shield,
   Save,
   Loader2,
+  MapPin,
+  Calendar,
+  CreditCard,
 } from "lucide-react";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
 
 export default function ClientProfil() {
   const { clientUser, user } = useClientAuth();
@@ -24,8 +29,51 @@ export default function ClientProfil() {
   const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
-    nom_complet: clientUser?.nom_complet || "",
-    telephone: clientUser?.telephone || "",
+    nom_complet: "",
+    telephone: "",
+  });
+
+  // Update form when clientUser changes
+  useEffect(() => {
+    if (clientUser) {
+      setFormData({
+        nom_complet: clientUser.nom_complet || "",
+        telephone: clientUser.telephone || "",
+      });
+    }
+  }, [clientUser]);
+
+  // Fetch client info
+  const { data: clientInfo } = useQuery({
+    queryKey: ["client-info", clientUser?.client_id],
+    queryFn: async () => {
+      if (!clientUser?.client_id) return null;
+      const { data, error } = await supabase
+        .from("clients")
+        .select("*")
+        .eq("id", clientUser.client_id)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!clientUser?.client_id,
+  });
+
+  // Fetch licence info
+  const { data: licence } = useQuery({
+    queryKey: ["client-licence", clientUser?.client_id],
+    queryFn: async () => {
+      if (!clientUser?.client_id) return null;
+      const { data, error } = await supabase
+        .from("licences")
+        .select("*")
+        .eq("client_id", clientUser.client_id)
+        .eq("actif", true)
+        .single();
+      if (error && error.code !== "PGRST116") throw error;
+      return data;
+    },
+    enabled: !!clientUser?.client_id,
   });
 
   const updateMutation = useMutation({
@@ -190,13 +238,87 @@ export default function ClientProfil() {
             Entreprise
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground text-sm">
-            Pour modifier les informations de votre entreprise, veuillez contacter
-            votre gestionnaire de compte AI-Partners.
-          </p>
+        <CardContent className="space-y-4">
+          {clientInfo ? (
+            <div className="grid gap-4">
+              <div className="flex items-start gap-3">
+                <Building className="w-4 h-4 text-muted-foreground mt-1" />
+                <div>
+                  <p className="text-sm text-muted-foreground">Nom</p>
+                  <p className="font-medium">{clientInfo.nom_entreprise}</p>
+                </div>
+              </div>
+              {clientInfo.siret && (
+                <div className="flex items-start gap-3">
+                  <CreditCard className="w-4 h-4 text-muted-foreground mt-1" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">SIRET</p>
+                    <p className="font-medium">{clientInfo.siret}</p>
+                  </div>
+                </div>
+              )}
+              {clientInfo.secteur_activite && (
+                <div className="flex items-start gap-3">
+                  <Building className="w-4 h-4 text-muted-foreground mt-1" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">Secteur</p>
+                    <p className="font-medium">{clientInfo.secteur_activite}</p>
+                  </div>
+                </div>
+              )}
+              {clientInfo.adresse && (
+                <div className="flex items-start gap-3">
+                  <MapPin className="w-4 h-4 text-muted-foreground mt-1" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">Adresse</p>
+                    <p className="font-medium">{clientInfo.adresse}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Chargement des informations...
+            </p>
+          )}
         </CardContent>
       </Card>
+
+      {/* Licence Info */}
+      {licence && (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CreditCard className="w-5 h-5" />
+              Abonnement
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Plan</span>
+              <Badge className="bg-primary text-primary-foreground capitalize">
+                {licence.plan.replace("_", " ")}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Agents IA autorisés</span>
+              <span className="font-medium">{licence.nb_agents_autorises}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Utilisateurs autorisés</span>
+              <span className="font-medium">{licence.nb_utilisateurs_autorises}</span>
+            </div>
+            {licence.date_fin && (
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Valide jusqu'au</span>
+                <span className="font-medium">
+                  {format(new Date(licence.date_fin), "dd MMMM yyyy", { locale: fr })}
+                </span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
