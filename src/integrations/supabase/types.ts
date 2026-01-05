@@ -14,6 +14,622 @@ export type Database = {
   }
   public: {
     Tables: {
+      activations_integration: {
+        Row: {
+          actif: boolean
+          client_id: string
+          commentaire: string | null
+          created_at: string
+          date_activation: string
+          id: string
+          integration_id: string
+          projet_id: string | null
+        }
+        Insert: {
+          actif?: boolean
+          client_id: string
+          commentaire?: string | null
+          created_at?: string
+          date_activation?: string
+          id?: string
+          integration_id: string
+          projet_id?: string | null
+        }
+        Update: {
+          actif?: boolean
+          client_id?: string
+          commentaire?: string | null
+          created_at?: string
+          date_activation?: string
+          id?: string
+          integration_id?: string
+          projet_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activations_integration_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activations_integration_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activations_integration_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agents_ia: {
+        Row: {
+          actif: boolean
+          created_at: string
+          date_mise_en_production: string | null
+          est_assistant_portail: boolean
+          id: string
+          instructions: string | null
+          lien_interface: string | null
+          limites: string | null
+          mission: string | null
+          nom_agent: string
+          projet_id: string
+          sources_donnees: string | null
+          updated_at: string
+          utilisateurs_finaux: string | null
+          variables: string | null
+          version: string | null
+        }
+        Insert: {
+          actif?: boolean
+          created_at?: string
+          date_mise_en_production?: string | null
+          est_assistant_portail?: boolean
+          id?: string
+          instructions?: string | null
+          lien_interface?: string | null
+          limites?: string | null
+          mission?: string | null
+          nom_agent: string
+          projet_id: string
+          sources_donnees?: string | null
+          updated_at?: string
+          utilisateurs_finaux?: string | null
+          variables?: string | null
+          version?: string | null
+        }
+        Update: {
+          actif?: boolean
+          created_at?: string
+          date_mise_en_production?: string | null
+          est_assistant_portail?: boolean
+          id?: string
+          instructions?: string | null
+          lien_interface?: string | null
+          limites?: string | null
+          mission?: string | null
+          nom_agent?: string
+          projet_id?: string
+          sources_donnees?: string | null
+          updated_at?: string
+          utilisateurs_finaux?: string | null
+          variables?: string | null
+          version?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agents_ia_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      avancements_projet: {
+        Row: {
+          commentaire: string | null
+          created_at: string
+          date_debut: string | null
+          date_fin: string | null
+          etape_id: string
+          id: string
+          projet_id: string
+          statut: Database["public"]["Enums"]["etape_statut"]
+          updated_at: string
+        }
+        Insert: {
+          commentaire?: string | null
+          created_at?: string
+          date_debut?: string | null
+          date_fin?: string | null
+          etape_id: string
+          id?: string
+          projet_id: string
+          statut?: Database["public"]["Enums"]["etape_statut"]
+          updated_at?: string
+        }
+        Update: {
+          commentaire?: string | null
+          created_at?: string
+          date_debut?: string | null
+          date_fin?: string | null
+          etape_id?: string
+          id?: string
+          projet_id?: string
+          statut?: Database["public"]["Enums"]["etape_statut"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avancements_projet_etape_id_fkey"
+            columns: ["etape_id"]
+            isOneToOne: false
+            referencedRelation: "etapes_accompagnement"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avancements_projet_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cles_api: {
+        Row: {
+          active: boolean
+          cle: string
+          client_id: string
+          commentaire: string | null
+          created_at: string
+          date_expiration: string
+          date_generation: string
+          id: string
+          projet_id: string | null
+        }
+        Insert: {
+          active?: boolean
+          cle: string
+          client_id: string
+          commentaire?: string | null
+          created_at?: string
+          date_expiration: string
+          date_generation?: string
+          id?: string
+          projet_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          cle?: string
+          client_id?: string
+          commentaire?: string | null
+          created_at?: string
+          date_expiration?: string
+          date_generation?: string
+          id?: string
+          projet_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cles_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cles_api_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          adresse: string | null
+          created_at: string
+          email_contact: string
+          id: string
+          nom_entreprise: string
+          secteur_activite: string | null
+          siret: string | null
+          telephone_contact: string | null
+          updated_at: string
+        }
+        Insert: {
+          adresse?: string | null
+          created_at?: string
+          email_contact: string
+          id?: string
+          nom_entreprise: string
+          secteur_activite?: string | null
+          siret?: string | null
+          telephone_contact?: string | null
+          updated_at?: string
+        }
+        Update: {
+          adresse?: string | null
+          created_at?: string
+          email_contact?: string
+          id?: string
+          nom_entreprise?: string
+          secteur_activite?: string | null
+          siret?: string | null
+          telephone_contact?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      demandes_inscription: {
+        Row: {
+          besoins_principaux: string | null
+          created_at: string
+          date_demande: string
+          email_contact: string
+          id: string
+          nom_contact: string
+          nom_entreprise: string
+          notes_internes: string | null
+          origine_demande: string | null
+          secteur_activite: string | null
+          siret: string | null
+          statut: Database["public"]["Enums"]["demande_statut"]
+          taille_entreprise:
+            | Database["public"]["Enums"]["taille_entreprise"]
+            | null
+          telephone_contact: string | null
+          updated_at: string
+        }
+        Insert: {
+          besoins_principaux?: string | null
+          created_at?: string
+          date_demande?: string
+          email_contact: string
+          id?: string
+          nom_contact: string
+          nom_entreprise: string
+          notes_internes?: string | null
+          origine_demande?: string | null
+          secteur_activite?: string | null
+          siret?: string | null
+          statut?: Database["public"]["Enums"]["demande_statut"]
+          taille_entreprise?:
+            | Database["public"]["Enums"]["taille_entreprise"]
+            | null
+          telephone_contact?: string | null
+          updated_at?: string
+        }
+        Update: {
+          besoins_principaux?: string | null
+          created_at?: string
+          date_demande?: string
+          email_contact?: string
+          id?: string
+          nom_contact?: string
+          nom_entreprise?: string
+          notes_internes?: string | null
+          origine_demande?: string | null
+          secteur_activite?: string | null
+          siret?: string | null
+          statut?: Database["public"]["Enums"]["demande_statut"]
+          taille_entreprise?:
+            | Database["public"]["Enums"]["taille_entreprise"]
+            | null
+          telephone_contact?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      documents: {
+        Row: {
+          categorie: string | null
+          client_id: string
+          contenu_rempli: string | null
+          created_at: string
+          cree_par: string | null
+          fichier_joint: string | null
+          id: string
+          modele_id: string | null
+          projet_id: string | null
+          statut: Database["public"]["Enums"]["document_statut"]
+          titre_affiche: string
+          updated_at: string
+          visible_client: boolean
+        }
+        Insert: {
+          categorie?: string | null
+          client_id: string
+          contenu_rempli?: string | null
+          created_at?: string
+          cree_par?: string | null
+          fichier_joint?: string | null
+          id?: string
+          modele_id?: string | null
+          projet_id?: string | null
+          statut?: Database["public"]["Enums"]["document_statut"]
+          titre_affiche: string
+          updated_at?: string
+          visible_client?: boolean
+        }
+        Update: {
+          categorie?: string | null
+          client_id?: string
+          contenu_rempli?: string | null
+          created_at?: string
+          cree_par?: string | null
+          fichier_joint?: string | null
+          id?: string
+          modele_id?: string | null
+          projet_id?: string | null
+          statut?: Database["public"]["Enums"]["document_statut"]
+          titre_affiche?: string
+          updated_at?: string
+          visible_client?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_modele_id_fkey"
+            columns: ["modele_id"]
+            isOneToOne: false
+            referencedRelation: "modeles_document"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents_client: {
+        Row: {
+          client_id: string
+          commentaire_admin: string | null
+          commentaire_client: string | null
+          created_at: string
+          date_upload: string
+          fichier: string | null
+          id: string
+          projet_id: string | null
+          type_document_id: string | null
+          updated_at: string
+          valide_admin: boolean
+        }
+        Insert: {
+          client_id: string
+          commentaire_admin?: string | null
+          commentaire_client?: string | null
+          created_at?: string
+          date_upload?: string
+          fichier?: string | null
+          id?: string
+          projet_id?: string | null
+          type_document_id?: string | null
+          updated_at?: string
+          valide_admin?: boolean
+        }
+        Update: {
+          client_id?: string
+          commentaire_admin?: string | null
+          commentaire_client?: string | null
+          created_at?: string
+          date_upload?: string
+          fichier?: string | null
+          id?: string
+          projet_id?: string | null
+          type_document_id?: string | null
+          updated_at?: string
+          valide_admin?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_client_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_client_type_document_id_fkey"
+            columns: ["type_document_id"]
+            isOneToOne: false
+            referencedRelation: "types_document_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      equipes_client: {
+        Row: {
+          client_id: string
+          created_at: string
+          id: string
+          nom_equipe: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          id?: string
+          nom_equipe: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          id?: string
+          nom_equipe?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "equipes_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      etapes_accompagnement: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          libelle: string
+          ordre: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          libelle: string
+          ordre: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          libelle?: string
+          ordre?: number
+        }
+        Relationships: []
+      }
+      etapes_onboarding: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          libelle: string
+          ordre: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          libelle: string
+          ordre: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          libelle?: string
+          ordre?: number
+        }
+        Relationships: []
+      }
+      etats_onboarding: {
+        Row: {
+          date_mise_a_jour: string
+          etape_onboarding_id: string
+          id: string
+          statut: Database["public"]["Enums"]["etape_statut"]
+          utilisateur_id: string
+        }
+        Insert: {
+          date_mise_a_jour?: string
+          etape_onboarding_id: string
+          id?: string
+          statut?: Database["public"]["Enums"]["etape_statut"]
+          utilisateur_id: string
+        }
+        Update: {
+          date_mise_a_jour?: string
+          etape_onboarding_id?: string
+          id?: string
+          statut?: Database["public"]["Enums"]["etape_statut"]
+          utilisateur_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "etats_onboarding_etape_onboarding_id_fkey"
+            columns: ["etape_onboarding_id"]
+            isOneToOne: false
+            referencedRelation: "etapes_onboarding"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "etats_onboarding_utilisateur_id_fkey"
+            columns: ["utilisateur_id"]
+            isOneToOne: false
+            referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedbacks_agent: {
+        Row: {
+          agent_id: string
+          commentaire: string | null
+          created_at: string
+          date: string
+          id: string
+          type_feedback: Database["public"]["Enums"]["feedback_type"]
+          utilisateur_id: string
+        }
+        Insert: {
+          agent_id: string
+          commentaire?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          type_feedback: Database["public"]["Enums"]["feedback_type"]
+          utilisateur_id: string
+        }
+        Update: {
+          agent_id?: string
+          commentaire?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          type_feedback?: Database["public"]["Enums"]["feedback_type"]
+          utilisateur_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedbacks_agent_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedbacks_agent_utilisateur_id_fkey"
+            columns: ["utilisateur_id"]
+            isOneToOne: false
+            referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       generated_documents: {
         Row: {
           created_at: string
@@ -47,6 +663,113 @@ export type Database = {
           recipient_email?: string
           recipient_name?: string
           sent_at?: string
+        }
+        Relationships: []
+      }
+      impacts_ia: {
+        Row: {
+          commentaire: string | null
+          created_at: string
+          economie_estimee_euros: number | null
+          heures_economisees: number | null
+          id: string
+          periode: string
+          projet_id: string
+          taches_automatisees: number | null
+          taux_adoption_interne: number | null
+          updated_at: string
+        }
+        Insert: {
+          commentaire?: string | null
+          created_at?: string
+          economie_estimee_euros?: number | null
+          heures_economisees?: number | null
+          id?: string
+          periode: string
+          projet_id: string
+          taches_automatisees?: number | null
+          taux_adoption_interne?: number | null
+          updated_at?: string
+        }
+        Update: {
+          commentaire?: string | null
+          created_at?: string
+          economie_estimee_euros?: number | null
+          heures_economisees?: number | null
+          id?: string
+          periode?: string
+          projet_id?: string
+          taches_automatisees?: number | null
+          taux_adoption_interne?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "impacts_ia_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integrations: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          niveau_complexite: Database["public"]["Enums"]["niveau_complexite"]
+          nom: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          niveau_complexite?: Database["public"]["Enums"]["niveau_complexite"]
+          nom: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          niveau_complexite?: Database["public"]["Enums"]["niveau_complexite"]
+          nom?: string
+        }
+        Relationships: []
+      }
+      journal_activite: {
+        Row: {
+          action: string
+          created_at: string
+          date_action: string
+          details: string | null
+          effectue_par: string | null
+          id: string
+          objet_id: string
+          type_objet: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          date_action?: string
+          details?: string | null
+          effectue_par?: string | null
+          id?: string
+          objet_id: string
+          type_objet: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          date_action?: string
+          details?: string | null
+          effectue_par?: string | null
+          id?: string
+          objet_id?: string
+          type_objet?: string
         }
         Relationships: []
       }
@@ -110,6 +833,63 @@ export type Database = {
         }
         Relationships: []
       }
+      licences: {
+        Row: {
+          actif: boolean
+          client_id: string
+          created_at: string
+          date_debut: string
+          date_fin: string | null
+          id: string
+          nb_agents_autorises: number
+          nb_utilisateurs_autorises: number
+          plan: Database["public"]["Enums"]["plan_type"]
+          projet_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean
+          client_id: string
+          created_at?: string
+          date_debut: string
+          date_fin?: string | null
+          id?: string
+          nb_agents_autorises?: number
+          nb_utilisateurs_autorises?: number
+          plan?: Database["public"]["Enums"]["plan_type"]
+          projet_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean
+          client_id?: string
+          created_at?: string
+          date_debut?: string
+          date_fin?: string | null
+          id?: string
+          nb_agents_autorises?: number
+          nb_utilisateurs_autorises?: number
+          plan?: Database["public"]["Enums"]["plan_type"]
+          projet_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "licences_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "licences_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       login_attempts: {
         Row: {
           attempted_at: string
@@ -134,6 +914,227 @@ export type Database = {
         }
         Relationships: []
       }
+      modeles_document: {
+        Row: {
+          categorie: string | null
+          code_interne: string
+          created_at: string
+          description: string | null
+          genere_pdf: boolean
+          id: string
+          sections: Json | null
+          titre: string
+          type_contenu: string | null
+          updated_at: string
+          variables_disponibles: Json | null
+          visible_admin: boolean
+          visible_client: boolean
+        }
+        Insert: {
+          categorie?: string | null
+          code_interne: string
+          created_at?: string
+          description?: string | null
+          genere_pdf?: boolean
+          id?: string
+          sections?: Json | null
+          titre: string
+          type_contenu?: string | null
+          updated_at?: string
+          variables_disponibles?: Json | null
+          visible_admin?: boolean
+          visible_client?: boolean
+        }
+        Update: {
+          categorie?: string | null
+          code_interne?: string
+          created_at?: string
+          description?: string | null
+          genere_pdf?: boolean
+          id?: string
+          sections?: Json | null
+          titre?: string
+          type_contenu?: string | null
+          updated_at?: string
+          variables_disponibles?: Json | null
+          visible_admin?: boolean
+          visible_client?: boolean
+        }
+        Relationships: []
+      }
+      modules_formation: {
+        Row: {
+          accessible_client: boolean
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          niveau: Database["public"]["Enums"]["niveau_formation"]
+          titre: string
+          type_contenu: Database["public"]["Enums"]["type_contenu"]
+          updated_at: string
+          url_contenu: string | null
+        }
+        Insert: {
+          accessible_client?: boolean
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          niveau?: Database["public"]["Enums"]["niveau_formation"]
+          titre: string
+          type_contenu?: Database["public"]["Enums"]["type_contenu"]
+          updated_at?: string
+          url_contenu?: string | null
+        }
+        Update: {
+          accessible_client?: boolean
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          niveau?: Database["public"]["Enums"]["niveau_formation"]
+          titre?: string
+          type_contenu?: Database["public"]["Enums"]["type_contenu"]
+          updated_at?: string
+          url_contenu?: string | null
+        }
+        Relationships: []
+      }
+      monitoring_ia: {
+        Row: {
+          agent_id: string
+          commentaires: string | null
+          created_at: string
+          id: string
+          nb_requetes: number
+          periode: string
+          score_satisfaction: number | null
+          taux_erreur: number | null
+          temps_moyen_reponse_ms: number | null
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          commentaires?: string | null
+          created_at?: string
+          id?: string
+          nb_requetes?: number
+          periode: string
+          score_satisfaction?: number | null
+          taux_erreur?: number | null
+          temps_moyen_reponse_ms?: number | null
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          commentaires?: string | null
+          created_at?: string
+          id?: string
+          nb_requetes?: number
+          periode?: string
+          score_satisfaction?: number | null
+          taux_erreur?: number | null
+          temps_moyen_reponse_ms?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitoring_ia_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      progressions_formation: {
+        Row: {
+          date_mise_a_jour: string
+          id: string
+          module_id: string
+          statut: Database["public"]["Enums"]["etape_statut"]
+          utilisateur_id: string
+        }
+        Insert: {
+          date_mise_a_jour?: string
+          id?: string
+          module_id: string
+          statut?: Database["public"]["Enums"]["etape_statut"]
+          utilisateur_id: string
+        }
+        Update: {
+          date_mise_a_jour?: string
+          id?: string
+          module_id?: string
+          statut?: Database["public"]["Enums"]["etape_statut"]
+          utilisateur_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "progressions_formation_module_id_fkey"
+            columns: ["module_id"]
+            isOneToOne: false
+            referencedRelation: "modules_formation"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "progressions_formation_utilisateur_id_fkey"
+            columns: ["utilisateur_id"]
+            isOneToOne: false
+            referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projets: {
+        Row: {
+          client_id: string
+          created_at: string
+          date_debut: string | null
+          etape_actuelle_id: string | null
+          id: string
+          nom_projet: string
+          statut: Database["public"]["Enums"]["projet_statut"]
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          date_debut?: string | null
+          etape_actuelle_id?: string | null
+          id?: string
+          nom_projet: string
+          statut?: Database["public"]["Enums"]["projet_statut"]
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          date_debut?: string | null
+          etape_actuelle_id?: string | null
+          id?: string
+          nom_projet?: string
+          statut?: Database["public"]["Enums"]["projet_statut"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projets_etape_actuelle_id_fkey"
+            columns: ["etape_actuelle_id"]
+            isOneToOne: false
+            referencedRelation: "etapes_accompagnement"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rate_limits: {
         Row: {
           attempted_at: string
@@ -152,6 +1153,227 @@ export type Database = {
           function_name?: string
           id?: string
           ip_address?: string
+        }
+        Relationships: []
+      }
+      ressources_exclusives: {
+        Row: {
+          categorie: Database["public"]["Enums"]["categorie_ressource"]
+          created_at: string
+          description: string | null
+          id: string
+          niveau_acces: Database["public"]["Enums"]["plan_type"]
+          titre: string
+          updated_at: string
+          url_telechargement: string | null
+        }
+        Insert: {
+          categorie: Database["public"]["Enums"]["categorie_ressource"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          niveau_acces?: Database["public"]["Enums"]["plan_type"]
+          titre: string
+          updated_at?: string
+          url_telechargement?: string | null
+        }
+        Update: {
+          categorie?: Database["public"]["Enums"]["categorie_ressource"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          niveau_acces?: Database["public"]["Enums"]["plan_type"]
+          titre?: string
+          updated_at?: string
+          url_telechargement?: string | null
+        }
+        Relationships: []
+      }
+      suggestions_ia_ops: {
+        Row: {
+          agent_id: string
+          contenu: string
+          created_at: string
+          id: string
+          periode: string | null
+          priorite: Database["public"]["Enums"]["priorite"]
+          traite: boolean
+          type_suggestion: Database["public"]["Enums"]["suggestion_type"]
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          contenu: string
+          created_at?: string
+          id?: string
+          periode?: string | null
+          priorite?: Database["public"]["Enums"]["priorite"]
+          traite?: boolean
+          type_suggestion: Database["public"]["Enums"]["suggestion_type"]
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          contenu?: string
+          created_at?: string
+          id?: string
+          periode?: string | null
+          priorite?: Database["public"]["Enums"]["priorite"]
+          traite?: boolean
+          type_suggestion?: Database["public"]["Enums"]["suggestion_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suggestions_ia_ops_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tests_sandbox: {
+        Row: {
+          agent_id: string | null
+          created_at: string
+          date_test: string
+          id: string
+          projet_id: string
+          prompt_test: string
+          reponse_obtenue: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          created_at?: string
+          date_test?: string
+          id?: string
+          projet_id: string
+          prompt_test: string
+          reponse_obtenue?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          created_at?: string
+          date_test?: string
+          id?: string
+          projet_id?: string
+          prompt_test?: string
+          reponse_obtenue?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tests_sandbox_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tests_sandbox_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tickets_support: {
+        Row: {
+          assigne_a: string | null
+          categorie: Database["public"]["Enums"]["ticket_categorie"]
+          client_id: string
+          commentaires_internes: string | null
+          created_at: string
+          cree_par: string | null
+          date_cloture: string | null
+          description: string | null
+          id: string
+          priorite: Database["public"]["Enums"]["priorite"]
+          projet_id: string | null
+          statut: Database["public"]["Enums"]["ticket_statut"]
+          titre: string
+          updated_at: string
+        }
+        Insert: {
+          assigne_a?: string | null
+          categorie?: Database["public"]["Enums"]["ticket_categorie"]
+          client_id: string
+          commentaires_internes?: string | null
+          created_at?: string
+          cree_par?: string | null
+          date_cloture?: string | null
+          description?: string | null
+          id?: string
+          priorite?: Database["public"]["Enums"]["priorite"]
+          projet_id?: string | null
+          statut?: Database["public"]["Enums"]["ticket_statut"]
+          titre: string
+          updated_at?: string
+        }
+        Update: {
+          assigne_a?: string | null
+          categorie?: Database["public"]["Enums"]["ticket_categorie"]
+          client_id?: string
+          commentaires_internes?: string | null
+          created_at?: string
+          cree_par?: string | null
+          date_cloture?: string | null
+          description?: string | null
+          id?: string
+          priorite?: Database["public"]["Enums"]["priorite"]
+          projet_id?: string | null
+          statut?: Database["public"]["Enums"]["ticket_statut"]
+          titre?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tickets_support_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tickets_support_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      types_document_client: {
+        Row: {
+          categorie: string | null
+          code_interne: string
+          created_at: string
+          description: string | null
+          frequence: Database["public"]["Enums"]["frequence_document"]
+          id: string
+          obligatoire: boolean
+          titre: string
+        }
+        Insert: {
+          categorie?: string | null
+          code_interne: string
+          created_at?: string
+          description?: string | null
+          frequence?: Database["public"]["Enums"]["frequence_document"]
+          id?: string
+          obligatoire?: boolean
+          titre: string
+        }
+        Update: {
+          categorie?: string | null
+          code_interne?: string
+          created_at?: string
+          description?: string | null
+          frequence?: Database["public"]["Enums"]["frequence_document"]
+          id?: string
+          obligatoire?: boolean
+          titre?: string
         }
         Relationships: []
       }
@@ -176,6 +1398,128 @@ export type Database = {
         }
         Relationships: []
       }
+      utilisateurs_client: {
+        Row: {
+          client_id: string
+          created_at: string
+          derniere_connexion: string | null
+          email: string
+          equipe_id: string | null
+          google_id: string | null
+          id: string
+          mode_auth: Database["public"]["Enums"]["auth_mode"]
+          nom_complet: string
+          role_client: Database["public"]["Enums"]["client_user_role"]
+          telephone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          derniere_connexion?: string | null
+          email: string
+          equipe_id?: string | null
+          google_id?: string | null
+          id?: string
+          mode_auth?: Database["public"]["Enums"]["auth_mode"]
+          nom_complet: string
+          role_client?: Database["public"]["Enums"]["client_user_role"]
+          telephone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          derniere_connexion?: string | null
+          email?: string
+          equipe_id?: string | null
+          google_id?: string | null
+          id?: string
+          mode_auth?: Database["public"]["Enums"]["auth_mode"]
+          nom_complet?: string
+          role_client?: Database["public"]["Enums"]["client_user_role"]
+          telephone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "utilisateurs_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "utilisateurs_client_equipe_id_fkey"
+            columns: ["equipe_id"]
+            isOneToOne: false
+            referencedRelation: "equipes_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workflows_ia: {
+        Row: {
+          acteurs: string | null
+          actions: string | null
+          created_at: string
+          declencheur: string | null
+          entrees: string | null
+          id: string
+          nom_workflow: string
+          objectif: string | null
+          outils_impliques: string | null
+          processus_concerne: string | null
+          projet_id: string
+          sorties: string | null
+          statut: Database["public"]["Enums"]["workflow_statut"]
+          updated_at: string
+        }
+        Insert: {
+          acteurs?: string | null
+          actions?: string | null
+          created_at?: string
+          declencheur?: string | null
+          entrees?: string | null
+          id?: string
+          nom_workflow: string
+          objectif?: string | null
+          outils_impliques?: string | null
+          processus_concerne?: string | null
+          projet_id: string
+          sorties?: string | null
+          statut?: Database["public"]["Enums"]["workflow_statut"]
+          updated_at?: string
+        }
+        Update: {
+          acteurs?: string | null
+          actions?: string | null
+          created_at?: string
+          declencheur?: string | null
+          entrees?: string | null
+          id?: string
+          nom_workflow?: string
+          objectif?: string | null
+          outils_impliques?: string | null
+          processus_concerne?: string | null
+          projet_id?: string
+          sorties?: string | null
+          statut?: Database["public"]["Enums"]["workflow_statut"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflows_ia_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -193,6 +1537,7 @@ export type Database = {
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
       cleanup_old_rate_limits: { Args: never; Returns: undefined }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
+      get_user_client_id: { Args: never; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -200,10 +1545,27 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_client_admin: { Args: never; Returns: boolean }
+      is_finance: { Args: never; Returns: boolean }
       is_login_blocked: { Args: { check_email: string }; Returns: boolean }
+      is_referent_ia: { Args: never; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "user"
+      auth_mode: "email" | "telephone" | "google"
+      categorie_ressource: "prompts" | "modeles" | "scripts" | "workflows"
+      client_user_role:
+        | "admin_client"
+        | "utilisateur"
+        | "referent_ia"
+        | "finance"
+      demande_statut:
+        | "nouveau"
+        | "en_contact"
+        | "qualifie"
+        | "refuse"
+        | "converti"
+      document_statut: "brouillon" | "valide" | "signe" | "archive"
       document_type:
         | "nda"
         | "subcontract"
@@ -211,6 +1573,20 @@ export type Database = {
         | "invoice"
         | "support_contract"
         | "bpi_file"
+      etape_statut: "non_demarree" | "en_cours" | "terminee"
+      feedback_type: "positif" | "negatif" | "suggestion"
+      frequence_document: "unique" | "annuel" | "ponctuel"
+      niveau_complexite: "simple" | "intermediaire" | "avance"
+      niveau_formation: "debutant" | "intermediaire" | "avance"
+      plan_type: "essentiel" | "pro" | "entreprise" | "sur_mesure"
+      priorite: "basse" | "normale" | "haute"
+      projet_statut: "en_preparation" | "en_cours" | "suspendu" | "termine"
+      suggestion_type: "performance" | "qualite" | "securite"
+      taille_entreprise: "TPE" | "PME" | "ETI" | "grand_groupe"
+      ticket_categorie: "bug" | "amelioration" | "question" | "formation"
+      ticket_statut: "ouvert" | "en_cours" | "en_attente_client" | "resolu"
+      type_contenu: "video" | "pdf" | "article" | "replay"
+      workflow_statut: "brouillon" | "en_test" | "production"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -339,6 +1715,22 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      auth_mode: ["email", "telephone", "google"],
+      categorie_ressource: ["prompts", "modeles", "scripts", "workflows"],
+      client_user_role: [
+        "admin_client",
+        "utilisateur",
+        "referent_ia",
+        "finance",
+      ],
+      demande_statut: [
+        "nouveau",
+        "en_contact",
+        "qualifie",
+        "refuse",
+        "converti",
+      ],
+      document_statut: ["brouillon", "valide", "signe", "archive"],
       document_type: [
         "nda",
         "subcontract",
@@ -347,6 +1739,20 @@ export const Constants = {
         "support_contract",
         "bpi_file",
       ],
+      etape_statut: ["non_demarree", "en_cours", "terminee"],
+      feedback_type: ["positif", "negatif", "suggestion"],
+      frequence_document: ["unique", "annuel", "ponctuel"],
+      niveau_complexite: ["simple", "intermediaire", "avance"],
+      niveau_formation: ["debutant", "intermediaire", "avance"],
+      plan_type: ["essentiel", "pro", "entreprise", "sur_mesure"],
+      priorite: ["basse", "normale", "haute"],
+      projet_statut: ["en_preparation", "en_cours", "suspendu", "termine"],
+      suggestion_type: ["performance", "qualite", "securite"],
+      taille_entreprise: ["TPE", "PME", "ETI", "grand_groupe"],
+      ticket_categorie: ["bug", "amelioration", "question", "formation"],
+      ticket_statut: ["ouvert", "en_cours", "en_attente_client", "resolu"],
+      type_contenu: ["video", "pdf", "article", "replay"],
+      workflow_statut: ["brouillon", "en_test", "production"],
     },
   },
 } as const
