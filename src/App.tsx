@@ -5,13 +5,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import OsezIA from "./pages/OsezIA";
-import Admin from "./pages/Admin";
 import Auth from "./pages/Auth";
 import CGV from "./pages/CGV";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import FAQ from "./pages/FAQ";
 import BecomePartner from "./pages/BecomePartner";
 import NotFound from "./pages/NotFound";
+
+// Admin imports
+import { AdminLayout } from "./components/admin/AdminLayout";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminDemandes from "./pages/admin/AdminDemandes";
+import AdminClients from "./pages/admin/AdminClients";
+import AdminProjets from "./pages/admin/AdminProjets";
+import AdminDocuments from "./pages/admin/AdminDocuments";
+import AdminPlaceholder from "./pages/admin/AdminPlaceholder";
 
 const queryClient = new QueryClient();
 
@@ -24,12 +32,32 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/osez-ia" element={<OsezIA />} />
-          <Route path="/admin" element={<Admin />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/cgv" element={<CGV />} />
           <Route path="/politique-de-confidentialite" element={<PrivacyPolicy />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path="/devenir-partenaire" element={<BecomePartner />} />
+          
+          {/* Admin Routes */}
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="demandes" element={<AdminDemandes />} />
+            <Route path="clients" element={<AdminClients />} />
+            <Route path="projets" element={<AdminProjets />} />
+            <Route path="documents" element={<AdminDocuments />} />
+            <Route path="documents-clients" element={<AdminPlaceholder />} />
+            <Route path="workflows" element={<AdminPlaceholder />} />
+            <Route path="agents" element={<AdminPlaceholder />} />
+            <Route path="monitoring" element={<AdminPlaceholder />} />
+            <Route path="impact" element={<AdminPlaceholder />} />
+            <Route path="api-licences" element={<AdminPlaceholder />} />
+            <Route path="integrations" element={<AdminPlaceholder />} />
+            <Route path="formation" element={<AdminPlaceholder />} />
+            <Route path="ressources" element={<AdminPlaceholder />} />
+            <Route path="support" element={<AdminPlaceholder />} />
+            <Route path="journal" element={<AdminPlaceholder />} />
+          </Route>
+          
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
