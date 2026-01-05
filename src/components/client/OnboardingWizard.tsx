@@ -25,8 +25,10 @@ import {
   X,
   PartyPopper,
   Rocket,
+  AlertCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { RequiredDocumentsChecklist, useRequiredDocuments } from "./RequiredDocumentsChecklist";
 
 const stepConfig: Record<string, { 
   icon: React.ElementType; 
@@ -92,6 +94,8 @@ export function OnboardingWizard() {
     dismissOnboarding,
   } = useOnboardingContext();
 
+  const { allUploaded: allDocsUploaded, totalRequired, totalUploaded } = useRequiredDocuments();
+
   const [activeStepIndex, setActiveStepIndex] = useState(0);
 
   useEffect(() => {
@@ -104,6 +108,7 @@ export function OnboardingWizard() {
   const activeStep = steps[activeStepIndex];
   const config = activeStep ? stepConfig[activeStep.code] : null;
   const Icon = config?.icon || Circle;
+  const isDocumentsStep = activeStep?.code === "documents";
 
   const handleAction = () => {
     if (activeStep) {
@@ -239,7 +244,10 @@ export function OnboardingWizard() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
-                <Card className="border-primary/20 bg-primary/5">
+                <Card className={cn(
+                  "border-primary/20 bg-primary/5",
+                  isDocumentsStep && !allDocsUploaded && "border-amber-500/30 bg-amber-500/5"
+                )}>
                   <CardContent className="p-4">
                     <div className="flex items-start gap-3">
                       <div
@@ -252,17 +260,38 @@ export function OnboardingWizard() {
                       </div>
                       <div className="flex-1">
                         <h4 className="font-semibold mb-1">{activeStep.libelle}</h4>
-                        <p className="text-sm text-muted-foreground mb-4">
+                        <p className="text-sm text-muted-foreground mb-3">
                           {config.description}
                         </p>
+                        
+                        {/* Documents checklist for documents step */}
+                        {isDocumentsStep && totalRequired > 0 && (
+                          <div className="mb-4 p-3 rounded-lg bg-background border">
+                            <div className="flex items-center gap-2 mb-2">
+                              {allDocsUploaded ? (
+                                <CheckCircle2 className="w-4 h-4 text-green-500" />
+                              ) : (
+                                <AlertCircle className="w-4 h-4 text-amber-500" />
+                              )}
+                              <span className="text-sm font-medium">
+                                Documents obligatoires : {totalUploaded}/{totalRequired}
+                              </span>
+                            </div>
+                            <RequiredDocumentsChecklist compact showAction={false} />
+                          </div>
+                        )}
+                        
                         <div className="flex items-center gap-2">
                           <Button onClick={handleAction} className="gap-2">
                             {config.action}
                             <ChevronRight className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" onClick={handleSkip}>
-                            Passer
-                          </Button>
+                          {/* Can't skip documents step if documents are missing */}
+                          {!(isDocumentsStep && !allDocsUploaded) && (
+                            <Button variant="ghost" onClick={handleSkip}>
+                              Passer
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </div>
