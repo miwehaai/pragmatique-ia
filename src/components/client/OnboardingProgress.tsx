@@ -1,4 +1,4 @@
-import { useOnboarding } from "@/hooks/useOnboarding";
+import { useOnboardingContext } from "@/contexts/OnboardingContext";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,7 +19,7 @@ export function OnboardingProgress() {
     progress,
     setShowOnboarding,
     resetOnboarding,
-  } = useOnboarding();
+  } = useOnboardingContext();
 
   if (steps.length === 0) return null;
 
@@ -95,9 +95,6 @@ export function OnboardingProgress() {
             <Button
               size="sm"
               onClick={() => {
-                console.log("OnboardingProgress: Continuer clicked");
-                console.log("OnboardingProgress: steps", steps);
-                console.log("OnboardingProgress: currentStep", currentStep);
                 resetOnboarding();
                 setShowOnboarding(true);
               }}

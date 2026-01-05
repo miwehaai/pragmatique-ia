@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { useOnboarding } from "@/hooks/useOnboarding";
+import { useOnboardingContext } from "@/contexts/OnboardingContext";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -90,7 +90,7 @@ export function OnboardingWizard() {
     setShowOnboarding,
     completeStep,
     dismissOnboarding,
-  } = useOnboarding();
+  } = useOnboardingContext();
 
   const [activeStepIndex, setActiveStepIndex] = useState(0);
 
@@ -133,7 +133,6 @@ export function OnboardingWizard() {
     dismissOnboarding();
   };
 
-  console.log("OnboardingWizard: showOnboarding", showOnboarding, "steps.length", steps.length);
   if (!showOnboarding || steps.length === 0) return null;
 
   return (

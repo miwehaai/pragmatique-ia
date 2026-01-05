@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { OnboardingProvider } from "@/contexts/OnboardingContext";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -241,81 +242,83 @@ export function ClientLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Desktop Sidebar */}
-      <aside
-        className={cn(
-          "hidden lg:flex flex-col bg-sidebar-background border-r border-sidebar-border transition-all duration-300",
-          sidebarOpen ? "w-64" : "w-16"
-        )}
-      >
-        <SidebarContent />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute bottom-4 -right-3 w-6 h-6 rounded-full bg-sidebar-background border border-sidebar-border hidden lg:flex"
-          onClick={() => setSidebarOpen(!sidebarOpen)}
+    <OnboardingProvider>
+      <div className="min-h-screen bg-background flex">
+        {/* Desktop Sidebar */}
+        <aside
+          className={cn(
+            "hidden lg:flex flex-col bg-sidebar-background border-r border-sidebar-border transition-all duration-300",
+            sidebarOpen ? "w-64" : "w-16"
+          )}
         >
-          <ChevronLeft
-            className={cn(
-              "w-3 h-3 transition-transform",
-              !sidebarOpen && "rotate-180"
-            )}
+          <SidebarContent />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute bottom-4 -right-3 w-6 h-6 rounded-full bg-sidebar-background border border-sidebar-border hidden lg:flex"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+          >
+            <ChevronLeft
+              className={cn(
+                "w-3 h-3 transition-transform",
+                !sidebarOpen && "rotate-180"
+              )}
+            />
+          </Button>
+        </aside>
+
+        {/* Mobile Sidebar Overlay */}
+        {mobileMenuOpen && (
+          <div
+            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+            onClick={() => setMobileMenuOpen(false)}
           />
-        </Button>
-      </aside>
-
-      {/* Mobile Sidebar Overlay */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* Mobile Sidebar */}
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar-background border-r border-sidebar-border transform transition-transform lg:hidden",
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
-      >
-        <SidebarContent />
-      </aside>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar */}
-        <header className="h-14 border-b border-border bg-card/50 backdrop-blur-sm flex items-center justify-between px-4 lg:px-6 sticky top-0 z-30">
-          <div className="flex items-center gap-4">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              onClick={() => setMobileMenuOpen(true)}
-            >
-              <Menu className="w-5 h-5" />
-            </Button>
-            <Link to="/">
-              <Button variant="ghost" size="sm" className="gap-2">
-                <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Retour au site</span>
+        {/* Mobile Sidebar */}
+        <aside
+          className={cn(
+            "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar-background border-r border-sidebar-border transform transition-transform lg:hidden",
+            mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+          )}
+        >
+          <SidebarContent />
+        </aside>
+
+        {/* Main Content */}
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* Top Bar */}
+          <header className="h-14 border-b border-border bg-card/50 backdrop-blur-sm flex items-center justify-between px-4 lg:px-6 sticky top-0 z-30">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden"
+                onClick={() => setMobileMenuOpen(true)}
+              >
+                <Menu className="w-5 h-5" />
               </Button>
-            </Link>
-          </div>
-          <div className="flex items-center gap-3">
-            <NotificationsDropdown />
-            <span className="text-sm text-muted-foreground hidden md:block">
-              {clientUser.email}
-            </span>
-          </div>
-        </header>
+              <Link to="/">
+                <Button variant="ghost" size="sm" className="gap-2">
+                  <ArrowLeft className="w-4 h-4" />
+                  <span className="hidden sm:inline">Retour au site</span>
+                </Button>
+              </Link>
+            </div>
+            <div className="flex items-center gap-3">
+              <NotificationsDropdown />
+              <span className="text-sm text-muted-foreground hidden md:block">
+                {clientUser.email}
+              </span>
+            </div>
+          </header>
 
-        {/* Page Content */}
-        <main className="flex-1 p-4 lg:p-6 overflow-auto">
-          <Outlet />
-        </main>
+          {/* Page Content */}
+          <main className="flex-1 p-4 lg:p-6 overflow-auto">
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </OnboardingProvider>
   );
 }
