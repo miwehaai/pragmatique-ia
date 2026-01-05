@@ -48,6 +48,7 @@ import ClientMonitoring from "./pages/client/ClientMonitoring";
 import ClientImpact from "./pages/client/ClientImpact";
 import ClientRessources from "./pages/client/ClientRessources";
 import ClientIntegrations from "./pages/client/ClientIntegrations";
+import ClientSandbox from "./pages/client/ClientSandbox";
 
 const queryClient = new QueryClient();
 
@@ -100,6 +101,7 @@ const App = () => (
             <Route path="formation" element={<ClientFormation />} />
             <Route path="ressources" element={<ClientRessources />} />
             <Route path="integrations" element={<ClientIntegrations />} />
+            <Route path="sandbox" element={<ClientSandbox />} />
             <Route path="support" element={<ClientSupport />} />
             <Route path="profil" element={<ClientProfil />} />
           </Route>
