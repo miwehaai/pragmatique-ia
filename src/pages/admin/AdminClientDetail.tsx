@@ -33,6 +33,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Textarea } from "@/components/ui/textarea";
+import { ProjetAvancementManager } from "@/components/admin/ProjetAvancementManager";
 import {
   ArrowLeft,
   Building,
@@ -55,6 +56,7 @@ import {
   XCircle,
   Bell,
   Send,
+  Settings,
 } from "lucide-react";
 
 export default function AdminClientDetail() {
@@ -64,6 +66,7 @@ export default function AdminClientDetail() {
   const [showCreateUser, setShowCreateUser] = useState(false);
   const [showCreateProjet, setShowCreateProjet] = useState(false);
   const [showSendNotification, setShowSendNotification] = useState(false);
+  const [showAvancementManager, setShowAvancementManager] = useState<{ id: string; nom: string } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [userForm, setUserForm] = useState({
     email: "",
@@ -566,6 +569,7 @@ export default function AdminClientDetail() {
                       <TableHead>Statut</TableHead>
                       <TableHead>Étape actuelle</TableHead>
                       <TableHead>Date début</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -578,6 +582,16 @@ export default function AdminClientDetail() {
                           {projet.date_debut
                             ? format(new Date(projet.date_debut), "dd/MM/yyyy", { locale: fr })
                             : "—"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowAvancementManager({ id: projet.id, nom: projet.nom_projet })}
+                          >
+                            <Settings className="w-4 h-4 mr-1" />
+                            Avancements
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1109,6 +1123,15 @@ export default function AdminClientDetail() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Avancement Manager Modal */}
+      {showAvancementManager && (
+        <ProjetAvancementManager
+          projetId={showAvancementManager.id}
+          projetNom={showAvancementManager.nom}
+          onClose={() => setShowAvancementManager(null)}
+        />
+      )}
     </div>
   );
 }
