@@ -42,6 +42,12 @@ import ClientFormation from "./pages/client/ClientFormation";
 import ClientSupport from "./pages/client/ClientSupport";
 import ClientProfil from "./pages/client/ClientProfil";
 import ClientAgents from "./pages/client/ClientAgents";
+import ClientWorkflows from "./pages/client/ClientWorkflows";
+import ClientApiKeys from "./pages/client/ClientApiKeys";
+import ClientMonitoring from "./pages/client/ClientMonitoring";
+import ClientImpact from "./pages/client/ClientImpact";
+import ClientRessources from "./pages/client/ClientRessources";
+import ClientIntegrations from "./pages/client/ClientIntegrations";
 
 const queryClient = new QueryClient();
 
@@ -87,7 +93,13 @@ const App = () => (
             <Route path="projets" element={<ClientProjets />} />
             <Route path="documents" element={<ClientDocuments />} />
             <Route path="agents" element={<ClientAgents />} />
+            <Route path="workflows" element={<ClientWorkflows />} />
+            <Route path="api" element={<ClientApiKeys />} />
+            <Route path="monitoring" element={<ClientMonitoring />} />
+            <Route path="impact" element={<ClientImpact />} />
             <Route path="formation" element={<ClientFormation />} />
+            <Route path="ressources" element={<ClientRessources />} />
+            <Route path="integrations" element={<ClientIntegrations />} />
             <Route path="support" element={<ClientSupport />} />
             <Route path="profil" element={<ClientProfil />} />
           </Route>

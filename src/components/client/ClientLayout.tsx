@@ -18,6 +18,12 @@ import {
   Shield,
   Loader2,
   ArrowLeft,
+  GitBranch,
+  Key,
+  Activity,
+  TrendingUp,
+  Sparkles,
+  Puzzle,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NotificationsDropdown } from "./NotificationsDropdown";
@@ -48,12 +54,23 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "IA",
     items: [
       { title: "Agents IA", href: "/portail/agents", icon: Bot, roles: ["admin_client", "referent_ia"] },
+      { title: "Workflows IA", href: "/portail/workflows", icon: GitBranch, roles: ["admin_client", "referent_ia"] },
+      { title: "Monitoring IA", href: "/portail/monitoring", icon: Activity, roles: ["admin_client", "referent_ia"] },
+      { title: "Impact IA", href: "/portail/impact", icon: TrendingUp, roles: ["admin_client", "referent_ia", "finance"] },
+    ],
+  },
+  {
+    title: "Technique",
+    items: [
+      { title: "Clés API", href: "/portail/api", icon: Key, roles: ["admin_client", "referent_ia"] },
+      { title: "Intégrations", href: "/portail/integrations", icon: Puzzle, roles: ["admin_client", "referent_ia"] },
     ],
   },
   {
     title: "Ressources",
     items: [
       { title: "Formation", href: "/portail/formation", icon: GraduationCap },
+      { title: "Ressources exclusives", href: "/portail/ressources", icon: Sparkles },
     ],
   },
   {
