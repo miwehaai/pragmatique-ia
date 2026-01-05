@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { OnboardingProvider } from "@/contexts/OnboardingContext";
+import { OnboardingProgress } from "@/components/client/OnboardingProgress";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -313,8 +314,13 @@ export function ClientLayout() {
             </div>
           </header>
 
+          {/* Onboarding Progress */}
+          <div className="px-4 lg:px-6 pt-4">
+            <OnboardingProgress />
+          </div>
+
           {/* Page Content */}
-          <main className="flex-1 p-4 lg:p-6 overflow-auto">
+          <main className="flex-1 p-4 lg:p-6 pt-0 overflow-auto">
             <Outlet />
           </main>
         </div>
