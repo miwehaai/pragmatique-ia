@@ -1587,6 +1587,16 @@ export type Database = {
       }
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
       cleanup_old_rate_limits: { Args: never; Returns: undefined }
+      create_client_notification: {
+        Args: {
+          p_client_id: string
+          p_lien?: string
+          p_message?: string
+          p_titre: string
+          p_type: string
+        }
+        Returns: undefined
+      }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
       get_user_client_id: { Args: never; Returns: string }
       has_role: {
