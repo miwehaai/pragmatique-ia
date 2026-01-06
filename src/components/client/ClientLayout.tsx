@@ -61,7 +61,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { title: "Workflows IA", href: "/portail/workflows", icon: GitBranch, roles: ["admin_client", "referent_ia"] },
       { title: "Sandbox", href: "/portail/sandbox", icon: FlaskConical, roles: ["admin_client", "referent_ia"] },
       { title: "Monitoring IA", href: "/portail/monitoring", icon: Activity, roles: ["admin_client", "referent_ia"] },
-      { title: "Impact IA", href: "/portail/impact", icon: TrendingUp, roles: ["admin_client", "referent_ia", "finance"] },
+      { title: "KPIs IA", href: "/portail/impact", icon: TrendingUp, roles: ["admin_client", "referent_ia", "finance"] },
     ],
   },
   {

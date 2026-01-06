@@ -18,6 +18,10 @@ const pageToStepCode: Record<string, string> = {
   "/portail/documents": "documents",
   "/portail/formation": "formation_intro",
   "/portail/agents": "decouverte_agents",
+  "/portail/workflows": "workflow_ia",
+  "/portail/monitoring": "monitoring_ia",
+  "/portail/impact": "kpis_ia",
+  "/portail/sandbox": "sandbox",
 };
 
 // Pages that are part of onboarding
