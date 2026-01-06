@@ -112,10 +112,33 @@ export function OnboardingProgress() {
               </div>
             </TooltipProvider>
 
-            {/* Progress */}
-            <div className="hidden md:flex items-center gap-2 min-w-[100px]">
-              <Progress value={progress} className="h-2 flex-1" />
-              <span className="text-xs font-medium">{progress}%</span>
+            {/* Progress with circular indicator */}
+            <div className="hidden md:flex items-center gap-3">
+              <div className="relative w-10 h-10">
+                <svg className="w-10 h-10 -rotate-90" viewBox="0 0 36 36">
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15"
+                    fill="none"
+                    className="stroke-muted"
+                    strokeWidth="3"
+                  />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15"
+                    fill="none"
+                    className="stroke-primary transition-all duration-500"
+                    strokeWidth="3"
+                    strokeDasharray={`${progress * 0.94} 100`}
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span className="absolute inset-0 flex items-center justify-center text-xs font-bold">
+                  {progress}%
+                </span>
+              </div>
             </div>
 
             {/* Action button */}
