@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { useOnboardingContext } from "@/contexts/OnboardingContext";
+import { useClientAuth } from "@/hooks/useClientAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -22,10 +25,13 @@ import {
   GraduationCap,
   Bot,
   ChevronRight,
-  X,
   PartyPopper,
   Rocket,
   AlertCircle,
+  GitBranch,
+  Activity,
+  TrendingUp,
+  FlaskConical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RequiredDocumentsChecklist, useRequiredDocuments } from "./RequiredDocumentsChecklist";
@@ -36,6 +42,7 @@ const stepConfig: Record<string, {
   description: string;
   action: string;
   path: string;
+  requiresAgent?: boolean;
 }> = {
   bienvenue: {
     icon: Sparkles,
@@ -78,11 +85,41 @@ const stepConfig: Record<string, {
     description: "Découvrez vos agents IA personnalisés et leurs capacités.",
     action: "Voir mes agents",
     path: "/portail/agents",
+    requiresAgent: true,
+  },
+  workflow_ia: {
+    icon: GitBranch,
+    color: "text-indigo-500",
+    description: "Explorez les workflows automatisés qui optimisent vos processus.",
+    action: "Explorer les workflows",
+    path: "/portail/workflows",
+  },
+  monitoring_ia: {
+    icon: Activity,
+    color: "text-rose-500",
+    description: "Comprenez comment surveiller les performances de vos agents IA.",
+    action: "Voir le monitoring",
+    path: "/portail/monitoring",
+  },
+  kpis_ia: {
+    icon: TrendingUp,
+    color: "text-emerald-500",
+    description: "Consultez les indicateurs clés de performance de vos solutions IA.",
+    action: "Voir les KPIs",
+    path: "/portail/impact",
+  },
+  sandbox: {
+    icon: FlaskConical,
+    color: "text-violet-500",
+    description: "Testez vos agents IA dans un environnement sécurisé.",
+    action: "Accéder à la sandbox",
+    path: "/portail/sandbox",
   },
 };
 
 export function OnboardingWizard() {
   const navigate = useNavigate();
+  const { clientUser } = useClientAuth();
   const {
     steps,
     currentStep,
@@ -99,6 +136,20 @@ export function OnboardingWizard() {
   const { allUploaded: allDocsUploaded, totalRequired, totalUploaded } = useRequiredDocuments();
 
   const [activeStepIndex, setActiveStepIndex] = useState(0);
+
+  // Check if at least one agent exists
+  const { data: agentsCount = 0 } = useQuery({
+    queryKey: ["agents-count-onboarding", clientUser?.client_id],
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("agents_ia")
+        .select("id", { count: "exact", head: true });
+      return count || 0;
+    },
+    enabled: !!clientUser?.client_id,
+  });
+
+  const hasAgents = agentsCount > 0;
 
   useEffect(() => {
     if (currentStep) {
@@ -121,6 +172,8 @@ export function OnboardingWizard() {
   const config = activeStep ? stepConfig[activeStep.code] : null;
   const Icon = config?.icon || Circle;
   const isDocumentsStep = activeStep?.code === "documents";
+  const isAgentStep = activeStep?.code === "decouverte_agents";
+  const agentStepBlocked = isAgentStep && !hasAgents;
 
   const handleAction = () => {
     if (activeStep) {
@@ -250,7 +303,8 @@ export function OnboardingWizard() {
               >
                 <Card className={cn(
                   "border-primary/20 bg-primary/5",
-                  isDocumentsStep && !allDocsUploaded && "border-amber-500/30 bg-amber-500/5"
+                  isDocumentsStep && !allDocsUploaded && "border-amber-500/30 bg-amber-500/5",
+                  agentStepBlocked && "border-amber-500/30 bg-amber-500/5"
                 )}>
                   <CardContent className="p-4">
                     <div className="flex items-start gap-3">
@@ -284,14 +338,35 @@ export function OnboardingWizard() {
                             <RequiredDocumentsChecklist compact showAction={false} />
                           </div>
                         )}
+
+                        {/* Agents not deployed yet message */}
+                        {agentStepBlocked && (
+                          <div className="mb-4 p-3 rounded-lg bg-background border border-amber-500/30">
+                            <div className="flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 text-amber-500" />
+                              <span className="text-sm font-medium text-amber-600">
+                                En attente du déploiement d'un agent IA par AI-Partners
+                              </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Cette étape sera disponible une fois qu'un agent IA aura été déployé pour votre entreprise.
+                            </p>
+                          </div>
+                        )}
                         
                         <div className="flex items-center gap-2">
-                          <Button onClick={handleAction} className="gap-2">
-                            {config.action}
-                            <ChevronRight className="h-4 w-4" />
-                          </Button>
-                          {/* Can't skip documents step if documents are missing */}
-                          {!(isDocumentsStep && !allDocsUploaded) && (
+                          {!agentStepBlocked ? (
+                            <Button onClick={handleAction} className="gap-2">
+                              {config.action}
+                              <ChevronRight className="h-4 w-4" />
+                            </Button>
+                          ) : (
+                            <Button disabled className="gap-2">
+                              En attente
+                            </Button>
+                          )}
+                          {/* Can't skip documents step if documents are missing, can skip blocked agent step */}
+                          {(!(isDocumentsStep && !allDocsUploaded) || agentStepBlocked) && (
                             <Button variant="ghost" onClick={handleSkip}>
                               Passer
                             </Button>

@@ -37,6 +37,10 @@ const ONBOARDING_CODES = [
   "equipe",
   "formation_intro",
   "decouverte_agents",
+  "workflow_ia",
+  "monitoring_ia",
+  "kpis_ia",
+  "sandbox",
 ];
 
 export function OnboardingProvider({ children }: { children: ReactNode }) {
