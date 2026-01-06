@@ -26,6 +26,7 @@ import {
   Shield,
   Loader2,
   ArrowLeft,
+  FileSignature,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -56,6 +57,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { title: "Documents AI-Partners", href: "/admin/documents", icon: FileText },
       { title: "Documents clients", href: "/admin/documents-clients", icon: ScrollText },
+      { title: "Signatures", href: "/admin/signatures", icon: FileSignature },
     ],
   },
   {
