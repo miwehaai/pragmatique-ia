@@ -43,8 +43,11 @@ import {
   Building,
   Eye,
   EyeOff,
+  Upload,
+  Loader2,
+  Download,
 } from "lucide-react";
-
+import { FileDropzone } from "@/components/ui/file-dropzone";
 type DocumentStatut = "brouillon" | "valide" | "signe" | "archive";
 
 interface Document {
@@ -55,6 +58,7 @@ interface Document {
   titre_affiche: string;
   categorie: string | null;
   contenu_rempli: string | null;
+  fichier_joint: string | null;
   statut: DocumentStatut;
   cree_par: string | null;
   visible_client: boolean;
@@ -103,6 +107,8 @@ export default function AdminDocuments() {
   const [statutFilter, setStatutFilter] = useState<string>("all");
   const [showForm, setShowForm] = useState(false);
   const [editingDoc, setEditingDoc] = useState<Document | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState({
     client_id: "",
     projet_id: "",
@@ -167,56 +173,6 @@ export default function AdminDocuments() {
     },
   });
 
-  const createMutation = useMutation({
-    mutationFn: async (data: typeof formData) => {
-      const { error } = await supabase.from("documents").insert({
-        client_id: data.client_id,
-        projet_id: data.projet_id || null,
-        titre_affiche: data.titre_affiche,
-        categorie: data.categorie || null,
-        contenu_rempli: data.contenu_rempli || null,
-        statut: data.statut,
-        visible_client: data.visible_client,
-        cree_par: "admin",
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["documents"] });
-      closeForm();
-      toast({ title: "Document créé avec succès" });
-    },
-    onError: () => {
-      toast({ title: "Erreur", description: "Impossible de créer le document", variant: "destructive" });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: typeof formData }) => {
-      const { error } = await supabase
-        .from("documents")
-        .update({
-          client_id: data.client_id,
-          projet_id: data.projet_id || null,
-          titre_affiche: data.titre_affiche,
-          categorie: data.categorie || null,
-          contenu_rempli: data.contenu_rempli || null,
-          statut: data.statut,
-          visible_client: data.visible_client,
-        })
-        .eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["documents"] });
-      closeForm();
-      toast({ title: "Document mis à jour" });
-    },
-    onError: () => {
-      toast({ title: "Erreur", description: "Impossible de mettre à jour", variant: "destructive" });
-    },
-  });
-
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("documents").delete().eq("id", id);
@@ -231,16 +187,75 @@ export default function AdminDocuments() {
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.client_id || !formData.titre_affiche) {
       toast({ title: "Erreur", description: "Client et titre requis", variant: "destructive" });
       return;
     }
-    if (editingDoc) {
-      updateMutation.mutate({ id: editingDoc.id, data: formData });
-    } else {
-      createMutation.mutate(formData);
+
+    setIsUploading(true);
+    let fichierUrl: string | null = editingDoc?.fichier_joint || null;
+
+    try {
+      // Upload file if selected
+      if (selectedFile) {
+        const fileExt = selectedFile.name.split(".").pop();
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+        const filePath = `admin/${formData.client_id}/${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("documents-clients")
+          .upload(filePath, selectedFile);
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage
+          .from("documents-clients")
+          .getPublicUrl(filePath);
+
+        fichierUrl = urlData.publicUrl;
+      }
+
+      if (editingDoc) {
+        const { error } = await supabase
+          .from("documents")
+          .update({
+            client_id: formData.client_id,
+            projet_id: formData.projet_id || null,
+            titre_affiche: formData.titre_affiche,
+            categorie: formData.categorie || null,
+            contenu_rempli: formData.contenu_rempli || null,
+            fichier_joint: fichierUrl,
+            statut: formData.statut,
+            visible_client: formData.visible_client,
+          })
+          .eq("id", editingDoc.id);
+        if (error) throw error;
+        toast({ title: "Document mis à jour" });
+      } else {
+        const { error } = await supabase.from("documents").insert({
+          client_id: formData.client_id,
+          projet_id: formData.projet_id || null,
+          titre_affiche: formData.titre_affiche,
+          categorie: formData.categorie || null,
+          contenu_rempli: formData.contenu_rempli || null,
+          fichier_joint: fichierUrl,
+          statut: formData.statut,
+          visible_client: formData.visible_client,
+          cree_par: "admin",
+        });
+        if (error) throw error;
+        toast({ title: "Document créé avec succès" });
+      }
+
+      queryClient.invalidateQueries({ queryKey: ["documents"] });
+      closeForm();
+    } catch (error: any) {
+      console.error("Error:", error);
+      toast({ title: "Erreur", description: error.message || "Impossible de sauvegarder", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -260,6 +275,7 @@ export default function AdminDocuments() {
   const closeForm = () => {
     setShowForm(false);
     setEditingDoc(null);
+    setSelectedFile(null);
     setFormData({
       client_id: "",
       projet_id: "",
@@ -372,13 +388,37 @@ export default function AdminDocuments() {
         </div>
       </div>
       <div className="space-y-2">
-        <Label>Contenu</Label>
+        <Label>Contenu (optionnel)</Label>
         <Textarea
           value={formData.contenu_rempli}
           onChange={(e) => setFormData({ ...formData, contenu_rempli: e.target.value })}
-          rows={6}
+          rows={4}
           placeholder="Contenu du document..."
         />
+      </div>
+      <div className="space-y-2">
+        <Label>Fichier joint (optionnel)</Label>
+        <FileDropzone
+          onFileSelect={setSelectedFile}
+          selectedFile={selectedFile}
+          onClear={() => setSelectedFile(null)}
+          disabled={isUploading}
+        />
+        {editingDoc?.fichier_joint && !selectedFile && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <FileText className="w-4 h-4" />
+            <span>Fichier existant attaché</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => window.open(editingDoc.fichier_joint!, "_blank")}
+            >
+              <Download className="w-4 h-4 mr-1" />
+              Voir
+            </Button>
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-2">
         <Switch
@@ -390,11 +430,18 @@ export default function AdminDocuments() {
         <Label>Visible par le client</Label>
       </div>
       <div className="flex gap-2 justify-end">
-        <Button type="button" variant="outline" onClick={closeForm}>
+        <Button type="button" variant="outline" onClick={closeForm} disabled={isUploading}>
           Annuler
         </Button>
-        <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-          {editingDoc ? "Mettre à jour" : "Créer le document"}
+        <Button type="submit" disabled={isUploading}>
+          {isUploading ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              {selectedFile ? "Upload en cours..." : "Enregistrement..."}
+            </>
+          ) : (
+            editingDoc ? "Mettre à jour" : "Créer le document"
+          )}
         </Button>
       </div>
     </form>

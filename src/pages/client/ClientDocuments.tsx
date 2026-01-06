@@ -4,7 +4,6 @@ import { useClientAuth } from "@/hooks/useClientAuth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
@@ -50,9 +49,10 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { SectionTitleWithHelp, HelpTooltip } from "@/components/client/HelpTooltip";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 
 interface Document {
   id: string;
@@ -101,7 +101,6 @@ export default function ClientDocuments() {
   const [selectedProjet, setSelectedProjet] = useState<string>("");
   const [commentaire, setCommentaire] = useState("");
   const [isUploading, setIsUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch IA Partners documents (from 'documents' table)
   const { data: documents = [], isLoading: isLoadingDocs } = useQuery({
@@ -196,15 +195,12 @@ export default function ClientDocuments() {
     },
   });
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error("Le fichier ne doit pas dépasser 10 Mo");
-        return;
-      }
-      setSelectedFile(file);
+  const handleFileSelect = (file: File) => {
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Le fichier ne doit pas dépasser 10 Mo");
+      return;
     }
+    setSelectedFile(file);
   };
 
   const handleUpload = async () => {
@@ -255,7 +251,6 @@ export default function ClientDocuments() {
       setSelectedTypeDocument("");
       setSelectedProjet("");
       setCommentaire("");
-      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (error: any) {
       console.error("Upload error:", error);
       toast.error(error.message || "Erreur lors de l'upload");
@@ -501,28 +496,15 @@ export default function ClientDocuments() {
 
                   <div>
                     <Label>Fichier</Label>
-                    <div className="mt-1">
-                      <Input
-                        ref={fileInputRef}
-                        type="file"
-                        accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
-                        onChange={handleFileChange}
+                    <div className="mt-2">
+                      <FileDropzone
+                        onFileSelect={handleFileSelect}
+                        selectedFile={selectedFile}
+                        onClear={() => setSelectedFile(null)}
+                        disabled={isUploading}
                       />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Formats acceptés: PDF, Word, Excel, Images. Max 10 Mo.
-                      </p>
                     </div>
                   </div>
-
-                  {selectedFile && (
-                    <div className="p-3 bg-muted rounded-md flex items-center gap-2">
-                      <FileText className="w-4 h-4" />
-                      <span className="text-sm truncate">{selectedFile.name}</span>
-                      <span className="text-xs text-muted-foreground ml-auto">
-                        {(selectedFile.size / 1024 / 1024).toFixed(2)} Mo
-                      </span>
-                    </div>
-                  )}
 
                   <div>
                     <Label>Commentaire (optionnel)</Label>
