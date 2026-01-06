@@ -46,6 +46,7 @@ import {
   XCircle,
   Trash2,
   Loader2,
+  FileSignature,
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -53,6 +54,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 import { FileDropzone } from "@/components/ui/file-dropzone";
+import { SignatureDialog } from "@/components/client/SignatureDialog";
 
 interface Document {
   id: string;
@@ -101,6 +103,8 @@ export default function ClientDocuments() {
   const [selectedProjet, setSelectedProjet] = useState<string>("");
   const [commentaire, setCommentaire] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
+  const [selectedDocForSignature, setSelectedDocForSignature] = useState<Document | null>(null);
 
   // Fetch IA Partners documents (from 'documents' table)
   const { data: documents = [], isLoading: isLoadingDocs } = useQuery({
@@ -421,13 +425,25 @@ export default function ClientDocuments() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
-                              <Button variant="ghost" size="icon">
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                title="Demander une signature"
+                                onClick={() => {
+                                  setSelectedDocForSignature(doc);
+                                  setSignatureDialogOpen(true);
+                                }}
+                              >
+                                <FileSignature className="w-4 h-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" title="Voir">
                                 <Eye className="w-4 h-4" />
                               </Button>
                               {doc.fichier_joint && (
                                 <Button 
                                   variant="ghost" 
                                   size="icon"
+                                  title="Télécharger"
                                   onClick={() => window.open(doc.fichier_joint!, "_blank")}
                                 >
                                   <Download className="w-4 h-4" />
@@ -802,6 +818,18 @@ export default function ClientDocuments() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Signature Dialog */}
+      {selectedDocForSignature && (
+        <SignatureDialog
+          document={selectedDocForSignature}
+          open={signatureDialogOpen}
+          onOpenChange={(open) => {
+            setSignatureDialogOpen(open);
+            if (!open) setSelectedDocForSignature(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -332,6 +332,78 @@ export type Database = {
         }
         Relationships: []
       }
+      demandes_signature: {
+        Row: {
+          client_id: string
+          commentaire_refus: string | null
+          created_at: string
+          date_demande: string
+          date_expiration: string | null
+          date_signature: string | null
+          demandeur_email: string
+          document_id: string
+          id: string
+          ip_signature: string | null
+          signataire_email: string
+          signataire_nom: string
+          signature_data: string | null
+          statut: string
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          commentaire_refus?: string | null
+          created_at?: string
+          date_demande?: string
+          date_expiration?: string | null
+          date_signature?: string | null
+          demandeur_email: string
+          document_id: string
+          id?: string
+          ip_signature?: string | null
+          signataire_email: string
+          signataire_nom: string
+          signature_data?: string | null
+          statut?: string
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          commentaire_refus?: string | null
+          created_at?: string
+          date_demande?: string
+          date_expiration?: string | null
+          date_signature?: string | null
+          demandeur_email?: string
+          document_id?: string
+          id?: string
+          ip_signature?: string | null
+          signataire_email?: string
+          signataire_nom?: string
+          signature_data?: string | null
+          statut?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demandes_signature_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demandes_signature_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           categorie: string | null

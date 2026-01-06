@@ -49,6 +49,7 @@ import ClientImpact from "./pages/client/ClientImpact";
 import ClientRessources from "./pages/client/ClientRessources";
 import ClientIntegrations from "./pages/client/ClientIntegrations";
 import ClientSandbox from "./pages/client/ClientSandbox";
+import SignaturePage from "./pages/SignaturePage";
 
 const queryClient = new QueryClient();
 
@@ -66,6 +67,9 @@ const App = () => (
           <Route path="/politique-de-confidentialite" element={<PrivacyPolicy />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path="/devenir-partenaire" element={<BecomePartner />} />
+          
+          {/* Signature Route (public) */}
+          <Route path="/signature/:token" element={<SignaturePage />} />
           
           {/* Admin Routes */}
           <Route path="/admin" element={<AdminLayout />}>
