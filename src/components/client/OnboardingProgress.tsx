@@ -12,14 +12,17 @@ import {
 import { CheckCircle2, Circle, Rocket, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Map pages to their corresponding onboarding step codes
+const pageToStepCode: Record<string, string> = {
+  "/portail": "bienvenue",
+  "/portail/profil": "profil",
+  "/portail/documents": "documents",
+  "/portail/formation": "formation_intro",
+  "/portail/agents": "decouverte_agents",
+};
+
 // Pages that are part of onboarding
-const onboardingPages = [
-  "/portail",
-  "/portail/profil",
-  "/portail/documents",
-  "/portail/formation",
-  "/portail/agents",
-];
+const onboardingPages = Object.keys(pageToStepCode);
 
 export function OnboardingProgress() {
   const location = useLocation();
@@ -34,6 +37,7 @@ export function OnboardingProgress() {
 
   // Check if current page is part of onboarding
   const isOnboardingPage = onboardingPages.includes(location.pathname);
+  const currentPageStepCode = pageToStepCode[location.pathname];
 
   if (steps.length === 0) return null;
 
@@ -64,38 +68,47 @@ export function OnboardingProgress() {
             {/* Mini step indicators */}
             <TooltipProvider>
               <div className="hidden sm:flex items-center gap-1">
-                {steps.map((step) => (
-                  <Tooltip key={step.id}>
-                    <TooltipTrigger asChild>
-                      <div
-                        className={cn(
-                          "w-6 h-6 rounded-full flex items-center justify-center transition-colors",
-                          step.statut === "terminee"
-                            ? "bg-green-500/20"
-                            : step.id === currentStep?.id
-                            ? "bg-primary/20 ring-2 ring-primary/30"
-                            : "bg-muted"
-                        )}
-                      >
-                        {step.statut === "terminee" ? (
-                          <CheckCircle2 className="h-4 w-4 text-green-500" />
-                        ) : (
-                          <Circle className="h-3 w-3 text-muted-foreground" />
-                        )}
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>{step.libelle}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {step.statut === "terminee"
-                          ? "Terminé"
-                          : step.statut === "en_cours"
-                          ? "En cours"
-                          : "À faire"}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
+                {steps.map((step) => {
+                  const isCurrentPage = step.code === currentPageStepCode;
+                  return (
+                    <Tooltip key={step.id}>
+                      <TooltipTrigger asChild>
+                        <div
+                          className={cn(
+                            "w-6 h-6 rounded-full flex items-center justify-center transition-colors",
+                            step.statut === "terminee"
+                              ? "bg-green-500/20"
+                              : isCurrentPage
+                              ? "bg-primary/30 ring-2 ring-primary"
+                              : step.id === currentStep?.id
+                              ? "bg-primary/20 ring-2 ring-primary/30"
+                              : "bg-muted"
+                          )}
+                        >
+                          {step.statut === "terminee" ? (
+                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                          ) : isCurrentPage ? (
+                            <Circle className="h-3 w-3 text-primary fill-primary" />
+                          ) : (
+                            <Circle className="h-3 w-3 text-muted-foreground" />
+                          )}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>{step.libelle}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {step.statut === "terminee"
+                            ? "Terminé"
+                            : isCurrentPage
+                            ? "Page actuelle"
+                            : step.statut === "en_cours"
+                            ? "En cours"
+                            : "À faire"}
+                        </p>
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                })}
               </div>
             </TooltipProvider>
 
