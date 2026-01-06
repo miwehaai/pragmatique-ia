@@ -11,9 +11,6 @@ import {
   Bot,
   LifeBuoy,
   ArrowUpRight,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
@@ -21,6 +18,9 @@ import { fr } from "date-fns/locale";
 import { AccompagnementTimeline } from "@/components/client/AccompagnementTimeline";
 import { HelpTooltip, StatCardWithHelp } from "@/components/client/HelpTooltip";
 import { BadgeSummary } from "@/components/client/BadgeSummary";
+import { QuickActions } from "@/components/client/QuickActions";
+import { MiniMonitoring } from "@/components/client/MiniMonitoring";
+import { RecentActivity } from "@/components/client/RecentActivity";
 
 export default function ClientDashboard() {
   const { clientUser } = useClientAuth();
@@ -135,6 +135,9 @@ export default function ClientDashboard() {
         </p>
       </div>
 
+      {/* Quick Actions */}
+      <QuickActions />
+
       {/* Quick Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
@@ -227,6 +230,9 @@ export default function ClientDashboard() {
         </Card>
       )}
 
+      {/* Mini Monitoring */}
+      <MiniMonitoring />
+
       {/* Timeline Accompagnement */}
       <AccompagnementTimeline />
 
@@ -269,45 +275,8 @@ export default function ClientDashboard() {
         </Card>
         </div>
 
-        {/* Tickets ouverts */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-lg">Tickets ouverts</CardTitle>
-            <Link to="/portail/support">
-              <Button variant="ghost" size="sm">
-                Voir tout
-                <ArrowUpRight className="w-4 h-4 ml-1" />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {!stats?.tickets.items?.length ? (
-              <div className="text-center py-8">
-                <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-2" />
-                <p className="text-muted-foreground text-sm">
-                  Aucun ticket ouvert
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {stats.tickets.items.map((ticket: any) => (
-                  <div
-                    key={ticket.id}
-                    className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium truncate">{ticket.titre}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {format(new Date(ticket.created_at), "dd/MM/yyyy", { locale: fr })}
-                      </p>
-                    </div>
-                    {getStatutBadge(ticket.statut)}
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* Activité récente */}
+        <RecentActivity />
       </div>
     </div>
   );
