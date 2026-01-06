@@ -23,6 +23,7 @@ import {
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { SectionTitleWithHelp, HelpTooltip } from "@/components/client/HelpTooltip";
+import { BadgesSection } from "@/components/client/BadgesSection";
 
 export default function ClientProfil() {
   const { clientUser, user } = useClientAuth();
@@ -121,12 +122,15 @@ export default function ClientProfil() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-4xl">
       <SectionTitleWithHelp
         title="Mon profil"
         description="Gérez vos informations personnelles"
         tooltip="Mettez à jour vos coordonnées et consultez les informations de votre entreprise et de votre abonnement."
       />
+
+      {/* Badges Section */}
+      <BadgesSection />
 
       {/* Profile Info */}
       <Card>

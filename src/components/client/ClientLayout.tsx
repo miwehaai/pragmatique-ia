@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { OnboardingProvider, useOnboardingContext } from "@/contexts/OnboardingContext";
+import { BadgeUnlockerProvider } from "@/hooks/useBadgeUnlocker";
 import { OnboardingProgress } from "@/components/client/OnboardingProgress";
 import { OnboardingWizard } from "@/components/client/OnboardingWizard";
 import { Button } from "@/components/ui/button";
@@ -171,17 +172,19 @@ export function ClientLayout() {
 
   return (
     <OnboardingProvider>
-      <ClientLayoutInner
-        clientUser={clientUser}
-        user={user}
-        signOut={signOut}
-        filteredNavGroups={filteredNavGroups}
-        sidebarOpen={sidebarOpen}
-        setSidebarOpen={setSidebarOpen}
-        mobileMenuOpen={mobileMenuOpen}
-        setMobileMenuOpen={setMobileMenuOpen}
-        location={location}
-      />
+      <BadgeUnlockerProvider>
+        <ClientLayoutInner
+          clientUser={clientUser}
+          user={user}
+          signOut={signOut}
+          filteredNavGroups={filteredNavGroups}
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
+          mobileMenuOpen={mobileMenuOpen}
+          setMobileMenuOpen={setMobileMenuOpen}
+          location={location}
+        />
+      </BadgeUnlockerProvider>
     </OnboardingProvider>
   );
 }
