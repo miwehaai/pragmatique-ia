@@ -158,15 +158,6 @@ export function OnboardingWizard() {
       <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden">
         {/* Header with progress */}
         <div className="relative bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-6 pb-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute right-2 top-2"
-            onClick={handleClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               <Rocket className="h-5 w-5 text-primary" />
