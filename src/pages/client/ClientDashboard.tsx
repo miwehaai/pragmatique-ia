@@ -20,6 +20,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AccompagnementTimeline } from "@/components/client/AccompagnementTimeline";
 import { HelpTooltip, StatCardWithHelp } from "@/components/client/HelpTooltip";
+import { BadgeSummary } from "@/components/client/BadgeSummary";
 
 export default function ClientDashboard() {
   const { clientUser } = useClientAuth();
@@ -231,7 +232,9 @@ export default function ClientDashboard() {
 
       {/* Recent Activity */}
       <div className="grid lg:grid-cols-2 gap-6">
-        {/* Projets */}
+        {/* Badges & Projets */}
+        <div className="space-y-6">
+          <BadgeSummary />
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-lg">Mes projets</CardTitle>
@@ -264,6 +267,7 @@ export default function ClientDashboard() {
             )}
           </CardContent>
         </Card>
+        </div>
 
         {/* Tickets ouverts */}
         <Card>

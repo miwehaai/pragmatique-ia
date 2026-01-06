@@ -185,6 +185,84 @@ export type Database = {
           },
         ]
       }
+      badges: {
+        Row: {
+          categorie: string
+          code: string
+          condition_type: string
+          condition_value: number | null
+          couleur: string
+          created_at: string
+          description: string | null
+          icone: string
+          id: string
+          nom: string
+          points_requis: number | null
+        }
+        Insert: {
+          categorie?: string
+          code: string
+          condition_type: string
+          condition_value?: number | null
+          couleur?: string
+          created_at?: string
+          description?: string | null
+          icone?: string
+          id?: string
+          nom: string
+          points_requis?: number | null
+        }
+        Update: {
+          categorie?: string
+          code?: string
+          condition_type?: string
+          condition_value?: number | null
+          couleur?: string
+          created_at?: string
+          description?: string | null
+          icone?: string
+          id?: string
+          nom?: string
+          points_requis?: number | null
+        }
+        Relationships: []
+      }
+      badges_utilisateur: {
+        Row: {
+          badge_id: string
+          date_obtention: string
+          id: string
+          utilisateur_id: string
+        }
+        Insert: {
+          badge_id: string
+          date_obtention?: string
+          id?: string
+          utilisateur_id: string
+        }
+        Update: {
+          badge_id?: string
+          date_obtention?: string
+          id?: string
+          utilisateur_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "badges_utilisateur_badge_id_fkey"
+            columns: ["badge_id"]
+            isOneToOne: false
+            referencedRelation: "badges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "badges_utilisateur_utilisateur_id_fkey"
+            columns: ["utilisateur_id"]
+            isOneToOne: false
+            referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cles_api: {
         Row: {
           active: boolean
