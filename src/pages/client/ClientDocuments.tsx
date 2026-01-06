@@ -447,150 +447,287 @@ export default function ClientDocuments() {
 
         {/* My uploaded documents */}
         <TabsContent value="uploaded" className="space-y-6">
-          <div className="flex justify-end">
-            <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="w-4 h-4 mr-2" />
-                  Uploader un document
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Uploader un document</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div>
-                    <Label>Type de document</Label>
-                    <Select value={selectedTypeDocument} onValueChange={setSelectedTypeDocument}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Sélectionner un type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {typesDocument.map((type) => (
-                          <SelectItem key={type.id} value={type.id}>
-                            {type.titre}
-                            {type.obligatoire && " *"}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div>
-                    <Label>Projet (optionnel)</Label>
-                    <Select value={selectedProjet} onValueChange={setSelectedProjet}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Associer à un projet" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="">Aucun projet</SelectItem>
-                        {projets.map((projet) => (
-                          <SelectItem key={projet.id} value={projet.id}>
-                            {projet.nom_projet}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div>
-                    <Label>Fichier</Label>
-                    <div className="mt-2">
-                      <FileDropzone
-                        onFileSelect={handleFileSelect}
-                        selectedFile={selectedFile}
-                        onClear={() => setSelectedFile(null)}
-                        disabled={isUploading}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <Label>Commentaire (optionnel)</Label>
-                    <Textarea
-                      value={commentaire}
-                      onChange={(e) => setCommentaire(e.target.value)}
-                      placeholder="Ajoutez un commentaire pour l'équipe..."
-                      rows={3}
-                    />
-                  </div>
-
-                  <Button
-                    className="w-full"
-                    onClick={handleUpload}
-                    disabled={!selectedFile || isUploading}
-                  >
-                    {isUploading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Upload en cours...
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-4 h-4 mr-2" />
-                        Uploader
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card>
-              <CardContent className="pt-4">
-                <p className="text-sm text-muted-foreground">Total uploadés</p>
-                <p className="text-2xl font-bold">{myDocuments.length}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-4">
-                <p className="text-sm text-muted-foreground">Validés</p>
-                <p className="text-2xl font-bold text-green-500">
-                  {myDocuments.filter((d) => d.valide_admin).length}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-4">
-                <p className="text-sm text-muted-foreground">En attente</p>
-                <p className="text-2xl font-bold text-yellow-500">
-                  {myDocuments.filter((d) => !d.valide_admin && !d.commentaire_admin).length}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-4">
-                <p className="text-sm text-muted-foreground">Rejetés</p>
-                <p className="text-2xl font-bold text-red-500">
-                  {myDocuments.filter((d) => !d.valide_admin && d.commentaire_admin).length}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* My Documents Table */}
+          {/* Documents obligatoires */}
           <Card>
-            <CardContent className="p-0">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <FileText className="w-5 h-5 text-primary" />
+                Documents obligatoires
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {typesDocument
+                .filter((t) => t.obligatoire)
+                .map((type) => {
+                  const existingDoc = myDocuments.find(
+                    (d) => d.type_document_id === type.id
+                  );
+                  const isUploadingThis = isUploading && selectedTypeDocument === type.id;
+                  
+                  return (
+                    <div
+                      key={type.id}
+                      className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 border rounded-lg bg-muted/30"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{type.titre}</span>
+                          <Badge variant="destructive" className="text-xs">
+                            Obligatoire
+                          </Badge>
+                        </div>
+                        {type.description && (
+                          <p className="text-sm text-muted-foreground mt-1">
+                            {type.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {existingDoc ? (
+                          <>
+                            {getValidationBadge(existingDoc)}
+                            {existingDoc.fichier && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => window.open(existingDoc.fichier!, "_blank")}
+                              >
+                                <Download className="w-4 h-4 mr-1" />
+                                Voir
+                              </Button>
+                            )}
+                            {!existingDoc.valide_admin && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => deleteMutation.mutate(existingDoc)}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                          </>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="file"
+                              id={`file-${type.id}`}
+                              className="hidden"
+                              accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file || !clientUser?.client_id) return;
+                                
+                                if (file.size > 10 * 1024 * 1024) {
+                                  toast.error("Le fichier ne doit pas dépasser 10 Mo");
+                                  return;
+                                }
+
+                                setSelectedTypeDocument(type.id);
+                                setIsUploading(true);
+
+                                try {
+                                  const fileExt = file.name.split(".").pop();
+                                  const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+                                  const filePath = `${clientUser.client_id}/${fileName}`;
+
+                                  const { error: uploadError } = await supabase.storage
+                                    .from("documents-clients")
+                                    .upload(filePath, file);
+
+                                  if (uploadError) throw uploadError;
+
+                                  const { data: urlData } = supabase.storage
+                                    .from("documents-clients")
+                                    .getPublicUrl(filePath);
+
+                                  const { error: dbError } = await supabase
+                                    .from("documents_client")
+                                    .insert({
+                                      client_id: clientUser.client_id,
+                                      type_document_id: type.id,
+                                      fichier: urlData.publicUrl,
+                                    });
+
+                                  if (dbError) throw dbError;
+
+                                  toast.success(`${type.titre} uploadé avec succès`);
+                                  queryClient.invalidateQueries({ queryKey: ["my-documents"] });
+                                } catch (error: any) {
+                                  console.error("Upload error:", error);
+                                  toast.error(error.message || "Erreur lors de l'upload");
+                                } finally {
+                                  setIsUploading(false);
+                                  setSelectedTypeDocument("");
+                                  e.target.value = "";
+                                }
+                              }}
+                              disabled={isUploadingThis}
+                            />
+                            <label
+                              htmlFor={`file-${type.id}`}
+                              className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-md cursor-pointer transition-colors ${
+                                isUploadingThis
+                                  ? "bg-muted text-muted-foreground cursor-not-allowed"
+                                  : "bg-primary text-primary-foreground hover:bg-primary/90"
+                              }`}
+                            >
+                              {isUploadingThis ? (
+                                <>
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                  Upload...
+                                </>
+                              ) : (
+                                <>
+                                  <Upload className="w-4 h-4" />
+                                  Déposer
+                                </>
+                              )}
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </CardContent>
+          </Card>
+
+          {/* Upload document supplémentaire */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Plus className="w-5 h-5 text-primary" />
+                  Autres documents
+                </span>
+                <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Ajouter
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Uploader un document</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div>
+                        <Label>Type de document</Label>
+                        <Select value={selectedTypeDocument} onValueChange={setSelectedTypeDocument}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sélectionner un type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {typesDocument.map((type) => (
+                              <SelectItem key={type.id} value={type.id}>
+                                {type.titre}
+                                {type.obligatoire && " *"}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <Label>Projet (optionnel)</Label>
+                        <Select value={selectedProjet} onValueChange={setSelectedProjet}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Associer à un projet" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">Aucun projet</SelectItem>
+                            {projets.map((projet) => (
+                              <SelectItem key={projet.id} value={projet.id}>
+                                {projet.nom_projet}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <Label>Fichier</Label>
+                        <div className="mt-2">
+                          <FileDropzone
+                            onFileSelect={handleFileSelect}
+                            selectedFile={selectedFile}
+                            onClear={() => setSelectedFile(null)}
+                            disabled={isUploading}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <Label>Commentaire (optionnel)</Label>
+                        <Textarea
+                          value={commentaire}
+                          onChange={(e) => setCommentaire(e.target.value)}
+                          placeholder="Ajoutez un commentaire pour l'équipe..."
+                          rows={3}
+                        />
+                      </div>
+
+                      <Button
+                        className="w-full"
+                        onClick={handleUpload}
+                        disabled={!selectedFile || isUploading}
+                      >
+                        {isUploading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Upload en cours...
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-4 h-4 mr-2" />
+                            Uploader
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {/* Stats */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div className="p-3 bg-muted/50 rounded-lg">
+                  <p className="text-xs text-muted-foreground">Total uploadés</p>
+                  <p className="text-xl font-bold">{myDocuments.length}</p>
+                </div>
+                <div className="p-3 bg-muted/50 rounded-lg">
+                  <p className="text-xs text-muted-foreground">Validés</p>
+                  <p className="text-xl font-bold text-green-500">
+                    {myDocuments.filter((d) => d.valide_admin).length}
+                  </p>
+                </div>
+                <div className="p-3 bg-muted/50 rounded-lg">
+                  <p className="text-xs text-muted-foreground">En attente</p>
+                  <p className="text-xl font-bold text-yellow-500">
+                    {myDocuments.filter((d) => !d.valide_admin && !d.commentaire_admin).length}
+                  </p>
+                </div>
+                <div className="p-3 bg-muted/50 rounded-lg">
+                  <p className="text-xs text-muted-foreground">Rejetés</p>
+                  <p className="text-xl font-bold text-red-500">
+                    {myDocuments.filter((d) => !d.valide_admin && d.commentaire_admin).length}
+                  </p>
+                </div>
+              </div>
+
+              {/* My Documents Table */}
               {isLoadingMyDocs ? (
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
               ) : myDocuments.length === 0 ? (
-                <div className="text-center py-12">
-                  <Upload className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">Aucun document uploadé</p>
-                  <Button
-                    variant="outline"
-                    className="mt-4"
-                    onClick={() => setUploadDialogOpen(true)}
-                  >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Uploader votre premier document
-                  </Button>
+                <div className="text-center py-8">
+                  <Upload className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-muted-foreground text-sm">Aucun document uploadé</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
