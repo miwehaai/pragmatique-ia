@@ -17,3 +17,9 @@ verify_jwt = false
 
 [functions.create-client-user]
 verify_jwt = false
+
+[functions.send-signature-request]
+verify_jwt = false
+
+[functions.process-signature]
+verify_jwt = false
