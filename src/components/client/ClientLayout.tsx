@@ -27,6 +27,7 @@ import {
   Activity,
   TrendingUp,
   Sparkles,
+  Trophy,
   Puzzle,
   FlaskConical,
 } from "lucide-react";
@@ -59,6 +60,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { title: "Tableau de bord", href: "/portail", icon: LayoutDashboard },
       { title: "Mes projets", href: "/portail/projets", icon: FolderKanban },
+      { title: "Accomplissements", href: "/portail/accomplissements", icon: Trophy },
     ],
   },
   {
