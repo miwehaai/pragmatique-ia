@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useClientAuth } from "@/hooks/useClientAuth";
-import { OnboardingProvider } from "@/contexts/OnboardingContext";
+import { OnboardingProvider, useOnboardingContext } from "@/contexts/OnboardingContext";
 import { OnboardingProgress } from "@/components/client/OnboardingProgress";
 import { OnboardingWizard } from "@/components/client/OnboardingWizard";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,18 @@ interface NavItem {
   badge?: number;
   roles?: string[];
 }
+
+// Mapping between sidebar URLs and onboarding step codes
+const URL_TO_ONBOARDING_CODE: Record<string, string> = {
+  "/portail/profil": "profil",
+  "/portail/documents": "documents",
+  "/portail/formation": "formation_intro",
+  "/portail/agents": "decouverte_agents",
+  "/portail/workflows": "workflow_ia",
+  "/portail/monitoring": "monitoring_ia",
+  "/portail/impact": "kpis_ia",
+  "/portail/sandbox": "sandbox",
+};
 
 const navGroups: { title: string; items: NavItem[] }[] = [
   {
@@ -157,6 +169,51 @@ export function ClientLayout() {
     }),
   })).filter(group => group.items.length > 0);
 
+  return (
+    <OnboardingProvider>
+      <ClientLayoutInner
+        clientUser={clientUser}
+        user={user}
+        signOut={signOut}
+        filteredNavGroups={filteredNavGroups}
+        sidebarOpen={sidebarOpen}
+        setSidebarOpen={setSidebarOpen}
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+        location={location}
+      />
+    </OnboardingProvider>
+  );
+}
+
+function ClientLayoutInner({
+  clientUser,
+  user,
+  signOut,
+  filteredNavGroups,
+  sidebarOpen,
+  setSidebarOpen,
+  mobileMenuOpen,
+  setMobileMenuOpen,
+  location,
+}: {
+  clientUser: any;
+  user: any;
+  signOut: () => void;
+  filteredNavGroups: { title: string; items: NavItem[] }[];
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  mobileMenuOpen: boolean;
+  setMobileMenuOpen: (open: boolean) => void;
+  location: ReturnType<typeof useLocation>;
+}) {
+  const { steps } = useOnboardingContext();
+  
+  // Get incomplete onboarding step codes
+  const incompleteSteps = new Set(
+    steps.filter(s => s.statut !== "terminee").map(s => s.code)
+  );
+
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
       {/* Logo */}
@@ -188,22 +245,34 @@ export function ClientLayout() {
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const isActive = location.pathname === item.href;
+                  const onboardingCode = URL_TO_ONBOARDING_CODE[item.href];
+                  const isOnboardingPending = onboardingCode && incompleteSteps.has(onboardingCode);
                   return (
                     <Link key={item.href} to={item.href}>
                       <Button
                         variant="ghost"
                         className={cn(
-                          "w-full justify-start gap-3 h-10",
+                          "w-full justify-start gap-3 h-10 relative",
                           isActive
                             ? "bg-sidebar-accent text-sidebar-accent-foreground"
                             : "text-sidebar-foreground hover:bg-sidebar-accent/50"
                         )}
                       >
-                        <item.icon className="w-4 h-4 shrink-0" />
+                        <div className="relative">
+                          <item.icon className="w-4 h-4 shrink-0" />
+                          {isOnboardingPending && (
+                            <span className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full" />
+                          )}
+                        </div>
                         {sidebarOpen && (
                           <span className="truncate">{item.title}</span>
                         )}
-                        {sidebarOpen && item.badge && (
+                        {sidebarOpen && isOnboardingPending && (
+                          <span className="ml-auto bg-primary/20 text-primary text-xs px-1.5 py-0.5 rounded-full">
+                            À faire
+                          </span>
+                        )}
+                        {sidebarOpen && item.badge && !isOnboardingPending && (
                           <span className="ml-auto bg-primary/20 text-primary text-xs px-2 py-0.5 rounded-full">
                             {item.badge}
                           </span>
@@ -244,7 +313,7 @@ export function ClientLayout() {
   );
 
   return (
-    <OnboardingProvider>
+    <>
       <OnboardingWizard />
       <div className="min-h-screen bg-background flex">
         {/* Desktop Sidebar */}
@@ -327,6 +396,6 @@ export function ClientLayout() {
           </main>
         </div>
       </div>
-    </OnboardingProvider>
+    </>
   );
 }
