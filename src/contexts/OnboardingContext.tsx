@@ -15,6 +15,7 @@ interface OnboardingContextType {
   steps: OnboardingStep[];
   currentStep: OnboardingStep | null;
   isComplete: boolean;
+  isValidated: boolean; // true when user has seen completion and dismissed
   isLoading: boolean;
   progress: number;
   showOnboarding: boolean;
@@ -23,6 +24,7 @@ interface OnboardingContextType {
   startStep: (stepId: string) => void;
   dismissOnboarding: () => void;
   resetOnboarding: () => void;
+  validateCompletion: () => void; // Call when user acknowledges completion
 }
 
 const OnboardingContext = createContext<OnboardingContextType | null>(null);
@@ -41,6 +43,11 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const { clientUser } = useClientAuth();
   const queryClient = useQueryClient();
   const [showOnboarding, setShowOnboarding] = useState(false);
+  
+  // Check if onboarding was validated (completion acknowledged)
+  const isValidated = clientUser?.id 
+    ? localStorage.getItem(`onboarding_validated_${clientUser.id}`) === "true"
+    : false;
 
   const { data: onboardingData, isLoading } = useQuery({
     queryKey: ["onboarding", clientUser?.id],
@@ -164,9 +171,17 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setShowOnboarding(false);
   }, [clientUser?.id]);
 
+  const validateCompletion = useCallback(() => {
+    if (clientUser?.id) {
+      localStorage.setItem(`onboarding_validated_${clientUser.id}`, "true");
+    }
+    setShowOnboarding(false);
+  }, [clientUser?.id]);
+
   const resetOnboarding = useCallback(() => {
     if (clientUser?.id) {
       localStorage.removeItem(`onboarding_dismissed_${clientUser.id}`);
+      localStorage.removeItem(`onboarding_validated_${clientUser.id}`);
     }
     setShowOnboarding(true);
   }, [clientUser?.id]);
@@ -177,6 +192,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         steps: stepsWithState,
         currentStep,
         isComplete,
+        isValidated,
         isLoading,
         progress,
         showOnboarding,
@@ -185,6 +201,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         startStep,
         dismissOnboarding,
         resetOnboarding,
+        validateCompletion,
       }}
     >
       {children}

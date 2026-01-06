@@ -30,6 +30,7 @@ export function OnboardingProgress() {
     steps,
     currentStep,
     isComplete,
+    isValidated,
     progress,
     setShowOnboarding,
     resetOnboarding,
@@ -41,8 +42,8 @@ export function OnboardingProgress() {
 
   if (steps.length === 0) return null;
 
-  // Don't show if complete or not on an onboarding page
-  if (isComplete || !isOnboardingPage) return null;
+  // Don't show if complete AND validated, or if not on an onboarding page
+  if ((isComplete && isValidated) || !isOnboardingPage) return null;
 
   return (
     <Card className="border-primary/20 bg-gradient-to-r from-primary/5 to-transparent mb-6">
