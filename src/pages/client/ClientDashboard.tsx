@@ -19,7 +19,6 @@ import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AccompagnementTimeline } from "@/components/client/AccompagnementTimeline";
-import { OnboardingProgress } from "@/components/client/OnboardingProgress";
 import { HelpTooltip, StatCardWithHelp } from "@/components/client/HelpTooltip";
 
 export default function ClientDashboard() {
@@ -125,9 +124,6 @@ export default function ClientDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Onboarding Progress Bar - only shown when not complete */}
-      <OnboardingProgress />
-
       {/* Welcome */}
       <div>
         <h1 className="text-2xl font-display font-bold">

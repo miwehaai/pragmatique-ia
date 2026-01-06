@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { OnboardingProvider } from "@/contexts/OnboardingContext";
 import { OnboardingProgress } from "@/components/client/OnboardingProgress";
+import { OnboardingWizard } from "@/components/client/OnboardingWizard";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -244,6 +245,7 @@ export function ClientLayout() {
 
   return (
     <OnboardingProvider>
+      <OnboardingWizard />
       <div className="min-h-screen bg-background flex">
         {/* Desktop Sidebar */}
         <aside
