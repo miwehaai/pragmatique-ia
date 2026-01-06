@@ -234,7 +234,7 @@ export default function ClientDocuments() {
         .from("documents_client")
         .insert({
           client_id: clientUser.client_id,
-          projet_id: selectedProjet || null,
+          projet_id: selectedProjet && selectedProjet !== "none" ? selectedProjet : null,
           type_document_id: selectedTypeDocument || null,
           fichier: urlData.publicUrl,
           commentaire_client: commentaire || null,
@@ -638,7 +638,7 @@ export default function ClientDocuments() {
                             <SelectValue placeholder="Associer à un projet" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">Aucun projet</SelectItem>
+                            <SelectItem value="none">Aucun projet</SelectItem>
                             {projets.map((projet) => (
                               <SelectItem key={projet.id} value={projet.id}>
                                 {projet.nom_projet}
