@@ -1,7 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { useOnboardingContext } from "@/contexts/OnboardingContext";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Tooltip,
@@ -145,10 +144,7 @@ export function OnboardingProgress() {
             {/* Action button */}
             <Button
               size="sm"
-              onClick={() => {
-                resetOnboarding();
-                setShowOnboarding(true);
-              }}
+              onClick={() => setShowOnboarding(true)}
               className="gap-1"
             >
               Continuer
