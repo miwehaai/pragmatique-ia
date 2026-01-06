@@ -87,11 +87,13 @@ export function OnboardingWizard() {
     steps,
     currentStep,
     isComplete,
+    isValidated,
     progress,
     showOnboarding,
     setShowOnboarding,
     completeStep,
     dismissOnboarding,
+    validateCompletion,
   } = useOnboardingContext();
 
   const { allUploaded: allDocsUploaded, totalRequired, totalUploaded } = useRequiredDocuments();
@@ -148,7 +150,8 @@ export function OnboardingWizard() {
     dismissOnboarding();
   };
 
-  if (!showOnboarding || steps.length === 0) return null;
+  // Don't show if already validated
+  if (!showOnboarding || steps.length === 0 || isValidated) return null;
 
   return (
     <Dialog open={showOnboarding} onOpenChange={setShowOnboarding}>
@@ -325,7 +328,7 @@ export function OnboardingWizard() {
               <p className="text-muted-foreground mb-4">
                 Vous avez terminé votre onboarding. Vous êtes prêt à utiliser la plateforme !
               </p>
-              <Button onClick={() => setShowOnboarding(false)}>
+              <Button onClick={() => validateCompletion()}>
                 Commencer à explorer
               </Button>
             </motion.div>
