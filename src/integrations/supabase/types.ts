@@ -675,6 +675,45 @@ export type Database = {
         }
         Relationships: []
       }
+      etapes_client: {
+        Row: {
+          active: boolean
+          client_id: string
+          created_at: string
+          etape_id: string
+          id: string
+        }
+        Insert: {
+          active?: boolean
+          client_id: string
+          created_at?: string
+          etape_id: string
+          id?: string
+        }
+        Update: {
+          active?: boolean
+          client_id?: string
+          created_at?: string
+          etape_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "etapes_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "etapes_client_etape_id_fkey"
+            columns: ["etape_id"]
+            isOneToOne: false
+            referencedRelation: "etapes_accompagnement"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       etapes_onboarding: {
         Row: {
           code: string

@@ -26,7 +26,7 @@ export function AccompagnementTimeline() {
   const { clientUser } = useClientAuth();
 
   // Fetch all etapes
-  const { data: etapes } = useQuery({
+  const { data: etapes = [] } = useQuery({
     queryKey: ["etapes-accompagnement"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -37,6 +37,21 @@ export function AccompagnementTimeline() {
       if (error) throw error;
       return data as Etape[];
     },
+  });
+
+  // Fetch client's active etapes configuration
+  const { data: etapesClient = [] } = useQuery({
+    queryKey: ["etapes-client", clientUser?.client_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("etapes_client")
+        .select("*")
+        .eq("client_id", clientUser!.client_id);
+
+      if (error) throw error;
+      return data as { id: string; etape_id: string; active: boolean }[];
+    },
+    enabled: !!clientUser?.client_id,
   });
 
   // Fetch avancements for the client's first active project
@@ -67,7 +82,14 @@ export function AccompagnementTimeline() {
     enabled: !!clientUser?.client_id,
   });
 
-  if (!etapes?.length) {
+  // Filter etapes based on client configuration (if no config, show all)
+  const filteredEtapes = etapes.filter((etape) => {
+    if (etapesClient.length === 0) return true; // No config = all active
+    const config = etapesClient.find((ec) => ec.etape_id === etape.id);
+    return config ? config.active : true;
+  });
+
+  if (!filteredEtapes.length) {
     return null;
   }
 
@@ -94,12 +116,14 @@ export function AccompagnementTimeline() {
     }
   };
 
-  const currentStepIndex = etapes.findIndex((e) => getStepStatus(e.id) === "current");
-  const progressPercentage = currentStepIndex >= 0 
-    ? ((currentStepIndex + 0.5) / etapes.length) * 100
-    : etapes.every((e) => getStepStatus(e.id) === "completed") 
-      ? 100 
-      : 0;
+  const currentStepIndex = filteredEtapes.findIndex((e) => getStepStatus(e.id) === "current");
+  const progressPercentage = filteredEtapes.length > 0
+    ? currentStepIndex >= 0 
+      ? ((currentStepIndex + 0.5) / filteredEtapes.length) * 100
+      : filteredEtapes.every((e) => getStepStatus(e.id) === "completed") 
+        ? 100 
+        : 0
+    : 0;
 
   return (
     <Card>
@@ -129,7 +153,7 @@ export function AccompagnementTimeline() {
           <div className="absolute left-3 top-3 bottom-3 w-0.5 bg-muted" />
 
           <div className="space-y-6">
-            {etapes.map((etape, index) => {
+            {filteredEtapes.map((etape, index) => {
               const status = getStepStatus(etape.id);
               const avancement = getAvancementForEtape(etape.id);
 

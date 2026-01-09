@@ -54,12 +54,14 @@ interface Avancement {
 interface ProjetAvancementManagerProps {
   projetId: string;
   projetNom: string;
+  clientId: string;
   onClose: () => void;
 }
 
 export function ProjetAvancementManager({
   projetId,
   projetNom,
+  clientId,
   onClose,
 }: ProjetAvancementManagerProps) {
   const queryClient = useQueryClient();
@@ -83,6 +85,21 @@ export function ProjetAvancementManager({
     },
   });
 
+  // Fetch client's active etapes configuration
+  const { data: etapesClient = [] } = useQuery({
+    queryKey: ["etapes-client", clientId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("etapes_client")
+        .select("*")
+        .eq("client_id", clientId);
+
+      if (error) throw error;
+      return data as { id: string; etape_id: string; active: boolean }[];
+    },
+    enabled: !!clientId,
+  });
+
   // Fetch avancements for this project
   const { data: avancements = [], isLoading: isLoadingAvancements } = useQuery({
     queryKey: ["projet-avancements", projetId],
@@ -95,6 +112,13 @@ export function ProjetAvancementManager({
       if (error) throw error;
       return data as Avancement[];
     },
+  });
+
+  // Filter etapes based on client configuration (if no config, show all)
+  const filteredEtapes = etapes.filter((etape) => {
+    if (etapesClient.length === 0) return true; // No config = all active
+    const config = etapesClient.find((ec) => ec.etape_id === etape.id);
+    return config ? config.active : true;
   });
 
   // Update or create avancement mutation
@@ -216,17 +240,19 @@ export function ProjetAvancementManager({
     });
   };
 
-  const currentStepIndex = etapes.findIndex(
+  const currentStepIndex = filteredEtapes.findIndex(
     (e) => getStepStatus(e.id) === "current"
   );
-  const completedCount = etapes.filter(
+  const completedCount = filteredEtapes.filter(
     (e) => getStepStatus(e.id) === "completed"
   ).length;
   const progressPercentage =
-    currentStepIndex >= 0
-      ? ((currentStepIndex + 0.5) / etapes.length) * 100
-      : completedCount === etapes.length
-      ? 100
+    filteredEtapes.length > 0
+      ? currentStepIndex >= 0
+        ? ((currentStepIndex + 0.5) / filteredEtapes.length) * 100
+        : completedCount === filteredEtapes.length
+        ? 100
+        : 0
       : 0;
 
   const isLoading = isLoadingEtapes || isLoadingAvancements;
@@ -257,7 +283,7 @@ export function ProjetAvancementManager({
               </div>
               <div className="flex justify-between mt-1">
                 <p className="text-xs text-muted-foreground">
-                  {completedCount}/{etapes.length} étapes terminées
+                  {completedCount}/{filteredEtapes.length} étapes terminées
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {Math.round(progressPercentage)}%
@@ -270,7 +296,7 @@ export function ProjetAvancementManager({
               <div className="absolute left-3 top-3 bottom-3 w-0.5 bg-muted" />
 
               <div className="space-y-4">
-                {etapes.map((etape) => {
+                {filteredEtapes.map((etape) => {
                   const status = getStepStatus(etape.id);
                   const avancement = getAvancementForEtape(etape.id);
                   const isEditing = editingEtape === etape.id;
