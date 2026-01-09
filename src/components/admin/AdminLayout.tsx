@@ -155,7 +155,7 @@ export function AdminLayout() {
     );
   }
 
-  const SidebarContent = () => (
+  const sidebarContent = (
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="p-4 border-b border-sidebar-border">
@@ -244,7 +244,7 @@ export function AdminLayout() {
           sidebarOpen ? "w-64" : "w-16"
         )}
       >
-        <SidebarContent />
+        {sidebarContent}
         <Button
           variant="ghost"
           size="icon"
@@ -275,7 +275,7 @@ export function AdminLayout() {
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <SidebarContent />
+        {sidebarContent}
       </aside>
 
       {/* Main Content */}
