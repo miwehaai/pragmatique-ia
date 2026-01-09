@@ -106,7 +106,18 @@ export const useClientAuth = () => {
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (error) {
+      console.error('Error signing out:', error);
+    }
+    // Always clear state and redirect, even if signOut fails
+    setState({
+      user: null,
+      session: null,
+      clientUser: null,
+      isLoading: false,
+    });
     navigate("/");
   };
 
