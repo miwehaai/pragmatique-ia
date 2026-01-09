@@ -1,13 +1,18 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { useSessionTimeout } from "@/hooks/useSessionTimeout";
 import { OnboardingProvider, useOnboardingContext } from "@/contexts/OnboardingContext";
 import { BadgeUnlockerProvider } from "@/hooks/useBadgeUnlocker";
 import { OnboardingProgress } from "@/components/client/OnboardingProgress";
 import { OnboardingWizard } from "@/components/client/OnboardingWizard";
+import { SessionTimeoutWarning } from "@/components/SessionTimeoutWarning";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import {
   LayoutDashboard,
   FolderKanban,
@@ -214,12 +219,43 @@ function ClientLayoutInner({
 }) {
   const { steps } = useOnboardingContext();
   
+  // Fetch session timeout setting from client
+  const { data: clientSettings } = useQuery({
+    queryKey: ["client-settings", clientUser?.client_id],
+    queryFn: async () => {
+      if (!clientUser?.client_id) return null;
+      const { data, error } = await supabase
+        .from("clients")
+        .select("session_timeout_minutes")
+        .eq("id", clientUser.client_id)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!clientUser?.client_id,
+  });
+
+  const timeoutMinutes = clientSettings?.session_timeout_minutes || 30;
+
+  // Session timeout hook
+  const { isWarningShown, remainingSeconds, extendSession } = useSessionTimeout({
+    timeoutMinutes,
+    warningMinutes: 2,
+    onTimeout: () => {
+      toast.info("Session expirée", {
+        description: "Vous avez été déconnecté pour inactivité",
+      });
+      signOut();
+    },
+    enabled: !!clientUser,
+  });
+  
   // Get incomplete onboarding step codes
   const incompleteSteps = new Set(
     steps.filter(s => s.statut !== "terminee").map(s => s.code)
   );
 
-  const SidebarContent = () => (
+  const sidebarContent = (
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="p-4 border-b border-sidebar-border">
@@ -320,6 +356,12 @@ function ClientLayoutInner({
   return (
     <>
       <OnboardingWizard />
+      <SessionTimeoutWarning
+        open={isWarningShown}
+        remainingSeconds={remainingSeconds}
+        onExtend={extendSession}
+        onLogout={signOut}
+      />
       <div className="min-h-screen bg-background flex">
         {/* Desktop Sidebar */}
         <aside
@@ -328,7 +370,7 @@ function ClientLayoutInner({
             sidebarOpen ? "w-64" : "w-16"
           )}
         >
-          <SidebarContent />
+          {sidebarContent}
           <Button
             variant="ghost"
             size="icon"
@@ -359,7 +401,7 @@ function ClientLayoutInner({
             mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
           )}
         >
-          <SidebarContent />
+          {sidebarContent}
         </aside>
 
         {/* Main Content */}
