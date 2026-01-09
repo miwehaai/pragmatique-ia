@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { User, Session } from "@supabase/supabase-js";
@@ -28,10 +28,26 @@ export const useClientAuth = () => {
     isLoading: true,
   });
   const navigate = useNavigate();
+  const isSigningOut = useRef(false);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        // If we're signing out, don't process events
+        if (isSigningOut.current) {
+          return;
+        }
+
+        if (event === 'SIGNED_OUT') {
+          setState({
+            user: null,
+            session: null,
+            clientUser: null,
+            isLoading: false,
+          });
+          return;
+        }
+
         setState(prev => ({
           ...prev,
           session,
@@ -53,6 +69,8 @@ export const useClientAuth = () => {
     );
 
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (isSigningOut.current) return;
+      
       setState(prev => ({
         ...prev,
         session,
@@ -73,6 +91,8 @@ export const useClientAuth = () => {
   }, []);
 
   const fetchClientUser = async (userId: string) => {
+    if (isSigningOut.current) return;
+    
     try {
       const { data, error } = await supabase
         .from("utilisateurs_client")
@@ -106,19 +126,30 @@ export const useClientAuth = () => {
   };
 
   const signOut = async () => {
-    try {
-      await supabase.auth.signOut({ scope: 'local' });
-    } catch (error) {
-      console.error('Error signing out:', error);
-    }
-    // Always clear state and redirect, even if signOut fails
+    isSigningOut.current = true;
+    
+    // Clear state first
     setState({
       user: null,
       session: null,
       clientUser: null,
       isLoading: false,
     });
+    
+    // Navigate immediately
     navigate("/");
+    
+    // Then sign out from Supabase
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (error) {
+      console.error('Error signing out:', error);
+    }
+    
+    // Reset flag after a delay
+    setTimeout(() => {
+      isSigningOut.current = false;
+    }, 1000);
   };
 
   const isClientAdmin = state.clientUser?.role_client === "admin_client";
