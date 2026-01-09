@@ -63,6 +63,21 @@ export default function ClientProjets() {
     enabled: !!clientUser?.client_id,
   });
 
+  // Fetch client's active etapes configuration
+  const { data: etapesClient = [] } = useQuery({
+    queryKey: ["etapes-client", clientUser?.client_id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("etapes_client")
+        .select("*")
+        .eq("client_id", clientUser!.client_id);
+
+      if (error) throw error;
+      return data as { id: string; etape_id: string; active: boolean }[];
+    },
+    enabled: !!clientUser?.client_id,
+  });
+
   const { data: avancements = [] } = useQuery({
     queryKey: ["projet-avancements", selectedProjet?.id],
     queryFn: async () => {
@@ -80,6 +95,13 @@ export default function ClientProjets() {
       return data as Avancement[];
     },
     enabled: !!selectedProjet,
+  });
+
+  // Filter avancements based on client configuration (if no config, show all)
+  const filteredAvancements = avancements.filter((avancement) => {
+    if (etapesClient.length === 0) return true; // No config = all active
+    const config = etapesClient.find((ec) => ec.etape_id === avancement.etape_id);
+    return config ? config.active : true;
   });
 
   const getStatutBadge = (statut: string) => {
@@ -105,9 +127,9 @@ export default function ClientProjets() {
   };
 
   const calculateProgress = (projetId: string) => {
-    if (!avancements.length) return 0;
-    const completed = avancements.filter(a => a.statut === "terminee").length;
-    return Math.round((completed / avancements.length) * 100);
+    if (!filteredAvancements.length) return 0;
+    const completed = filteredAvancements.filter(a => a.statut === "terminee").length;
+    return Math.round((completed / filteredAvancements.length) * 100);
   };
 
   return (
@@ -175,7 +197,7 @@ export default function ClientProjets() {
 
           <div className="space-y-6">
             {/* Progress */}
-            {avancements.length > 0 && (
+            {filteredAvancements.length > 0 && (
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Progression globale</span>
@@ -188,20 +210,20 @@ export default function ClientProjets() {
             {/* Étapes */}
             <div className="space-y-4">
               <h3 className="font-semibold">Étapes d'accompagnement</h3>
-              {avancements.length === 0 ? (
+              {filteredAvancements.length === 0 ? (
                 <p className="text-muted-foreground text-sm">
                   Les étapes d'avancement seront affichées ici une fois le projet démarré.
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {avancements.map((avancement, index) => (
+                  {filteredAvancements.map((avancement, index) => (
                     <div
                       key={avancement.id}
                       className="flex gap-4 p-4 rounded-lg bg-muted/50"
                     >
                       <div className="flex flex-col items-center">
                         {getEtapeStatutIcon(avancement.statut)}
-                        {index < avancements.length - 1 && (
+                        {index < filteredAvancements.length - 1 && (
                           <div className="w-0.5 h-full bg-muted-foreground/20 mt-2" />
                         )}
                       </div>

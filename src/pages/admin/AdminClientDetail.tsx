@@ -34,6 +34,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Textarea } from "@/components/ui/textarea";
 import { ProjetAvancementManager } from "@/components/admin/ProjetAvancementManager";
+import { ClientEtapesConfig } from "@/components/admin/ClientEtapesConfig";
 import {
   ArrowLeft,
   Building,
@@ -490,6 +491,7 @@ export default function AdminClientDetail() {
           <TabsTrigger value="agents">Agents IA</TabsTrigger>
           <TabsTrigger value="api">API & Licences</TabsTrigger>
           <TabsTrigger value="tickets">Support</TabsTrigger>
+          <TabsTrigger value="configuration">Configuration</TabsTrigger>
         </TabsList>
 
         {/* Utilisateurs Tab */}
@@ -880,6 +882,11 @@ export default function AdminClientDetail() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Configuration Tab */}
+        <TabsContent value="configuration">
+          <ClientEtapesConfig clientId={clientId!} />
+        </TabsContent>
       </Tabs>
 
       {/* Create User Dialog */}
@@ -1129,6 +1136,7 @@ export default function AdminClientDetail() {
         <ProjetAvancementManager
           projetId={showAvancementManager.id}
           projetNom={showAvancementManager.nom}
+          clientId={clientId!}
           onClose={() => setShowAvancementManager(null)}
         />
       )}
