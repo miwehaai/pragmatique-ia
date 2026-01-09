@@ -322,6 +322,7 @@ export type Database = {
           id: string
           nom_entreprise: string
           secteur_activite: string | null
+          session_timeout_minutes: number
           siret: string | null
           telephone_contact: string | null
           updated_at: string
@@ -333,6 +334,7 @@ export type Database = {
           id?: string
           nom_entreprise: string
           secteur_activite?: string | null
+          session_timeout_minutes?: number
           siret?: string | null
           telephone_contact?: string | null
           updated_at?: string
@@ -344,6 +346,7 @@ export type Database = {
           id?: string
           nom_entreprise?: string
           secteur_activite?: string | null
+          session_timeout_minutes?: number
           siret?: string | null
           telephone_contact?: string | null
           updated_at?: string

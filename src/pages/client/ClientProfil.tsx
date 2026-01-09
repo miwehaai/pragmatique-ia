@@ -22,11 +22,14 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Clock,
+  Timer,
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
 import { BadgesSection } from "@/components/client/BadgesSection";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function ClientProfil() {
   const { clientUser, user } = useClientAuth();
@@ -48,6 +51,8 @@ export default function ClientProfil() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [sessionTimeout, setSessionTimeout] = useState<number>(30);
+  const [isSavingTimeout, setIsSavingTimeout] = useState(false);
 
   // Update form when clientUser changes
   useEffect(() => {
@@ -74,6 +79,13 @@ export default function ClientProfil() {
     },
     enabled: !!clientUser?.client_id,
   });
+
+  // Update session timeout when clientInfo loads
+  useEffect(() => {
+    if (clientInfo?.session_timeout_minutes) {
+      setSessionTimeout(clientInfo.session_timeout_minutes);
+    }
+  }, [clientInfo]);
 
   // Fetch licence info
   const { data: licence } = useQuery({
@@ -169,6 +181,29 @@ export default function ClientProfil() {
     }
   };
 
+  const handleSessionTimeoutChange = async (value: string) => {
+    const minutes = parseInt(value, 10);
+    setSessionTimeout(minutes);
+    setIsSavingTimeout(true);
+
+    try {
+      const { error } = await supabase
+        .from("clients")
+        .update({ session_timeout_minutes: minutes })
+        .eq("id", clientUser?.client_id);
+
+      if (error) throw error;
+
+      toast({ title: "Succès", description: "Durée d'inactivité mise à jour" });
+      queryClient.invalidateQueries({ queryKey: ["client-info"] });
+      queryClient.invalidateQueries({ queryKey: ["client-settings"] });
+    } catch (error) {
+      toast({ title: "Erreur", description: "Impossible de mettre à jour le paramètre", variant: "destructive" });
+    } finally {
+      setIsSavingTimeout(false);
+    }
+  };
+
   const getRoleBadge = (role: string) => {
     const variants: Record<string, { label: string; className: string }> = {
       admin_client: { label: "Administrateur", className: "bg-primary text-primary-foreground" },
@@ -179,6 +214,8 @@ export default function ClientProfil() {
     const variant = variants[role] || { label: role, className: "bg-muted text-muted-foreground" };
     return <Badge className={variant.className}>{variant.label}</Badge>;
   };
+
+  const isClientAdmin = clientUser?.role_client === "admin_client";
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -294,6 +331,50 @@ export default function ClientProfil() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Session Timeout Settings - Only for admin_client */}
+      {isClientAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Timer className="w-5 h-5" />
+              Sécurité de la session
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="sessionTimeout">Durée d'inactivité avant déconnexion</Label>
+              <div className="flex items-center gap-4">
+                <Select
+                  value={sessionTimeout.toString()}
+                  onValueChange={handleSessionTimeoutChange}
+                  disabled={isSavingTimeout}
+                >
+                  <SelectTrigger className="w-[200px]">
+                    <Clock className="w-4 h-4 mr-2 text-muted-foreground" />
+                    <SelectValue placeholder="Sélectionner..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="5">5 minutes</SelectItem>
+                    <SelectItem value="10">10 minutes</SelectItem>
+                    <SelectItem value="15">15 minutes</SelectItem>
+                    <SelectItem value="30">30 minutes</SelectItem>
+                    <SelectItem value="60">1 heure</SelectItem>
+                    <SelectItem value="120">2 heures</SelectItem>
+                    <SelectItem value="240">4 heures</SelectItem>
+                    <SelectItem value="480">8 heures</SelectItem>
+                  </SelectContent>
+                </Select>
+                {isSavingTimeout && <Loader2 className="w-4 h-4 animate-spin" />}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Ce paramètre s'applique à tous les utilisateurs de votre organisation. 
+                Un avertissement sera affiché 2 minutes avant la déconnexion automatique.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Password Change */}
       <Card>
