@@ -41,6 +41,7 @@ import {
   Download,
   Filter,
 } from "lucide-react";
+import { DocumentPreview } from "@/components/ui/document-preview";
 
 interface DocumentClient {
   id: string;
@@ -278,7 +279,14 @@ export default function AdminDocumentsClients() {
                       {doc.clients?.nom_entreprise || "—"}
                     </TableCell>
                     <TableCell>
-                      {doc.types_document_client?.titre || "Non spécifié"}
+                      <div className="flex items-center gap-2">
+                        <DocumentPreview
+                          fileUrl={doc.fichier}
+                          fileName={doc.types_document_client?.titre || "Document"}
+                          size="sm"
+                        />
+                        <span>{doc.types_document_client?.titre || "Non spécifié"}</span>
+                      </div>
                     </TableCell>
                     <TableCell>
                       {doc.projets?.nom_projet || "—"}

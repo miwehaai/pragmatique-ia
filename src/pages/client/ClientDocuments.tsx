@@ -48,6 +48,7 @@ import {
   Loader2,
   FileSignature,
 } from "lucide-react";
+import { DocumentPreview } from "@/components/ui/document-preview";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useState } from "react";
@@ -405,7 +406,11 @@ export default function ClientDocuments() {
                         <TableRow key={doc.id}>
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              <FileText className="w-4 h-4 text-muted-foreground" />
+                              <DocumentPreview
+                                fileUrl={doc.fichier_joint}
+                                fileName={doc.titre_affiche}
+                                size="sm"
+                              />
                               <span className="font-medium">{doc.titre_affiche}</span>
                             </div>
                           </TableCell>
@@ -763,7 +768,11 @@ export default function ClientDocuments() {
                         <TableRow key={doc.id}>
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              <FileText className="w-4 h-4 text-muted-foreground" />
+                              <DocumentPreview
+                                fileUrl={doc.fichier}
+                                fileName={doc.types_document_client?.titre || "Document"}
+                                size="sm"
+                              />
                               <span className="font-medium">
                                 {doc.types_document_client?.titre || "Non spécifié"}
                               </span>

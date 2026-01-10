@@ -48,6 +48,7 @@ import {
   Download,
 } from "lucide-react";
 import { FileDropzone } from "@/components/ui/file-dropzone";
+import { DocumentPreview } from "@/components/ui/document-preview";
 type DocumentStatut = "brouillon" | "valide" | "signe" | "archive";
 
 interface Document {
@@ -534,7 +535,11 @@ export default function AdminDocuments() {
                     <TableRow key={doc.id}>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <FileText className="w-4 h-4 text-primary" />
+                          <DocumentPreview
+                            fileUrl={doc.fichier_joint}
+                            fileName={doc.titre_affiche}
+                            size="sm"
+                          />
                           <span className="font-medium">{doc.titre_affiche}</span>
                         </div>
                         {doc.projets?.nom_projet && (
