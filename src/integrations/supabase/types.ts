@@ -969,6 +969,7 @@ export type Database = {
         Row: {
           annual_revenue: string | null
           company_name: string
+          converted_client_id: string | null
           created_at: string
           email: string
           employee_count: string | null
@@ -977,17 +978,21 @@ export type Database = {
           is_eligible: boolean | null
           last_name: string
           message: string | null
+          notes_internes: string | null
           notification_sent: boolean | null
           phone: string | null
           position: string | null
           sector: string | null
           siret: string | null
           source: string
+          status: Database["public"]["Enums"]["lead_status"]
+          updated_at: string | null
           wants_contact: boolean | null
         }
         Insert: {
           annual_revenue?: string | null
           company_name: string
+          converted_client_id?: string | null
           created_at?: string
           email: string
           employee_count?: string | null
@@ -996,17 +1001,21 @@ export type Database = {
           is_eligible?: boolean | null
           last_name: string
           message?: string | null
+          notes_internes?: string | null
           notification_sent?: boolean | null
           phone?: string | null
           position?: string | null
           sector?: string | null
           siret?: string | null
           source: string
+          status?: Database["public"]["Enums"]["lead_status"]
+          updated_at?: string | null
           wants_contact?: boolean | null
         }
         Update: {
           annual_revenue?: string | null
           company_name?: string
+          converted_client_id?: string | null
           created_at?: string
           email?: string
           employee_count?: string | null
@@ -1015,15 +1024,26 @@ export type Database = {
           is_eligible?: boolean | null
           last_name?: string
           message?: string | null
+          notes_internes?: string | null
           notification_sent?: boolean | null
           phone?: string | null
           position?: string | null
           sector?: string | null
           siret?: string | null
           source?: string
+          status?: Database["public"]["Enums"]["lead_status"]
+          updated_at?: string | null
           wants_contact?: boolean | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "leads_converted_client_id_fkey"
+            columns: ["converted_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       licences: {
         Row: {
@@ -1829,6 +1849,7 @@ export type Database = {
       etape_statut: "non_demarree" | "en_cours" | "terminee"
       feedback_type: "positif" | "negatif" | "suggestion"
       frequence_document: "unique" | "annuel" | "ponctuel"
+      lead_status: "nouveau" | "contacte" | "qualifie" | "converti" | "perdu"
       niveau_complexite: "simple" | "intermediaire" | "avance"
       niveau_formation: "debutant" | "intermediaire" | "avance"
       plan_type: "essentiel" | "pro" | "entreprise" | "sur_mesure"
@@ -1995,6 +2016,7 @@ export const Constants = {
       etape_statut: ["non_demarree", "en_cours", "terminee"],
       feedback_type: ["positif", "negatif", "suggestion"],
       frequence_document: ["unique", "annuel", "ponctuel"],
+      lead_status: ["nouveau", "contacte", "qualifie", "converti", "perdu"],
       niveau_complexite: ["simple", "intermediaire", "avance"],
       niveau_formation: ["debutant", "intermediaire", "avance"],
       plan_type: ["essentiel", "pro", "entreprise", "sur_mesure"],

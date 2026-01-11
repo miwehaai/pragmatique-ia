@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -42,14 +42,18 @@ import {
   Calendar,
   FileText,
   CheckCircle,
-  XCircle,
   Clock,
   MessageSquare,
   FileCheck,
-  Briefcase,
+  UserPlus,
+  TrendingUp,
+  XCircle,
 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { useNavigate } from "react-router-dom";
+import { LeadToClientDialog } from "@/components/admin/LeadToClientDialog";
+
+type LeadStatus = "nouveau" | "contacte" | "qualifie" | "converti" | "perdu";
 
 interface Lead {
   id: string;
@@ -65,11 +69,23 @@ interface Lead {
   siret: string | null;
   message: string | null;
   source: string;
+  status: LeadStatus;
+  notes_internes: string | null;
   is_eligible: boolean | null;
   wants_contact: boolean | null;
   notification_sent: boolean | null;
+  converted_client_id: string | null;
   created_at: string;
+  updated_at: string | null;
 }
+
+const statusOptions: { value: LeadStatus; label: string; color: string; icon: React.ReactNode }[] = [
+  { value: "nouveau", label: "Nouveau", color: "bg-yellow-500/20 text-yellow-500", icon: <Clock className="w-3 h-3" /> },
+  { value: "contacte", label: "Contacté", color: "bg-blue-500/20 text-blue-500", icon: <MessageSquare className="w-3 h-3" /> },
+  { value: "qualifie", label: "Qualifié", color: "bg-green-500/20 text-green-500", icon: <CheckCircle className="w-3 h-3" /> },
+  { value: "converti", label: "Converti", color: "bg-primary/20 text-primary", icon: <TrendingUp className="w-3 h-3" /> },
+  { value: "perdu", label: "Perdu", color: "bg-red-500/20 text-red-500", icon: <XCircle className="w-3 h-3" /> },
+];
 
 const sourceLabels: Record<string, string> = {
   contact_form: "Formulaire de contact",
@@ -79,19 +95,27 @@ const sourceLabels: Record<string, string> = {
 
 export default function AdminDemandes() {
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [editNotes, setEditNotes] = useState("");
+  const [convertDialogOpen, setConvertDialogOpen] = useState(false);
+  const [leadToConvert, setLeadToConvert] = useState<Lead | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const { data: leads = [], isLoading, refetch } = useQuery({
-    queryKey: ["leads", search, sourceFilter],
+    queryKey: ["leads", search, statusFilter, sourceFilter],
     queryFn: async () => {
       let query = supabase
         .from("leads")
         .select("*")
         .order("created_at", { ascending: false });
+
+      if (statusFilter !== "all") {
+        query = query.eq("status", statusFilter as LeadStatus);
+      }
 
       if (sourceFilter !== "all") {
         query = query.eq("source", sourceFilter);
@@ -115,6 +139,40 @@ export default function AdminDemandes() {
     },
   });
 
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: LeadStatus }) => {
+      const { error } = await supabase
+        .from("leads")
+        .update({ status })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["leads"] });
+      toast({ title: "Statut mis à jour" });
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de mettre à jour", variant: "destructive" });
+    },
+  });
+
+  const updateNotesMutation = useMutation({
+    mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
+      const { error } = await supabase
+        .from("leads")
+        .update({ notes_internes: notes })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["leads"] });
+      toast({ title: "Notes enregistrées" });
+    },
+    onError: () => {
+      toast({ title: "Erreur", description: "Impossible de sauvegarder les notes", variant: "destructive" });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("leads").delete().eq("id", id);
@@ -131,7 +189,6 @@ export default function AdminDemandes() {
   });
 
   const handleCreateQuote = (lead: Lead) => {
-    // Navigate to documents page with pre-filled data for quote
     navigate("/admin/documents", { 
       state: { 
         newDocument: true,
@@ -143,6 +200,21 @@ export default function AdminDemandes() {
         }
       }
     });
+  };
+
+  const handleConvertToClient = (lead: Lead) => {
+    setLeadToConvert(lead);
+    setConvertDialogOpen(true);
+  };
+
+  const getStatusBadge = (status: LeadStatus) => {
+    const option = statusOptions.find((o) => o.value === status);
+    return (
+      <Badge className={`${option?.color} gap-1`}>
+        {option?.icon}
+        {option?.label}
+      </Badge>
+    );
   };
 
   const getSourceBadge = (source: string) => {
@@ -178,17 +250,18 @@ export default function AdminDemandes() {
 
   const stats = {
     total: leads.length,
-    contact: leads.filter((d) => d.source === "contact_form").length,
-    eligibility: leads.filter((d) => d.source === "eligibility_form").length,
-    wantsContact: leads.filter((d) => d.wants_contact).length,
+    nouveau: leads.filter((d) => d.status === "nouveau").length,
+    contacte: leads.filter((d) => d.status === "contacte").length,
+    qualifie: leads.filter((d) => d.status === "qualifie").length,
+    converti: leads.filter((d) => d.status === "converti").length,
   };
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold">Demandes / Leads</h1>
-          <p className="text-muted-foreground">Gérez les demandes de contact et créez des devis</p>
+          <h1 className="text-2xl font-display font-bold">Pipeline Commercial</h1>
+          <p className="text-muted-foreground">Gérez vos leads et convertissez-les en clients</p>
         </div>
         <Button variant="outline" onClick={() => refetch()}>
           <RefreshCw className="w-4 h-4 mr-2" />
@@ -197,7 +270,7 @@ export default function AdminDemandes() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <Card>
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
@@ -213,8 +286,19 @@ export default function AdminDemandes() {
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Formulaire contact</p>
-                <p className="text-2xl font-bold text-blue-500">{stats.contact}</p>
+                <p className="text-sm text-muted-foreground">Nouveaux</p>
+                <p className="text-2xl font-bold text-yellow-500">{stats.nouveau}</p>
+              </div>
+              <Clock className="w-8 h-8 text-yellow-500" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Contactés</p>
+                <p className="text-2xl font-bold text-blue-500">{stats.contacte}</p>
               </div>
               <MessageSquare className="w-8 h-8 text-blue-500" />
             </div>
@@ -224,8 +308,8 @@ export default function AdminDemandes() {
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Test éligibilité</p>
-                <p className="text-2xl font-bold text-green-500">{stats.eligibility}</p>
+                <p className="text-sm text-muted-foreground">Qualifiés</p>
+                <p className="text-2xl font-bold text-green-500">{stats.qualifie}</p>
               </div>
               <CheckCircle className="w-8 h-8 text-green-500" />
             </div>
@@ -235,10 +319,10 @@ export default function AdminDemandes() {
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">À recontacter</p>
-                <p className="text-2xl font-bold text-primary">{stats.wantsContact}</p>
+                <p className="text-sm text-muted-foreground">Convertis</p>
+                <p className="text-2xl font-bold text-primary">{stats.converti}</p>
               </div>
-              <Phone className="w-8 h-8 text-primary" />
+              <TrendingUp className="w-8 h-8 text-primary" />
             </div>
           </CardContent>
         </Card>
@@ -255,6 +339,19 @@ export default function AdminDemandes() {
             className="pl-10"
           />
         </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full md:w-40">
+            <SelectValue placeholder="Statut" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous les statuts</SelectItem>
+            {statusOptions.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select value={sourceFilter} onValueChange={setSourceFilter}>
           <SelectTrigger className="w-full md:w-48">
             <SelectValue placeholder="Source" />
@@ -288,14 +385,14 @@ export default function AdminDemandes() {
                     <TableHead>Entreprise</TableHead>
                     <TableHead>Contact</TableHead>
                     <TableHead>Effectif</TableHead>
-                    <TableHead>CA</TableHead>
+                    <TableHead>Statut</TableHead>
                     <TableHead>Source</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {leads.map((lead) => (
-                    <TableRow key={lead.id}>
+                    <TableRow key={lead.id} className={lead.status === "converti" ? "opacity-60" : ""}>
                       <TableCell className="whitespace-nowrap">
                         {format(new Date(lead.created_at), "dd MMM yyyy", { locale: fr })}
                         <br />
@@ -319,30 +416,61 @@ export default function AdminDemandes() {
                         {formatEmployeeCount(lead.employee_count)}
                       </TableCell>
                       <TableCell>
-                        {formatRevenue(lead.annual_revenue)}
+                        <Select
+                          value={lead.status}
+                          onValueChange={(value) => updateStatusMutation.mutate({ id: lead.id, status: value as LeadStatus })}
+                          disabled={lead.status === "converti"}
+                        >
+                          <SelectTrigger className="w-32 h-8">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {statusOptions.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </TableCell>
                       <TableCell>
                         {getSourceBadge(lead.source)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => setSelectedLead(lead)}
+                            onClick={() => {
+                              setSelectedLead(lead);
+                              setEditNotes(lead.notes_internes || "");
+                            }}
                             title="Voir détails"
                           >
                             <Eye className="w-4 h-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleCreateQuote(lead)}
-                            title="Créer un devis"
-                            className="text-primary hover:text-primary"
-                          >
-                            <FileCheck className="w-4 h-4" />
-                          </Button>
+                          {lead.status !== "converti" && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleConvertToClient(lead)}
+                                title="Convertir en client"
+                                className="text-green-600 hover:text-green-700"
+                              >
+                                <UserPlus className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleCreateQuote(lead)}
+                                title="Créer un devis"
+                                className="text-primary hover:text-primary"
+                              >
+                                <FileCheck className="w-4 h-4" />
+                              </Button>
+                            </>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon"
@@ -370,7 +498,7 @@ export default function AdminDemandes() {
       <Dialog open={!!selectedLead} onOpenChange={() => setSelectedLead(null)}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Détail de la demande</DialogTitle>
+            <DialogTitle>Détail du lead</DialogTitle>
           </DialogHeader>
           {selectedLead && (
             <div className="space-y-6">
@@ -450,6 +578,10 @@ export default function AdminDemandes() {
                     <p className="mt-1">{formatRevenue(selectedLead.annual_revenue)}</p>
                   </div>
                   <div>
+                    <Label>Statut</Label>
+                    <div className="mt-1">{getStatusBadge(selectedLead.status)}</div>
+                  </div>
+                  <div>
                     <Label>Source</Label>
                     <div className="mt-1">{getSourceBadge(selectedLead.source)}</div>
                   </div>
@@ -475,22 +607,72 @@ export default function AdminDemandes() {
                 </div>
               )}
 
-              <div className="flex gap-3 pt-4 border-t">
-                <Button onClick={() => handleCreateQuote(selectedLead)} className="flex-1">
-                  <FileCheck className="w-4 h-4 mr-2" />
-                  Créer un devis
-                </Button>
-                <Button variant="outline" asChild className="flex-1">
-                  <a href={`mailto:${selectedLead.email}`}>
-                    <Mail className="w-4 h-4 mr-2" />
-                    Envoyer un email
-                  </a>
+              <div>
+                <Label>Notes internes</Label>
+                <Textarea
+                  className="mt-1"
+                  rows={4}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Ajoutez des notes internes..."
+                />
+                <Button 
+                  className="mt-2" 
+                  onClick={() => updateNotesMutation.mutate({ id: selectedLead.id, notes: editNotes })}
+                  disabled={updateNotesMutation.isPending}
+                >
+                  Enregistrer les notes
                 </Button>
               </div>
+
+              {selectedLead.status !== "converti" && (
+                <div className="flex gap-3 pt-4 border-t">
+                  <Button onClick={() => {
+                    setSelectedLead(null);
+                    handleConvertToClient(selectedLead);
+                  }} className="flex-1">
+                    <UserPlus className="w-4 h-4 mr-2" />
+                    Convertir en client
+                  </Button>
+                  <Button onClick={() => handleCreateQuote(selectedLead)} variant="outline" className="flex-1">
+                    <FileCheck className="w-4 h-4 mr-2" />
+                    Créer un devis
+                  </Button>
+                  <Button variant="outline" asChild className="flex-1">
+                    <a href={`mailto:${selectedLead.email}`}>
+                      <Mail className="w-4 h-4 mr-2" />
+                      Envoyer un email
+                    </a>
+                  </Button>
+                </div>
+              )}
+
+              {selectedLead.status === "converti" && selectedLead.converted_client_id && (
+                <div className="flex gap-3 pt-4 border-t">
+                  <Button 
+                    onClick={() => navigate(`/admin/clients/${selectedLead.converted_client_id}`)} 
+                    className="flex-1"
+                  >
+                    <Building className="w-4 h-4 mr-2" />
+                    Voir la fiche client
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Convert to Client Dialog */}
+      <LeadToClientDialog
+        lead={leadToConvert}
+        open={convertDialogOpen}
+        onOpenChange={setConvertDialogOpen}
+        onSuccess={() => {
+          setLeadToConvert(null);
+          refetch();
+        }}
+      />
     </div>
   );
 }
