@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -48,10 +49,13 @@ import {
   UserPlus,
   TrendingUp,
   XCircle,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { useNavigate } from "react-router-dom";
 import { LeadToClientDialog } from "@/components/admin/LeadToClientDialog";
+import { LeadsKanban } from "@/components/admin/LeadsKanban";
 
 type LeadStatus = "nouveau" | "contacte" | "qualifie" | "converti" | "perdu";
 
@@ -101,6 +105,7 @@ export default function AdminDemandes() {
   const [editNotes, setEditNotes] = useState("");
   const [convertDialogOpen, setConvertDialogOpen] = useState(false);
   const [leadToConvert, setLeadToConvert] = useState<Lead | null>(null);
+  const [viewMode, setViewMode] = useState<"list" | "kanban">("kanban");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -263,10 +268,32 @@ export default function AdminDemandes() {
           <h1 className="text-2xl font-display font-bold">Pipeline Commercial</h1>
           <p className="text-muted-foreground">Gérez vos leads et convertissez-les en clients</p>
         </div>
-        <Button variant="outline" onClick={() => refetch()}>
-          <RefreshCw className="w-4 h-4 mr-2" />
-          Actualiser
-        </Button>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center border rounded-lg p-1">
+            <Button
+              variant={viewMode === "kanban" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("kanban")}
+              className="gap-2"
+            >
+              <LayoutGrid className="w-4 h-4" />
+              Kanban
+            </Button>
+            <Button
+              variant={viewMode === "list" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("list")}
+              className="gap-2"
+            >
+              <List className="w-4 h-4" />
+              Liste
+            </Button>
+          </div>
+          <Button variant="outline" onClick={() => refetch()}>
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Actualiser
+          </Button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -365,134 +392,147 @@ export default function AdminDemandes() {
         </Select>
       </div>
 
-      {/* Table */}
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : leads.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              Aucune demande trouvée
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Entreprise</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Effectif</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead>Source</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {leads.map((lead) => (
-                    <TableRow key={lead.id} className={lead.status === "converti" ? "opacity-60" : ""}>
-                      <TableCell className="whitespace-nowrap">
-                        {format(new Date(lead.created_at), "dd MMM yyyy", { locale: fr })}
-                        <br />
-                        <span className="text-xs text-muted-foreground">
-                          {format(new Date(lead.created_at), "HH:mm")}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{lead.company_name}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {lead.sector || "-"}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div>{lead.first_name} {lead.last_name}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {lead.email}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {formatEmployeeCount(lead.employee_count)}
-                      </TableCell>
-                      <TableCell>
-                        <Select
-                          value={lead.status}
-                          onValueChange={(value) => updateStatusMutation.mutate({ id: lead.id, status: value as LeadStatus })}
-                          disabled={lead.status === "converti"}
-                        >
-                          <SelectTrigger className="w-32 h-8">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {statusOptions.map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
-                      <TableCell>
-                        {getSourceBadge(lead.source)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              setSelectedLead(lead);
-                              setEditNotes(lead.notes_internes || "");
-                            }}
-                            title="Voir détails"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </Button>
-                          {lead.status !== "converti" && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleConvertToClient(lead)}
-                                title="Convertir en client"
-                                className="text-green-600 hover:text-green-700"
-                              >
-                                <UserPlus className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleCreateQuote(lead)}
-                                title="Créer un devis"
-                                className="text-primary hover:text-primary"
-                              >
-                                <FileCheck className="w-4 h-4" />
-                              </Button>
-                            </>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => {
-                              if (confirm("Supprimer cette demande ?")) {
-                                deleteMutation.mutate(lead.id);
-                              }
-                            }}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
+      {/* View content */}
+      {viewMode === "kanban" ? (
+        <LeadsKanban
+          leads={leads}
+          onViewLead={(lead) => {
+            setSelectedLead(lead);
+            setEditNotes(lead.notes_internes || "");
+          }}
+          onConvertLead={handleConvertToClient}
+          onCreateQuote={handleCreateQuote}
+        />
+      ) : (
+        /* Table View */
+        <Card>
+          <CardContent className="p-0">
+            {isLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : leads.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                Aucune demande trouvée
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Entreprise</TableHead>
+                      <TableHead>Contact</TableHead>
+                      <TableHead>Effectif</TableHead>
+                      <TableHead>Statut</TableHead>
+                      <TableHead>Source</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {leads.map((lead) => (
+                      <TableRow key={lead.id} className={lead.status === "converti" ? "opacity-60" : ""}>
+                        <TableCell className="whitespace-nowrap">
+                          {format(new Date(lead.created_at), "dd MMM yyyy", { locale: fr })}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(lead.created_at), "HH:mm")}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium">{lead.company_name}</div>
+                          <div className="text-sm text-muted-foreground">
+                            {lead.sector || "-"}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div>{lead.first_name} {lead.last_name}</div>
+                          <div className="text-sm text-muted-foreground">
+                            {lead.email}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {formatEmployeeCount(lead.employee_count)}
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            value={lead.status}
+                            onValueChange={(value) => updateStatusMutation.mutate({ id: lead.id, status: value as LeadStatus })}
+                            disabled={lead.status === "converti"}
+                          >
+                            <SelectTrigger className="w-32 h-8">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {statusOptions.map((opt) => (
+                                <SelectItem key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell>
+                          {getSourceBadge(lead.source)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setSelectedLead(lead);
+                                setEditNotes(lead.notes_internes || "");
+                              }}
+                              title="Voir détails"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Button>
+                            {lead.status !== "converti" && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleConvertToClient(lead)}
+                                  title="Convertir en client"
+                                  className="text-green-600 hover:text-green-700"
+                                >
+                                  <UserPlus className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleCreateQuote(lead)}
+                                  title="Créer un devis"
+                                  className="text-primary hover:text-primary"
+                                >
+                                  <FileCheck className="w-4 h-4" />
+                                </Button>
+                              </>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => {
+                                if (confirm("Supprimer cette demande ?")) {
+                                  deleteMutation.mutate(lead.id);
+                                }
+                              }}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Detail Dialog */}
       <Dialog open={!!selectedLead} onOpenChange={() => setSelectedLead(null)}>
