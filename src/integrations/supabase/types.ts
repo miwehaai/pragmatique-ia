@@ -1809,6 +1809,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      get_client_api_keys: {
+        Args: never
+        Returns: {
+          active: boolean
+          cle_masquee: string
+          client_id: string
+          commentaire: string
+          date_expiration: string
+          date_generation: string
+          id: string
+          projet_id: string
+        }[]
+      }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
       get_user_client_id: { Args: never; Returns: string }
       has_role: {
@@ -1822,6 +1835,15 @@ export type Database = {
       is_finance: { Args: never; Returns: boolean }
       is_login_blocked: { Args: { check_email: string }; Returns: boolean }
       is_referent_ia: { Args: never; Returns: boolean }
+      verify_api_key: {
+        Args: { api_key: string }
+        Returns: {
+          active: boolean
+          client_id: string
+          expired: boolean
+          projet_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "user"
