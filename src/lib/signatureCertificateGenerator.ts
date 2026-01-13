@@ -150,6 +150,27 @@ export function generateSignatureCertificatePDF(data: SignatureCertificateData):
 
   yPos += 22;
 
+  // Signature textuelle section
+  doc.setFillColor(...lightGray);
+  doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 35, 3, 3, 'F');
+  
+  doc.setTextColor(...darkColor);
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.text('SIGNATURE', margin + 5, yPos + 8);
+  
+  // Styled signature text (using Times italic as cursive alternative)
+  doc.setFont('times', 'italic');
+  doc.setFontSize(24);
+  doc.setTextColor(...primaryColor);
+  doc.text(data.signataireName, margin + 5, yPos + 25);
+  
+  // Reset font
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(...darkColor);
+
+  yPos += 42;
+
   // Legal mentions section
   doc.setFillColor(...darkColor);
   doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 35, 3, 3, 'F');
