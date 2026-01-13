@@ -55,6 +55,10 @@ export default function SignaturePage() {
   const [showRefuseForm, setShowRefuseForm] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   
+  // Signer identity
+  const [prenom, setPrenom] = useState("");
+  const [nom, setNom] = useState("");
+  
   // eIDAS compliance states
   const [consentement, setConsentement] = useState(false);
   const [telephone, setTelephone] = useState("");
@@ -264,6 +268,8 @@ export default function SignaturePage() {
           action: "sign",
           signature_data: signatureDataUrl,
           consentement_explicite: consentement,
+          signataire_prenom: prenom.trim(),
+          signataire_nom: nom.trim(),
         },
       });
 
@@ -398,7 +404,7 @@ export default function SignaturePage() {
     );
   }
 
-  const canSign = hasSignature && consentement;
+  const canSign = hasSignature && consentement && smsVerified && prenom.trim() && nom.trim();
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 py-8 px-4">
@@ -456,47 +462,93 @@ export default function SignaturePage() {
           </CardContent>
         </Card>
 
-        {/* SMS Verification (optional) */}
-        <Card>
+        {/* Signer Identity */}
+        <Card className="border-primary/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <FileSignature className="w-5 h-5" />
+              Votre identité
+              <span className="text-red-500 text-sm">*</span>
+            </CardTitle>
+            <CardDescription>
+              Veuillez renseigner votre identité pour la signature
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="prenom">Prénom <span className="text-red-500">*</span></Label>
+                <Input
+                  id="prenom"
+                  type="text"
+                  placeholder="Jean"
+                  value={prenom}
+                  onChange={(e) => setPrenom(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nom">Nom <span className="text-red-500">*</span></Label>
+                <Input
+                  id="nom"
+                  type="text"
+                  placeholder="Dupont"
+                  value={nom}
+                  onChange={(e) => setNom(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* SMS Verification (obligatoire) */}
+        <Card className="border-primary/30">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Smartphone className="w-5 h-5" />
-              Vérification SMS (optionnel)
+              Vérification SMS
+              <span className="text-red-500 text-sm">*</span>
             </CardTitle>
             <CardDescription>
-              Renforcez la valeur probante de votre signature en vérifiant votre identité par SMS
+              Vérifiez votre identité par SMS pour valider votre signature (obligatoire)
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {smsVerified ? (
               <div className="flex items-center gap-2 p-3 bg-green-50 text-green-700 rounded-lg border border-green-200">
                 <ShieldCheck className="w-5 h-5" />
-                <span className="font-medium">Téléphone vérifié</span>
+                <span className="font-medium">Téléphone vérifié ✓</span>
               </div>
             ) : (
               <>
                 {!showOtpInput ? (
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <div className="flex-1">
-                      <Input
-                        type="tel"
-                        placeholder="06 12 34 56 78"
-                        value={telephone}
-                        onChange={(e) => setTelephone(e.target.value)}
-                      />
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="telephone">Numéro de téléphone <span className="text-red-500">*</span></Label>
+                      <div className="flex flex-col sm:flex-row gap-3">
+                        <div className="flex-1">
+                          <Input
+                            id="telephone"
+                            type="tel"
+                            placeholder="06 12 34 56 78"
+                            value={telephone}
+                            onChange={(e) => setTelephone(e.target.value)}
+                          />
+                        </div>
+                        <Button
+                          onClick={handleSendOtp}
+                          disabled={isSendingOtp || !telephone.trim()}
+                        >
+                          {isSendingOtp ? (
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          ) : (
+                            <Smartphone className="w-4 h-4 mr-2" />
+                          )}
+                          Envoyer un code
+                        </Button>
+                      </div>
                     </div>
-                    <Button
-                      variant="outline"
-                      onClick={handleSendOtp}
-                      disabled={isSendingOtp || !telephone.trim()}
-                    >
-                      {isSendingOtp ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : (
-                        <Smartphone className="w-4 h-4 mr-2" />
-                      )}
-                      Envoyer un code
-                    </Button>
                   </div>
                 ) : (
                   <div className="space-y-3">
