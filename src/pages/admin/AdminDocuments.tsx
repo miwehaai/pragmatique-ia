@@ -156,6 +156,7 @@ export default function AdminDocuments() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [selectedSignature, setSelectedSignature] = useState<SignatureRequest | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
   const [formData, setFormData] = useState({
     client_id: "",
     projet_id: "",
@@ -673,6 +674,16 @@ export default function AdminDocuments() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
+                              {(doc.fichier_joint || doc.contenu_rempli) && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setPreviewDoc(doc)}
+                                  title="Prévisualiser"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -702,6 +713,112 @@ export default function AdminDocuments() {
               )}
             </CardContent>
           </Card>
+
+          {/* Document Preview Dialog */}
+          <Dialog open={!!previewDoc} onOpenChange={(open) => !open && setPreviewDoc(null)}>
+            <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <FileText className="w-5 h-5" />
+                  {previewDoc?.titre_affiche}
+                </DialogTitle>
+              </DialogHeader>
+              {previewDoc && (
+                <div className="flex-1 overflow-auto">
+                  {previewDoc.fichier_joint ? (
+                    <>
+                      {/* Check if it's an image */}
+                      {["jpg", "jpeg", "png", "gif", "webp", "bmp"].includes(
+                        previewDoc.fichier_joint.split(".").pop()?.toLowerCase().split("?")[0] || ""
+                      ) ? (
+                        <div className="flex items-center justify-center p-4">
+                          <img
+                            src={previewDoc.fichier_joint}
+                            alt={previewDoc.titre_affiche}
+                            className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-lg"
+                          />
+                        </div>
+                      ) : previewDoc.fichier_joint.split(".").pop()?.toLowerCase().split("?")[0] === "pdf" ? (
+                        <iframe
+                          src={previewDoc.fichier_joint}
+                          className="w-full h-[70vh] rounded-lg border"
+                          title={previewDoc.titre_affiche}
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center p-8 text-center">
+                          <FileText className="w-16 h-16 text-muted-foreground mb-4" />
+                          <p className="text-muted-foreground mb-4">
+                            Aperçu non disponible pour ce type de fichier
+                          </p>
+                          <Button
+                            variant="outline"
+                            onClick={() => window.open(previewDoc.fichier_joint!, "_blank")}
+                          >
+                            <Download className="w-4 h-4 mr-2" />
+                            Télécharger le fichier
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  ) : previewDoc.contenu_rempli ? (
+                    <div className="p-4">
+                      <Card>
+                        <CardContent className="pt-4">
+                          <div className="prose prose-sm max-w-none dark:prose-invert whitespace-pre-wrap">
+                            {previewDoc.contenu_rempli}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center p-8 text-center">
+                      <FileText className="w-16 h-16 text-muted-foreground mb-4" />
+                      <p className="text-muted-foreground">
+                        Aucun contenu à afficher
+                      </p>
+                    </div>
+                  )}
+                  
+                  {/* Document metadata */}
+                  <div className="p-4 border-t mt-4">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Client:</span>
+                        <p className="font-medium">{previewDoc.clients?.nom_entreprise}</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Catégorie:</span>
+                        <p className="font-medium">{previewDoc.categorie || "-"}</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Statut:</span>
+                        <div className="mt-1">{getStatutBadge(previewDoc.statut)}</div>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Mis à jour:</span>
+                        <p className="font-medium">
+                          {format(new Date(previewDoc.updated_at), "dd/MM/yyyy à HH:mm", { locale: fr })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Actions */}
+                  {previewDoc.fichier_joint && (
+                    <div className="p-4 border-t flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => window.open(previewDoc.fichier_joint!, "_blank")}
+                      >
+                        <Download className="w-4 h-4 mr-2" />
+                        Ouvrir dans un nouvel onglet
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
         </TabsContent>
 
         <TabsContent value="signatures" className="space-y-4">
