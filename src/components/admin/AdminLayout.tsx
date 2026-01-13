@@ -54,9 +54,15 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
+    title: "Finances",
+    items: [
+      { title: "Tableau de bord", href: "/admin/finances", icon: TrendingUp },
+      { title: "Documents", href: "/admin/documents", icon: FileText },
+    ],
+  },
+  {
     title: "Documents",
     items: [
-      { title: "Documents AI-Partners", href: "/admin/documents", icon: FileText },
       { title: "Documents clients", href: "/admin/documents-clients", icon: ScrollText },
       { title: "Signatures", href: "/admin/signatures", icon: FileSignature },
     ],
