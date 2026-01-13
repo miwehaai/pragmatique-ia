@@ -685,13 +685,15 @@ export default function AdminDocuments() {
                               >
                                 <Eye className="w-4 h-4" />
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => openEditForm(doc)}
-                              >
-                                <Edit className="w-4 h-4" />
-                              </Button>
+                              {doc.statut !== "signe" && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openEditForm(doc)}
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="icon"
