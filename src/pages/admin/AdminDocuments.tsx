@@ -54,11 +54,15 @@ import {
   ShieldCheck,
   Smartphone,
   Hash,
+  Receipt,
+  FilePlus2,
 } from "lucide-react";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { DocumentPreview } from "@/components/ui/document-preview";
 import { DocumentPreviewModal } from "@/components/admin/DocumentPreviewModal";
 import { downloadSignatureCertificate } from "@/lib/signatureCertificateGenerator";
+import { QuoteInvoiceGenerator } from "@/components/admin/QuoteInvoiceGenerator";
+import { DepositInvoiceDialog } from "@/components/admin/DepositInvoiceDialog";
 import { getSignedUrl } from "@/hooks/useSignedUrl";
 
 type DocumentStatut = "brouillon" | "valide" | "signe" | "archive";
@@ -155,11 +159,13 @@ export default function AdminDocuments() {
   const [statutFilter, setStatutFilter] = useState<string>("all");
   const [signatureStatutFilter, setSignatureStatutFilter] = useState<string>("all");
   const [showForm, setShowForm] = useState(false);
+  const [showQuoteGenerator, setShowQuoteGenerator] = useState(false);
   const [editingDoc, setEditingDoc] = useState<Document | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [selectedSignature, setSelectedSignature] = useState<SignatureRequest | null>(null);
   const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
+  const [depositQuote, setDepositQuote] = useState<any>(null);
   const [formData, setFormData] = useState({
     client_id: "",
     projet_id: "",
@@ -555,25 +561,55 @@ export default function AdminDocuments() {
             Actualiser
           </Button>
           {activeTab === "documents" && (
-            <Dialog open={showForm || !!editingDoc} onOpenChange={(open) => !open && closeForm()}>
-              <DialogTrigger asChild>
-                <Button onClick={() => setShowForm(true)}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  Nouveau document
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>
-                    {editingDoc ? "Modifier le document" : "Nouveau document"}
-                  </DialogTitle>
-                </DialogHeader>
-                <DocumentForm />
-              </DialogContent>
-            </Dialog>
+            <>
+              <Button variant="outline" onClick={() => setShowQuoteGenerator(true)}>
+                <FilePlus2 className="w-4 h-4 mr-2" />
+                Devis / Facture
+              </Button>
+              <Dialog open={showForm || !!editingDoc} onOpenChange={(open) => !open && closeForm()}>
+                <DialogTrigger asChild>
+                  <Button onClick={() => setShowForm(true)}>
+                    <Plus className="w-4 h-4 mr-2" />
+                    Nouveau document
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>
+                      {editingDoc ? "Modifier le document" : "Nouveau document"}
+                    </DialogTitle>
+                  </DialogHeader>
+                  <DocumentForm />
+                </DialogContent>
+              </Dialog>
+            </>
           )}
         </div>
       </div>
+
+      {/* Quote/Invoice Generator Modal */}
+      <Dialog open={showQuoteGenerator} onOpenChange={setShowQuoteGenerator}>
+        <DialogContent className="max-w-4xl max-h-[95vh] overflow-y-auto p-0">
+          <QuoteInvoiceGenerator
+            onBack={() => setShowQuoteGenerator(false)}
+            onSuccess={() => {
+              setShowQuoteGenerator(false);
+              refetch();
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Deposit Invoice Dialog */}
+      <DepositInvoiceDialog
+        open={!!depositQuote}
+        onOpenChange={(open) => !open && setDepositQuote(null)}
+        quote={depositQuote}
+        onSuccess={() => {
+          setDepositQuote(null);
+          refetch();
+        }}
+      />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>

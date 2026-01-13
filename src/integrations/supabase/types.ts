@@ -554,46 +554,85 @@ export type Database = {
         Row: {
           categorie: string | null
           client_id: string
+          conditions_paiement: string | null
           contenu_rempli: string | null
           created_at: string
           cree_par: string | null
+          date_echeance: string | null
+          document_parent_id: string | null
           fichier_joint: string | null
           id: string
           modele_id: string | null
+          montant_acompte: number | null
+          montant_ht: number | null
+          montant_ttc: number | null
+          montant_tva: number | null
+          notes: string | null
+          numero_document: string | null
+          pourcentage_acompte: number | null
           projet_id: string | null
           statut: Database["public"]["Enums"]["document_statut"]
+          taux_tva: number | null
           titre_affiche: string
+          type_document: string | null
           updated_at: string
+          validite_jours: number | null
           visible_client: boolean
         }
         Insert: {
           categorie?: string | null
           client_id: string
+          conditions_paiement?: string | null
           contenu_rempli?: string | null
           created_at?: string
           cree_par?: string | null
+          date_echeance?: string | null
+          document_parent_id?: string | null
           fichier_joint?: string | null
           id?: string
           modele_id?: string | null
+          montant_acompte?: number | null
+          montant_ht?: number | null
+          montant_ttc?: number | null
+          montant_tva?: number | null
+          notes?: string | null
+          numero_document?: string | null
+          pourcentage_acompte?: number | null
           projet_id?: string | null
           statut?: Database["public"]["Enums"]["document_statut"]
+          taux_tva?: number | null
           titre_affiche: string
+          type_document?: string | null
           updated_at?: string
+          validite_jours?: number | null
           visible_client?: boolean
         }
         Update: {
           categorie?: string | null
           client_id?: string
+          conditions_paiement?: string | null
           contenu_rempli?: string | null
           created_at?: string
           cree_par?: string | null
+          date_echeance?: string | null
+          document_parent_id?: string | null
           fichier_joint?: string | null
           id?: string
           modele_id?: string | null
+          montant_acompte?: number | null
+          montant_ht?: number | null
+          montant_ttc?: number | null
+          montant_tva?: number | null
+          notes?: string | null
+          numero_document?: string | null
+          pourcentage_acompte?: number | null
           projet_id?: string | null
           statut?: Database["public"]["Enums"]["document_statut"]
+          taux_tva?: number | null
           titre_affiche?: string
+          type_document?: string | null
           updated_at?: string
+          validite_jours?: number | null
           visible_client?: boolean
         }
         Relationships: [
@@ -602,6 +641,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_document_parent_id_fkey"
+            columns: ["document_parent_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
             referencedColumns: ["id"]
           },
           {
@@ -1167,6 +1213,57 @@ export type Database = {
           },
         ]
       }
+      lignes_documents: {
+        Row: {
+          created_at: string | null
+          description: string
+          document_id: string | null
+          etape_accompagnement_id: string | null
+          id: string
+          ordre: number | null
+          prix_unitaire: number
+          quantite: number | null
+          unite: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          description: string
+          document_id?: string | null
+          etape_accompagnement_id?: string | null
+          id?: string
+          ordre?: number | null
+          prix_unitaire: number
+          quantite?: number | null
+          unite?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          description?: string
+          document_id?: string | null
+          etape_accompagnement_id?: string | null
+          id?: string
+          ordre?: number | null
+          prix_unitaire?: number
+          quantite?: number | null
+          unite?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lignes_documents_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lignes_documents_etape_accompagnement_id_fkey"
+            columns: ["etape_accompagnement_id"]
+            isOneToOne: false
+            referencedRelation: "etapes_accompagnement"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       login_attempts: {
         Row: {
           attempted_at: string
@@ -1375,6 +1472,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      numerotation_config: {
+        Row: {
+          annee_courante: number | null
+          created_at: string | null
+          dernier_numero: number | null
+          format: string
+          id: string
+          padding: number | null
+          prefixe: string
+          reset_annuel: boolean | null
+          type_document: string
+          updated_at: string | null
+        }
+        Insert: {
+          annee_courante?: number | null
+          created_at?: string | null
+          dernier_numero?: number | null
+          format?: string
+          id?: string
+          padding?: number | null
+          prefixe: string
+          reset_annuel?: boolean | null
+          type_document: string
+          updated_at?: string | null
+        }
+        Update: {
+          annee_courante?: number | null
+          created_at?: string | null
+          dernier_numero?: number | null
+          format?: string
+          id?: string
+          padding?: number | null
+          prefixe?: string
+          reset_annuel?: boolean | null
+          type_document?: string
+          updated_at?: string | null
+        }
+        Relationships: []
       }
       progressions_formation: {
         Row: {
@@ -1887,7 +2023,12 @@ export type Database = {
           projet_id: string
         }[]
       }
+      get_deposit_total_for_quote: {
+        Args: { quote_id: string }
+        Returns: number
+      }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
+      get_next_document_number: { Args: { doc_type: string }; Returns: string }
       get_user_client_id: { Args: never; Returns: string }
       has_role: {
         Args: {
@@ -1900,6 +2041,10 @@ export type Database = {
       is_finance: { Args: never; Returns: boolean }
       is_login_blocked: { Args: { check_email: string }; Returns: boolean }
       is_referent_ia: { Args: never; Returns: boolean }
+      preview_next_document_number: {
+        Args: { doc_type: string }
+        Returns: string
+      }
       verify_api_key: {
         Args: { api_key: string }
         Returns: {
@@ -1933,6 +2078,7 @@ export type Database = {
         | "invoice"
         | "support_contract"
         | "bpi_file"
+        | "deposit_invoice"
       etape_statut: "non_demarree" | "en_cours" | "terminee"
       feedback_type: "positif" | "negatif" | "suggestion"
       frequence_document: "unique" | "annuel" | "ponctuel"
@@ -2099,6 +2245,7 @@ export const Constants = {
         "invoice",
         "support_contract",
         "bpi_file",
+        "deposit_invoice",
       ],
       etape_statut: ["non_demarree", "en_cours", "terminee"],
       feedback_type: ["positif", "negatif", "suggestion"],

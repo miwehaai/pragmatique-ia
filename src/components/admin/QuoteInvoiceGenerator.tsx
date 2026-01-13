@@ -1,0 +1,648 @@
+import { useState, useEffect, useMemo } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle } from "lucide-react";
+import { LineItemsEditor, LineItem } from "./LineItemsEditor";
+import { Badge } from "@/components/ui/badge";
+
+type DocumentType = "quote" | "invoice" | "deposit_invoice";
+
+const formSchema = z.object({
+  documentType: z.enum(["quote", "invoice", "deposit_invoice"]),
+  clientId: z.string().min(1, "Sélectionnez un client"),
+  projectId: z.string().optional(),
+  recipientEmail: z.string().email("Email invalide"),
+  vatRate: z.number().min(0).max(100),
+  validityDays: z.number().min(1).optional(),
+  dueDate: z.string().optional(),
+  paymentTerms: z.string().optional(),
+  notes: z.string().optional(),
+  sourceQuoteId: z.string().optional(),
+});
+
+type FormData = z.infer<typeof formSchema>;
+
+interface QuoteInvoiceGeneratorProps {
+  onBack: () => void;
+  onSuccess: () => void;
+  initialType?: DocumentType;
+  sourceQuote?: {
+    id: string;
+    client_id: string;
+    titre_affiche: string;
+    numero_document: string | null;
+    montant_ttc: number | null;
+  };
+}
+
+const documentTypeLabels: Record<DocumentType, string> = {
+  quote: "Devis",
+  invoice: "Facture",
+  deposit_invoice: "Facture d'acompte",
+};
+
+export function QuoteInvoiceGenerator({
+  onBack,
+  onSuccess,
+  initialType = "quote",
+  sourceQuote,
+}: QuoteInvoiceGeneratorProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lineItems, setLineItems] = useState<LineItem[]>([]);
+  const [nextNumber, setNextNumber] = useState<string | null>(null);
+  const [existingDeposits, setExistingDeposits] = useState<number>(0);
+  const { toast } = useToast();
+
+  const form = useForm<FormData>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      documentType: initialType,
+      clientId: sourceQuote?.client_id || "",
+      projectId: "",
+      recipientEmail: "",
+      vatRate: 20,
+      validityDays: 30,
+      dueDate: "",
+      paymentTerms: "30 jours fin de mois",
+      notes: "",
+      sourceQuoteId: sourceQuote?.id || "",
+    },
+  });
+
+  const watchedType = form.watch("documentType");
+  const watchedClientId = form.watch("clientId");
+
+  // Fetch clients
+  const { data: clients = [] } = useQuery({
+    queryKey: ["clients-list"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clients")
+        .select("id, nom_entreprise, email_contact")
+        .order("nom_entreprise");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Fetch projects for selected client
+  const { data: projects = [] } = useQuery({
+    queryKey: ["projects-for-client", watchedClientId],
+    queryFn: async () => {
+      if (!watchedClientId) return [];
+      const { data, error } = await supabase
+        .from("projets")
+        .select("id, nom_projet")
+        .eq("client_id", watchedClientId)
+        .order("nom_projet");
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!watchedClientId,
+  });
+
+  // Fetch active etapes for client
+  const { data: clientEtapes = [] } = useQuery({
+    queryKey: ["client-etapes", watchedClientId],
+    queryFn: async () => {
+      if (!watchedClientId) return [];
+      const { data, error } = await supabase
+        .from("etapes_client")
+        .select(`
+          id,
+          etape_id,
+          active,
+          etapes_accompagnement(id, libelle, description, ordre)
+        `)
+        .eq("client_id", watchedClientId)
+        .eq("active", true)
+        .order("etapes_accompagnement(ordre)");
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!watchedClientId && watchedType === "quote",
+  });
+
+  // Fetch existing quotes for invoice creation
+  const { data: clientQuotes = [] } = useQuery({
+    queryKey: ["client-quotes", watchedClientId],
+    queryFn: async () => {
+      if (!watchedClientId) return [];
+      const { data, error } = await supabase
+        .from("documents")
+        .select("id, titre_affiche, numero_document, montant_ttc")
+        .eq("client_id", watchedClientId)
+        .eq("type_document", "quote")
+        .in("statut", ["valide", "signe"])
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!watchedClientId && watchedType === "invoice",
+  });
+
+  // Initialize line items from client etapes
+  useEffect(() => {
+    if (clientEtapes.length > 0 && watchedType === "quote" && lineItems.length === 0) {
+      const etapeItems: LineItem[] = clientEtapes
+        .filter((ec) => ec.etapes_accompagnement)
+        .map((ec) => ({
+          id: `etape-${ec.etape_id}`,
+          etapeId: ec.etape_id,
+          etapeLibelle: ec.etapes_accompagnement?.libelle || "",
+          description: ec.etapes_accompagnement?.description || "",
+          quantity: 1,
+          unit: "forfait" as const,
+          unitPrice: 0,
+          selected: true,
+        }));
+      setLineItems(etapeItems);
+    }
+  }, [clientEtapes, watchedType]);
+
+  // Fetch next document number preview
+  useEffect(() => {
+    if (watchedType) {
+      supabase.rpc("preview_next_document_number", { doc_type: watchedType })
+        .then(({ data }) => setNextNumber(data || null));
+    }
+  }, [watchedType]);
+
+  // Fetch existing deposits when creating invoice from quote
+  useEffect(() => {
+    const sourceId = form.getValues("sourceQuoteId");
+    if (watchedType === "invoice" && sourceId) {
+      supabase.rpc("get_deposit_total_for_quote", { quote_id: sourceId })
+        .then(({ data }) => setExistingDeposits(data || 0));
+    } else {
+      setExistingDeposits(0);
+    }
+  }, [watchedType, form.watch("sourceQuoteId")]);
+
+  // Update recipient email when client changes
+  useEffect(() => {
+    const client = clients.find((c) => c.id === watchedClientId);
+    if (client?.email_contact) {
+      form.setValue("recipientEmail", client.email_contact);
+    }
+  }, [watchedClientId, clients]);
+
+  // Calculate totals
+  const totals = useMemo(() => {
+    const selectedItems = lineItems.filter((item) => item.selected);
+    const subtotalHT = selectedItems.reduce(
+      (sum, item) => sum + item.quantity * item.unitPrice,
+      0
+    );
+    const vatRate = form.getValues("vatRate") || 20;
+    const vatAmount = subtotalHT * (vatRate / 100);
+    const totalTTC = subtotalHT + vatAmount;
+    const remainingToPay = totalTTC - existingDeposits;
+
+    return { subtotalHT, vatAmount, totalTTC, remainingToPay };
+  }, [lineItems, form.watch("vatRate"), existingDeposits]);
+
+  const formatPrice = (value: number) => {
+    return new Intl.NumberFormat("fr-FR", {
+      style: "currency",
+      currency: "EUR",
+    }).format(value);
+  };
+
+  const onSubmit = async (data: FormData) => {
+    if (lineItems.filter((i) => i.selected).length === 0) {
+      toast({
+        title: "Erreur",
+        description: "Ajoutez au moins une prestation",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // Get the actual document number
+      const { data: docNumber, error: numError } = await supabase.rpc(
+        "get_next_document_number",
+        { doc_type: data.documentType }
+      );
+      if (numError) throw numError;
+
+      // Create the document
+      const { data: newDoc, error: docError } = await supabase
+        .from("documents")
+        .insert({
+          client_id: data.clientId,
+          projet_id: data.projectId || null,
+          titre_affiche: `${documentTypeLabels[data.documentType]} ${docNumber}`,
+          categorie: data.documentType === "quote" ? "Devis" : "Facture",
+          type_document: data.documentType,
+          numero_document: docNumber,
+          document_parent_id: data.sourceQuoteId || null,
+          montant_ht: Math.round(totals.subtotalHT * 100) / 100,
+          montant_tva: Math.round(totals.vatAmount * 100) / 100,
+          montant_ttc: Math.round(totals.totalTTC * 100) / 100,
+          taux_tva: data.vatRate,
+          validite_jours: data.documentType === "quote" ? data.validityDays : null,
+          date_echeance: data.documentType !== "quote" ? data.dueDate : null,
+          conditions_paiement: data.paymentTerms,
+          notes: data.notes,
+          statut: "brouillon",
+          visible_client: false,
+          cree_par: "admin",
+        })
+        .select()
+        .single();
+
+      if (docError) throw docError;
+
+      // Insert line items
+      const selectedItems = lineItems.filter((item) => item.selected);
+      if (selectedItems.length > 0) {
+        const { error: linesError } = await supabase.from("lignes_documents").insert(
+          selectedItems.map((item, index) => ({
+            document_id: newDoc.id,
+            etape_accompagnement_id: item.etapeId || null,
+            description: item.description,
+            quantite: item.quantity,
+            unite: item.unit,
+            prix_unitaire: item.unitPrice,
+            ordre: index,
+          }))
+        );
+        if (linesError) throw linesError;
+      }
+
+      toast({
+        title: "Document créé",
+        description: `${documentTypeLabels[data.documentType]} ${docNumber} créé avec succès`,
+      });
+
+      onSuccess();
+    } catch (error: any) {
+      console.error("Error creating document:", error);
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible de créer le document",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Card className="max-w-4xl mx-auto">
+      <CardHeader className="flex flex-row items-center gap-4">
+        <Button variant="ghost" size="icon" onClick={onBack}>
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
+        <div>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="w-5 h-5 text-primary" />
+            Nouveau {documentTypeLabels[watchedType]}
+          </CardTitle>
+          {nextNumber && (
+            <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
+              <Hash className="w-4 h-4" />
+              <span className="font-mono">{nextNumber}</span>
+            </div>
+          )}
+        </div>
+      </CardHeader>
+
+      <CardContent>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* Document Type */}
+            <FormField
+              control={form.control}
+              name="documentType"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Type de document</FormLabel>
+                  <Select
+                    value={field.value}
+                    onValueChange={(val: DocumentType) => {
+                      field.onChange(val);
+                      setLineItems([]);
+                    }}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="quote">Devis</SelectItem>
+                      <SelectItem value="invoice">Facture</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )}
+            />
+
+            {/* Client Selection */}
+            <div className="grid md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="clientId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Client *</FormLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={(val) => {
+                        field.onChange(val);
+                        form.setValue("projectId", "");
+                        form.setValue("sourceQuoteId", "");
+                        setLineItems([]);
+                      }}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner un client" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {clients.map((client) => (
+                          <SelectItem key={client.id} value={client.id}>
+                            {client.nom_entreprise}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="projectId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Projet (optionnel)</FormLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={!watchedClientId}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner un projet" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {projects.map((project) => (
+                          <SelectItem key={project.id} value={project.id}>
+                            {project.nom_projet}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Source Quote (for invoice) */}
+            {watchedType === "invoice" && clientQuotes.length > 0 && (
+              <FormField
+                control={form.control}
+                name="sourceQuoteId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Depuis un devis (optionnel)</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Créer depuis un devis existant" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="">Création manuelle</SelectItem>
+                        {clientQuotes.map((quote) => (
+                          <SelectItem key={quote.id} value={quote.id}>
+                            {quote.numero_document || quote.titre_affiche} -{" "}
+                            {formatPrice(quote.montant_ttc || 0)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+            )}
+
+            {/* Existing Deposits Warning */}
+            {existingDeposits > 0 && watchedType === "invoice" && (
+              <div className="flex items-center gap-3 p-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-lg">
+                <AlertTriangle className="w-5 h-5 text-orange-600" />
+                <div>
+                  <div className="font-medium text-orange-800 dark:text-orange-200">
+                    Acomptes déjà facturés
+                  </div>
+                  <div className="text-sm text-orange-600 dark:text-orange-300">
+                    {formatPrice(existingDeposits)} d'acomptes seront déduits du total
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Recipient Email */}
+            <FormField
+              control={form.control}
+              name="recipientEmail"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email du destinataire *</FormLabel>
+                  <FormControl>
+                    <Input {...field} type="email" placeholder="email@entreprise.com" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Line Items */}
+            {watchedClientId && (
+              <LineItemsEditor
+                items={lineItems}
+                onChange={setLineItems}
+              />
+            )}
+
+            {/* Financial Details */}
+            <div className="grid md:grid-cols-3 gap-4">
+              <FormField
+                control={form.control}
+                name="vatRate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Taux de TVA (%)</FormLabel>
+                    <Select
+                      value={String(field.value)}
+                      onValueChange={(val) => field.onChange(parseFloat(val))}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="0">0% (Exonéré)</SelectItem>
+                        <SelectItem value="5.5">5.5%</SelectItem>
+                        <SelectItem value="10">10%</SelectItem>
+                        <SelectItem value="20">20%</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )}
+              />
+
+              {watchedType === "quote" && (
+                <FormField
+                  control={form.control}
+                  name="validityDays"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Validité (jours)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          {...field}
+                          onChange={(e) => field.onChange(parseInt(e.target.value) || 30)}
+                          min={1}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {watchedType === "invoice" && (
+                <FormField
+                  control={form.control}
+                  name="dueDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date d'échéance</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              <FormField
+                control={form.control}
+                name="paymentTerms"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Conditions de paiement</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="30 jours fin de mois" />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Totals Summary */}
+            {lineItems.filter((i) => i.selected).length > 0 && (
+              <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Sous-total HT</span>
+                  <span>{formatPrice(totals.subtotalHT)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span>TVA ({form.getValues("vatRate")}%)</span>
+                  <span>{formatPrice(totals.vatAmount)}</span>
+                </div>
+                <div className="flex justify-between text-base font-bold border-t pt-2">
+                  <span>Total TTC</span>
+                  <span className="text-primary">{formatPrice(totals.totalTTC)}</span>
+                </div>
+                {existingDeposits > 0 && (
+                  <>
+                    <div className="flex justify-between text-sm text-orange-600">
+                      <span>Acomptes versés</span>
+                      <span>-{formatPrice(existingDeposits)}</span>
+                    </div>
+                    <div className="flex justify-between text-base font-bold text-green-600">
+                      <span>Reste à payer</span>
+                      <span>{formatPrice(totals.remainingToPay)}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Notes */}
+            <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Notes (optionnel)</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      placeholder="Informations complémentaires..."
+                      rows={3}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+
+            {/* Actions */}
+            <div className="flex justify-end gap-3 pt-4 border-t">
+              <Button type="button" variant="outline" onClick={onBack}>
+                Annuler
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Création...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 mr-2" />
+                    Créer le {documentTypeLabels[watchedType].toLowerCase()}
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
+  );
+}
