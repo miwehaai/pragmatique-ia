@@ -29,8 +29,6 @@ import { generatePDF } from "@/lib/pdfGenerator";
 const documentTypes = [
   { value: "nda", label: "NDA (Accord de confidentialité)" },
   { value: "subcontract", label: "Contrat de sous-traitance" },
-  { value: "quote", label: "Devis" },
-  { value: "invoice", label: "Facture" },
   { value: "support_contract", label: "Contrat d'accompagnement" },
   { value: "bpi_file", label: "Dossier BPI" },
 ] as const;
@@ -39,7 +37,7 @@ type DocumentType = typeof documentTypes[number]["value"];
 
 // Base schema for all documents
 const baseSchema = z.object({
-  documentType: z.enum(["nda", "subcontract", "quote", "invoice", "support_contract", "bpi_file"]),
+  documentType: z.enum(["nda", "subcontract", "support_contract", "bpi_file"]),
   recipientName: z.string().min(2, "Le nom est requis"),
   recipientEmail: z.string().email("Email invalide"),
   recipientCompany: z.string().optional(),
@@ -54,15 +52,6 @@ const ndaSchema = baseSchema.extend({
   recipientFunction: z.string().min(2, "Fonction requise"),
   projectDescription: z.string().min(10, "Finalité de l'accord requise"),
   nonSolicitationAmount: z.string().optional(),
-});
-
-// Quote/Invoice specific fields
-const financialSchema = baseSchema.extend({
-  documentType: z.enum(["quote", "invoice"]),
-  description: z.string().min(10, "Description requise"),
-  amount: z.string().min(1, "Montant requis"),
-  paymentTerms: z.string().min(1, "Conditions de paiement requises"),
-  validityDays: z.string().optional(),
 });
 
 // Contract specific fields
@@ -87,7 +76,7 @@ const bpiSchema = baseSchema.extend({
 
 // Generic form schema (union would be complex, so we'll validate per type)
 const formSchema = z.object({
-  documentType: z.enum(["nda", "subcontract", "quote", "invoice", "support_contract", "bpi_file"]),
+  documentType: z.enum(["nda", "subcontract", "support_contract", "bpi_file"]),
   recipientName: z.string().min(2, "Le nom est requis"),
   recipientEmail: z.string().email("Email invalide"),
   recipientCompany: z.string().optional(),
@@ -100,13 +89,10 @@ const formSchema = z.object({
   // Shared optional fields based on document type
   projectDescription: z.string().optional(),
   confidentialityDuration: z.string().optional(),
-  description: z.string().optional(),
-  amount: z.string().optional(),
-  paymentTerms: z.string().optional(),
-  validityDays: z.string().optional(),
   serviceDescription: z.string().optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
+  amount: z.string().optional(),
   paymentSchedule: z.string().optional(),
   projectName: z.string().optional(),
   fundingAmount: z.string().optional(),
@@ -168,13 +154,10 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
         nonSolicitationAmount: data.nonSolicitationAmount,
         projectDescription: data.projectDescription,
         confidentialityDuration: data.confidentialityDuration,
-        description: data.description,
-        amount: data.amount,
-        paymentTerms: data.paymentTerms,
-        validityDays: data.validityDays,
         serviceDescription: data.serviceDescription,
         startDate: data.startDate,
         endDate: data.endDate,
+        amount: data.amount,
         paymentSchedule: data.paymentSchedule,
         projectName: data.projectName,
         fundingAmount: data.fundingAmount,
@@ -330,72 +313,6 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
                 </FormItem>
               )}
             />
-          </>
-        );
-
-      case "quote":
-      case "invoice":
-        return (
-          <>
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description des prestations *</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="Détaillez les prestations..."
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="amount"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Montant HT (€) *</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="1000" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="paymentTerms"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Conditions de paiement *</FormLabel>
-                    <FormControl>
-                      <Input placeholder="30 jours fin de mois" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            {watchedType === "quote" && (
-              <FormField
-                control={form.control}
-                name="validityDays"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Validité du devis (jours)</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="30" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
           </>
         );
 
