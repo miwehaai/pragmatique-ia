@@ -16,6 +16,17 @@ interface SignatureRequest {
   message_personnalise?: string;
 }
 
+interface TestSignatureRequest {
+  testMode: boolean;
+  signataireName: string;
+  signataireEmail: string;
+  documentTitle: string;
+  demandeurEmail: string;
+  signatureUrl: string;
+  expirationDate?: string;
+  message?: string;
+}
+
 const handler = async (req: Request): Promise<Response> => {
   console.log("send-signature-request function called");
 
@@ -24,6 +35,170 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
+    const body = await req.json();
+    
+    // Check if this is a test mode request from admin
+    if (body.testMode || body.signataireName) {
+      console.log("Test mode detected, checking admin role...");
+      
+      const supabaseAdmin = createClient(
+        Deno.env.get("SUPABASE_URL") ?? "",
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+      );
+      
+      // Verify admin role
+      const authHeader = req.headers.get("Authorization");
+      if (!authHeader) {
+        return new Response(
+          JSON.stringify({ error: "Non autorisé" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      const token = authHeader.replace("Bearer ", "");
+      const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(token);
+      
+      if (userError || !userData?.user) {
+        return new Response(
+          JSON.stringify({ error: "Non autorisé" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
+        _role: "admin",
+        _user_id: userData.user.id,
+      });
+      
+      if (!isAdmin) {
+        return new Response(
+          JSON.stringify({ error: "Accès réservé aux administrateurs" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      console.log("Admin verified, sending test email...");
+      
+      const testData = body as TestSignatureRequest;
+      
+      // Send test email directly without creating DB record
+      const emailHtml = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; background-color: #f4f4f7;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f7; padding: 40px 20px;">
+            <tr>
+              <td align="center">
+                <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                  <!-- Header -->
+                  <tr>
+                    <td style="background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%); padding: 30px 40px; text-align: center; border-bottom: 2px solid #0cc5dd;">
+                      <div style="margin-bottom: 15px;">
+                        <span style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; background: #0a0a0f; border-radius: 12px; border: 1px solid rgba(12, 197, 221, 0.4);">
+                          <span style="font-family: Georgia, serif; color: #0cc5dd; font-size: 34px; line-height: 1;">α<sup style="font-size: 14px; font-style: italic; position: relative; top: -12px;">i</sup></span>
+                        </span>
+                      </div>
+                      <h1 style="color: #ffffff; margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 24px; font-weight: 600;">
+                        ✍️ Demande de signature
+                      </h1>
+                      <p style="color: rgba(12, 197, 221, 0.9); margin: 10px 0 0 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 14px;">
+                        [MODE TEST]
+                      </p>
+                    </td>
+                  </tr>
+                  
+                  <!-- Content -->
+                  <tr>
+                    <td style="padding: 40px; font-family: 'Helvetica Neue', Arial, sans-serif;">
+                      <p style="font-size: 16px; color: #1a1a1a; margin: 0 0 20px 0;">
+                        Bonjour <strong>${testData.signataireName}</strong>,
+                      </p>
+                      
+                      <p style="font-size: 15px; color: #4a4a4a; margin: 0 0 20px 0;">
+                        ${testData.demandeurEmail} vous invite à signer le document suivant :
+                      </p>
+                      
+                      <div style="background: #f8fafc; border-left: 4px solid #0cc5dd; padding: 16px; border-radius: 0 8px 8px 0; margin: 20px 0;">
+                        <p style="margin: 0; font-size: 16px; font-weight: 600; color: #1a1a1a;">
+                          📄 ${testData.documentTitle}
+                        </p>
+                      </div>
+                      
+                      ${testData.message ? `
+                      <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 16px; border-radius: 0 8px 8px 0; margin: 20px 0;">
+                        <p style="margin: 0; font-style: italic; color: #92400e; font-size: 14px;">
+                          "${testData.message}"
+                        </p>
+                      </div>
+                      ` : ""}
+                      
+                      <div style="text-align: center; margin: 30px 0;">
+                        <a href="${testData.signatureUrl}" style="display: inline-block; background: linear-gradient(135deg, #0cc5dd 0%, #0aa5b5 100%); color: #0a0a0f; padding: 16px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px;">
+                          Signer le document
+                        </a>
+                      </div>
+                      
+                      ${testData.expirationDate ? `
+                      <p style="font-size: 13px; color: #6b7280; text-align: center; margin: 20px 0 0 0;">
+                        ⏰ Ce lien expire le ${new Date(testData.expirationDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+                      </p>
+                      ` : ""}
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="background: #f9fafb; padding: 20px 40px; border-top: 1px solid #e5e7eb;">
+                      <table cellpadding="0" cellspacing="0" style="font-family: 'Helvetica Neue', Arial, sans-serif;">
+                        <tr>
+                          <td style="vertical-align: top; padding-right: 15px;">
+                            <div style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0a0a0f; border-radius: 8px;">
+                              <span style="font-family: Georgia, serif; color: #0cc5dd; font-size: 24px; line-height: 1;">α<sup style="font-size: 10px; font-style: italic; position: relative; top: -8px;">i</sup></span>
+                            </div>
+                          </td>
+                          <td style="vertical-align: top;">
+                            <p style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600; color: #1a1a1a;">ia-partners</p>
+                            <p style="margin: 0; font-size: 12px; color: #6b7280;">Signature électronique sécurisée</p>
+                          </td>
+                        </tr>
+                      </table>
+                      <p style="font-size: 10px; color: #9ca3af; margin: 15px 0 0 0; text-align: center;">
+                        Ce document a été envoyé via notre plateforme sécurisée de signature électronique.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `;
+
+      const emailResponse = await resend.emails.send({
+        from: "ia-partners <noreply@ia-partners.com>",
+        to: [testData.signataireEmail],
+        subject: `[TEST] Signature requise : ${testData.documentTitle}`,
+        html: emailHtml,
+      });
+
+      console.log("Test email sent:", emailResponse);
+
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          message: "Email de test envoyé",
+          testMode: true 
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    
+    // Normal flow for production use
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_ANON_KEY") ?? "",
@@ -44,7 +219,7 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    const { document_id, signataire_email, signataire_nom, message_personnalise }: SignatureRequest = await req.json();
+    const { document_id, signataire_email, signataire_nom, message_personnalise }: SignatureRequest = body;
     console.log("Request data:", { document_id, signataire_email, signataire_nom });
 
     // Get user's client info
@@ -109,57 +284,106 @@ const handler = async (req: Request): Promise<Response> => {
     const baseUrl = Deno.env.get("SITE_URL") || "https://ia-partners.com";
     const signatureUrl = `${baseUrl}/signature/${signatureRequest.token}`;
 
-    // Send email
+    // Send email with improved design
     const emailHtml = `
       <!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8">
-        <style>
-          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-          .header { background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
-          .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 8px 8px; }
-          .button { display: inline-block; background: #d4af37; color: #1e3a5f; padding: 15px 30px; text-decoration: none; border-radius: 5px; font-weight: bold; margin: 20px 0; }
-          .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
-          .document-info { background: white; padding: 15px; border-radius: 5px; margin: 15px 0; border-left: 4px solid #d4af37; }
-        </style>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
       </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1>Demande de signature</h1>
-          </div>
-          <div class="content">
-            <p>Bonjour ${signataire_nom},</p>
-            
-            <p>${utilisateur.nom_complet} vous invite à signer le document suivant :</p>
-            
-            <div class="document-info">
-              <strong>📄 ${document.titre_affiche}</strong>
-            </div>
-            
-            ${message_personnalise ? `<p><em>"${message_personnalise}"</em></p>` : ""}
-            
-            <p style="text-align: center;">
-              <a href="${signatureUrl}" class="button">Signer le document</a>
-            </p>
-            
-            <p>Ce lien de signature est valable 30 jours.</p>
-            
-            <p>Si vous avez des questions, n'hésitez pas à contacter ${utilisateur.nom_complet} à l'adresse ${utilisateur.email}.</p>
-          </div>
-          <div class="footer">
-            <p>IA Partners - Accompagnement en Intelligence Artificielle</p>
-            <p>Ce document a été envoyé via notre plateforme sécurisée de signature électronique.</p>
-          </div>
-        </div>
+      <body style="margin: 0; padding: 0; background-color: #f4f4f7;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f7; padding: 40px 20px;">
+          <tr>
+            <td align="center">
+              <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                <!-- Header -->
+                <tr>
+                  <td style="background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%); padding: 30px 40px; text-align: center; border-bottom: 2px solid #0cc5dd;">
+                    <div style="margin-bottom: 15px;">
+                      <span style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; background: #0a0a0f; border-radius: 12px; border: 1px solid rgba(12, 197, 221, 0.4);">
+                        <span style="font-family: Georgia, serif; color: #0cc5dd; font-size: 34px; line-height: 1;">α<sup style="font-size: 14px; font-style: italic; position: relative; top: -12px;">i</sup></span>
+                      </span>
+                    </div>
+                    <h1 style="color: #ffffff; margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 24px; font-weight: 600;">
+                      ✍️ Demande de signature
+                    </h1>
+                  </td>
+                </tr>
+                
+                <!-- Content -->
+                <tr>
+                  <td style="padding: 40px; font-family: 'Helvetica Neue', Arial, sans-serif;">
+                    <p style="font-size: 16px; color: #1a1a1a; margin: 0 0 20px 0;">
+                      Bonjour <strong>${signataire_nom}</strong>,
+                    </p>
+                    
+                    <p style="font-size: 15px; color: #4a4a4a; margin: 0 0 20px 0;">
+                      ${utilisateur.nom_complet} vous invite à signer le document suivant :
+                    </p>
+                    
+                    <div style="background: #f8fafc; border-left: 4px solid #0cc5dd; padding: 16px; border-radius: 0 8px 8px 0; margin: 20px 0;">
+                      <p style="margin: 0; font-size: 16px; font-weight: 600; color: #1a1a1a;">
+                        📄 ${document.titre_affiche}
+                      </p>
+                    </div>
+                    
+                    ${message_personnalise ? `
+                    <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 16px; border-radius: 0 8px 8px 0; margin: 20px 0;">
+                      <p style="margin: 0; font-style: italic; color: #92400e; font-size: 14px;">
+                        "${message_personnalise}"
+                      </p>
+                    </div>
+                    ` : ""}
+                    
+                    <div style="text-align: center; margin: 30px 0;">
+                      <a href="${signatureUrl}" style="display: inline-block; background: linear-gradient(135deg, #0cc5dd 0%, #0aa5b5 100%); color: #0a0a0f; padding: 16px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px;">
+                        Signer le document
+                      </a>
+                    </div>
+                    
+                    <p style="font-size: 13px; color: #6b7280; text-align: center; margin: 20px 0 0 0;">
+                      ⏰ Ce lien de signature est valable 30 jours.
+                    </p>
+                    
+                    <p style="font-size: 14px; color: #4a4a4a; margin: 20px 0 0 0;">
+                      Si vous avez des questions, n'hésitez pas à contacter ${utilisateur.nom_complet} à l'adresse 
+                      <a href="mailto:${utilisateur.email}" style="color: #0cc5dd; text-decoration: none;">${utilisateur.email}</a>.
+                    </p>
+                  </td>
+                </tr>
+                
+                <!-- Footer -->
+                <tr>
+                  <td style="background: #f9fafb; padding: 20px 40px; border-top: 1px solid #e5e7eb;">
+                    <table cellpadding="0" cellspacing="0" style="font-family: 'Helvetica Neue', Arial, sans-serif;">
+                      <tr>
+                        <td style="vertical-align: top; padding-right: 15px;">
+                          <div style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: #0a0a0f; border-radius: 8px;">
+                            <span style="font-family: Georgia, serif; color: #0cc5dd; font-size: 24px; line-height: 1;">α<sup style="font-size: 10px; font-style: italic; position: relative; top: -8px;">i</sup></span>
+                          </div>
+                        </td>
+                        <td style="vertical-align: top;">
+                          <p style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600; color: #1a1a1a;">ia-partners</p>
+                          <p style="margin: 0; font-size: 12px; color: #6b7280;">Signature électronique sécurisée</p>
+                        </td>
+                      </tr>
+                    </table>
+                    <p style="font-size: 10px; color: #9ca3af; margin: 15px 0 0 0; text-align: center;">
+                      Ce document a été envoyé via notre plateforme sécurisée de signature électronique.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
       </body>
       </html>
     `;
 
     const emailResponse = await resend.emails.send({
-      from: "IA Partners <noreply@ia-partners.com>",
+      from: "ia-partners <noreply@ia-partners.com>",
       to: [signataire_email],
       subject: `Signature requise : ${document.titre_affiche}`,
       html: emailHtml,

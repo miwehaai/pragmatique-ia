@@ -170,11 +170,12 @@ export default function AdminEmailTests() {
     try {
       const { data, error } = await supabase.functions.invoke("send-signature-request", {
         body: {
+          testMode: true,
           signataireName: "Test Signataire",
           signataireEmail: testEmail,
           documentTitle: "Document de test",
           demandeurEmail: testEmail,
-          signatureUrl: "https://example.com/signature/test-token",
+          signatureUrl: `${window.location.origin}/signature/test-token-demo`,
           expirationDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           message: "Merci de bien vouloir signer ce document de test."
         }
