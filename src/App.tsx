@@ -19,6 +19,7 @@ import AdminDemandes from "./pages/admin/AdminDemandes";
 import AdminClients from "./pages/admin/AdminClients";
 import AdminProjets from "./pages/admin/AdminProjets";
 import AdminDocuments from "./pages/admin/AdminDocuments";
+import AdminFinances from "./pages/admin/AdminFinances";
 import AdminPlaceholder from "./pages/admin/AdminPlaceholder";
 import AdminWorkflows from "./pages/admin/AdminWorkflows";
 import AdminAgents from "./pages/admin/AdminAgents";
@@ -81,6 +82,7 @@ const App = () => (
             <Route path="clients" element={<AdminClients />} />
             <Route path="clients/:clientId" element={<AdminClientDetail />} />
             <Route path="projets" element={<AdminProjets />} />
+            <Route path="finances" element={<AdminFinances />} />
             <Route path="documents" element={<AdminDocuments />} />
             <Route path="documents-clients" element={<AdminDocumentsClients />} />
             <Route path="workflows" element={<AdminWorkflows />} />
