@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,8 +18,6 @@ import {
   Loader2,
   AlertTriangle,
   FileText,
-  Eraser,
-  Pen,
   Smartphone,
   ShieldCheck,
   Hash
@@ -48,9 +46,6 @@ interface SignatureData {
 export default function SignaturePage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [hasSignature, setHasSignature] = useState(false);
   const [refuseReason, setRefuseReason] = useState("");
   const [showRefuseForm, setShowRefuseForm] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -106,87 +101,9 @@ export default function SignaturePage() {
     }
   }, [signatureData]);
 
-  // Initialize canvas
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    // Set canvas size
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * 2;
-    canvas.height = rect.height * 2;
-    ctx.scale(2, 2);
-
-    // Set drawing style
-    ctx.strokeStyle = "#1e3a5f";
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Fill white background
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }, [signatureData]);
-
-  const getMousePos = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    };
-  };
-
-  const getTouchPos = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const touch = e.touches[0];
-    return {
-      x: touch.clientX - rect.left,
-      y: touch.clientY - rect.top,
-    };
-  };
-
-  const startDrawing = (pos: { x: number; y: number }) => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!ctx) return;
-
-    setIsDrawing(true);
-    ctx.beginPath();
-    ctx.moveTo(pos.x, pos.y);
-  };
-
-  const draw = (pos: { x: number; y: number }) => {
-    if (!isDrawing) return;
-
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!ctx) return;
-
-    ctx.lineTo(pos.x, pos.y);
-    ctx.stroke();
-    setHasSignature(true);
-  };
-
-  const stopDrawing = () => {
-    setIsDrawing(false);
-  };
-
-  const clearSignature = () => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!ctx || !canvas) return;
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    setHasSignature(false);
-  };
+  // Computed signature text
+  const signatureText = `${prenom.trim()} ${nom.trim()}`.trim();
+  const hasSignature = prenom.trim().length > 0 && nom.trim().length > 0;
 
   const handleSendOtp = async () => {
     if (!telephone.trim()) {
@@ -246,7 +163,7 @@ export default function SignaturePage() {
 
   const handleSign = async () => {
     if (!hasSignature) {
-      toast.error("Veuillez dessiner votre signature");
+      toast.error("Veuillez entrer votre prénom et nom");
       return;
     }
 
@@ -255,18 +172,13 @@ export default function SignaturePage() {
       return;
     }
 
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
     setIsProcessing(true);
     try {
-      const signatureDataUrl = canvas.toDataURL("image/png");
-
       const { data, error } = await supabase.functions.invoke("process-signature", {
         body: {
           token,
           action: "sign",
-          signature_data: signatureDataUrl,
+          signature_data: signatureText, // Use typed signature instead of canvas
           consentement_explicite: consentement,
           signataire_prenom: prenom.trim(),
           signataire_nom: nom.trim(),
@@ -600,53 +512,32 @@ export default function SignaturePage() {
           </CardContent>
         </Card>
 
-        {/* Signature pad */}
+        {/* Signature preview */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <Pen className="w-5 h-5" />
-              Votre signature
+              <FileSignature className="w-5 h-5" />
+              Aperçu de votre signature
             </CardTitle>
             <CardDescription>
-              Dessinez votre signature dans le cadre ci-dessous
+              Votre signature sera composée de votre prénom et nom
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="relative border-2 border-dashed border-muted-foreground/30 rounded-lg overflow-hidden bg-white">
-              <canvas
-                ref={canvasRef}
-                className="w-full cursor-crosshair touch-none"
-                style={{ height: "200px" }}
-                onMouseDown={(e) => startDrawing(getMousePos(e))}
-                onMouseMove={(e) => draw(getMousePos(e))}
-                onMouseUp={stopDrawing}
-                onMouseLeave={stopDrawing}
-                onTouchStart={(e) => {
-                  e.preventDefault();
-                  startDrawing(getTouchPos(e));
-                }}
-                onTouchMove={(e) => {
-                  e.preventDefault();
-                  draw(getTouchPos(e));
-                }}
-                onTouchEnd={stopDrawing}
-              />
-              {!hasSignature && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <p className="text-muted-foreground/50">Signez ici</p>
-                </div>
+          <CardContent>
+            <div className="relative border-2 border-dashed border-muted-foreground/30 rounded-lg overflow-hidden bg-white p-8 min-h-[120px] flex items-center justify-center">
+              {hasSignature ? (
+                <p 
+                  className="text-3xl md:text-4xl text-primary select-none"
+                  style={{ fontFamily: "'Brush Script MT', 'Segoe Script', 'Bradley Hand', cursive" }}
+                >
+                  {signatureText}
+                </p>
+              ) : (
+                <p className="text-muted-foreground/50">
+                  Entrez votre prénom et nom ci-dessus pour voir votre signature
+                </p>
               )}
             </div>
-
-            <Button
-              variant="outline"
-              onClick={clearSignature}
-              disabled={!hasSignature || isProcessing}
-              size="sm"
-            >
-              <Eraser className="w-4 h-4 mr-2" />
-              Effacer
-            </Button>
           </CardContent>
         </Card>
 
