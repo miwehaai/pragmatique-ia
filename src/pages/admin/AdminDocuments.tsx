@@ -151,8 +151,6 @@ const signatureStatutOptions: { value: string; label: string; color: string; ico
 
 const categories = [
   "Contrat",
-  "Devis",
-  "Facture",
   "NDA",
   "Rapport",
   "Diagnostic",
@@ -577,15 +575,15 @@ export default function AdminDocuments() {
           </Button>
           {activeTab === "documents" && (
             <>
-              <Button variant="outline" onClick={() => setShowQuoteGenerator(true)}>
+              <Button onClick={() => setShowQuoteGenerator(true)}>
                 <FilePlus2 className="w-4 h-4 mr-2" />
-                Devis / Facture
+                Nouveau devis
               </Button>
               <Dialog open={showForm || !!editingDoc} onOpenChange={(open) => !open && closeForm()}>
                 <DialogTrigger asChild>
-                  <Button onClick={() => setShowForm(true)}>
+                  <Button variant="outline" onClick={() => setShowForm(true)}>
                     <Plus className="w-4 h-4 mr-2" />
-                    Nouveau document
+                    Autre document
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
