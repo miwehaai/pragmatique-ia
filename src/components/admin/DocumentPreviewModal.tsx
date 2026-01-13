@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FileText, Eye, Download, Loader2 } from "lucide-react";
+import { FileText, Eye, Download, Loader2, AlertCircle } from "lucide-react";
 import { getSignedUrl } from "@/hooks/useSignedUrl";
 
 interface Document {
@@ -23,28 +23,53 @@ interface DocumentPreviewModalProps {
 }
 
 export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModalProps) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchSignedUrl = async () => {
+    const fetchDocument = async () => {
       if (document?.fichier_joint) {
         setLoading(true);
+        setError(null);
+        setBlobUrl(null);
+        
         try {
-          const url = await getSignedUrl(document.fichier_joint);
-          setSignedUrl(url);
-        } catch (error) {
-          console.error("Error fetching signed URL:", error);
-          setSignedUrl(document.fichier_joint);
+          // Get signed URL first
+          const signed = await getSignedUrl(document.fichier_joint);
+          setSignedUrl(signed);
+          
+          // For PDFs, fetch as blob to avoid CORS/CSP issues
+          if (isPdf(document.fichier_joint)) {
+            const response = await fetch(signed);
+            if (!response.ok) {
+              throw new Error(`Erreur ${response.status}: ${response.statusText}`);
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            setBlobUrl(url);
+          }
+        } catch (err) {
+          console.error("Error fetching document:", err);
+          setError(err instanceof Error ? err.message : "Impossible de charger le document");
         } finally {
           setLoading(false);
         }
       } else {
+        setBlobUrl(null);
         setSignedUrl(null);
       }
     };
 
-    fetchSignedUrl();
+    fetchDocument();
+
+    // Cleanup blob URL on unmount
+    return () => {
+      if (blobUrl) {
+        URL.revokeObjectURL(blobUrl);
+      }
+    };
   }, [document?.fichier_joint]);
 
   const getFileExtension = (url: string | null): string => {
@@ -69,11 +94,21 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
 
   const handleDownload = async () => {
     if (signedUrl && document) {
-      const link = window.document.createElement("a");
-      link.href = signedUrl;
-      const ext = getFileExtension(document.fichier_joint);
-      link.download = `${document.titre_affiche}.${ext}`;
-      link.click();
+      try {
+        const response = await fetch(signedUrl);
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = window.document.createElement("a");
+        link.href = url;
+        const ext = getFileExtension(document.fichier_joint);
+        link.download = `${document.titre_affiche}.${ext}`;
+        link.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        console.error("Download error:", err);
+        // Fallback: open in new tab
+        window.open(signedUrl, "_blank");
+      }
     }
   };
 
@@ -93,6 +128,22 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
                 <Loader2 className="w-12 h-12 animate-spin text-primary mb-4" />
                 <p className="text-muted-foreground">Chargement du document...</p>
               </div>
+            ) : error ? (
+              <div className="flex flex-col items-center justify-center p-8 text-center">
+                <AlertCircle className="w-12 h-12 text-destructive mb-4" />
+                <p className="text-destructive mb-2">Erreur de chargement</p>
+                <p className="text-muted-foreground text-sm mb-4">{error}</p>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={handleOpenInNewTab}>
+                    <Eye className="w-4 h-4 mr-2" />
+                    Ouvrir dans un nouvel onglet
+                  </Button>
+                  <Button variant="outline" onClick={handleDownload}>
+                    <Download className="w-4 h-4 mr-2" />
+                    Télécharger
+                  </Button>
+                </div>
+              </div>
             ) : document.fichier_joint && signedUrl ? (
               <>
                 {isImage(document.fichier_joint) ? (
@@ -103,12 +154,12 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
                       className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-lg"
                     />
                   </div>
-                ) : isPdf(document.fichier_joint) ? (
+                ) : isPdf(document.fichier_joint) && blobUrl ? (
                   <div className="flex flex-col h-[70vh]">
-                    <embed
-                      src={signedUrl}
-                      type="application/pdf"
+                    <iframe
+                      src={blobUrl}
                       className="w-full flex-1 rounded-lg border"
+                      title={document.titre_affiche}
                     />
                     <div className="flex justify-center gap-2 mt-3">
                       <Button variant="outline" size="sm" onClick={handleOpenInNewTab}>
