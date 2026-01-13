@@ -1,12 +1,15 @@
 import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { 
   FileSignature, 
   Download, 
@@ -16,7 +19,10 @@ import {
   AlertTriangle,
   FileText,
   Eraser,
-  Pen
+  Pen,
+  Smartphone,
+  ShieldCheck,
+  Hash
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -30,6 +36,9 @@ interface SignatureData {
   demandeur_email: string;
   statut: string;
   date_expiration: string;
+  document_hash: string | null;
+  sms_verified: boolean;
+  signataire_telephone: string | null;
   documents: {
     titre_affiche: string;
     fichier_joint: string | null;
@@ -45,9 +54,18 @@ export default function SignaturePage() {
   const [refuseReason, setRefuseReason] = useState("");
   const [showRefuseForm, setShowRefuseForm] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  
+  // eIDAS compliance states
+  const [consentement, setConsentement] = useState(false);
+  const [telephone, setTelephone] = useState("");
+  const [showOtpInput, setShowOtpInput] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [smsVerified, setSmsVerified] = useState(false);
 
   // Fetch signature request by token
-  const { data: signatureData, isLoading, error } = useQuery({
+  const { data: signatureData, isLoading, error, refetch } = useQuery({
     queryKey: ["signature-token", token],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -60,6 +78,9 @@ export default function SignaturePage() {
           demandeur_email,
           statut,
           date_expiration,
+          document_hash,
+          sms_verified,
+          signataire_telephone,
           documents:document_id (titre_affiche, fichier_joint)
         `)
         .eq("token", token)
@@ -70,6 +91,16 @@ export default function SignaturePage() {
     },
     enabled: !!token,
   });
+
+  // Update smsVerified from database
+  useEffect(() => {
+    if (signatureData?.sms_verified) {
+      setSmsVerified(true);
+    }
+    if (signatureData?.signataire_telephone) {
+      setTelephone(signatureData.signataire_telephone);
+    }
+  }, [signatureData]);
 
   // Initialize canvas
   useEffect(() => {
@@ -153,9 +184,70 @@ export default function SignaturePage() {
     setHasSignature(false);
   };
 
+  const handleSendOtp = async () => {
+    if (!telephone.trim()) {
+      toast.error("Veuillez entrer votre numéro de téléphone");
+      return;
+    }
+
+    setIsSendingOtp(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("send-sms-otp", {
+        body: { token, telephone: telephone.trim() },
+      });
+
+      if (error) throw error;
+
+      toast.success("Code envoyé", {
+        description: "Vérifiez vos SMS",
+      });
+      setShowOtpInput(true);
+    } catch (error: any) {
+      console.error("Error sending OTP:", error);
+      toast.error("Erreur", {
+        description: error.message || "Impossible d'envoyer le code",
+      });
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (otpCode.length !== 6) {
+      toast.error("Veuillez entrer le code à 6 chiffres");
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("verify-sms-otp", {
+        body: { token, code: otpCode },
+      });
+
+      if (error) throw error;
+
+      toast.success("Téléphone vérifié !");
+      setSmsVerified(true);
+      setShowOtpInput(false);
+      refetch();
+    } catch (error: any) {
+      console.error("Error verifying OTP:", error);
+      toast.error("Code incorrect", {
+        description: error.message || "Veuillez réessayer",
+      });
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
   const handleSign = async () => {
     if (!hasSignature) {
       toast.error("Veuillez dessiner votre signature");
+      return;
+    }
+
+    if (!consentement) {
+      toast.error("Veuillez accepter les conditions de signature");
       return;
     }
 
@@ -171,6 +263,7 @@ export default function SignaturePage() {
           token,
           action: "sign",
           signature_data: signatureDataUrl,
+          consentement_explicite: consentement,
         },
       });
 
@@ -305,6 +398,8 @@ export default function SignaturePage() {
     );
   }
 
+  const canSign = hasSignature && consentement;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 py-8 px-4">
       <div className="max-w-2xl mx-auto space-y-6">
@@ -314,7 +409,7 @@ export default function SignaturePage() {
             <FileSignature className="w-8 h-8" />
             <span className="text-2xl font-bold">Signature électronique</span>
           </div>
-          <p className="text-muted-foreground">IA Partners</p>
+          <p className="text-muted-foreground">i-a.partners</p>
         </div>
 
         {/* Document info */}
@@ -344,6 +439,111 @@ export default function SignaturePage() {
                 <Download className="w-4 h-4 mr-2" />
                 Télécharger le document
               </Button>
+            )}
+
+            {/* Document hash for eIDAS compliance */}
+            {signatureData.document_hash && (
+              <div className="p-3 bg-slate-100 rounded-lg border">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+                  <Hash className="w-3 h-3" />
+                  Empreinte SHA-256 du document
+                </div>
+                <p className="font-mono text-xs break-all text-slate-600">
+                  {signatureData.document_hash}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* SMS Verification (optional) */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Smartphone className="w-5 h-5" />
+              Vérification SMS (optionnel)
+            </CardTitle>
+            <CardDescription>
+              Renforcez la valeur probante de votre signature en vérifiant votre identité par SMS
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {smsVerified ? (
+              <div className="flex items-center gap-2 p-3 bg-green-50 text-green-700 rounded-lg border border-green-200">
+                <ShieldCheck className="w-5 h-5" />
+                <span className="font-medium">Téléphone vérifié</span>
+              </div>
+            ) : (
+              <>
+                {!showOtpInput ? (
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="flex-1">
+                      <Input
+                        type="tel"
+                        placeholder="06 12 34 56 78"
+                        value={telephone}
+                        onChange={(e) => setTelephone(e.target.value)}
+                      />
+                    </div>
+                    <Button
+                      variant="outline"
+                      onClick={handleSendOtp}
+                      disabled={isSendingOtp || !telephone.trim()}
+                    >
+                      {isSendingOtp ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Smartphone className="w-4 h-4 mr-2" />
+                      )}
+                      Envoyer un code
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      Entrez le code à 6 chiffres reçu par SMS :
+                    </p>
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                      <InputOTP
+                        value={otpCode}
+                        onChange={setOtpCode}
+                        maxLength={6}
+                      >
+                        <InputOTPGroup>
+                          <InputOTPSlot index={0} />
+                          <InputOTPSlot index={1} />
+                          <InputOTPSlot index={2} />
+                          <InputOTPSlot index={3} />
+                          <InputOTPSlot index={4} />
+                          <InputOTPSlot index={5} />
+                        </InputOTPGroup>
+                      </InputOTP>
+                      <Button
+                        onClick={handleVerifyOtp}
+                        disabled={isVerifyingOtp || otpCode.length !== 6}
+                      >
+                        {isVerifyingOtp ? (
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4 mr-2" />
+                        )}
+                        Vérifier
+                      </Button>
+                    </div>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      onClick={() => {
+                        setShowOtpInput(false);
+                        setOtpCode("");
+                      }}
+                      className="px-0"
+                    >
+                      Modifier le numéro
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </CardContent>
         </Card>
@@ -386,30 +586,52 @@ export default function SignaturePage() {
               )}
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Button
-                variant="outline"
-                onClick={clearSignature}
-                disabled={!hasSignature || isProcessing}
-              >
-                <Eraser className="w-4 h-4 mr-2" />
-                Effacer
-              </Button>
-              <Button
-                onClick={handleSign}
-                disabled={!hasSignature || isProcessing}
-                className="flex-1"
-              >
-                {isProcessing ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 mr-2" />
-                )}
-                Signer le document
-              </Button>
+            <Button
+              variant="outline"
+              onClick={clearSignature}
+              disabled={!hasSignature || isProcessing}
+              size="sm"
+            >
+              <Eraser className="w-4 h-4 mr-2" />
+              Effacer
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Consent checkbox - eIDAS compliance */}
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="pt-6">
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="consentement"
+                checked={consentement}
+                onCheckedChange={(checked) => setConsentement(checked === true)}
+                className="mt-1"
+              />
+              <Label htmlFor="consentement" className="text-sm leading-relaxed cursor-pointer">
+                <span className="font-medium">Je certifie avoir lu et compris le document ci-dessus.</span>
+                <br />
+                En signant électroniquement, je reconnais que cette signature a la même valeur juridique 
+                qu'une signature manuscrite conformément au règlement européen eIDAS (UE) N° 910/2014.
+              </Label>
             </div>
           </CardContent>
         </Card>
+
+        {/* Sign button */}
+        <Button
+          onClick={handleSign}
+          disabled={!canSign || isProcessing}
+          className="w-full h-12 text-lg"
+          size="lg"
+        >
+          {isProcessing ? (
+            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 mr-2" />
+          )}
+          Signer le document
+        </Button>
 
         {/* Refuse option */}
         <Card className="border-red-200">
@@ -465,11 +687,14 @@ export default function SignaturePage() {
         </Card>
 
         {/* Footer */}
-        <p className="text-center text-xs text-muted-foreground">
-          En signant ce document, vous confirmez avoir lu et accepté son contenu.
-          <br />
-          Votre signature électronique a la même valeur légale qu'une signature manuscrite.
-        </p>
+        <div className="text-center space-y-2 pb-8">
+          <p className="text-xs text-muted-foreground">
+            Signature électronique conforme au règlement eIDAS (UE) N° 910/2014
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Votre signature, horodatée et géolocalisée par IP, a valeur probante.
+          </p>
+        </div>
       </div>
     </div>
   );

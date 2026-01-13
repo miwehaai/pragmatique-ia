@@ -134,6 +134,44 @@ export type Database = {
           },
         ]
       }
+      audit_signatures: {
+        Row: {
+          action: string
+          created_at: string | null
+          demande_signature_id: string | null
+          id: string
+          ip_address: string | null
+          metadata: Json | null
+          user_agent: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string | null
+          demande_signature_id?: string | null
+          id?: string
+          ip_address?: string | null
+          metadata?: Json | null
+          user_agent?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string | null
+          demande_signature_id?: string | null
+          id?: string
+          ip_address?: string | null
+          metadata?: Json | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_signatures_demande_signature_id_fkey"
+            columns: ["demande_signature_id"]
+            isOneToOne: false
+            referencedRelation: "demandes_signature"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       avancements_projet: {
         Row: {
           commentaire: string | null
@@ -415,58 +453,85 @@ export type Database = {
       }
       demandes_signature: {
         Row: {
+          certificat_signature_url: string | null
           client_id: string
           commentaire_refus: string | null
+          consentement_explicite: boolean | null
           created_at: string
+          date_consentement: string | null
           date_demande: string
           date_expiration: string | null
           date_signature: string | null
           demandeur_email: string
+          document_hash: string | null
           document_id: string
           id: string
           ip_signature: string | null
           signataire_email: string
           signataire_nom: string
+          signataire_telephone: string | null
           signature_data: string | null
+          sms_code: string | null
+          sms_code_expires_at: string | null
+          sms_verified: boolean | null
           statut: string
           token: string
           updated_at: string
+          user_agent: string | null
         }
         Insert: {
+          certificat_signature_url?: string | null
           client_id: string
           commentaire_refus?: string | null
+          consentement_explicite?: boolean | null
           created_at?: string
+          date_consentement?: string | null
           date_demande?: string
           date_expiration?: string | null
           date_signature?: string | null
           demandeur_email: string
+          document_hash?: string | null
           document_id: string
           id?: string
           ip_signature?: string | null
           signataire_email: string
           signataire_nom: string
+          signataire_telephone?: string | null
           signature_data?: string | null
+          sms_code?: string | null
+          sms_code_expires_at?: string | null
+          sms_verified?: boolean | null
           statut?: string
           token?: string
           updated_at?: string
+          user_agent?: string | null
         }
         Update: {
+          certificat_signature_url?: string | null
           client_id?: string
           commentaire_refus?: string | null
+          consentement_explicite?: boolean | null
           created_at?: string
+          date_consentement?: string | null
           date_demande?: string
           date_expiration?: string | null
           date_signature?: string | null
           demandeur_email?: string
+          document_hash?: string | null
           document_id?: string
           id?: string
           ip_signature?: string | null
           signataire_email?: string
           signataire_nom?: string
+          signataire_telephone?: string | null
           signature_data?: string | null
+          sms_code?: string | null
+          sms_code_expires_at?: string | null
+          sms_verified?: boolean | null
           statut?: string
           token?: string
           updated_at?: string
+          user_agent?: string | null
         }
         Relationships: [
           {

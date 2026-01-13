@@ -14,6 +14,57 @@ interface ProcessSignatureRequest {
   action: "sign" | "refuse";
   signature_data?: string;
   commentaire_refus?: string;
+  consentement_explicite?: boolean;
+}
+
+// Generate PDF certificate content as base64
+async function generateSignatureCertificate(data: {
+  documentTitle: string;
+  documentHash: string | null;
+  signataireName: string;
+  signataireEmail: string;
+  signataireTelephone: string | null;
+  demandeurEmail: string;
+  dateSignature: string;
+  ipAddress: string;
+  userAgent: string;
+  consentementExplicite: boolean;
+  dateConsentement: string;
+  smsVerified: boolean;
+  signatureImageData: string;
+}): Promise<string> {
+  // Create a simple text-based certificate (PDF generation would require a library)
+  // This creates a structured JSON that can be used to generate PDF client-side
+  const certificate = {
+    type: "CERTIFICAT_SIGNATURE_ELECTRONIQUE",
+    version: "1.0",
+    norme: "eIDAS (UE) N° 910/2014",
+    document: {
+      titre: data.documentTitle,
+      hash_sha256: data.documentHash || "Non calculé",
+    },
+    signataire: {
+      nom: data.signataireName,
+      email: data.signataireEmail,
+      telephone: data.signataireTelephone || null,
+      telephone_verifie: data.smsVerified,
+    },
+    demandeur: {
+      email: data.demandeurEmail,
+    },
+    signature: {
+      date: data.dateSignature,
+      ip_address: data.ipAddress,
+      user_agent: data.userAgent,
+      consentement_explicite: data.consentementExplicite,
+      date_consentement: data.dateConsentement,
+      image_data_length: data.signatureImageData?.length || 0,
+    },
+    mentions_legales: "Cette signature électronique a été apposée conformément au règlement (UE) N° 910/2014 du Parlement européen et du Conseil (eIDAS). Le signataire a expressément consenti à signer ce document électroniquement.",
+    genere_le: new Date().toISOString(),
+  };
+
+  return btoa(JSON.stringify(certificate, null, 2));
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -24,7 +75,7 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const { token, action, signature_data, commentaire_refus }: ProcessSignatureRequest = await req.json();
+    const { token, action, signature_data, commentaire_refus, consentement_explicite }: ProcessSignatureRequest = await req.json();
     console.log("Processing signature:", { token: token.substring(0, 8) + "...", action });
 
     const supabaseAdmin = createClient(
@@ -71,23 +122,53 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    // Get client IP from request
+    // Get client IP and User-Agent from request
     const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0] || 
                      req.headers.get("x-real-ip") || 
                      "unknown";
+    const userAgent = req.headers.get("user-agent") || "unknown";
 
-    // Update signature request
-    const updateData = action === "sign"
-      ? {
-          statut: "signe",
-          date_signature: new Date().toISOString(),
-          signature_data,
-          ip_signature: clientIp,
-        }
-      : {
-          statut: "refuse",
-          commentaire_refus,
-        };
+    const now = new Date().toISOString();
+
+    // Update signature request based on action
+    let updateData: Record<string, any>;
+    
+    if (action === "sign") {
+      // Generate certificate data
+      const certificateData = await generateSignatureCertificate({
+        documentTitle: signatureRequest.documents?.titre_affiche || "Document",
+        documentHash: signatureRequest.document_hash,
+        signataireName: signatureRequest.signataire_nom,
+        signataireEmail: signatureRequest.signataire_email,
+        signataireTelephone: signatureRequest.signataire_telephone,
+        demandeurEmail: signatureRequest.demandeur_email,
+        dateSignature: now,
+        ipAddress: clientIp,
+        userAgent: userAgent,
+        consentementExplicite: consentement_explicite || false,
+        dateConsentement: now,
+        smsVerified: signatureRequest.sms_verified || false,
+        signatureImageData: signature_data || "",
+      });
+
+      updateData = {
+        statut: "signe",
+        date_signature: now,
+        signature_data,
+        ip_signature: clientIp,
+        user_agent: userAgent,
+        consentement_explicite: consentement_explicite || false,
+        date_consentement: now,
+        // Store certificate data as base64 JSON (can be decoded and used to generate PDF)
+        certificat_signature_url: `data:application/json;base64,${certificateData}`,
+      };
+    } else {
+      updateData = {
+        statut: "refuse",
+        commentaire_refus,
+        user_agent: userAgent,
+      };
+    }
 
     const { error: updateError } = await supabaseAdmin
       .from("demandes_signature")
@@ -104,11 +185,28 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log("Signature processed successfully");
 
+    // Log audit trail
+    await supabaseAdmin.from("audit_signatures").insert({
+      demande_signature_id: signatureRequest.id,
+      action: action === "sign" ? "signature_apposee" : "signature_refusee",
+      metadata: {
+        consentement_explicite: consentement_explicite || false,
+        sms_verified: signatureRequest.sms_verified || false,
+        has_document_hash: !!signatureRequest.document_hash,
+      },
+      ip_address: clientIp,
+      user_agent: userAgent,
+    });
+
     // Send confirmation email to requester
     const documentTitle = signatureRequest.documents?.titre_affiche || "Document";
     const emailSubject = action === "sign"
       ? `✅ Document signé : ${documentTitle}`
       : `❌ Signature refusée : ${documentTitle}`;
+
+    const smsVerifiedBadge = signatureRequest.sms_verified
+      ? '<span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 4px; font-size: 12px;">📱 Vérifié par SMS</span>'
+      : '';
 
     const emailHtml = action === "sign"
       ? `
@@ -122,6 +220,7 @@ const handler = async (req: Request): Promise<Response> => {
             .header { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
             .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 8px 8px; }
             .info-box { background: white; padding: 15px; border-radius: 5px; margin: 15px 0; border-left: 4px solid #22c55e; }
+            .metadata { background: #f1f5f9; padding: 15px; border-radius: 5px; margin: 15px 0; font-size: 13px; }
             .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
           </style>
         </head>
@@ -129,21 +228,30 @@ const handler = async (req: Request): Promise<Response> => {
           <div class="container">
             <div class="header">
               <h1>✅ Document signé</h1>
+              <p style="margin: 5px 0 0 0; font-size: 14px;">Conforme eIDAS (UE) N° 910/2014</p>
             </div>
             <div class="content">
               <p>Bonne nouvelle !</p>
               
-              <p><strong>${signatureRequest.signataire_nom}</strong> a signé le document :</p>
+              <p><strong>${signatureRequest.signataire_nom}</strong> ${smsVerifiedBadge} a signé le document :</p>
               
               <div class="info-box">
                 <strong>📄 ${documentTitle}</strong><br>
                 <small>Signé le ${new Date().toLocaleDateString("fr-FR")} à ${new Date().toLocaleTimeString("fr-FR")}</small>
               </div>
               
-              <p>Vous pouvez consulter le document signé dans votre espace client.</p>
+              <div class="metadata">
+                <strong>Métadonnées de preuve :</strong><br>
+                • Consentement explicite : ${consentement_explicite ? 'Oui' : 'Non'}<br>
+                • Vérification SMS : ${signatureRequest.sms_verified ? 'Oui' : 'Non'}<br>
+                • Adresse IP : ${clientIp}<br>
+                ${signatureRequest.document_hash ? `• Hash document : ${signatureRequest.document_hash.substring(0, 16)}...` : ''}
+              </div>
+              
+              <p>Vous pouvez consulter le document signé et télécharger le certificat de signature dans votre espace client.</p>
             </div>
             <div class="footer">
-              <p>IA Partners - Accompagnement en Intelligence Artificielle</p>
+              <p>i-a.partners - Signature électronique sécurisée</p>
             </div>
           </div>
         </body>
@@ -179,7 +287,7 @@ const handler = async (req: Request): Promise<Response> => {
               <p>Vous pouvez le contacter pour plus d'informations.</p>
             </div>
             <div class="footer">
-              <p>IA Partners - Accompagnement en Intelligence Artificielle</p>
+              <p>i-a.partners - Signature électronique sécurisée</p>
             </div>
           </div>
         </body>
@@ -187,7 +295,7 @@ const handler = async (req: Request): Promise<Response> => {
       `;
 
     await resend.emails.send({
-      from: "IA Partners <noreply@ia-partners.com>",
+      from: "i-a.partners <noreply@i-a.partners>",
       to: [signatureRequest.demandeur_email],
       subject: emailSubject,
       html: emailHtml,

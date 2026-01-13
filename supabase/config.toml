@@ -23,3 +23,9 @@ verify_jwt = false
 
 [functions.process-signature]
 verify_jwt = false
+
+[functions.send-sms-otp]
+verify_jwt = false
+
+[functions.verify-sms-otp]
+verify_jwt = false
