@@ -57,6 +57,7 @@ import {
 } from "lucide-react";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { DocumentPreview } from "@/components/ui/document-preview";
+import { downloadSignatureCertificate } from "@/lib/signatureCertificateGenerator";
 type DocumentStatut = "brouillon" | "valide" | "signe" | "archive";
 
 interface Document {
@@ -929,33 +930,38 @@ export default function AdminDocuments() {
                                       </Card>
                                     )}
 
-                                    {/* Certificate */}
-                                    {selectedSignature.certificat_signature_url && (
+                                    {/* Certificate PDF Download */}
+                                    {selectedSignature.statut === "signe" && (
                                       <Card className="border-primary/30">
                                         <CardContent className="pt-4">
                                           <div className="flex items-center justify-between">
                                             <h4 className="font-semibold flex items-center gap-2">
                                               <ShieldCheck className="w-4 h-4 text-primary" />
-                                              Certificat eIDAS
+                                              Certificat eIDAS (PDF)
                                             </h4>
                                             <Button
                                               variant="outline"
                                               size="sm"
                                               onClick={() => {
-                                                const cert = parseCertificate(selectedSignature.certificat_signature_url);
-                                                if (cert) {
-                                                  const blob = new Blob([JSON.stringify(cert, null, 2)], { type: "application/json" });
-                                                  const url = URL.createObjectURL(blob);
-                                                  const a = document.createElement("a");
-                                                  a.href = url;
-                                                  a.download = `certificat-signature-${selectedSignature.id}.json`;
-                                                  a.click();
-                                                  URL.revokeObjectURL(url);
-                                                }
+                                                downloadSignatureCertificate({
+                                                  documentTitle: selectedSignature.documents?.titre_affiche || "Document",
+                                                  documentHash: selectedSignature.document_hash || "",
+                                                  signataireName: selectedSignature.signataire_nom,
+                                                  signataireEmail: selectedSignature.signataire_email,
+                                                  signataireTelephone: selectedSignature.signataire_telephone || undefined,
+                                                  demandeurEmail: selectedSignature.demandeur_email,
+                                                  dateSignature: selectedSignature.date_signature || new Date().toISOString(),
+                                                  ipAddress: selectedSignature.ip_signature || "Non disponible",
+                                                  userAgent: selectedSignature.user_agent || "Non disponible",
+                                                  consentementExplicite: selectedSignature.consentement_explicite || false,
+                                                  dateConsentement: selectedSignature.date_signature || new Date().toISOString(),
+                                                  smsVerified: selectedSignature.sms_verified || false,
+                                                  signatureImageData: selectedSignature.signature_data || "",
+                                                }, `certificat-signature-${selectedSignature.id}.pdf`);
                                               }}
                                             >
                                               <Download className="w-4 h-4 mr-1" />
-                                              Télécharger
+                                              Télécharger PDF
                                             </Button>
                                           </div>
                                         </CardContent>
