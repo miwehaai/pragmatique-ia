@@ -156,11 +156,29 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
                   </div>
                 ) : isPdf(document.fichier_joint) && blobUrl ? (
                   <div className="flex flex-col h-[70vh]">
-                    <iframe
-                      src={blobUrl}
+                    <object
+                      data={blobUrl}
+                      type="application/pdf"
                       className="w-full flex-1 rounded-lg border"
                       title={document.titre_affiche}
-                    />
+                    >
+                      <div className="flex flex-col items-center justify-center h-full p-8 text-center bg-muted rounded-lg">
+                        <FileText className="w-16 h-16 text-muted-foreground mb-4" />
+                        <p className="text-muted-foreground mb-4">
+                          Votre navigateur ne peut pas afficher ce PDF
+                        </p>
+                        <div className="flex gap-2">
+                          <Button variant="outline" size="sm" onClick={handleOpenInNewTab}>
+                            <Eye className="w-4 h-4 mr-2" />
+                            Ouvrir dans un nouvel onglet
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={handleDownload}>
+                            <Download className="w-4 h-4 mr-2" />
+                            Télécharger
+                          </Button>
+                        </div>
+                      </div>
+                    </object>
                     <div className="flex justify-center gap-2 mt-3">
                       <Button variant="outline" size="sm" onClick={handleOpenInNewTab}>
                         <Eye className="w-4 h-4 mr-2" />
