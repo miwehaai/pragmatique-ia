@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -46,6 +47,13 @@ import {
   Upload,
   Loader2,
   Download,
+  FileSignature,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  ShieldCheck,
+  Smartphone,
+  Hash,
 } from "lucide-react";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { DocumentPreview } from "@/components/ui/document-preview";
@@ -84,11 +92,45 @@ interface Projet {
   client_id: string;
 }
 
+interface SignatureRequest {
+  id: string;
+  document_id: string;
+  signataire_nom: string;
+  signataire_email: string;
+  signataire_telephone: string | null;
+  demandeur_email: string;
+  statut: string;
+  date_demande: string;
+  date_signature: string | null;
+  date_expiration: string | null;
+  sms_verified: boolean;
+  consentement_explicite: boolean;
+  ip_signature: string | null;
+  user_agent: string | null;
+  document_hash: string | null;
+  signature_data: string | null;
+  certificat_signature_url: string | null;
+  client_id: string;
+  clients?: {
+    nom_entreprise: string;
+  };
+  documents?: {
+    titre_affiche: string;
+  };
+}
+
 const statutOptions: { value: DocumentStatut; label: string; color: string }[] = [
   { value: "brouillon", label: "Brouillon", color: "bg-yellow-500/20 text-yellow-500" },
   { value: "valide", label: "Validé", color: "bg-blue-500/20 text-blue-500" },
   { value: "signe", label: "Signé", color: "bg-green-500/20 text-green-500" },
   { value: "archive", label: "Archivé", color: "bg-muted text-muted-foreground" },
+];
+
+const signatureStatutOptions: { value: string; label: string; color: string; icon: any }[] = [
+  { value: "en_attente", label: "En attente", color: "bg-yellow-500/20 text-yellow-500", icon: Clock },
+  { value: "signe", label: "Signé", color: "bg-green-500/20 text-green-500", icon: CheckCircle2 },
+  { value: "refuse", label: "Refusé", color: "bg-red-500/20 text-red-500", icon: XCircle },
+  { value: "expire", label: "Expiré", color: "bg-muted text-muted-foreground", icon: Clock },
 ];
 
 const categories = [
@@ -104,12 +146,15 @@ const categories = [
 ];
 
 export default function AdminDocuments() {
+  const [activeTab, setActiveTab] = useState("documents");
   const [search, setSearch] = useState("");
   const [statutFilter, setStatutFilter] = useState<string>("all");
+  const [signatureStatutFilter, setSignatureStatutFilter] = useState<string>("all");
   const [showForm, setShowForm] = useState(false);
   const [editingDoc, setEditingDoc] = useState<Document | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [selectedSignature, setSelectedSignature] = useState<SignatureRequest | null>(null);
   const [formData, setFormData] = useState({
     client_id: "",
     projet_id: "",
@@ -171,6 +216,29 @@ export default function AdminDocuments() {
         .order("nom_projet");
       if (error) throw error;
       return data as Projet[];
+    },
+  });
+
+  // Query for signature requests
+  const { data: signatureRequests = [], isLoading: isLoadingSignatures, refetch: refetchSignatures } = useQuery({
+    queryKey: ["signature-requests", signatureStatutFilter],
+    queryFn: async () => {
+      let query = supabase
+        .from("demandes_signature")
+        .select(`
+          *,
+          clients(nom_entreprise),
+          documents(titre_affiche)
+        `)
+        .order("date_demande", { ascending: false });
+
+      if (signatureStatutFilter !== "all") {
+        query = query.eq("statut", signatureStatutFilter);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as SignatureRequest[];
     },
   });
 
@@ -291,6 +359,27 @@ export default function AdminDocuments() {
   const getStatutBadge = (statut: DocumentStatut) => {
     const option = statutOptions.find((o) => o.value === statut);
     return <Badge className={option?.color}>{option?.label}</Badge>;
+  };
+
+  const getSignatureStatutBadge = (statut: string) => {
+    const option = signatureStatutOptions.find((o) => o.value === statut);
+    const Icon = option?.icon || Clock;
+    return (
+      <Badge className={option?.color || "bg-muted text-muted-foreground"}>
+        <Icon className="w-3 h-3 mr-1" />
+        {option?.label || statut}
+      </Badge>
+    );
+  };
+
+  const parseCertificate = (certUrl: string | null) => {
+    if (!certUrl || !certUrl.startsWith("data:application/json;base64,")) return null;
+    try {
+      const base64 = certUrl.replace("data:application/json;base64,", "");
+      return JSON.parse(atob(base64));
+    } catch {
+      return null;
+    }
   };
 
   const filteredProjets = formData.client_id
@@ -452,151 +541,441 @@ export default function AdminDocuments() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold">Documents AI-Partners</h1>
-          <p className="text-muted-foreground">Documents générés pour les clients</p>
+          <h1 className="text-2xl font-display font-bold">Documents & Signatures</h1>
+          <p className="text-muted-foreground">Gestion des documents et preuves de signature</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => refetch()}>
+          <Button variant="outline" onClick={() => activeTab === "documents" ? refetch() : refetchSignatures()}>
             <RefreshCw className="w-4 h-4 mr-2" />
             Actualiser
           </Button>
-          <Dialog open={showForm || !!editingDoc} onOpenChange={(open) => !open && closeForm()}>
-            <DialogTrigger asChild>
-              <Button onClick={() => setShowForm(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Nouveau document
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>
-                  {editingDoc ? "Modifier le document" : "Nouveau document"}
-                </DialogTitle>
-              </DialogHeader>
-              <DocumentForm />
-            </DialogContent>
-          </Dialog>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Rechercher par titre ou client..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-        <Select value={statutFilter} onValueChange={setStatutFilter}>
-          <SelectTrigger className="w-full md:w-48">
-            <SelectValue placeholder="Statut" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tous les statuts</SelectItem>
-            {statutOptions.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Table */}
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : documents.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              Aucun document trouvé
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Document</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead>Catégorie</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead>Visible</TableHead>
-                    <TableHead>Mis à jour</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {documents.map((doc) => (
-                    <TableRow key={doc.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <DocumentPreview
-                            fileUrl={doc.fichier_joint}
-                            fileName={doc.titre_affiche}
-                            size="sm"
-                          />
-                          <span className="font-medium">{doc.titre_affiche}</span>
-                        </div>
-                        {doc.projets?.nom_projet && (
-                          <div className="text-xs text-muted-foreground mt-1">
-                            Projet: {doc.projets.nom_projet}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Building className="w-4 h-4 text-muted-foreground" />
-                          {doc.clients?.nom_entreprise}
-                        </div>
-                      </TableCell>
-                      <TableCell>{doc.categorie || "-"}</TableCell>
-                      <TableCell>{getStatutBadge(doc.statut)}</TableCell>
-                      <TableCell>
-                        {doc.visible_client ? (
-                          <Eye className="w-4 h-4 text-green-500" />
-                        ) : (
-                          <EyeOff className="w-4 h-4 text-muted-foreground" />
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {format(new Date(doc.updated_at), "dd/MM/yyyy", { locale: fr })}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditForm(doc)}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => {
-                              if (confirm("Supprimer ce document ?")) {
-                                deleteMutation.mutate(doc.id);
-                              }
-                            }}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+          {activeTab === "documents" && (
+            <Dialog open={showForm || !!editingDoc} onOpenChange={(open) => !open && closeForm()}>
+              <DialogTrigger asChild>
+                <Button onClick={() => setShowForm(true)}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Nouveau document
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>
+                    {editingDoc ? "Modifier le document" : "Nouveau document"}
+                  </DialogTitle>
+                </DialogHeader>
+                <DocumentForm />
+              </DialogContent>
+            </Dialog>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList>
+          <TabsTrigger value="documents" className="gap-2">
+            <FileText className="w-4 h-4" />
+            Documents ({documents.length})
+          </TabsTrigger>
+          <TabsTrigger value="signatures" className="gap-2">
+            <FileSignature className="w-4 h-4" />
+            Signatures ({signatureRequests.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="documents" className="space-y-4">
+          {/* Document Filters */}
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="Rechercher par titre ou client..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <Select value={statutFilter} onValueChange={setStatutFilter}>
+              <SelectTrigger className="w-full md:w-48">
+                <SelectValue placeholder="Statut" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les statuts</SelectItem>
+                {statutOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Documents Table */}
+          <Card>
+            <CardContent className="p-0">
+              {isLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : documents.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  Aucun document trouvé
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Document</TableHead>
+                        <TableHead>Client</TableHead>
+                        <TableHead>Catégorie</TableHead>
+                        <TableHead>Statut</TableHead>
+                        <TableHead>Visible</TableHead>
+                        <TableHead>Mis à jour</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {documents.map((doc) => (
+                        <TableRow key={doc.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <DocumentPreview
+                                fileUrl={doc.fichier_joint}
+                                fileName={doc.titre_affiche}
+                                size="sm"
+                              />
+                              <span className="font-medium">{doc.titre_affiche}</span>
+                            </div>
+                            {doc.projets?.nom_projet && (
+                              <div className="text-xs text-muted-foreground mt-1">
+                                Projet: {doc.projets.nom_projet}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Building className="w-4 h-4 text-muted-foreground" />
+                              {doc.clients?.nom_entreprise}
+                            </div>
+                          </TableCell>
+                          <TableCell>{doc.categorie || "-"}</TableCell>
+                          <TableCell>{getStatutBadge(doc.statut)}</TableCell>
+                          <TableCell>
+                            {doc.visible_client ? (
+                              <Eye className="w-4 h-4 text-green-500" />
+                            ) : (
+                              <EyeOff className="w-4 h-4 text-muted-foreground" />
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {format(new Date(doc.updated_at), "dd/MM/yyyy", { locale: fr })}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openEditForm(doc)}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => {
+                                  if (confirm("Supprimer ce document ?")) {
+                                    deleteMutation.mutate(doc.id);
+                                  }
+                                }}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="signatures" className="space-y-4">
+          {/* Signature Filters */}
+          <div className="flex flex-col md:flex-row gap-4">
+            <Select value={signatureStatutFilter} onValueChange={setSignatureStatutFilter}>
+              <SelectTrigger className="w-full md:w-48">
+                <SelectValue placeholder="Statut" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les statuts</SelectItem>
+                {signatureStatutOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Signatures Table */}
+          <Card>
+            <CardContent className="p-0">
+              {isLoadingSignatures ? (
+                <div className="flex items-center justify-center py-12">
+                  <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : signatureRequests.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  Aucune demande de signature
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Document</TableHead>
+                        <TableHead>Client</TableHead>
+                        <TableHead>Signataire</TableHead>
+                        <TableHead>Statut</TableHead>
+                        <TableHead>Vérifications</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead className="text-right">Preuves</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {signatureRequests.map((sig) => (
+                        <TableRow key={sig.id}>
+                          <TableCell>
+                            <div className="font-medium">{sig.documents?.titre_affiche || "Document"}</div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Building className="w-4 h-4 text-muted-foreground" />
+                              {sig.clients?.nom_entreprise}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-sm">
+                              <div className="font-medium">{sig.signataire_nom}</div>
+                              <div className="text-muted-foreground text-xs">{sig.signataire_email}</div>
+                            </div>
+                          </TableCell>
+                          <TableCell>{getSignatureStatutBadge(sig.statut)}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              {sig.sms_verified && (
+                                <Badge variant="outline" className="text-green-600 border-green-300">
+                                  <Smartphone className="w-3 h-3 mr-1" />
+                                  SMS
+                                </Badge>
+                              )}
+                              {sig.consentement_explicite && (
+                                <Badge variant="outline" className="text-blue-600 border-blue-300">
+                                  <ShieldCheck className="w-3 h-3 mr-1" />
+                                  Consent
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {sig.date_signature ? (
+                              <div className="text-sm">
+                                <div className="font-medium text-green-600">
+                                  {format(new Date(sig.date_signature), "dd/MM/yyyy HH:mm", { locale: fr })}
+                                </div>
+                                <div className="text-xs text-muted-foreground">Signé</div>
+                              </div>
+                            ) : (
+                              <div className="text-sm">
+                                <div>{format(new Date(sig.date_demande), "dd/MM/yyyy", { locale: fr })}</div>
+                                <div className="text-xs text-muted-foreground">Demandé</div>
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setSelectedSignature(sig)}
+                                >
+                                  <Eye className="w-4 h-4 mr-1" />
+                                  Voir preuves
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                                <DialogHeader>
+                                  <DialogTitle className="flex items-center gap-2">
+                                    <FileSignature className="w-5 h-5" />
+                                    Preuves de signature
+                                  </DialogTitle>
+                                </DialogHeader>
+                                {selectedSignature && (
+                                  <div className="space-y-4">
+                                    {/* Document Info */}
+                                    <Card>
+                                      <CardContent className="pt-4 space-y-2">
+                                        <h4 className="font-semibold flex items-center gap-2">
+                                          <FileText className="w-4 h-4" />
+                                          Document
+                                        </h4>
+                                        <p>{selectedSignature.documents?.titre_affiche}</p>
+                                        {selectedSignature.document_hash && (
+                                          <div className="p-2 bg-muted rounded text-xs font-mono break-all">
+                                            <span className="text-muted-foreground">SHA-256: </span>
+                                            {selectedSignature.document_hash}
+                                          </div>
+                                        )}
+                                      </CardContent>
+                                    </Card>
+
+                                    {/* Signer Info */}
+                                    <Card>
+                                      <CardContent className="pt-4 space-y-2">
+                                        <h4 className="font-semibold">Signataire</h4>
+                                        <div className="grid grid-cols-2 gap-2 text-sm">
+                                          <div>
+                                            <span className="text-muted-foreground">Nom: </span>
+                                            {selectedSignature.signataire_nom}
+                                          </div>
+                                          <div>
+                                            <span className="text-muted-foreground">Email: </span>
+                                            {selectedSignature.signataire_email}
+                                          </div>
+                                          {selectedSignature.signataire_telephone && (
+                                            <div>
+                                              <span className="text-muted-foreground">Téléphone: </span>
+                                              {selectedSignature.signataire_telephone}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </CardContent>
+                                    </Card>
+
+                                    {/* Verification Proofs */}
+                                    <Card className="border-green-200 bg-green-50/50">
+                                      <CardContent className="pt-4 space-y-3">
+                                        <h4 className="font-semibold flex items-center gap-2">
+                                          <ShieldCheck className="w-4 h-4 text-green-600" />
+                                          Preuves de vérification
+                                        </h4>
+                                        <div className="space-y-2 text-sm">
+                                          <div className="flex items-center gap-2">
+                                            {selectedSignature.sms_verified ? (
+                                              <CheckCircle2 className="w-4 h-4 text-green-600" />
+                                            ) : (
+                                              <XCircle className="w-4 h-4 text-red-500" />
+                                            )}
+                                            <span>Vérification SMS: {selectedSignature.sms_verified ? "Validée" : "Non effectuée"}</span>
+                                          </div>
+                                          <div className="flex items-center gap-2">
+                                            {selectedSignature.consentement_explicite ? (
+                                              <CheckCircle2 className="w-4 h-4 text-green-600" />
+                                            ) : (
+                                              <XCircle className="w-4 h-4 text-red-500" />
+                                            )}
+                                            <span>Consentement explicite: {selectedSignature.consentement_explicite ? "Accepté" : "Non"}</span>
+                                          </div>
+                                          {selectedSignature.date_signature && (
+                                            <div className="flex items-center gap-2">
+                                              <CheckCircle2 className="w-4 h-4 text-green-600" />
+                                              <span>Date signature: {format(new Date(selectedSignature.date_signature), "dd/MM/yyyy à HH:mm:ss", { locale: fr })}</span>
+                                            </div>
+                                          )}
+                                          {selectedSignature.ip_signature && (
+                                            <div className="flex items-center gap-2">
+                                              <Hash className="w-4 h-4 text-muted-foreground" />
+                                              <span>IP: {selectedSignature.ip_signature}</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </CardContent>
+                                    </Card>
+
+                                    {/* Signature Data */}
+                                    {selectedSignature.signature_data && (
+                                      <Card>
+                                        <CardContent className="pt-4 space-y-2">
+                                          <h4 className="font-semibold flex items-center gap-2">
+                                            <FileSignature className="w-4 h-4" />
+                                            Signature
+                                          </h4>
+                                          <div className="p-4 bg-white border rounded-lg text-center">
+                                            <p 
+                                              className="text-3xl text-primary"
+                                              style={{ fontFamily: "'Brush Script MT', 'Segoe Script', 'Bradley Hand', cursive" }}
+                                            >
+                                              {selectedSignature.signature_data}
+                                            </p>
+                                          </div>
+                                        </CardContent>
+                                      </Card>
+                                    )}
+
+                                    {/* User Agent */}
+                                    {selectedSignature.user_agent && (
+                                      <Card>
+                                        <CardContent className="pt-4 space-y-2">
+                                          <h4 className="font-semibold text-sm text-muted-foreground">Navigateur / Appareil</h4>
+                                          <p className="text-xs text-muted-foreground break-all">
+                                            {selectedSignature.user_agent}
+                                          </p>
+                                        </CardContent>
+                                      </Card>
+                                    )}
+
+                                    {/* Certificate */}
+                                    {selectedSignature.certificat_signature_url && (
+                                      <Card className="border-primary/30">
+                                        <CardContent className="pt-4">
+                                          <div className="flex items-center justify-between">
+                                            <h4 className="font-semibold flex items-center gap-2">
+                                              <ShieldCheck className="w-4 h-4 text-primary" />
+                                              Certificat eIDAS
+                                            </h4>
+                                            <Button
+                                              variant="outline"
+                                              size="sm"
+                                              onClick={() => {
+                                                const cert = parseCertificate(selectedSignature.certificat_signature_url);
+                                                if (cert) {
+                                                  const blob = new Blob([JSON.stringify(cert, null, 2)], { type: "application/json" });
+                                                  const url = URL.createObjectURL(blob);
+                                                  const a = document.createElement("a");
+                                                  a.href = url;
+                                                  a.download = `certificat-signature-${selectedSignature.id}.json`;
+                                                  a.click();
+                                                  URL.revokeObjectURL(url);
+                                                }
+                                              }}
+                                            >
+                                              <Download className="w-4 h-4 mr-1" />
+                                              Télécharger
+                                            </Button>
+                                          </div>
+                                        </CardContent>
+                                      </Card>
+                                    )}
+                                  </div>
+                                )}
+                              </DialogContent>
+                            </Dialog>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
