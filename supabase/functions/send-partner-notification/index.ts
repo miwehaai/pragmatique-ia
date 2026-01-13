@@ -21,6 +21,7 @@ const PartnerSchema = z.object({
   website: z.string().max(255, "URL trop longue").optional().nullable(),
   message: z.string().max(1000, "Message trop long").optional().nullable(),
   captchaToken: z.string().optional(),
+  skipCaptcha: z.boolean().optional(),
 });
 
 const HCAPTCHA_SECRET_KEY = Deno.env.get("HCAPTCHA_SECRET_KEY");
@@ -157,13 +158,43 @@ const handler = async (req: Request): Promise<Response> => {
     const data = validationResult.data;
     console.log("Partner data validated:", { ...data, email: data.email.substring(0, 3) + "***" });
 
-    const captchaValid = await verifyCaptcha(data.captchaToken);
-    if (!captchaValid) {
-      console.error("Invalid captcha token");
-      return new Response(
-        JSON.stringify({ error: "Captcha invalide. Veuillez réessayer." }),
-        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
+    // Check if admin is bypassing captcha
+    let shouldSkipCaptcha = false;
+    if (data.skipCaptcha) {
+      // Verify admin role via JWT
+      const authHeader = req.headers.get('Authorization');
+      if (authHeader) {
+        const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+        const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+        const supabase = createClient(supabaseUrl, supabaseServiceKey);
+        
+        const token = authHeader.replace('Bearer ', '');
+        const { data: userData, error: userError } = await supabase.auth.getUser(token);
+        
+        if (!userError && userData?.user) {
+          const { data: isAdmin } = await supabase.rpc('has_role', {
+            _role: 'admin',
+            _user_id: userData.user.id
+          });
+          
+          if (isAdmin) {
+            shouldSkipCaptcha = true;
+            console.log("Admin bypass captcha enabled for user:", userData.user.email);
+          }
+        }
+      }
+    }
+
+    // Verify hCaptcha token (skip if admin bypass)
+    if (!shouldSkipCaptcha) {
+      const captchaValid = await verifyCaptcha(data.captchaToken);
+      if (!captchaValid) {
+        console.error("Invalid captcha token");
+        return new Response(
+          JSON.stringify({ error: "Captcha invalide. Veuillez réessayer." }),
+          { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } }
+        );
+      }
     }
 
     // Escape all user input
