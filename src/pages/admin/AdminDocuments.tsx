@@ -738,10 +738,11 @@ export default function AdminDocuments() {
                         </div>
                       ) : previewDoc.fichier_joint.split(".").pop()?.toLowerCase().split("?")[0] === "pdf" ? (
                         <div className="flex flex-col h-[70vh]">
-                          <iframe
-                            src={`https://docs.google.com/viewer?url=${encodeURIComponent(previewDoc.fichier_joint)}&embedded=true`}
+                          {/* Utiliser l'embed natif du navigateur pour les PDFs */}
+                          <embed
+                            src={previewDoc.fichier_joint}
+                            type="application/pdf"
                             className="w-full flex-1 rounded-lg border"
-                            title={previewDoc.titre_affiche}
                           />
                           <div className="flex justify-center gap-2 mt-3">
                             <Button
