@@ -77,6 +77,7 @@ const bpiSchema = baseSchema.extend({
 // Generic form schema (union would be complex, so we'll validate per type)
 const formSchema = z.object({
   documentType: z.enum(["nda", "subcontract", "support_contract", "bpi_file"]),
+  title: z.string().optional(),
   recipientName: z.string().min(2, "Le nom est requis"),
   recipientEmail: z.string().email("Email invalide"),
   recipientCompany: z.string().optional(),
@@ -555,13 +556,41 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
                 )}
               />
 
-              {/* Auto-generated title preview */}
+              {/* Auto-generated title with apply button */}
               {autoTitle && (
-                <div className="p-3 bg-primary/5 border border-primary/20 rounded-lg">
-                  <p className="text-sm text-muted-foreground">Titre du document généré automatiquement :</p>
-                  <p className="font-medium text-primary">{autoTitle}</p>
+                <div className="p-3 bg-primary/5 border border-primary/20 rounded-lg space-y-2">
+                  <p className="text-sm text-muted-foreground">Titre suggéré :</p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-medium text-primary flex-1">{autoTitle}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => form.setValue("title", autoTitle)}
+                    >
+                      Utiliser ce titre
+                    </Button>
+                  </div>
                 </div>
               )}
+
+              {/* Custom title field */}
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Titre du document</FormLabel>
+                    <FormControl>
+                      <Input 
+                        placeholder="Titre personnalisé ou utilisez le titre suggéré ci-dessus" 
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               {/* Recipient Information */}
               <div className="space-y-4 p-4 bg-muted/50 rounded-lg">
