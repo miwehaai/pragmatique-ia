@@ -56,6 +56,9 @@ import {
   Hash,
   Receipt,
   FilePlus2,
+  MoreHorizontal,
+  FileOutput,
+  Percent,
 } from "lucide-react";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { DocumentPreview } from "@/components/ui/document-preview";
@@ -81,6 +84,11 @@ interface Document {
   visible_client: boolean;
   created_at: string;
   updated_at: string;
+  type_document: string | null;
+  numero_document: string | null;
+  montant_ht: number | null;
+  montant_ttc: number | null;
+  taux_tva: number | null;
   clients?: {
     nom_entreprise: string;
   };
@@ -166,6 +174,7 @@ export default function AdminDocuments() {
   const [selectedSignature, setSelectedSignature] = useState<SignatureRequest | null>(null);
   const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
   const [depositQuote, setDepositQuote] = useState<any>(null);
+  const [convertToInvoiceDoc, setConvertToInvoiceDoc] = useState<Document | null>(null);
   const [formData, setFormData] = useState({
     client_id: "",
     projet_id: "",
@@ -266,6 +275,12 @@ export default function AdminDocuments() {
       toast({ title: "Erreur", description: "Impossible de supprimer", variant: "destructive" });
     },
   });
+
+  // Convert quote to final invoice
+  const handleConvertToInvoice = (doc: Document) => {
+    setConvertToInvoiceDoc(doc);
+    setShowQuoteGenerator(true);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -588,14 +603,29 @@ export default function AdminDocuments() {
       </div>
 
       {/* Quote/Invoice Generator Modal */}
-      <Dialog open={showQuoteGenerator} onOpenChange={setShowQuoteGenerator}>
+      <Dialog open={showQuoteGenerator} onOpenChange={(open) => {
+        setShowQuoteGenerator(open);
+        if (!open) setConvertToInvoiceDoc(null);
+      }}>
         <DialogContent className="max-w-4xl max-h-[95vh] overflow-y-auto p-0">
           <QuoteInvoiceGenerator
-            onBack={() => setShowQuoteGenerator(false)}
+            onBack={() => {
+              setShowQuoteGenerator(false);
+              setConvertToInvoiceDoc(null);
+            }}
             onSuccess={() => {
               setShowQuoteGenerator(false);
+              setConvertToInvoiceDoc(null);
               refetch();
             }}
+            initialType={convertToInvoiceDoc ? "invoice" : "quote"}
+            sourceQuote={convertToInvoiceDoc ? {
+              id: convertToInvoiceDoc.id,
+              client_id: convertToInvoiceDoc.client_id,
+              titre_affiche: convertToInvoiceDoc.titre_affiche,
+              numero_document: convertToInvoiceDoc.numero_document,
+              montant_ttc: convertToInvoiceDoc.montant_ttc,
+            } : undefined}
           />
         </DialogContent>
       </Dialog>
@@ -712,7 +742,7 @@ export default function AdminDocuments() {
                             {format(new Date(doc.updated_at), "dd/MM/yyyy", { locale: fr })}
                           </TableCell>
                           <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-1">
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -726,10 +756,45 @@ export default function AdminDocuments() {
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => openEditForm(doc)}
+                                  title="Modifier"
                                 >
                                   <Edit className="w-4 h-4" />
                                 </Button>
                               )}
+                              
+                              {/* Actions contextuelles pour les devis validés/signés */}
+                              {(doc.type_document === "quote" && (doc.statut === "valide" || doc.statut === "signe")) && (
+                                <>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => setDepositQuote({
+                                      id: doc.id,
+                                      clientId: doc.client_id,
+                                      clientName: doc.clients?.nom_entreprise || "",
+                                      projetId: doc.projet_id,
+                                      numeroDocument: (doc as any).numero_document,
+                                      montantTTC: (doc as any).montant_ttc || 0,
+                                      montantHT: (doc as any).montant_ht || 0,
+                                      tauxTVA: (doc as any).taux_tva || 20,
+                                    })}
+                                    title="Générer facture d'acompte"
+                                    className="text-amber-600 hover:text-amber-700"
+                                  >
+                                    <Percent className="w-4 h-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleConvertToInvoice(doc)}
+                                    title="Convertir en facture"
+                                    className="text-green-600 hover:text-green-700"
+                                  >
+                                    <FileOutput className="w-4 h-4" />
+                                  </Button>
+                                </>
+                              )}
+                              
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -739,6 +804,7 @@ export default function AdminDocuments() {
                                     deleteMutation.mutate(doc.id);
                                   }
                                 }}
+                                title="Supprimer"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </Button>
