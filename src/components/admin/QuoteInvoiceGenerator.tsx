@@ -49,6 +49,7 @@ interface QuoteInvoiceGeneratorProps {
   onBack: () => void;
   onSuccess: () => void;
   initialType?: DocumentType;
+  preselectedClientId?: string;
   sourceQuote?: {
     id: string;
     client_id: string;
@@ -68,6 +69,7 @@ export function QuoteInvoiceGenerator({
   onBack,
   onSuccess,
   initialType = "quote",
+  preselectedClientId,
   sourceQuote,
 }: QuoteInvoiceGeneratorProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -80,7 +82,7 @@ export function QuoteInvoiceGenerator({
     resolver: zodResolver(formSchema),
     defaultValues: {
       documentType: initialType,
-      clientId: sourceQuote?.client_id || "",
+      clientId: sourceQuote?.client_id || preselectedClientId || "",
       projectId: "",
       recipientEmail: "",
       vatRate: 20,

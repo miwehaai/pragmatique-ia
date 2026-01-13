@@ -194,17 +194,22 @@ export default function AdminDemandes() {
   });
 
   const handleCreateQuote = (lead: Lead) => {
-    navigate("/admin/documents", { 
-      state: { 
-        newDocument: true,
-        documentType: "quote",
-        prefillData: {
-          recipientName: `${lead.first_name} ${lead.last_name}`,
-          recipientEmail: lead.email,
-          recipientCompany: lead.company_name,
+    // Si le lead a été converti en client, on peut créer un devis
+    if (lead.converted_client_id) {
+      navigate("/admin/documents", { 
+        state: { 
+          openQuoteGenerator: true,
+          clientId: lead.converted_client_id,
         }
-      }
-    });
+      });
+    } else {
+      // Sinon, on doit d'abord convertir en client
+      toast({
+        title: "Action requise",
+        description: "Vous devez d'abord convertir ce lead en client avant de créer un devis.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleConvertToClient = (lead: Lead) => {

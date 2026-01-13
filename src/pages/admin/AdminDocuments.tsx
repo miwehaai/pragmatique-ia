@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -160,12 +161,14 @@ const categories = [
 ];
 
 export default function AdminDocuments() {
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState("documents");
   const [search, setSearch] = useState("");
   const [statutFilter, setStatutFilter] = useState<string>("all");
   const [signatureStatutFilter, setSignatureStatutFilter] = useState<string>("all");
   const [showForm, setShowForm] = useState(false);
   const [showQuoteGenerator, setShowQuoteGenerator] = useState(false);
+  const [preselectedClientId, setPreselectedClientId] = useState<string | null>(null);
   const [editingDoc, setEditingDoc] = useState<Document | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -184,6 +187,19 @@ export default function AdminDocuments() {
   });
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Handle navigation state to open quote generator
+  useEffect(() => {
+    const state = location.state as { openQuoteGenerator?: boolean; clientId?: string } | null;
+    if (state?.openQuoteGenerator) {
+      setShowQuoteGenerator(true);
+      if (state.clientId) {
+        setPreselectedClientId(state.clientId);
+      }
+      // Clear the state to prevent reopening on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   const { data: documents = [], isLoading, refetch } = useQuery({
     queryKey: ["documents", search, statutFilter],
@@ -603,20 +619,26 @@ export default function AdminDocuments() {
       {/* Quote/Invoice Generator Modal */}
       <Dialog open={showQuoteGenerator} onOpenChange={(open) => {
         setShowQuoteGenerator(open);
-        if (!open) setConvertToInvoiceDoc(null);
+        if (!open) {
+          setConvertToInvoiceDoc(null);
+          setPreselectedClientId(null);
+        }
       }}>
         <DialogContent className="max-w-4xl max-h-[95vh] overflow-y-auto p-0">
           <QuoteInvoiceGenerator
             onBack={() => {
               setShowQuoteGenerator(false);
               setConvertToInvoiceDoc(null);
+              setPreselectedClientId(null);
             }}
             onSuccess={() => {
               setShowQuoteGenerator(false);
               setConvertToInvoiceDoc(null);
+              setPreselectedClientId(null);
               refetch();
             }}
             initialType={convertToInvoiceDoc ? "invoice" : "quote"}
+            preselectedClientId={preselectedClientId || undefined}
             sourceQuote={convertToInvoiceDoc ? {
               id: convertToInvoiceDoc.id,
               client_id: convertToInvoiceDoc.client_id,
