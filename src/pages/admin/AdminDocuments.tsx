@@ -737,11 +737,43 @@ export default function AdminDocuments() {
                           />
                         </div>
                       ) : previewDoc.fichier_joint.split(".").pop()?.toLowerCase().split("?")[0] === "pdf" ? (
-                        <iframe
-                          src={previewDoc.fichier_joint}
-                          className="w-full h-[70vh] rounded-lg border"
-                          title={previewDoc.titre_affiche}
-                        />
+                        <div className="flex flex-col h-[70vh]">
+                          <object
+                            data={previewDoc.fichier_joint}
+                            type="application/pdf"
+                            className="w-full flex-1 rounded-lg border"
+                          >
+                            {/* Fallback si le navigateur ne peut pas afficher le PDF */}
+                            <div className="flex flex-col items-center justify-center h-full p-8 text-center bg-muted rounded-lg">
+                              <FileText className="w-16 h-16 text-red-500 mb-4" />
+                              <p className="font-medium mb-2">Aperçu PDF</p>
+                              <p className="text-muted-foreground text-sm mb-4">
+                                Votre navigateur ne peut pas afficher ce PDF directement
+                              </p>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="default"
+                                  onClick={() => window.open(previewDoc.fichier_joint!, "_blank")}
+                                >
+                                  <Eye className="w-4 h-4 mr-2" />
+                                  Ouvrir le PDF
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  onClick={() => {
+                                    const link = document.createElement('a');
+                                    link.href = previewDoc.fichier_joint!;
+                                    link.download = previewDoc.titre_affiche + '.pdf';
+                                    link.click();
+                                  }}
+                                >
+                                  <Download className="w-4 h-4 mr-2" />
+                                  Télécharger
+                                </Button>
+                              </div>
+                            </div>
+                          </object>
+                        </div>
                       ) : (
                         <div className="flex flex-col items-center justify-center p-8 text-center">
                           <FileText className="w-16 h-16 text-muted-foreground mb-4" />
