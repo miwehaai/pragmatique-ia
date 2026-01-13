@@ -27,6 +27,7 @@ import {
   Loader2,
   ArrowLeft,
   FileSignature,
+  TestTube,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -88,6 +89,12 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { title: "Tickets", href: "/admin/support", icon: LifeBuoy },
       { title: "Journal d'activité", href: "/admin/journal", icon: ScrollText },
+    ],
+  },
+  {
+    title: "Outils",
+    items: [
+      { title: "Tests Emails", href: "/admin/email-tests", icon: TestTube },
     ],
   },
 ];
