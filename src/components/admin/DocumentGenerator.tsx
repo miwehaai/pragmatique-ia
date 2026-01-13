@@ -125,6 +125,29 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
 
   const watchedType = form.watch("documentType");
 
+  // Auto-generate title based on document type and company
+  const getAutoTitle = (type: DocumentType | undefined, company?: string) => {
+    const date = new Date().toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+    const companyPart = company ? ` - ${company}` : '';
+    
+    switch (type) {
+      case 'nda':
+        return `NDA${companyPart} - ${date}`;
+      case 'subcontract':
+        return `Contrat sous-traitance${companyPart} - ${date}`;
+      case 'support_contract':
+        return `Contrat accompagnement${companyPart} - ${date}`;
+      case 'bpi_file':
+        return `Dossier BPI${companyPart} - ${date}`;
+      default:
+        return '';
+    }
+  };
+
+  // Watch for changes to auto-update title suggestion
+  const watchedCompany = form.watch("recipientCompany");
+  const autoTitle = getAutoTitle(watchedType, watchedCompany);
+
   const handleDownloadPDF = async () => {
     const isValid = await form.trigger();
     if (!isValid) {
@@ -531,6 +554,14 @@ export function DocumentGenerator({ onBack, onSuccess }: DocumentGeneratorProps)
                   </FormItem>
                 )}
               />
+
+              {/* Auto-generated title preview */}
+              {autoTitle && (
+                <div className="p-3 bg-primary/5 border border-primary/20 rounded-lg">
+                  <p className="text-sm text-muted-foreground">Titre du document généré automatiquement :</p>
+                  <p className="font-medium text-primary">{autoTitle}</p>
+                </div>
+              )}
 
               {/* Recipient Information */}
               <div className="space-y-4 p-4 bg-muted/50 rounded-lg">
