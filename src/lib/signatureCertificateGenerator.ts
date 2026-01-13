@@ -150,28 +150,6 @@ export function generateSignatureCertificatePDF(data: SignatureCertificateData):
 
   yPos += 22;
 
-  // Signature image section
-  doc.setFillColor(...lightGray);
-  doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 45, 3, 3, 'F');
-  
-  doc.setTextColor(...darkColor);
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.text('SIGNATURE GRAPHIQUE', margin + 5, yPos + 8);
-  
-  // Add signature image
-  if (data.signatureImageData && data.signatureImageData.startsWith('data:image')) {
-    try {
-      doc.addImage(data.signatureImageData, 'PNG', margin + 5, yPos + 12, 60, 28, undefined, 'FAST');
-    } catch (e) {
-      console.error('Error adding signature image to PDF:', e);
-      doc.setFontSize(10);
-      doc.text('[Signature graphique]', margin + 5, yPos + 25);
-    }
-  }
-
-  yPos += 52;
-
   // Legal mentions section
   doc.setFillColor(...darkColor);
   doc.roundedRect(margin, yPos, pageWidth - 2 * margin, 35, 3, 3, 'F');
