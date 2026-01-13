@@ -180,7 +180,7 @@ const handler = async (req: Request): Promise<Response> => {
       `;
 
       const emailResponse = await resend.emails.send({
-        from: "i-a.partners <noreply@i-a.partners>",
+        from: "ia-partners <onboarding@resend.dev>",
         to: [testData.signataireEmail],
         subject: `[TEST] Signature requise : ${testData.documentTitle}`,
         html: emailHtml,
@@ -383,7 +383,7 @@ const handler = async (req: Request): Promise<Response> => {
     `;
 
     const emailResponse = await resend.emails.send({
-      from: "i-a.partners <noreply@i-a.partners>",
+      from: "ia-partners <onboarding@resend.dev>",
       to: [signataire_email],
       subject: `Signature requise : ${document.titre_affiche}`,
       html: emailHtml,
