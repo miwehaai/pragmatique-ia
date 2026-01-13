@@ -214,7 +214,7 @@ export function LineItemsEditor({
                     }
                     className="w-24 text-sm text-right"
                     min={0}
-                    step={100}
+                    step={0.01}
                     disabled={!item.selected}
                   />
                   <span className="text-xs text-muted-foreground">€</span>

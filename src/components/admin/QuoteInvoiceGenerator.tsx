@@ -339,35 +339,36 @@ export function QuoteInvoiceGenerator({
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {/* Document Type - only show if not in quote-only mode */}
-            {sourceQuote && (
-              <FormField
-                control={form.control}
-                name="documentType"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type de document</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={(val: DocumentType) => {
-                        field.onChange(val);
-                        setLineItems([]);
-                      }}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="quote">Devis</SelectItem>
-                        <SelectItem value="invoice">Facture</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
-              />
-            )}
+            {/* Document Type Selection */}
+            <FormField
+              control={form.control}
+              name="documentType"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Type de document *</FormLabel>
+                  <Select
+                    value={field.value}
+                    onValueChange={(val: DocumentType) => {
+                      field.onChange(val);
+                      setLineItems([]);
+                    }}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="quote">Devis</SelectItem>
+                      <SelectItem value="invoice">Facture</SelectItem>
+                      {sourceQuote && (
+                        <SelectItem value="deposit_invoice">Facture d'acompte</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )}
+            />
 
             {/* Client Selection */}
             <div className="grid md:grid-cols-2 gap-4">
