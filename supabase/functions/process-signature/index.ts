@@ -15,6 +15,8 @@ interface ProcessSignatureRequest {
   signature_data?: string;
   commentaire_refus?: string;
   consentement_explicite?: boolean;
+  signataire_prenom?: string;
+  signataire_nom?: string;
 }
 
 // Generate PDF certificate content as base64
@@ -75,8 +77,8 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const { token, action, signature_data, commentaire_refus, consentement_explicite }: ProcessSignatureRequest = await req.json();
-    console.log("Processing signature:", { token: token.substring(0, 8) + "...", action });
+    const { token, action, signature_data, commentaire_refus, consentement_explicite, signataire_prenom, signataire_nom }: ProcessSignatureRequest = await req.json();
+    console.log("Processing signature:", { token: token.substring(0, 8) + "...", action, signataire_prenom, signataire_nom });
 
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -134,11 +136,29 @@ const handler = async (req: Request): Promise<Response> => {
     let updateData: Record<string, any>;
     
     if (action === "sign") {
+      // Check SMS verification is done
+      if (!signatureRequest.sms_verified) {
+        return new Response(
+          JSON.stringify({ error: "La vérification SMS est obligatoire" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Check name is provided
+      if (!signataire_prenom || !signataire_nom) {
+        return new Response(
+          JSON.stringify({ error: "Le prénom et le nom sont obligatoires" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const fullName = `${signataire_prenom} ${signataire_nom}`;
+
       // Generate certificate data
       const certificateData = await generateSignatureCertificate({
         documentTitle: signatureRequest.documents?.titre_affiche || "Document",
         documentHash: signatureRequest.document_hash,
-        signataireName: signatureRequest.signataire_nom,
+        signataireName: fullName,
         signataireEmail: signatureRequest.signataire_email,
         signataireTelephone: signatureRequest.signataire_telephone,
         demandeurEmail: signatureRequest.demandeur_email,
@@ -155,6 +175,7 @@ const handler = async (req: Request): Promise<Response> => {
         statut: "signe",
         date_signature: now,
         signature_data,
+        signataire_nom: fullName,
         ip_signature: clientIp,
         user_agent: userAgent,
         consentement_explicite: consentement_explicite || false,
