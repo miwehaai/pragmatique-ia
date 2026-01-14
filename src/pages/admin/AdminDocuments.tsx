@@ -60,6 +60,8 @@ import {
   MoreHorizontal,
   FileOutput,
   Percent,
+  Send,
+  Mail,
 } from "lucide-react";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { DocumentPreview } from "@/components/ui/document-preview";
@@ -176,6 +178,7 @@ export default function AdminDocuments() {
   const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
   const [depositQuote, setDepositQuote] = useState<any>(null);
   const [convertToInvoiceDoc, setConvertToInvoiceDoc] = useState<Document | null>(null);
+  const [sendingDocId, setSendingDocId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     client_id: "",
     projet_id: "",
@@ -294,6 +297,112 @@ export default function AdminDocuments() {
   const handleConvertToInvoice = (doc: Document) => {
     setConvertToInvoiceDoc(doc);
     setShowQuoteGenerator(true);
+  };
+
+  // Send draft document by email
+  const handleSendDraft = async (doc: Document) => {
+    if (!doc.type_document || !['quote', 'invoice', 'deposit_invoice'].includes(doc.type_document)) {
+      toast({
+        title: "Erreur",
+        description: "Ce type de document ne peut pas être envoyé par email",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const client = clients.find(c => c.id === doc.client_id);
+    if (!client) {
+      toast({
+        title: "Erreur",
+        description: "Client non trouvé",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Get client email
+    const { data: clientData, error: clientError } = await supabase
+      .from("clients")
+      .select("email_contact")
+      .eq("id", doc.client_id)
+      .single();
+
+    if (clientError || !clientData?.email_contact) {
+      toast({
+        title: "Erreur",
+        description: "Email du client non trouvé",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSendingDocId(doc.id);
+
+    try {
+      // Fetch line items for the document
+      const { data: lineItems, error: linesError } = await supabase
+        .from("lignes_documents")
+        .select("*")
+        .eq("document_id", doc.id)
+        .order("ordre");
+
+      if (linesError) throw linesError;
+
+      const formattedLineItems = (lineItems || []).map(item => ({
+        description: item.description,
+        quantity: item.quantite || 1,
+        unit: item.unite || "forfait",
+        unitPrice: item.prix_unitaire,
+      }));
+
+      // Call the send-document edge function
+      const { error: sendError } = await supabase.functions.invoke("send-document", {
+        body: {
+          documentType: doc.type_document,
+          recipientName: client.nom_entreprise,
+          recipientEmail: clientData.email_contact,
+          recipientCompany: client.nom_entreprise,
+          amount: String(doc.montant_ttc || 0),
+          description: formattedLineItems.map(item => item.description).join(", "),
+          paymentTerms: "30 jours fin de mois",
+          validityDays: "30",
+          lineItems: formattedLineItems,
+          documentNumber: doc.numero_document || doc.titre_affiche,
+          subtotalHT: String(doc.montant_ht || 0),
+          vatAmount: String((doc.montant_ttc || 0) - (doc.montant_ht || 0)),
+          vatRate: String(doc.taux_tva || 20),
+        },
+      });
+
+      if (sendError) throw sendError;
+
+      // Update document status to "valide" and make visible to client
+      const { error: updateError } = await supabase
+        .from("documents")
+        .update({
+          statut: "valide",
+          visible_client: true,
+        })
+        .eq("id", doc.id);
+
+      if (updateError) throw updateError;
+
+      queryClient.invalidateQueries({ queryKey: ["documents"] });
+
+      toast({
+        title: "Document envoyé",
+        description: `${doc.titre_affiche} envoyé à ${clientData.email_contact}`,
+      });
+    } catch (error: any) {
+      console.error("Error sending document:", error);
+      toast({
+        title: "Erreur d'envoi",
+        description: error.message || "Impossible d'envoyer le document",
+        variant: "destructive",
+      });
+    } finally {
+      setSendingDocId(null);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -779,6 +888,24 @@ export default function AdminDocuments() {
                                   title="Modifier"
                                 >
                                   <Edit className="w-4 h-4" />
+                                </Button>
+                              )}
+                              
+                              {/* Bouton d'envoi pour les brouillons de devis/factures */}
+                              {doc.statut === "brouillon" && doc.type_document && ['quote', 'invoice', 'deposit_invoice'].includes(doc.type_document) && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleSendDraft(doc)}
+                                  disabled={sendingDocId === doc.id}
+                                  title="Envoyer par email"
+                                  className="text-primary hover:text-primary"
+                                >
+                                  {sendingDocId === doc.id ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Mail className="w-4 h-4" />
+                                  )}
                                 </Button>
                               )}
                               
