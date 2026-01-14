@@ -71,7 +71,8 @@ export function QuotePDFPreview({
   ]);
 
   const selectedItems = lineItems.filter(item => item.selected !== false);
-  const hasContent = selectedItems.length > 0 && recipientName;
+  // Only require at least one line item to show preview - client can be added later
+  const hasContent = selectedItems.length > 0;
 
   // Generate PDF URL with debounce
   useEffect(() => {
@@ -149,7 +150,7 @@ export function QuotePDFPreview({
           <div className="flex flex-col items-center justify-center h-64 text-muted-foreground text-sm text-center">
             <FileText className="w-12 h-12 mb-4 opacity-30" />
             <p>Ajoutez au moins une prestation</p>
-            <p>et un client pour voir l'aperçu</p>
+            <p>pour voir l'aperçu</p>
           </div>
         </CardContent>
       </Card>
