@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { useSessionTimeout } from "@/hooks/useSessionTimeout";
+import { useLanguage } from "@/i18n/LanguageContext";
 import { OnboardingProvider, useOnboardingContext } from "@/contexts/OnboardingContext";
 import { BadgeUnlockerProvider } from "@/hooks/useBadgeUnlocker";
 import { OnboardingProgress } from "@/components/client/OnboardingProgress";
@@ -38,9 +39,10 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NotificationsDropdown } from "./NotificationsDropdown";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 
 interface NavItem {
-  title: string;
+  titleKey: string;
   href: string;
   icon: React.ElementType;
   badge?: number;
@@ -59,49 +61,49 @@ const URL_TO_ONBOARDING_CODE: Record<string, string> = {
   "/portail/sandbox": "sandbox",
 };
 
-const navGroups: { title: string; items: NavItem[] }[] = [
+const navGroups: { titleKey: string; items: NavItem[] }[] = [
   {
-    title: "Général",
+    titleKey: "portal.nav.general",
     items: [
-      { title: "Tableau de bord", href: "/portail", icon: LayoutDashboard },
-      { title: "Mes projets", href: "/portail/projets", icon: FolderKanban },
-      { title: "Accomplissements", href: "/portail/accomplissements", icon: Trophy },
+      { titleKey: "portal.nav.dashboard", href: "/portail", icon: LayoutDashboard },
+      { titleKey: "portal.nav.myProjects", href: "/portail/projets", icon: FolderKanban },
+      { titleKey: "portal.nav.achievements", href: "/portail/accomplissements", icon: Trophy },
     ],
   },
   {
-    title: "Documents",
+    titleKey: "portal.nav.documents",
     items: [
-      { title: "Documents", href: "/portail/documents", icon: FileText },
+      { titleKey: "portal.nav.documents", href: "/portail/documents", icon: FileText },
     ],
   },
   {
-    title: "IA",
+    titleKey: "portal.nav.ia",
     items: [
-      { title: "Agents IA", href: "/portail/agents", icon: Bot, roles: ["admin_client", "referent_ia"] },
-      { title: "Workflows IA", href: "/portail/workflows", icon: GitBranch, roles: ["admin_client", "referent_ia"] },
-      { title: "Sandbox", href: "/portail/sandbox", icon: FlaskConical, roles: ["admin_client", "referent_ia"] },
-      { title: "Monitoring IA", href: "/portail/monitoring", icon: Activity, roles: ["admin_client", "referent_ia"] },
-      { title: "KPIs IA", href: "/portail/impact", icon: TrendingUp, roles: ["admin_client", "referent_ia", "finance"] },
+      { titleKey: "portal.nav.aiAgents", href: "/portail/agents", icon: Bot, roles: ["admin_client", "referent_ia"] },
+      { titleKey: "portal.nav.aiWorkflows", href: "/portail/workflows", icon: GitBranch, roles: ["admin_client", "referent_ia"] },
+      { titleKey: "portal.nav.sandbox", href: "/portail/sandbox", icon: FlaskConical, roles: ["admin_client", "referent_ia"] },
+      { titleKey: "portal.nav.aiMonitoring", href: "/portail/monitoring", icon: Activity, roles: ["admin_client", "referent_ia"] },
+      { titleKey: "portal.nav.aiKpis", href: "/portail/impact", icon: TrendingUp, roles: ["admin_client", "referent_ia", "finance"] },
     ],
   },
   {
-    title: "Technique",
+    titleKey: "portal.nav.technical",
     items: [
-      { title: "Clés API", href: "/portail/api", icon: Key, roles: ["admin_client", "referent_ia"] },
-      { title: "Intégrations", href: "/portail/integrations", icon: Puzzle, roles: ["admin_client", "referent_ia"] },
+      { titleKey: "portal.nav.apiKeys", href: "/portail/api", icon: Key, roles: ["admin_client", "referent_ia"] },
+      { titleKey: "portal.nav.integrations", href: "/portail/integrations", icon: Puzzle, roles: ["admin_client", "referent_ia"] },
     ],
   },
   {
-    title: "Ressources",
+    titleKey: "portal.nav.resources",
     items: [
-      { title: "Formation", href: "/portail/formation", icon: GraduationCap },
-      { title: "Ressources exclusives", href: "/portail/ressources", icon: Sparkles },
+      { titleKey: "portal.nav.training", href: "/portail/formation", icon: GraduationCap },
+      { titleKey: "portal.nav.exclusiveResources", href: "/portail/ressources", icon: Sparkles },
     ],
   },
   {
-    title: "Support",
+    titleKey: "portal.nav.support",
     items: [
-      { title: "Tickets", href: "/portail/support", icon: LifeBuoy },
+      { titleKey: "portal.nav.tickets", href: "/portail/support", icon: LifeBuoy },
     ],
   },
 ];
@@ -110,6 +112,7 @@ export function ClientLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, clientUser, isLoading, signOut } = useClientAuth();
+  const { t } = useLanguage();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -128,7 +131,7 @@ export function ClientLayout() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center space-y-4">
           <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
-          <p className="text-muted-foreground">Chargement du portail...</p>
+          <p className="text-muted-foreground">{t('portal.loading')}</p>
         </div>
       </div>
     );
@@ -142,25 +145,25 @@ export function ClientLayout() {
             <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
               <Shield className="w-8 h-8 text-destructive" />
             </div>
-            <CardTitle className="text-xl">Accès non autorisé</CardTitle>
+            <CardTitle className="text-xl">{t('portal.unauthorizedTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="text-center space-y-4">
             <p className="text-muted-foreground">
-              Votre compte n'est pas associé à un espace client.
+              {t('portal.unauthorizedDesc')}
             </p>
             <p className="text-sm text-muted-foreground">
-              Connecté en tant que : {user?.email}
+              {t('portal.connectedAs')} : {user?.email}
             </p>
             <div className="flex gap-2 justify-center">
               <Link to="/">
                 <Button variant="outline">
                   <ArrowLeft className="w-4 h-4 mr-2" />
-                  Retour au site
+                  {t('common.backToSite')}
                 </Button>
               </Link>
               <Button variant="destructive" onClick={signOut}>
                 <LogOut className="w-4 h-4 mr-2" />
-                Déconnexion
+                {t('common.logout')}
               </Button>
             </div>
           </CardContent>
@@ -210,7 +213,7 @@ function ClientLayoutInner({
   clientUser: any;
   user: any;
   signOut: () => void;
-  filteredNavGroups: { title: string; items: NavItem[] }[];
+  filteredNavGroups: { titleKey: string; items: NavItem[] }[];
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
   mobileMenuOpen: boolean;
@@ -218,6 +221,7 @@ function ClientLayoutInner({
   location: ReturnType<typeof useLocation>;
 }) {
   const { steps } = useOnboardingContext();
+  const { t } = useLanguage();
   
   // Fetch session timeout setting from client
   const { data: clientSettings } = useQuery({
@@ -242,8 +246,8 @@ function ClientLayoutInner({
     timeoutMinutes,
     warningMinutes: 2,
     onTimeout: () => {
-      toast.info("Session expirée", {
-        description: "Vous avez été déconnecté pour inactivité",
+      toast.info(t('portal.sessionExpired'), {
+        description: t('portal.sessionExpiredDesc'),
       });
       signOut();
     },
@@ -267,7 +271,7 @@ function ClientLayoutInner({
           />
           {sidebarOpen && (
             <span className="font-display font-bold text-lg text-sidebar-foreground">
-              Portail Client
+              {t('portal.title')}
             </span>
           )}
         </Link>
@@ -277,10 +281,10 @@ function ClientLayoutInner({
       <ScrollArea className="flex-1 px-3 py-4">
         <nav className="space-y-6">
           {filteredNavGroups.map((group) => (
-            <div key={group.title}>
+            <div key={group.titleKey}>
               {sidebarOpen && (
                 <h4 className="mb-2 px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {group.title}
+                  {t(group.titleKey)}
                 </h4>
               )}
               <div className="space-y-1">
@@ -306,11 +310,11 @@ function ClientLayoutInner({
                           )}
                         </div>
                         {sidebarOpen && (
-                          <span className="truncate">{item.title}</span>
+                          <span className="truncate">{t(item.titleKey)}</span>
                         )}
                         {sidebarOpen && isOnboardingPending && (
                           <span className="ml-auto bg-primary/20 text-primary text-xs px-1.5 py-0.5 rounded-full">
-                            À faire
+                            {t('common.toDo')}
                           </span>
                         )}
                         {sidebarOpen && item.badge && !isOnboardingPending && (
@@ -347,7 +351,7 @@ function ClientLayoutInner({
           onClick={signOut}
         >
           <LogOut className="w-4 h-4" />
-          {sidebarOpen && "Déconnexion"}
+          {sidebarOpen && t('common.logout')}
         </Button>
       </div>
     </div>
@@ -420,11 +424,12 @@ function ClientLayoutInner({
               <Link to="/">
                 <Button variant="ghost" size="sm" className="gap-2">
                   <ArrowLeft className="w-4 h-4" />
-                  <span className="hidden sm:inline">Retour au site</span>
+                  <span className="hidden sm:inline">{t('common.backToSite')}</span>
                 </Button>
               </Link>
             </div>
             <div className="flex items-center gap-3">
+              <LanguageSwitcher variant="minimal" />
               <NotificationsDropdown />
               <span className="text-sm text-muted-foreground hidden md:block">
                 {clientUser.email}

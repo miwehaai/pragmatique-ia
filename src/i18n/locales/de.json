@@ -11,7 +11,12 @@
     "allRightsReserved": "Alle Rechte vorbehalten",
     "cgv": "AGB",
     "privacyPolicy": "Datenschutzrichtlinie",
-    "address": "50 avenue des Champs Élysées, 75008 Paris"
+    "address": "50 avenue des Champs Élysées, 75008 Paris",
+    "loading": "Wird geladen...",
+    "seeAll": "Alle anzeigen",
+    "backToSite": "Zurück zur Website",
+    "logout": "Abmelden",
+    "toDo": "Zu erledigen"
   },
   "header": {
     "openMenu": "Menü öffnen",
@@ -98,5 +103,75 @@
     "en": "English",
     "de": "Deutsch",
     "es": "Español"
+  },
+  "portal": {
+    "title": "Kundenportal",
+    "loading": "Portal wird geladen...",
+    "unauthorizedTitle": "Nicht autorisiert",
+    "unauthorizedDesc": "Ihr Konto ist keinem Kundenbereich zugeordnet.",
+    "connectedAs": "Angemeldet als",
+    "sessionExpired": "Sitzung abgelaufen",
+    "sessionExpiredDesc": "Sie wurden wegen Inaktivität abgemeldet",
+    "nav": {
+      "general": "Allgemein",
+      "dashboard": "Dashboard",
+      "myProjects": "Meine Projekte",
+      "achievements": "Erfolge",
+      "documents": "Dokumente",
+      "ia": "KI",
+      "aiAgents": "KI-Agenten",
+      "aiWorkflows": "KI-Workflows",
+      "sandbox": "Sandbox",
+      "aiMonitoring": "KI-Monitoring",
+      "aiKpis": "KI-KPIs",
+      "technical": "Technisch",
+      "apiKeys": "API-Schlüssel",
+      "integrations": "Integrationen",
+      "resources": "Ressourcen",
+      "training": "Schulung",
+      "exclusiveResources": "Exklusive Ressourcen",
+      "support": "Support",
+      "tickets": "Tickets"
+    },
+    "dashboard": {
+      "hello": "Hallo",
+      "welcome": "Willkommen in Ihrem Kundenbereich",
+      "projects": "Projekte",
+      "documents": "Dokumente",
+      "aiAgents": "KI-Agenten",
+      "tickets": "Tickets",
+      "inProgress": "in Bearbeitung",
+      "active": "aktiv",
+      "open": "offen",
+      "myProjects": "Meine Projekte",
+      "noProjects": "Noch keine Projekte",
+      "subscription": "Ihr Abonnement",
+      "authorizedAgents": "Autorisierte KI-Agenten",
+      "authorizedUsers": "Autorisierte Benutzer",
+      "validUntil": "Gültig bis",
+      "unlimited": "Unbegrenzt",
+      "projectsTooltip": "Gesamtzahl der KI-Projekte in Bearbeitung oder abgeschlossen mit AI-Partners",
+      "documentsTooltip": "Von AI-Partners geteilte Dokumente: Verträge, Liefergegenstände, Spezifikationen...",
+      "agentsTooltip": "KI-Assistenten zur Automatisierung Ihrer Geschäftsprozesse",
+      "ticketsTooltip": "Technische Support-Anfragen oder Fragen in Bearbeitung"
+    },
+    "status": {
+      "en_preparation": "In Vorbereitung",
+      "en_cours": "In Bearbeitung",
+      "suspendu": "Ausgesetzt",
+      "termine": "Abgeschlossen",
+      "ouvert": "Offen",
+      "resolu": "Gelöst",
+      "brouillon": "Entwurf",
+      "valide": "Validiert",
+      "signe": "Unterzeichnet",
+      "en_attente_client": "Wartet auf Kunde"
+    },
+    "plans": {
+      "essentiel": "Essentiell",
+      "pro": "Pro",
+      "entreprise": "Enterprise",
+      "sur_mesure": "Maßgeschneidert"
+    }
   }
 }

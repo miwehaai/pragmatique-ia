@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { useLanguage } from "@/i18n/LanguageContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,16 +15,19 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { fr, enUS, de, es } from "date-fns/locale";
 import { AccompagnementTimeline } from "@/components/client/AccompagnementTimeline";
-import { HelpTooltip, StatCardWithHelp } from "@/components/client/HelpTooltip";
+import { StatCardWithHelp } from "@/components/client/HelpTooltip";
 import { BadgeSummary } from "@/components/client/BadgeSummary";
 import { QuickActions } from "@/components/client/QuickActions";
 import { MiniMonitoring } from "@/components/client/MiniMonitoring";
 import { RecentActivity } from "@/components/client/RecentActivity";
 
+const dateLocales = { fr, en: enUS, de, es };
+
 export default function ClientDashboard() {
   const { clientUser } = useClientAuth();
+  const { t, language } = useLanguage();
 
   const { data: stats } = useQuery({
     queryKey: ["client-dashboard-stats", clientUser?.client_id],
@@ -101,37 +105,33 @@ export default function ClientDashboard() {
   });
 
   const getStatutBadge = (statut: string) => {
-    const variants: Record<string, { label: string; className: string }> = {
-      en_preparation: { label: "En préparation", className: "bg-yellow-500/20 text-yellow-500" },
-      en_cours: { label: "En cours", className: "bg-blue-500/20 text-blue-500" },
-      suspendu: { label: "Suspendu", className: "bg-orange-500/20 text-orange-500" },
-      termine: { label: "Terminé", className: "bg-green-500/20 text-green-500" },
-      ouvert: { label: "Ouvert", className: "bg-yellow-500/20 text-yellow-500" },
-      resolu: { label: "Résolu", className: "bg-green-500/20 text-green-500" },
-      brouillon: { label: "Brouillon", className: "bg-gray-500/20 text-gray-500" },
-      valide: { label: "Validé", className: "bg-green-500/20 text-green-500" },
-      signe: { label: "Signé", className: "bg-blue-500/20 text-blue-500" },
+    const translatedLabel = t(`portal.status.${statut}`);
+    const variants: Record<string, string> = {
+      en_preparation: "bg-yellow-500/20 text-yellow-500",
+      en_cours: "bg-blue-500/20 text-blue-500",
+      suspendu: "bg-orange-500/20 text-orange-500",
+      termine: "bg-green-500/20 text-green-500",
+      ouvert: "bg-yellow-500/20 text-yellow-500",
+      resolu: "bg-green-500/20 text-green-500",
+      brouillon: "bg-gray-500/20 text-gray-500",
+      valide: "bg-green-500/20 text-green-500",
+      signe: "bg-blue-500/20 text-blue-500",
     };
-    const variant = variants[statut] || { label: statut, className: "bg-muted text-muted-foreground" };
-    return <Badge className={variant.className}>{variant.label}</Badge>;
+    const className = variants[statut] || "bg-muted text-muted-foreground";
+    return <Badge className={className}>{translatedLabel !== `portal.status.${statut}` ? translatedLabel : statut}</Badge>;
   };
 
-  const planLabels: Record<string, string> = {
-    essentiel: "Essentiel",
-    pro: "Pro",
-    entreprise: "Entreprise",
-    sur_mesure: "Sur mesure",
-  };
+  const currentLocale = dateLocales[language] || fr;
 
   return (
     <div className="space-y-6">
       {/* Welcome */}
       <div>
         <h1 className="text-2xl font-display font-bold">
-          Bonjour {clientUser?.nom_complet?.split(" ")[0]} 👋
+          {t('portal.dashboard.hello')} {clientUser?.nom_complet?.split(" ")[0]} 👋
         </h1>
         <p className="text-muted-foreground">
-          Bienvenue sur votre espace client {clientInfo?.nom_entreprise && `- ${clientInfo.nom_entreprise}`}
+          {t('portal.dashboard.welcome')} {clientInfo?.nom_entreprise && `- ${clientInfo.nom_entreprise}`}
         </p>
       </div>
 
@@ -143,11 +143,11 @@ export default function ClientDashboard() {
         <Card>
           <CardContent className="pt-4">
             <StatCardWithHelp
-              label="Projets"
+              label={t('portal.dashboard.projects')}
               value={stats?.projets.total || 0}
-              tooltip="Nombre total de projets IA en cours ou terminés avec AI-Partners"
+              tooltip={t('portal.dashboard.projectsTooltip')}
               icon={<FolderKanban className="w-8 h-8 text-primary" />}
-              subtext={(stats?.projets.enCours ?? 0) > 0 ? `${stats?.projets.enCours} en cours` : undefined}
+              subtext={(stats?.projets.enCours ?? 0) > 0 ? `${stats?.projets.enCours} ${t('portal.dashboard.inProgress')}` : undefined}
             />
           </CardContent>
         </Card>
@@ -155,9 +155,9 @@ export default function ClientDashboard() {
         <Card>
           <CardContent className="pt-4">
             <StatCardWithHelp
-              label="Documents"
+              label={t('portal.dashboard.documents')}
               value={stats?.documents.total || 0}
-              tooltip="Documents partagés par AI-Partners : contrats, livrables, spécifications..."
+              tooltip={t('portal.dashboard.documentsTooltip')}
               icon={<FileText className="w-8 h-8 text-purple-500" />}
             />
           </CardContent>
@@ -166,11 +166,11 @@ export default function ClientDashboard() {
         <Card>
           <CardContent className="pt-4">
             <StatCardWithHelp
-              label="Agents IA"
+              label={t('portal.dashboard.aiAgents')}
               value={stats?.agents.total || 0}
-              tooltip="Assistants IA déployés pour automatiser vos processus métier"
+              tooltip={t('portal.dashboard.agentsTooltip')}
               icon={<Bot className="w-8 h-8 text-primary" />}
-              subtext={(stats?.agents.actifs ?? 0) > 0 ? `${stats?.agents.actifs} actifs` : undefined}
+              subtext={(stats?.agents.actifs ?? 0) > 0 ? `${stats?.agents.actifs} ${t('portal.dashboard.active')}` : undefined}
             />
           </CardContent>
         </Card>
@@ -178,11 +178,11 @@ export default function ClientDashboard() {
         <Card>
           <CardContent className="pt-4">
             <StatCardWithHelp
-              label="Tickets"
+              label={t('portal.dashboard.tickets')}
               value={stats?.tickets.total || 0}
-              tooltip="Demandes de support technique ou questions en cours de traitement"
+              tooltip={t('portal.dashboard.ticketsTooltip')}
               icon={<LifeBuoy className="w-8 h-8 text-red-500" />}
-              subtext={(stats?.tickets.ouverts ?? 0) > 0 ? `${stats?.tickets.ouverts} ouverts` : undefined}
+              subtext={(stats?.tickets.ouverts ?? 0) > 0 ? `${stats?.tickets.ouverts} ${t('portal.dashboard.open')}` : undefined}
               valueClassName={(stats?.tickets.ouverts ?? 0) > 0 ? "text-yellow-500" : undefined}
             />
           </CardContent>
@@ -194,16 +194,16 @@ export default function ClientDashboard() {
         <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Votre abonnement</span>
+              <span>{t('portal.dashboard.subscription')}</span>
               <Badge className="bg-primary text-primary-foreground">
-                {planLabels[licence.plan] || licence.plan}
+                {t(`portal.plans.${licence.plan}`) || licence.plan}
               </Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid md:grid-cols-3 gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Agents IA autorisés</p>
+                <p className="text-sm text-muted-foreground">{t('portal.dashboard.authorizedAgents')}</p>
                 <p className="text-lg font-semibold">
                   {stats?.agents.total || 0} / {licence.nb_agents_autorises}
                 </p>
@@ -213,15 +213,15 @@ export default function ClientDashboard() {
                 />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Utilisateurs autorisés</p>
+                <p className="text-sm text-muted-foreground">{t('portal.dashboard.authorizedUsers')}</p>
                 <p className="text-lg font-semibold">{licence.nb_utilisateurs_autorises}</p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Valide jusqu'au</p>
+                <p className="text-sm text-muted-foreground">{t('portal.dashboard.validUntil')}</p>
                 <p className="text-lg font-semibold">
                   {licence.date_fin 
-                    ? format(new Date(licence.date_fin), "dd MMMM yyyy", { locale: fr })
-                    : "Illimité"
+                    ? format(new Date(licence.date_fin), "dd MMMM yyyy", { locale: currentLocale })
+                    : t('portal.dashboard.unlimited')
                   }
                 </p>
               </div>
@@ -243,10 +243,10 @@ export default function ClientDashboard() {
           <BadgeSummary />
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-lg">Mes projets</CardTitle>
+            <CardTitle className="text-lg">{t('portal.dashboard.myProjects')}</CardTitle>
             <Link to="/portail/projets">
               <Button variant="ghost" size="sm">
-                Voir tout
+                {t('common.seeAll')}
                 <ArrowUpRight className="w-4 h-4 ml-1" />
               </Button>
             </Link>
@@ -254,7 +254,7 @@ export default function ClientDashboard() {
           <CardContent>
             {!stats?.projets.items?.length ? (
               <p className="text-muted-foreground text-sm text-center py-8">
-                Aucun projet pour le moment
+                {t('portal.dashboard.noProjects')}
               </p>
             ) : (
               <div className="space-y-3">
