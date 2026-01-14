@@ -16,6 +16,7 @@ interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   t: (key: TranslationKey) => string;
+  tArray: (key: TranslationKey) => string[];
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -47,32 +48,44 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     document.documentElement.lang = language;
   }, [language]);
 
-  const t = useCallback((key: TranslationKey): string => {
-    const keys = key.split('.');
-    let value: unknown = translations[language];
-    
+  const getNestedValue = useCallback((obj: unknown, keys: string[]): unknown => {
+    let value = obj;
     for (const k of keys) {
       if (value && typeof value === 'object' && k in value) {
         value = (value as Record<string, unknown>)[k];
       } else {
-        // Fallback to French if key not found
-        value = translations.fr;
-        for (const fallbackK of keys) {
-          if (value && typeof value === 'object' && fallbackK in value) {
-            value = (value as Record<string, unknown>)[fallbackK];
-          } else {
-            return key; // Return the key itself if not found
-          }
-        }
-        break;
+        return undefined;
       }
+    }
+    return value;
+  }, []);
+
+  const t = useCallback((key: TranslationKey): string => {
+    const keys = key.split('.');
+    let value = getNestedValue(translations[language], keys);
+    
+    // Fallback to French if not found
+    if (value === undefined) {
+      value = getNestedValue(translations.fr, keys);
     }
     
     return typeof value === 'string' ? value : key;
-  }, [language]);
+  }, [language, getNestedValue]);
+
+  const tArray = useCallback((key: TranslationKey): string[] => {
+    const keys = key.split('.');
+    let value = getNestedValue(translations[language], keys);
+    
+    // Fallback to French if not found
+    if (value === undefined) {
+      value = getNestedValue(translations.fr, keys);
+    }
+    
+    return Array.isArray(value) ? value : [];
+  }, [language, getNestedValue]);
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, tArray }}>
       {children}
     </LanguageContext.Provider>
   );

@@ -18,22 +18,69 @@
     "closeMenu": "Menü schließen"
   },
   "hero": {
-    "title": "KI im Dienste Ihres Wachstums",
-    "subtitle": "Wir begleiten Unternehmen bei ihrer digitalen Transformation durch künstliche Intelligenz",
-    "cta": "Entdecken Sie unsere Dienstleistungen"
+    "badge": "Souveräne KI für Unternehmen",
+    "title": "Transformieren Sie Ihr Unternehmen mit",
+    "titleHighlight": "Künstlicher Intelligenz",
+    "subtitle": "Wir begleiten KMU, mittelständische Unternehmen und Beratungsfirmen bei der Integration souveräner KI. Messbare Ergebnisse ab den ersten Wochen.",
+    "cta": "Transformieren Sie Ihr Unternehmen",
+    "ctaSecondary": "Entdecken Sie unsere Dienste"
   },
   "services": {
-    "title": "Unsere Dienstleistungen",
-    "subtitle": "Maßgeschneiderte KI-Lösungen für jeden Bedarf"
+    "title": "Unsere",
+    "titleHighlight": "Dienstleistungen",
+    "subtitle": "Ein pragmatischer, ergebnisorientierter Ansatz, der auf das Feld abgestimmt ist, um Ihre Organisation zu transformieren.",
+    "diagnostic": {
+      "title": "Daten & KI-Diagnose",
+      "description": "Vollständige Analyse in 10 Tagen: Audit Ihrer Daten, Identifizierung der rentabelsten Anwendungsfälle und personalisierte Roadmap.",
+      "features": ["Daten-Audit", "KI-Anwendungsfälle", "Strategische Roadmap"]
+    },
+    "integration": {
+      "title": "Maßgeschneiderte KI-Integration",
+      "description": "Einsatz intelligenter Agenten, Prozessautomatisierung, Datenextraktion und optimierte Workflows.",
+      "features": ["KI-Agenten", "Automatisierung", "Workflows"]
+    },
+    "training": {
+      "title": "Schulung & Begleitung",
+      "description": "Schulung für Führungskräfte und Teams zu KI. Progressive Kompetenzentwicklung und Feldunterstützung.",
+      "features": ["Führungskräfte-Schulung", "Praktische Workshops", "Laufende Unterstützung"]
+    },
+    "sovereign": {
+      "title": "Souveräne KI-Grundlage",
+      "description": "Implementierung lokaler oder französischer Cloud-KI-Infrastrukturen. Lokale Modelle, gesicherte Daten und DSGVO-Konformität.",
+      "features": ["Lokale Modelle", "Französische Cloud", "Gesicherte Daten"]
+    }
+  },
+  "promise": {
+    "title": "Unser",
+    "titleHighlight": "Versprechen",
+    "subtitle": "Nützliche, konkrete KI, angepasst an die realen Bedürfnisse von Unternehmen. Wir kombinieren Geschäftsexpertise, souveräne KI und operative Strategien, um Organisationen zu transformieren.",
+    "checklist": [
+      "Pragmatischer und feldorientierter Ansatz",
+      "KI lokal eingesetzt für Datensicherheit und Vertraulichkeit",
+      "Maßgeschneiderte KI für Ihre Organisation",
+      "Persönliche Begleitung bei jedem Schritt",
+      "Messbarer und transparenter ROI"
+    ],
+    "fastResults": {
+      "title": "Schnelle Ergebnisse",
+      "description": "Messbare Gewinne ab den ersten Wochen der Bereitstellung."
+    },
+    "concreteSolutions": {
+      "title": "Konkrete Lösungen",
+      "description": "Nützliche KI, angepasst an die realen Bedürfnisse Ihres Unternehmens."
+    },
+    "increasedProductivity": {
+      "title": "Gesteigerte Produktivität",
+      "description": "Reduzierung manueller Aufgaben und erhebliche Zeitersparnis."
+    }
   },
   "cta": {
-    "title": "Bereit, Ihr Unternehmen zu transformieren?",
-    "subtitle": "Kontaktieren Sie uns, um Ihr KI-Projekt zu besprechen",
-    "button": "Termin vereinbaren"
-  },
-  "eligibility": {
-    "title": "Überprüfen Sie Ihre Berechtigung",
-    "subtitle": "Finden Sie heraus, ob Ihr Unternehmen von unseren KI-Lösungen profitieren kann"
+    "badge": "Bereit, Ihr Unternehmen zu transformieren?",
+    "title": "Steigern Sie Ihre",
+    "titleHighlight": "Rentabilität",
+    "titleEnd": "mit KI",
+    "subtitle": "Lassen Sie uns über Ihr Projekt sprechen und entdecken Sie, wie künstliche Intelligenz Ihre Prozesse transformieren und Ihr Wachstum beschleunigen kann.",
+    "button": "Sprechen wir über Ihr Projekt"
   },
   "contactForm": {
     "title": "Kontaktieren Sie uns",

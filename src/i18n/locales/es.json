@@ -18,22 +18,69 @@
     "closeMenu": "Cerrar menú"
   },
   "hero": {
-    "title": "IA al Servicio de su Crecimiento",
-    "subtitle": "Acompañamos a las empresas en su transformación digital a través de la inteligencia artificial",
-    "cta": "Descubra nuestros servicios"
+    "badge": "IA Soberana para empresas",
+    "title": "Transforme su empresa con",
+    "titleHighlight": "Inteligencia Artificial",
+    "subtitle": "Acompañamos a pymes, empresas medianas y despachos profesionales en la integración de IA soberana. Resultados medibles desde las primeras semanas.",
+    "cta": "Transforme su empresa",
+    "ctaSecondary": "Descubra nuestros servicios"
   },
   "services": {
-    "title": "Nuestros Servicios",
-    "subtitle": "Soluciones de IA personalizadas para cada necesidad"
+    "title": "Nuestros",
+    "titleHighlight": "Servicios",
+    "subtitle": "Un enfoque pragmático, orientado a resultados y adaptado al terreno para transformar su organización.",
+    "diagnostic": {
+      "title": "Diagnóstico Data & IA",
+      "description": "Análisis completo en 10 días: auditoría de sus datos, identificación de los casos de uso más rentables y hoja de ruta personalizada.",
+      "features": ["Auditoría de datos", "Casos de uso IA", "Hoja de ruta estratégica"]
+    },
+    "integration": {
+      "title": "Integración IA a medida",
+      "description": "Despliegue de agentes inteligentes, automatización de procesos, extracción de datos y flujos de trabajo optimizados.",
+      "features": ["Agentes IA", "Automatización", "Flujos de trabajo"]
+    },
+    "training": {
+      "title": "Formación y Acompañamiento",
+      "description": "Formación para directivos y equipos en IA. Desarrollo progresivo de competencias y apoyo en el terreno.",
+      "features": ["Formación directivos", "Talleres prácticos", "Soporte continuo"]
+    },
+    "sovereign": {
+      "title": "Base IA Soberana",
+      "description": "Implementación de infraestructuras IA locales o en la nube francesa. Modelos locales, datos seguros y cumplimiento RGPD.",
+      "features": ["Modelos locales", "Nube francesa", "Datos seguros"]
+    }
+  },
+  "promise": {
+    "title": "Nuestra",
+    "titleHighlight": "Promesa",
+    "subtitle": "Una IA útil, concreta y adaptada a las necesidades reales de las empresas. Combinamos experiencia empresarial, IA soberana y estrategias operativas para transformar organizaciones.",
+    "checklist": [
+      "Enfoque pragmático y orientado al terreno",
+      "IA desplegada localmente para la seguridad y confidencialidad de los datos",
+      "Una IA a medida adaptada a su organización",
+      "Acompañamiento personalizado en cada etapa",
+      "ROI medible y transparente"
+    ],
+    "fastResults": {
+      "title": "Resultados rápidos",
+      "description": "Ganancias medibles desde las primeras semanas de implementación."
+    },
+    "concreteSolutions": {
+      "title": "Soluciones concretas",
+      "description": "IA útil adaptada a las necesidades reales de su empresa."
+    },
+    "increasedProductivity": {
+      "title": "Productividad aumentada",
+      "description": "Reducción de tareas manuales y ahorro de tiempo significativo."
+    }
   },
   "cta": {
-    "title": "¿Listo para transformar su empresa?",
-    "subtitle": "Contáctenos para discutir su proyecto de IA",
-    "button": "Programar una reunión"
-  },
-  "eligibility": {
-    "title": "Verifique su elegibilidad",
-    "subtitle": "Descubra si su empresa puede beneficiarse de nuestras soluciones de IA"
+    "badge": "¿Listo para transformar su empresa?",
+    "title": "Aumente su",
+    "titleHighlight": "rentabilidad",
+    "titleEnd": "con IA",
+    "subtitle": "Hablemos de su proyecto y descubra cómo la inteligencia artificial puede transformar sus procesos y acelerar su crecimiento.",
+    "button": "Hablemos de su proyecto"
   },
   "contactForm": {
     "title": "Contáctenos",

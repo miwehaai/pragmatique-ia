@@ -18,22 +18,69 @@
     "closeMenu": "Close menu"
   },
   "hero": {
-    "title": "AI at the Service of Your Growth",
-    "subtitle": "We support companies in their digital transformation through artificial intelligence",
-    "cta": "Discover our services"
+    "badge": "Sovereign AI for businesses",
+    "title": "Transform your business with",
+    "titleHighlight": "Artificial Intelligence",
+    "subtitle": "We support SMEs, mid-sized companies and professional firms in integrating sovereign AI. Measurable results from the first weeks.",
+    "cta": "Transform your business",
+    "ctaSecondary": "Discover our services"
   },
   "services": {
-    "title": "Our Services",
-    "subtitle": "Custom AI solutions for every need"
+    "title": "Our",
+    "titleHighlight": "Services",
+    "subtitle": "A pragmatic, results-oriented approach adapted to the field to transform your organization.",
+    "diagnostic": {
+      "title": "Data & AI Diagnostic",
+      "description": "Complete analysis in 10 days: audit of your data, identification of the most profitable use cases and personalized roadmap.",
+      "features": ["Data Audit", "AI Use Cases", "Strategic Roadmap"]
+    },
+    "integration": {
+      "title": "Custom AI Integration",
+      "description": "Deployment of intelligent agents, process automation, data extraction and optimized workflows.",
+      "features": ["AI Agents", "Automation", "Workflows"]
+    },
+    "training": {
+      "title": "Training & Support",
+      "description": "Training for executives and teams on AI. Progressive skill development and field support.",
+      "features": ["Executive Training", "Practical Workshops", "Ongoing Support"]
+    },
+    "sovereign": {
+      "title": "Sovereign AI Foundation",
+      "description": "Implementation of local or French cloud AI infrastructures. Local models, secured data and GDPR compliance.",
+      "features": ["Local Models", "French Cloud", "Secured Data"]
+    }
+  },
+  "promise": {
+    "title": "Our",
+    "titleHighlight": "Promise",
+    "subtitle": "Useful, concrete AI adapted to the real needs of businesses. We combine business expertise, sovereign AI and operational strategies to transform organizations.",
+    "checklist": [
+      "Pragmatic and field-oriented approach",
+      "AI deployed locally for data security and confidentiality",
+      "Custom AI tailored to your organization",
+      "Personalized support at every step",
+      "Measurable and transparent ROI"
+    ],
+    "fastResults": {
+      "title": "Fast Results",
+      "description": "Measurable gains from the first weeks of deployment."
+    },
+    "concreteSolutions": {
+      "title": "Concrete Solutions",
+      "description": "Useful AI adapted to the real needs of your business."
+    },
+    "increasedProductivity": {
+      "title": "Increased Productivity",
+      "description": "Reduction of manual tasks and significant time savings."
+    }
   },
   "cta": {
-    "title": "Ready to transform your business?",
-    "subtitle": "Contact us to discuss your AI project",
-    "button": "Schedule a meeting"
-  },
-  "eligibility": {
-    "title": "Check your eligibility",
-    "subtitle": "Find out if your company can benefit from our AI solutions"
+    "badge": "Ready to transform your business?",
+    "title": "Boost your",
+    "titleHighlight": "profitability",
+    "titleEnd": "with AI",
+    "subtitle": "Let's discuss your project and discover how artificial intelligence can transform your processes and accelerate your growth.",
+    "button": "Let's talk about your project"
   },
   "contactForm": {
     "title": "Contact Us",
