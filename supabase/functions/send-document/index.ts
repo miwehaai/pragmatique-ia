@@ -1068,8 +1068,9 @@ const handler = async (req: Request): Promise<Response> => {
             </p>
             
             <p style="color: #333; font-size: 16px; line-height: 1.6;">
-              Merci de nous retourner ce document signé par email à l'adresse 
-              <a href="mailto:contact@i-a.partners" style="color: #0cc5dd;">contact@i-a.partners</a>.
+              Pour valider ce document, rendez-vous sur votre 
+              <a href="https://pragmatique-ia.lovable.app/auth" style="color: #0cc5dd; font-weight: 600;">espace client</a> 
+              afin de le signer électroniquement.
             </p>
             
             <div style="margin-top: 40px; padding-top: 20px; border-top: 2px solid #0cc5dd;">
