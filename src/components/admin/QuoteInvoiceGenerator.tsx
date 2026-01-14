@@ -34,7 +34,7 @@ const formSchema = z.object({
   documentType: z.enum(["quote", "invoice", "deposit_invoice"]),
   clientId: z.string().min(1, "Sélectionnez un client"),
   projectId: z.string().optional(),
-  recipientEmail: z.string().email("Email invalide"),
+  recipientEmail: z.string().email("Email invalide").or(z.literal("")),
   vatRate: z.number().min(0).max(100),
   validityDays: z.number().min(1).optional(),
   dueDate: z.string().optional(),
@@ -235,6 +235,16 @@ export function QuoteInvoiceGenerator({
   };
 
   const onSubmit = async (data: FormData, shouldSend: boolean = false) => {
+    // Validate email is required for sending
+    if (shouldSend && !data.recipientEmail) {
+      toast({
+        title: "Email requis",
+        description: "L'email du destinataire est requis pour envoyer le document",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (lineItems.filter((i) => i.selected).length === 0) {
       toast({
         title: "Erreur",
@@ -362,12 +372,40 @@ export function QuoteInvoiceGenerator({
     }
   };
 
-  const handleSubmitDraft = () => {
-    form.handleSubmit((data) => onSubmit(data, false))();
+  const handleSubmitDraft = async () => {
+    const isValid = await form.trigger();
+    if (!isValid) {
+      const errors = form.formState.errors;
+      const errorMessages = Object.entries(errors)
+        .map(([key, error]) => `${key}: ${error?.message}`)
+        .join(", ");
+      toast({
+        title: "Formulaire incomplet",
+        description: errorMessages || "Veuillez corriger les erreurs du formulaire",
+        variant: "destructive",
+      });
+      return;
+    }
+    const data = form.getValues();
+    await onSubmit(data, false);
   };
 
-  const handleSubmitAndSend = () => {
-    form.handleSubmit((data) => onSubmit(data, true))();
+  const handleSubmitAndSend = async () => {
+    const isValid = await form.trigger();
+    if (!isValid) {
+      const errors = form.formState.errors;
+      const errorMessages = Object.entries(errors)
+        .map(([key, error]) => `${key}: ${error?.message}`)
+        .join(", ");
+      toast({
+        title: "Formulaire incomplet",
+        description: errorMessages || "Veuillez corriger les erreurs du formulaire",
+        variant: "destructive",
+      });
+      return;
+    }
+    const data = form.getValues();
+    await onSubmit(data, true);
   };
 
   const selectedClient = clients.find((c) => c.id === watchedClientId);
