@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Mail, 
   MessageSquare, 
@@ -13,12 +14,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Info,
-  Upload,
   Image,
-  RefreshCw
+  Wrench
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -33,6 +31,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import AssetsManager from "@/components/admin/AssetsManager";
 
 interface Tool {
   name: string;
@@ -227,394 +226,249 @@ const getCategoryColor = (category: string) => {
 
 export default function AdminOutils() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [logoLoading, setLogoLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-
-  const filteredTools = selectedCategory 
-    ? tools.filter(t => t.category === selectedCategory)
-    : tools;
 
   const externalServices = tools.filter(t => t.envVars && t.envVars.length > 0);
   const libraries = tools.filter(t => !t.envVars || t.envVars.length === 0);
-
-  // Charger le logo depuis Storage
-  const fetchLogo = async () => {
-    setLogoLoading(true);
-    try {
-      const { data } = supabase.storage
-        .from('assets')
-        .getPublicUrl('logo-ia-partners.png');
-      
-      // Vérifier si le fichier existe vraiment
-      const response = await fetch(data.publicUrl, { method: 'HEAD' });
-      if (response.ok) {
-        setLogoUrl(data.publicUrl + '?t=' + Date.now());
-      } else {
-        setLogoUrl(null);
-      }
-    } catch (e) {
-      console.error('Error fetching logo:', e);
-      setLogoUrl(null);
-    } finally {
-      setLogoLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchLogo();
-  }, []);
-
-  // Upload du logo
-  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.includes('png')) {
-      toast.error("Veuillez sélectionner un fichier PNG");
-      return;
-    }
-
-    if (file.size > 500 * 1024) {
-      toast.error("Le fichier est trop volumineux (max 500 Ko)");
-      return;
-    }
-
-    setUploading(true);
-    try {
-      // Supprimer l'ancien logo s'il existe
-      await supabase.storage
-        .from('assets')
-        .remove(['logo-ia-partners.png']);
-
-      // Upload du nouveau logo
-      const { error } = await supabase.storage
-        .from('assets')
-        .upload('logo-ia-partners.png', file, {
-          cacheControl: '3600',
-          upsert: true
-        });
-
-      if (error) throw error;
-
-      toast.success("Logo uploadé avec succès");
-      await fetchLogo();
-    } catch (error: any) {
-      console.error('Error uploading logo:', error);
-      toast.error("Erreur lors de l'upload: " + error.message);
-    } finally {
-      setUploading(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Outils & Services</h1>
         <p className="text-muted-foreground">
-          Liste des outils et services utilisés par la plateforme
+          Gestion des outils, services et assets de la plateforme
         </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total outils
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{tools.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Services externes
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{externalServices.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Bibliothèques
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{libraries.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Catégories
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{categories.length}</div>
-          </CardContent>
-        </Card>
-      </div>
+      <Tabs defaultValue="tools" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="tools" className="flex items-center gap-2">
+            <Wrench className="h-4 w-4" />
+            Outils & Services
+          </TabsTrigger>
+          <TabsTrigger value="assets" className="flex items-center gap-2">
+            <Image className="h-4 w-4" />
+            Assets & Images
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Assets & Logo */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Image className="h-5 w-5" />
-            Assets & Logo PDF
-          </CardTitle>
-          <CardDescription>
-            Logo utilisé dans les documents PDF générés (devis, factures, etc.)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-6">
-            {/* Aperçu du logo */}
-            <div className="flex-shrink-0">
-              {logoLoading ? (
-                <div className="w-24 h-24 bg-muted rounded-lg flex items-center justify-center">
-                  <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : logoUrl ? (
-                <div className="relative">
-                  <img 
-                    src={logoUrl} 
-                    alt="Logo IA-Partners" 
-                    className="w-24 h-24 object-contain bg-muted rounded-lg p-2"
-                  />
-                  <Badge className="absolute -top-2 -right-2 bg-green-500">
-                    <CheckCircle2 className="h-3 w-3" />
-                  </Badge>
-                </div>
-              ) : (
-                <div className="w-24 h-24 bg-muted rounded-lg flex flex-col items-center justify-center border-2 border-dashed border-muted-foreground/30">
-                  <AlertCircle className="h-6 w-6 text-amber-500 mb-1" />
-                  <span className="text-xs text-muted-foreground">Non défini</span>
-                </div>
-              )}
-            </div>
-
-            {/* Infos et actions */}
-            <div className="flex-1 space-y-3">
-              <div>
-                <p className="text-sm font-medium">
-                  {logoUrl ? "Logo configuré" : "Aucun logo configuré"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {logoUrl 
-                    ? "Le logo sera affiché dans l'en-tête des documents PDF" 
-                    : "Un texte de remplacement sera utilisé dans les documents PDF"}
-                </p>
-              </div>
-              
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchLogo}
-                  disabled={logoLoading}
-                >
-                  <RefreshCw className={`h-4 w-4 mr-2 ${logoLoading ? 'animate-spin' : ''}`} />
-                  Actualiser
-                </Button>
-                
-                <Button
-                  variant="default"
-                  size="sm"
-                  disabled={uploading}
-                  asChild
-                >
-                  <label className="cursor-pointer">
-                    <Upload className="h-4 w-4 mr-2" />
-                    {uploading ? "Upload..." : "Changer le logo"}
-                    <input
-                      type="file"
-                      accept=".png"
-                      className="hidden"
-                      onChange={handleLogoUpload}
-                      disabled={uploading}
-                    />
-                  </label>
-                </Button>
-              </div>
-              
-              <p className="text-xs text-muted-foreground">
-                Format accepté : PNG uniquement, max 500 Ko, dimensions recommandées : 200x200 px
-              </p>
-            </div>
+        {/* Tab Outils & Services */}
+        <TabsContent value="tools" className="space-y-6">
+          {/* Stats */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Total outils
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{tools.length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Services externes
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{externalServices.length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Bibliothèques
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{libraries.length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Catégories
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{categories.length}</div>
+              </CardContent>
+            </Card>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Category filters */}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant={selectedCategory === null ? "default" : "outline"}
-          size="sm"
-          onClick={() => setSelectedCategory(null)}
-        >
-          Tous
-        </Button>
-        {categories.map(category => (
-          <Button
-            key={category}
-            variant={selectedCategory === category ? "default" : "outline"}
-            size="sm"
-            onClick={() => setSelectedCategory(category)}
-          >
-            {category}
-          </Button>
-        ))}
-      </div>
+          {/* Category filters */}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={selectedCategory === null ? "default" : "outline"}
+              size="sm"
+              onClick={() => setSelectedCategory(null)}
+            >
+              Tous
+            </Button>
+            {categories.map(category => (
+              <Button
+                key={category}
+                variant={selectedCategory === category ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedCategory(category)}
+              >
+                {category}
+              </Button>
+            ))}
+          </div>
 
-      {/* Services externes */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CreditCard className="h-5 w-5" />
-            Services Externes (API)
-          </CardTitle>
-          <CardDescription>
-            Services tiers nécessitant des clés API
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Service</TableHead>
-                <TableHead>Catégorie</TableHead>
-                <TableHead className="hidden md:table-cell">Usage</TableHead>
-                <TableHead className="hidden lg:table-cell">Variables d'env.</TableHead>
-                <TableHead>Statut</TableHead>
-                <TableHead className="text-right">Lien</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {externalServices
-                .filter(t => !selectedCategory || t.category === selectedCategory)
-                .map(tool => (
-                <TableRow key={tool.name}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {tool.icon}
-                      <div>
-                        <div className="font-medium">{tool.name}</div>
-                        <div className="text-xs text-muted-foreground hidden sm:block">
-                          {tool.description}
+          {/* Services externes */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5" />
+                Services Externes (API)
+              </CardTitle>
+              <CardDescription>
+                Services tiers nécessitant des clés API
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Service</TableHead>
+                    <TableHead>Catégorie</TableHead>
+                    <TableHead className="hidden md:table-cell">Usage</TableHead>
+                    <TableHead className="hidden lg:table-cell">Variables d'env.</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead className="text-right">Lien</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {externalServices
+                    .filter(t => !selectedCategory || t.category === selectedCategory)
+                    .map(tool => (
+                    <TableRow key={tool.name}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {tool.icon}
+                          <div>
+                            <div className="font-medium">{tool.name}</div>
+                            <div className="text-xs text-muted-foreground hidden sm:block">
+                              {tool.description}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={getCategoryColor(tool.category)}>
-                      {tool.category}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell max-w-xs">
-                    <span className="text-sm text-muted-foreground">{tool.usage}</span>
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
-                    <TooltipProvider>
-                      <div className="flex flex-wrap gap-1">
-                        {tool.envVars?.map(env => (
-                          <Tooltip key={env}>
-                            <TooltipTrigger>
-                              <Badge variant="secondary" className="text-xs font-mono">
-                                {env.length > 20 ? env.slice(0, 17) + "..." : env}
-                              </Badge>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p className="font-mono">{env}</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        ))}
-                      </div>
-                    </TooltipProvider>
-                  </TableCell>
-                  <TableCell>
-                    {getStatusBadge(tool.status)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" asChild>
-                      <a href={tool.url} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={getCategoryColor(tool.category)}>
+                          {tool.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell max-w-xs">
+                        <span className="text-sm text-muted-foreground">{tool.usage}</span>
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell">
+                        <TooltipProvider>
+                          <div className="flex flex-wrap gap-1">
+                            {tool.envVars?.map(env => (
+                              <Tooltip key={env}>
+                                <TooltipTrigger>
+                                  <Badge variant="secondary" className="text-xs font-mono">
+                                    {env.length > 20 ? env.slice(0, 17) + "..." : env}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p className="font-mono">{env}</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            ))}
+                          </div>
+                        </TooltipProvider>
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(tool.status)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" asChild>
+                          <a href={tool.url} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="h-4 w-4" />
+                          </a>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
 
-      {/* Bibliothèques */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Globe className="h-5 w-5" />
-            Bibliothèques & Frameworks
-          </CardTitle>
-          <CardDescription>
-            Dépendances npm utilisées dans le projet
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Bibliothèque</TableHead>
-                <TableHead>Catégorie</TableHead>
-                <TableHead className="hidden md:table-cell">Usage</TableHead>
-                <TableHead>Statut</TableHead>
-                <TableHead className="text-right">Lien</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {libraries
-                .filter(t => !selectedCategory || t.category === selectedCategory)
-                .map(tool => (
-                <TableRow key={tool.name}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {tool.icon}
-                      <div>
-                        <div className="font-medium">{tool.name}</div>
-                        <div className="text-xs text-muted-foreground hidden sm:block">
-                          {tool.description}
+          {/* Bibliothèques */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                Bibliothèques & Frameworks
+              </CardTitle>
+              <CardDescription>
+                Dépendances npm utilisées dans le projet
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Bibliothèque</TableHead>
+                    <TableHead>Catégorie</TableHead>
+                    <TableHead className="hidden md:table-cell">Usage</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead className="text-right">Lien</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {libraries
+                    .filter(t => !selectedCategory || t.category === selectedCategory)
+                    .map(tool => (
+                    <TableRow key={tool.name}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {tool.icon}
+                          <div>
+                            <div className="font-medium">{tool.name}</div>
+                            <div className="text-xs text-muted-foreground hidden sm:block">
+                              {tool.description}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={getCategoryColor(tool.category)}>
-                      {tool.category}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell max-w-xs">
-                    <span className="text-sm text-muted-foreground">{tool.usage}</span>
-                  </TableCell>
-                  <TableCell>
-                    {getStatusBadge(tool.status)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" asChild>
-                      <a href={tool.url} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={getCategoryColor(tool.category)}>
+                          {tool.category}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell max-w-xs">
+                        <span className="text-sm text-muted-foreground">{tool.usage}</span>
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(tool.status)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" asChild>
+                          <a href={tool.url} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="h-4 w-4" />
+                          </a>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab Assets */}
+        <TabsContent value="assets">
+          <AssetsManager />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
