@@ -11,7 +11,7 @@ import {
 import { FileText, Eye, Download, Loader2, AlertCircle } from "lucide-react";
 import { getSignedUrl } from "@/hooks/useSignedUrl";
 import { supabase } from "@/integrations/supabase/client";
-import { generateQuotePreviewPDF } from "@/lib/quotePreviewGenerator";
+import { generateDocumentPreviewPDF, DocumentPreviewData } from "@/lib/documentPreviewGenerator";
 
 interface Document {
   id: string;
@@ -31,6 +31,9 @@ interface DocumentPreviewModalProps {
   onClose: () => void;
 }
 
+// Document types that can be generated as PDF
+const GENERATED_DOC_TYPES = ['quote', 'invoice', 'deposit_invoice', 'nda', 'subcontract', 'support_contract', 'bpi_file'];
+
 export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModalProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
@@ -47,53 +50,56 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
       setSignedUrl(null);
       
       try {
-        // Check if this is a generated document (quote/invoice)
+        // Check if this is a generated document type
         const isGeneratedDoc = document.type_document && 
-          ['quote', 'invoice', 'deposit_invoice'].includes(document.type_document);
+          GENERATED_DOC_TYPES.includes(document.type_document);
         
         if (isGeneratedDoc && document.client_id) {
-          // Generate PDF dynamically from document data
+          // Get client data
           const { data: client } = await supabase
             .from("clients")
-            .select("nom_entreprise, email_contact")
+            .select("nom_entreprise, email_contact, adresse")
             .eq("id", document.client_id)
-            .single();
+            .maybeSingle();
           
-          // Fetch line items
-          const { data: lineItems } = await supabase
-            .from("lignes_documents")
-            .select("*")
-            .eq("document_id", document.id)
-            .order("ordre");
+          // Fetch line items for quotes/invoices
+          let lineItems: any[] = [];
+          if (['quote', 'invoice', 'deposit_invoice'].includes(document.type_document!)) {
+            const { data: items } = await supabase
+              .from("lignes_documents")
+              .select("*")
+              .eq("document_id", document.id)
+              .order("ordre");
+            
+            lineItems = (items || []).map(item => ({
+              description: item.description,
+              quantity: item.quantite || 1,
+              unit: item.unite || "forfait",
+              unitPrice: item.prix_unitaire,
+              selected: true,
+            }));
+          }
           
-          const formattedLineItems = (lineItems || []).map(item => ({
-            description: item.description,
-            quantity: item.quantite || 1,
-            unit: item.unite || "forfait",
-            unitPrice: item.prix_unitaire,
-            selected: true,
-          }));
-          
-          const subtotalHT = document.montant_ht || 0;
-          const vatRate = document.taux_tva || 20;
-          const vatAmount = (document.montant_ttc || 0) - subtotalHT;
-          const totalTTC = document.montant_ttc || 0;
-          
-          const pdfDoc = generateQuotePreviewPDF({
-            documentType: document.type_document as "quote" | "invoice" | "deposit_invoice",
+          // Build preview data
+          const previewData: DocumentPreviewData = {
+            documentType: document.type_document!,
             recipientName: client?.nom_entreprise || "Client",
             recipientEmail: client?.email_contact || "",
             recipientCompany: client?.nom_entreprise || "",
+            recipientAddress: client?.adresse || undefined,
             documentNumber: document.numero_document || undefined,
-            lineItems: formattedLineItems,
-            subtotalHT,
-            vatRate,
-            vatAmount,
-            totalTTC,
-            validityDays: 30,
+            lineItems: lineItems,
+            subtotalHT: document.montant_ht || 0,
+            vatRate: document.taux_tva || 20,
+            vatAmount: (document.montant_ttc || 0) - (document.montant_ht || 0),
+            totalTTC: document.montant_ttc || 0,
+            validityDays: "30",
             paymentTerms: "30 jours fin de mois",
-          });
+            description: document.contenu_rempli || undefined,
+          };
           
+          // Generate PDF
+          const pdfDoc = generateDocumentPreviewPDF(previewData);
           const blob = pdfDoc.output("blob");
           const url = URL.createObjectURL(blob);
           setBlobUrl(url);
@@ -157,7 +163,7 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
     if (!document) return;
     
     try {
-      let downloadUrl = blobUrl || signedUrl;
+      const downloadUrl = blobUrl || signedUrl;
       
       if (downloadUrl) {
         const response = await fetch(downloadUrl);
@@ -168,7 +174,7 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
         
         // Determine extension
         const isGenerated = document.type_document && 
-          ['quote', 'invoice', 'deposit_invoice'].includes(document.type_document);
+          GENERATED_DOC_TYPES.includes(document.type_document);
         const ext = isGenerated ? "pdf" : getFileExtension(document.fichier_joint);
         
         link.download = `IA_Partners_${document.titre_affiche}.${ext}`;
@@ -185,7 +191,7 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
   };
 
   const isGeneratedDoc = document?.type_document && 
-    ['quote', 'invoice', 'deposit_invoice'].includes(document.type_document);
+    GENERATED_DOC_TYPES.includes(document.type_document);
 
   return (
     <Dialog open={!!document} onOpenChange={(open) => !open && onClose()}>
