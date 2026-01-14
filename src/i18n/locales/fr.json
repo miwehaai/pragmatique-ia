@@ -18,22 +18,69 @@
     "closeMenu": "Fermer le menu"
   },
   "hero": {
-    "title": "L'IA au service de votre croissance",
-    "subtitle": "Nous accompagnons les entreprises dans leur transformation digitale grâce à l'intelligence artificielle",
-    "cta": "Découvrir nos services"
+    "badge": "IA Souveraine pour les entreprises",
+    "title": "Transformez votre entreprise avec",
+    "titleHighlight": "l'Intelligence Artificielle",
+    "subtitle": "Nous accompagnons les PME, ETI et cabinets professionnels dans l'intégration d'IA souveraine. Des résultats mesurables dès les premières semaines.",
+    "cta": "Transformez votre entreprise",
+    "ctaSecondary": "Découvrir nos services"
   },
   "services": {
-    "title": "Nos Services",
-    "subtitle": "Des solutions IA sur mesure pour chaque besoin"
+    "title": "Nos",
+    "titleHighlight": "Services",
+    "subtitle": "Une approche pragmatique, orientée résultats et adaptée au terrain pour transformer votre organisation.",
+    "diagnostic": {
+      "title": "Diagnostic Data & IA",
+      "description": "Analyse complète en 10 jours : audit de vos données, identification des cas d'usage les plus rentables et roadmap personnalisée.",
+      "features": ["Audit data", "Cas d'usage IA", "Roadmap stratégique"]
+    },
+    "integration": {
+      "title": "Intégration IA sur mesure",
+      "description": "Déploiement d'agents intelligents, automatisation des processus, extraction de données et workflows optimisés.",
+      "features": ["Agents IA", "Automatisation", "Workflows"]
+    },
+    "training": {
+      "title": "Formation & Accompagnement",
+      "description": "Formation des dirigeants et équipes à l'IA. Montée en compétences progressive et accompagnement terrain.",
+      "features": ["Formation dirigeants", "Ateliers pratiques", "Support continu"]
+    },
+    "sovereign": {
+      "title": "Socle IA Souverain",
+      "description": "Mise en place d'infrastructures IA locales ou cloud France. Modèles locaux, données sécurisées et conformité RGPD.",
+      "features": ["Modèles locaux", "Cloud France", "Données sécurisées"]
+    }
+  },
+  "promise": {
+    "title": "Notre",
+    "titleHighlight": "Promesse",
+    "subtitle": "Une IA utile, concrète et adaptée aux besoins réels des entreprises. Nous combinons expertise métier, IA souveraine et stratégies opérationnelles pour transformer les organisations.",
+    "checklist": [
+      "Approche pragmatique et orientée terrain",
+      "IA déployée en local pour la sécurité et la confidentialité des données",
+      "Une IA sur mesure adaptée à votre organisation",
+      "Accompagnement personnalisé à chaque étape",
+      "ROI mesurable et transparent"
+    ],
+    "fastResults": {
+      "title": "Résultats rapides",
+      "description": "Des gains mesurables dès les premières semaines de déploiement."
+    },
+    "concreteSolutions": {
+      "title": "Solutions concrètes",
+      "description": "IA utile et adaptée aux besoins réels de votre entreprise."
+    },
+    "increasedProductivity": {
+      "title": "Productivité accrue",
+      "description": "Réduction des tâches manuelles et gain de temps significatif."
+    }
   },
   "cta": {
-    "title": "Prêt à transformer votre entreprise ?",
-    "subtitle": "Contactez-nous pour discuter de votre projet IA",
-    "button": "Prendre rendez-vous"
-  },
-  "eligibility": {
-    "title": "Vérifiez votre éligibilité",
-    "subtitle": "Découvrez si votre entreprise peut bénéficier de nos solutions IA"
+    "badge": "Prêt à transformer votre entreprise ?",
+    "title": "Boostez votre",
+    "titleHighlight": "rentabilité",
+    "titleEnd": "avec l'IA",
+    "subtitle": "Discutons de votre projet et découvrez comment l'intelligence artificielle peut transformer vos processus et accélérer votre croissance.",
+    "button": "Parlons de votre projet"
   },
   "contactForm": {
     "title": "Contactez-nous",

@@ -2,9 +2,11 @@ import { Button } from "@/components/ui/button";
 import { Mail, ArrowRight, Rocket } from "lucide-react";
 import ContactForm from "./ContactForm";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
+import { useLanguage } from "@/i18n/LanguageContext";
 
 const CTASection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.2 });
+  const { t } = useLanguage();
 
   return (
     <section id="contact" className="py-24 relative overflow-hidden">
@@ -30,7 +32,7 @@ const CTASection = () => {
             >
               <Rocket className="w-4 h-4 text-primary" />
               <span className="text-sm font-medium text-primary">
-                Prêt à transformer votre entreprise ?
+                {t('cta.badge')}
               </span>
             </div>
 
@@ -39,17 +41,16 @@ const CTASection = () => {
                 isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
               }`}
             >
-              Boostez votre{" "}
-              <span className="text-gradient">rentabilité</span>{" "}
-              avec l'IA
+              {t('cta.title')}{" "}
+              <span className="text-gradient">{t('cta.titleHighlight')}</span>{" "}
+              {t('cta.titleEnd')}
             </h2>
             <p 
               className={`text-lg text-muted-foreground max-w-2xl mx-auto mb-8 transition-all duration-500 delay-400 ${
                 isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
               }`}
             >
-              Discutons de votre projet et découvrez comment l'intelligence artificielle 
-              peut transformer vos processus et accélérer votre croissance.
+              {t('cta.subtitle')}
             </p>
 
             <div 
@@ -60,7 +61,7 @@ const CTASection = () => {
               <ContactForm
                 trigger={
                   <Button size="lg" className="glow-sm text-lg px-8 py-6">
-                    Parlons de votre projet
+                    {t('cta.button')}
                     <ArrowRight className="w-5 h-5 ml-2" />
                   </Button>
                 }

@@ -1,9 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
+import { useLanguage } from "@/i18n/LanguageContext";
 
 const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
+  const { t } = useLanguage();
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
@@ -25,7 +27,7 @@ const HeroSection = () => {
           >
             <Sparkles className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium text-primary">
-              IA Souveraine pour les entreprises
+              {t('hero.badge')}
             </span>
           </div>
 
@@ -35,8 +37,8 @@ const HeroSection = () => {
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
             }`}
           >
-            Transformez votre entreprise avec{" "}
-            <span className="text-gradient">l'Intelligence Artificielle</span>
+            {t('hero.title')}{" "}
+            <span className="text-gradient">{t('hero.titleHighlight')}</span>
           </h1>
 
           {/* Subtitle */}
@@ -45,9 +47,7 @@ const HeroSection = () => {
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
             }`}
           >
-            Nous accompagnons les PME, ETI et cabinets professionnels dans 
-            l'intégration d'IA souveraine. Des résultats mesurables dès les 
-            premières semaines.
+            {t('hero.subtitle')}
           </p>
 
           {/* CTA Buttons */}
@@ -58,13 +58,13 @@ const HeroSection = () => {
           >
             <a href="#contact" className="w-full sm:w-auto">
               <Button size="lg" className="w-full sm:w-auto glow-sm text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6">
-                Transformez votre entreprise
+                {t('hero.cta')}
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
             </a>
             <a href="#services" className="w-full sm:w-auto">
               <Button variant="outline" size="lg" className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 border-border hover:bg-secondary">
-                Découvrir nos services
+                {t('hero.ctaSecondary')}
               </Button>
             </a>
           </div>

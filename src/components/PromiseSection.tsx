@@ -1,27 +1,31 @@
 import { Check, Clock, Target, TrendingUp } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
-
-const promises = [
-  {
-    icon: Clock,
-    title: "Résultats rapides",
-    description: "Des gains mesurables dès les premières semaines de déploiement.",
-  },
-  {
-    icon: Target,
-    title: "Solutions concrètes",
-    description: "IA utile et adaptée aux besoins réels de votre entreprise.",
-  },
-  {
-    icon: TrendingUp,
-    title: "Productivité accrue",
-    description: "Réduction des tâches manuelles et gain de temps significatif.",
-  },
-];
+import { useLanguage } from "@/i18n/LanguageContext";
 
 const PromiseSection = () => {
   const { ref: leftRef, isVisible: leftVisible } = useScrollAnimation();
   const { ref: rightRef, isVisible: rightVisible } = useScrollAnimation();
+  const { t, tArray } = useLanguage();
+
+  const promises = [
+    {
+      icon: Clock,
+      titleKey: 'promise.fastResults.title',
+      descriptionKey: 'promise.fastResults.description',
+    },
+    {
+      icon: Target,
+      titleKey: 'promise.concreteSolutions.title',
+      descriptionKey: 'promise.concreteSolutions.description',
+    },
+    {
+      icon: TrendingUp,
+      titleKey: 'promise.increasedProductivity.title',
+      descriptionKey: 'promise.increasedProductivity.description',
+    },
+  ];
+
+  const checklist = tArray('promise.checklist');
 
   return (
     <section id="promesse" className="py-24 relative">
@@ -36,23 +40,15 @@ const PromiseSection = () => {
               }`}
             >
               <h2 className="text-3xl md:text-5xl font-display font-bold mb-6">
-                Notre <span className="text-gradient">Promesse</span>
+                {t('promise.title')} <span className="text-gradient">{t('promise.titleHighlight')}</span>
               </h2>
               <p className="text-lg text-muted-foreground mb-8 leading-relaxed">
-                Une IA utile, concrète et adaptée aux besoins réels des entreprises. 
-                Nous combinons expertise métier, IA souveraine et stratégies 
-                opérationnelles pour transformer les organisations.
+                {t('promise.subtitle')}
               </p>
 
               {/* Checklist */}
               <div className="space-y-4">
-              {[
-                  "Approche pragmatique et orientée terrain",
-                  "IA déployée en local pour la sécurité et la confidentialité des données",
-                  "Une IA sur mesure adaptée à votre organisation",
-                  "Accompagnement personnalisé à chaque étape",
-                  "ROI mesurable et transparent",
-                ].map((item, index) => (
+                {checklist.map((item, index) => (
                   <div 
                     key={index} 
                     className={`flex items-center gap-3 transition-all duration-500 ${
@@ -87,10 +83,10 @@ const PromiseSection = () => {
                   </div>
                   <div>
                     <h3 className="font-display font-semibold text-lg mb-1">
-                      {promise.title}
+                      {t(promise.titleKey)}
                     </h3>
                     <p className="text-muted-foreground">
-                      {promise.description}
+                      {t(promise.descriptionKey)}
                     </p>
                   </div>
                 </div>
