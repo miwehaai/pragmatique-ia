@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle } from "lucide-react";
+import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle, Save } from "lucide-react";
 import { LineItemsEditor, LineItem } from "./LineItemsEditor";
 import { Badge } from "@/components/ui/badge";
 
@@ -234,7 +234,7 @@ export function QuoteInvoiceGenerator({
     }).format(value);
   };
 
-  const onSubmit = async (data: FormData) => {
+  const onSubmit = async (data: FormData, shouldSend: boolean = false) => {
     if (lineItems.filter((i) => i.selected).length === 0) {
       toast({
         title: "Erreur",
@@ -253,6 +253,9 @@ export function QuoteInvoiceGenerator({
       );
       if (numError) throw numError;
 
+      // Get client details for sending
+      const client = clients.find((c) => c.id === data.clientId);
+      
       // Create the document
       const { data: newDoc, error: docError } = await supabase
         .from("documents")
@@ -272,8 +275,8 @@ export function QuoteInvoiceGenerator({
           date_echeance: data.documentType !== "quote" ? data.dueDate : null,
           conditions_paiement: data.paymentTerms,
           notes: data.notes,
-          statut: "brouillon",
-          visible_client: false,
+          statut: shouldSend ? "valide" : "brouillon",
+          visible_client: shouldSend,
           cree_par: "admin",
         })
         .select()
@@ -298,10 +301,53 @@ export function QuoteInvoiceGenerator({
         if (linesError) throw linesError;
       }
 
-      toast({
-        title: "Document créé",
-        description: `${documentTypeLabels[data.documentType]} ${docNumber} créé avec succès`,
-      });
+      // If shouldSend, call the send-document edge function
+      if (shouldSend && client) {
+        // Format line items for the PDF generator
+        const formattedLineItems = selectedItems.map(item => ({
+          description: item.description,
+          quantity: item.quantity,
+          unit: item.unit,
+          unitPrice: item.unitPrice,
+        }));
+
+        const { error: sendError } = await supabase.functions.invoke("send-document", {
+          body: {
+            documentType: data.documentType,
+            recipientName: client.nom_entreprise,
+            recipientEmail: data.recipientEmail,
+            recipientCompany: client.nom_entreprise,
+            amount: totals.totalTTC.toFixed(2),
+            description: selectedItems.map(item => item.description).join(", "),
+            paymentTerms: data.paymentTerms || "30 jours fin de mois",
+            validityDays: String(data.validityDays || 30),
+            lineItems: formattedLineItems,
+            documentNumber: docNumber,
+            subtotalHT: totals.subtotalHT.toFixed(2),
+            vatAmount: totals.vatAmount.toFixed(2),
+            vatRate: String(data.vatRate),
+          },
+        });
+
+        if (sendError) {
+          console.error("Error sending document:", sendError);
+          toast({
+            title: "Document créé mais non envoyé",
+            description: `${documentTypeLabels[data.documentType]} créé mais erreur lors de l'envoi: ${sendError.message}`,
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Document créé et envoyé",
+            description: `${documentTypeLabels[data.documentType]} ${docNumber} envoyé à ${data.recipientEmail}`,
+          });
+        }
+      } else {
+        toast({
+          title: "Document créé",
+          description: `${documentTypeLabels[data.documentType]} ${docNumber} créé avec succès (brouillon)`,
+        });
+      }
 
       onSuccess();
     } catch (error: any) {
@@ -314,6 +360,14 @@ export function QuoteInvoiceGenerator({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmitDraft = () => {
+    form.handleSubmit((data) => onSubmit(data, false))();
+  };
+
+  const handleSubmitAndSend = () => {
+    form.handleSubmit((data) => onSubmit(data, true))();
   };
 
   return (
@@ -338,7 +392,7 @@ export function QuoteInvoiceGenerator({
 
       <CardContent>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
             {/* Document Type Selection */}
             <FormField
               control={form.control}
@@ -631,16 +685,33 @@ export function QuoteInvoiceGenerator({
               <Button type="button" variant="outline" onClick={onBack}>
                 Annuler
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button 
+                type="button" 
+                variant="secondary"
+                disabled={isSubmitting}
+                onClick={handleSubmitDraft}
+              >
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4 mr-2" />
+                )}
+                Enregistrer brouillon
+              </Button>
+              <Button 
+                type="button" 
+                disabled={isSubmitting}
+                onClick={handleSubmitAndSend}
+              >
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Création...
+                    Envoi...
                   </>
                 ) : (
                   <>
                     <Send className="w-4 h-4 mr-2" />
-                    Créer le {documentTypeLabels[watchedType].toLowerCase()}
+                    Créer et envoyer
                   </>
                 )}
               </Button>
