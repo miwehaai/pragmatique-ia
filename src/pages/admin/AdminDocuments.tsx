@@ -928,6 +928,24 @@ export default function AdminDocuments() {
                                   {sendingDocId === doc.id ? (
                                     <Loader2 className="w-4 h-4 animate-spin" />
                                   ) : (
+                                    <Send className="w-4 h-4" />
+                                  )}
+                                </Button>
+                              )}
+                              
+                              {/* Bouton de renvoi pour les documents validés (devis/factures) */}
+                              {doc.statut === "valide" && doc.type_document && ['quote', 'invoice', 'deposit_invoice'].includes(doc.type_document) && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleSendDraft(doc)}
+                                  disabled={sendingDocId === doc.id}
+                                  title="Renvoyer par email"
+                                  className="text-blue-600 hover:text-blue-700"
+                                >
+                                  {sendingDocId === doc.id ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
                                     <Mail className="w-4 h-4" />
                                   )}
                                 </Button>
