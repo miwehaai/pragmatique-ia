@@ -49,6 +49,7 @@ import {
   FileSignature,
 } from "lucide-react";
 import { DocumentPreview } from "@/components/ui/document-preview";
+import { DocumentPreviewModal } from "@/components/admin/DocumentPreviewModal";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useState } from "react";
@@ -106,6 +107,7 @@ export default function ClientDocuments() {
   const [isUploading, setIsUploading] = useState(false);
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
   const [selectedDocForSignature, setSelectedDocForSignature] = useState<Document | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<Document | null>(null);
 
   // Fetch IA Partners documents (from 'documents' table)
   const { data: documents = [], isLoading: isLoadingDocs } = useQuery({
@@ -441,7 +443,12 @@ export default function ClientDocuments() {
                               >
                                 <FileSignature className="w-4 h-4" />
                               </Button>
-                              <Button variant="ghost" size="icon" title="Voir">
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                title="Voir"
+                                onClick={() => setPreviewDocument(doc)}
+                              >
                                 <Eye className="w-4 h-4" />
                               </Button>
                               {doc.fichier_joint && (
@@ -839,6 +846,17 @@ export default function ClientDocuments() {
           }}
         />
       )}
+
+      {/* Document Preview Modal */}
+      <DocumentPreviewModal
+        document={previewDocument ? {
+          id: previewDocument.id,
+          titre_affiche: previewDocument.titre_affiche,
+          fichier_joint: previewDocument.fichier_joint,
+          contenu_rempli: null,
+        } : null}
+        onClose={() => setPreviewDocument(null)}
+      />
     </div>
   );
 }
