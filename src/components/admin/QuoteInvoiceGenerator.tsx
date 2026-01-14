@@ -57,6 +57,18 @@ interface QuoteInvoiceGeneratorProps {
     numero_document: string | null;
     montant_ttc: number | null;
   };
+  editingDocument?: {
+    id: string;
+    type_document: DocumentType;
+    client_id: string;
+    projet_id: string | null;
+    titre_affiche: string;
+    numero_document: string | null;
+    montant_ht: number | null;
+    montant_ttc: number | null;
+    taux_tva: number | null;
+    statut: string;
+  };
 }
 
 const documentTypeLabels: Record<DocumentType, string> = {
@@ -71,21 +83,23 @@ export function QuoteInvoiceGenerator({
   initialType = "quote",
   preselectedClientId,
   sourceQuote,
+  editingDocument,
 }: QuoteInvoiceGeneratorProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [nextNumber, setNextNumber] = useState<string | null>(null);
   const [existingDeposits, setExistingDeposits] = useState<number>(0);
+  const [isEditMode] = useState(!!editingDocument);
   const { toast } = useToast();
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      documentType: initialType,
-      clientId: sourceQuote?.client_id || preselectedClientId || "",
-      projectId: "",
+      documentType: editingDocument?.type_document || initialType,
+      clientId: editingDocument?.client_id || sourceQuote?.client_id || preselectedClientId || "",
+      projectId: editingDocument?.projet_id || "",
       recipientEmail: "",
-      vatRate: 20,
+      vatRate: editingDocument?.taux_tva || 20,
       validityDays: 30,
       dueDate: "",
       paymentTerms: "30 jours fin de mois",
@@ -166,9 +180,36 @@ export function QuoteInvoiceGenerator({
     enabled: !!watchedClientId && watchedType === "invoice",
   });
 
-  // Initialize line items from client etapes
+  // Load existing line items when editing a document
   useEffect(() => {
-    if (clientEtapes.length > 0 && watchedType === "quote" && lineItems.length === 0) {
+    if (editingDocument?.id && lineItems.length === 0) {
+      const loadExistingLines = async () => {
+        const { data: existingLines, error } = await supabase
+          .from("lignes_documents")
+          .select("*")
+          .eq("document_id", editingDocument.id)
+          .order("ordre");
+        
+        if (!error && existingLines && existingLines.length > 0) {
+          const mappedLines: LineItem[] = existingLines.map((line, index) => ({
+            id: line.id,
+            etapeId: line.etape_accompagnement_id || undefined,
+            description: line.description,
+            quantity: line.quantite || 1,
+            unit: (line.unite as LineItem["unit"]) || "forfait",
+            unitPrice: line.prix_unitaire,
+            selected: true,
+          }));
+          setLineItems(mappedLines);
+        }
+      };
+      loadExistingLines();
+    }
+  }, [editingDocument?.id]);
+
+  // Initialize line items from client etapes (only for new quotes, not editing)
+  useEffect(() => {
+    if (!isEditMode && clientEtapes.length > 0 && watchedType === "quote" && lineItems.length === 0) {
       const etapeItems: LineItem[] = clientEtapes
         .filter((ec) => ec.etapes_accompagnement)
         .map((ec) => ({
@@ -183,15 +224,17 @@ export function QuoteInvoiceGenerator({
         }));
       setLineItems(etapeItems);
     }
-  }, [clientEtapes, watchedType]);
+  }, [clientEtapes, watchedType, isEditMode]);
 
-  // Fetch next document number preview
+  // Fetch next document number preview (or use existing number in edit mode)
   useEffect(() => {
-    if (watchedType) {
+    if (isEditMode && editingDocument?.numero_document) {
+      setNextNumber(editingDocument.numero_document);
+    } else if (watchedType) {
       supabase.rpc("preview_next_document_number", { doc_type: watchedType })
         .then(({ data }) => setNextNumber(data || null));
     }
-  }, [watchedType]);
+  }, [watchedType, isEditMode, editingDocument?.numero_document]);
 
   // Fetch existing deposits when creating invoice from quote
   useEffect(() => {
@@ -256,50 +299,87 @@ export function QuoteInvoiceGenerator({
 
     setIsSubmitting(true);
     try {
-      // Get the actual document number
-      const { data: docNumber, error: numError } = await supabase.rpc(
-        "get_next_document_number",
-        { doc_type: data.documentType }
-      );
-      if (numError) throw numError;
-
       // Get client details for sending
       const client = clients.find((c) => c.id === data.clientId);
       
-      // Create the document
-      const { data: newDoc, error: docError } = await supabase
-        .from("documents")
-        .insert({
-          client_id: data.clientId,
-          projet_id: data.projectId || null,
-          titre_affiche: `${documentTypeLabels[data.documentType]} ${docNumber}`,
-          categorie: data.documentType === "quote" ? "Devis" : "Facture",
-          type_document: data.documentType,
-          numero_document: docNumber,
-          document_parent_id: data.sourceQuoteId || null,
-          montant_ht: Math.round(totals.subtotalHT * 100) / 100,
-          montant_tva: Math.round(totals.vatAmount * 100) / 100,
-          montant_ttc: Math.round(totals.totalTTC * 100) / 100,
-          taux_tva: data.vatRate,
-          validite_jours: data.documentType === "quote" ? data.validityDays : null,
-          date_echeance: data.documentType !== "quote" ? data.dueDate : null,
-          conditions_paiement: data.paymentTerms,
-          notes: data.notes,
-          statut: shouldSend ? "valide" : "brouillon",
-          visible_client: shouldSend,
-          cree_par: "admin",
-        })
-        .select()
-        .single();
+      let docId: string;
+      let docNumber: string;
 
-      if (docError) throw docError;
+      if (isEditMode && editingDocument) {
+        // UPDATE existing document
+        docNumber = editingDocument.numero_document || "";
+        docId = editingDocument.id;
+        
+        const { error: updateError } = await supabase
+          .from("documents")
+          .update({
+            client_id: data.clientId,
+            projet_id: data.projectId || null,
+            montant_ht: Math.round(totals.subtotalHT * 100) / 100,
+            montant_tva: Math.round(totals.vatAmount * 100) / 100,
+            montant_ttc: Math.round(totals.totalTTC * 100) / 100,
+            taux_tva: data.vatRate,
+            validite_jours: data.documentType === "quote" ? data.validityDays : null,
+            date_echeance: data.documentType !== "quote" ? data.dueDate : null,
+            conditions_paiement: data.paymentTerms,
+            notes: data.notes,
+            statut: shouldSend ? "valide" : (editingDocument.statut as "brouillon" | "valide" | "signe" | "archive"),
+            visible_client: shouldSend || editingDocument.statut !== "brouillon",
+          })
+          .eq("id", editingDocument.id);
+
+        if (updateError) throw updateError;
+
+        // Delete existing line items and re-insert
+        await supabase
+          .from("lignes_documents")
+          .delete()
+          .eq("document_id", editingDocument.id);
+
+      } else {
+        // CREATE new document
+        const { data: newDocNumber, error: numError } = await supabase.rpc(
+          "get_next_document_number",
+          { doc_type: data.documentType }
+        );
+        if (numError) throw numError;
+        docNumber = newDocNumber;
+
+        const { data: newDoc, error: docError } = await supabase
+          .from("documents")
+          .insert({
+            client_id: data.clientId,
+            projet_id: data.projectId || null,
+            titre_affiche: `${documentTypeLabels[data.documentType]} ${newDocNumber}`,
+            categorie: data.documentType === "quote" ? "Devis" : "Facture",
+            type_document: data.documentType,
+            numero_document: newDocNumber,
+            document_parent_id: data.sourceQuoteId || null,
+            montant_ht: Math.round(totals.subtotalHT * 100) / 100,
+            montant_tva: Math.round(totals.vatAmount * 100) / 100,
+            montant_ttc: Math.round(totals.totalTTC * 100) / 100,
+            taux_tva: data.vatRate,
+            validite_jours: data.documentType === "quote" ? data.validityDays : null,
+            date_echeance: data.documentType !== "quote" ? data.dueDate : null,
+            conditions_paiement: data.paymentTerms,
+            notes: data.notes,
+            statut: shouldSend ? "valide" : "brouillon",
+            visible_client: shouldSend,
+            cree_par: "admin",
+          })
+          .select()
+          .single();
+
+        if (docError) throw docError;
+        docId = newDoc.id;
+      }
 
       // Insert line items
       const selectedItems = lineItems.filter((item) => item.selected);
       if (selectedItems.length > 0) {
         const { error: linesError } = await supabase.from("lignes_documents").insert(
           selectedItems.map((item, index) => ({
-            document_id: newDoc.id,
+            document_id: docId,
             etape_accompagnement_id: item.etapeId || null,
             description: item.description,
             quantite: item.quantity,
