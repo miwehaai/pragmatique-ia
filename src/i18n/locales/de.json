@@ -1,0 +1,55 @@
+{
+  "common": {
+    "services": "Dienstleistungen",
+    "promise": "Versprechen",
+    "osezIA": "Wagen Sie KI",
+    "faq": "FAQ",
+    "contact": "Kontakt",
+    "contactUs": "Kontaktieren Sie uns",
+    "clientArea": "Kundenbereich",
+    "becomePartner": "Partner werden",
+    "allRightsReserved": "Alle Rechte vorbehalten",
+    "cgv": "AGB",
+    "privacyPolicy": "Datenschutzrichtlinie",
+    "address": "50 avenue des Champs Élysées, 75008 Paris"
+  },
+  "header": {
+    "openMenu": "Menü öffnen",
+    "closeMenu": "Menü schließen"
+  },
+  "hero": {
+    "title": "KI im Dienste Ihres Wachstums",
+    "subtitle": "Wir begleiten Unternehmen bei ihrer digitalen Transformation durch künstliche Intelligenz",
+    "cta": "Entdecken Sie unsere Dienstleistungen"
+  },
+  "services": {
+    "title": "Unsere Dienstleistungen",
+    "subtitle": "Maßgeschneiderte KI-Lösungen für jeden Bedarf"
+  },
+  "cta": {
+    "title": "Bereit, Ihr Unternehmen zu transformieren?",
+    "subtitle": "Kontaktieren Sie uns, um Ihr KI-Projekt zu besprechen",
+    "button": "Termin vereinbaren"
+  },
+  "eligibility": {
+    "title": "Überprüfen Sie Ihre Berechtigung",
+    "subtitle": "Finden Sie heraus, ob Ihr Unternehmen von unseren KI-Lösungen profitieren kann"
+  },
+  "contactForm": {
+    "title": "Kontaktieren Sie uns",
+    "name": "Name",
+    "email": "E-Mail",
+    "company": "Unternehmen",
+    "message": "Nachricht",
+    "send": "Senden",
+    "sending": "Wird gesendet...",
+    "success": "Nachricht erfolgreich gesendet!",
+    "error": "Fehler beim Senden"
+  },
+  "language": {
+    "fr": "Français",
+    "en": "English",
+    "de": "Deutsch",
+    "es": "Español"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "common": {
+    "services": "Services",
+    "promise": "Promesse",
+    "osezIA": "Osez IA",
+    "faq": "FAQ",
+    "contact": "Contact",
+    "contactUs": "Nous contacter",
+    "clientArea": "Espace Client",
+    "becomePartner": "Devenir Partenaire",
+    "allRightsReserved": "Tous droits réservés",
+    "cgv": "CGV",
+    "privacyPolicy": "Politique de Confidentialité",
+    "address": "50 avenue des Champs Élysées, 75008 Paris"
+  },
+  "header": {
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu"
+  },
+  "hero": {
+    "title": "L'IA au service de votre croissance",
+    "subtitle": "Nous accompagnons les entreprises dans leur transformation digitale grâce à l'intelligence artificielle",
+    "cta": "Découvrir nos services"
+  },
+  "services": {
+    "title": "Nos Services",
+    "subtitle": "Des solutions IA sur mesure pour chaque besoin"
+  },
+  "cta": {
+    "title": "Prêt à transformer votre entreprise ?",
+    "subtitle": "Contactez-nous pour discuter de votre projet IA",
+    "button": "Prendre rendez-vous"
+  },
+  "eligibility": {
+    "title": "Vérifiez votre éligibilité",
+    "subtitle": "Découvrez si votre entreprise peut bénéficier de nos solutions IA"
+  },
+  "contactForm": {
+    "title": "Contactez-nous",
+    "name": "Nom",
+    "email": "Email",
+    "company": "Entreprise",
+    "message": "Message",
+    "send": "Envoyer",
+    "sending": "Envoi en cours...",
+    "success": "Message envoyé avec succès !",
+    "error": "Erreur lors de l'envoi"
+  },
+  "language": {
+    "fr": "Français",
+    "en": "English",
+    "de": "Deutsch",
+    "es": "Español"
+  }
+}
