@@ -199,37 +199,55 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
   // Table rows
   const selectedItems = data.lineItems.filter(item => item.selected !== false);
   
-  for (let i = 0; i < selectedItems.length; i++) {
-    const item = selectedItems[i];
+  selectedItems.forEach((item, i) => {
     const isEven = i % 2 === 0;
-    const lineTotal = item.quantity * item.unitPrice;
+    const lineTotal = (item.quantity || 1) * (item.unitPrice || 0);
     
-    // Calculate row height based on description
-    const descLines = doc.splitTextToSize(item.description || "", colWidths[0] - 5);
-    const rowHeight = Math.max(DESIGN.tableRowHeight, descLines.length * 4 + 4);
+    // Calculate row height based on description - ensure proper text wrapping
+    const descText = item.description || "Prestation";
+    const descLines = doc.splitTextToSize(descText, colWidths[0] - 8);
+    const lineHeight = 4;
+    const padding = 6;
+    const rowHeight = Math.max(DESIGN.tableRowHeight, descLines.length * lineHeight + padding);
     
+    // Check for page break
+    if (y + rowHeight > pageHeight - DESIGN.footerHeight - 20) {
+      doc.addPage();
+      addHeader();
+      y = DESIGN.headerHeight + 20;
+    }
+    
+    // Draw row background
     if (isEven) {
       doc.setFillColor(COLORS.grayLight.r, COLORS.grayLight.g, COLORS.grayLight.b);
-      doc.rect(margin, y - 3, contentWidth, rowHeight, "F");
+      doc.rect(margin, y, contentWidth, rowHeight, "F");
     }
     
     doc.setFont("helvetica", "normal");
     doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
     doc.setFontSize(8);
     
-    xPos = margin + 3;
-    doc.text(descLines, xPos, y + 3);
-    xPos += colWidths[0];
-    doc.text(formatCurrency(item.unitPrice), xPos, y + 3);
-    xPos += colWidths[1];
-    doc.text(String(item.quantity), xPos, y + 3);
-    xPos += colWidths[2];
-    doc.text(item.unit || "forfait", xPos, y + 3);
-    xPos += colWidths[3];
-    doc.text(formatCurrency(lineTotal), xPos, y + 3, { align: "right" });
+    // Description - multi-line support
+    const textY = y + lineHeight + 1;
+    let currentX = margin + 3;
+    doc.text(descLines, currentX, textY);
     
-    y += rowHeight + 2;
-  }
+    // Other columns - vertically centered
+    const centerY = y + rowHeight / 2 + 1;
+    currentX = margin + colWidths[0] + 3;
+    doc.text(formatCurrency(item.unitPrice || 0), currentX, centerY);
+    
+    currentX += colWidths[1];
+    doc.text(String(item.quantity || 1), currentX, centerY);
+    
+    currentX += colWidths[2];
+    doc.text(item.unit || "forfait", currentX, centerY);
+    
+    currentX += colWidths[3];
+    doc.text(formatCurrency(lineTotal), pageWidth - margin - 3, centerY, { align: "right" });
+    
+    y += rowHeight;
+  });
 
   // Totals section
   y += 5;
@@ -297,6 +315,8 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
   doc.text("En cas de retard de paiement, une pénalité de 3 fois le taux d'intérêt légal sera appliquée.", margin, y);
   y += 4;
   doc.text("Indemnité forfaitaire pour frais de recouvrement : 40€ (art. L441-6 du Code de commerce).", margin, y);
+  y += 4;
+  doc.text("SIRET : 123 456 789 00012 - TVA : FR12 123456789", margin, y);
 
   // Add footers
   const pageCount = doc.getNumberOfPages();
