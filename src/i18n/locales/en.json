@@ -1,0 +1,55 @@
+{
+  "common": {
+    "services": "Services",
+    "promise": "Promise",
+    "osezIA": "Dare AI",
+    "faq": "FAQ",
+    "contact": "Contact",
+    "contactUs": "Contact Us",
+    "clientArea": "Client Area",
+    "becomePartner": "Become a Partner",
+    "allRightsReserved": "All rights reserved",
+    "cgv": "Terms of Service",
+    "privacyPolicy": "Privacy Policy",
+    "address": "50 avenue des Champs Élysées, 75008 Paris"
+  },
+  "header": {
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "hero": {
+    "title": "AI at the Service of Your Growth",
+    "subtitle": "We support companies in their digital transformation through artificial intelligence",
+    "cta": "Discover our services"
+  },
+  "services": {
+    "title": "Our Services",
+    "subtitle": "Custom AI solutions for every need"
+  },
+  "cta": {
+    "title": "Ready to transform your business?",
+    "subtitle": "Contact us to discuss your AI project",
+    "button": "Schedule a meeting"
+  },
+  "eligibility": {
+    "title": "Check your eligibility",
+    "subtitle": "Find out if your company can benefit from our AI solutions"
+  },
+  "contactForm": {
+    "title": "Contact Us",
+    "name": "Name",
+    "email": "Email",
+    "company": "Company",
+    "message": "Message",
+    "send": "Send",
+    "sending": "Sending...",
+    "success": "Message sent successfully!",
+    "error": "Error sending message"
+  },
+  "language": {
+    "fr": "Français",
+    "en": "English",
+    "de": "Deutsch",
+    "es": "Español"
+  }
+}

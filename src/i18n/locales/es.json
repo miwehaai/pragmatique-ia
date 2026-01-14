@@ -1,0 +1,55 @@
+{
+  "common": {
+    "services": "Servicios",
+    "promise": "Promesa",
+    "osezIA": "Atrévete con IA",
+    "faq": "FAQ",
+    "contact": "Contacto",
+    "contactUs": "Contáctenos",
+    "clientArea": "Área de Cliente",
+    "becomePartner": "Ser Socio",
+    "allRightsReserved": "Todos los derechos reservados",
+    "cgv": "Términos de Servicio",
+    "privacyPolicy": "Política de Privacidad",
+    "address": "50 avenue des Champs Élysées, 75008 París"
+  },
+  "header": {
+    "openMenu": "Abrir menú",
+    "closeMenu": "Cerrar menú"
+  },
+  "hero": {
+    "title": "IA al Servicio de su Crecimiento",
+    "subtitle": "Acompañamos a las empresas en su transformación digital a través de la inteligencia artificial",
+    "cta": "Descubra nuestros servicios"
+  },
+  "services": {
+    "title": "Nuestros Servicios",
+    "subtitle": "Soluciones de IA personalizadas para cada necesidad"
+  },
+  "cta": {
+    "title": "¿Listo para transformar su empresa?",
+    "subtitle": "Contáctenos para discutir su proyecto de IA",
+    "button": "Programar una reunión"
+  },
+  "eligibility": {
+    "title": "Verifique su elegibilidad",
+    "subtitle": "Descubra si su empresa puede beneficiarse de nuestras soluciones de IA"
+  },
+  "contactForm": {
+    "title": "Contáctenos",
+    "name": "Nombre",
+    "email": "Correo electrónico",
+    "company": "Empresa",
+    "message": "Mensaje",
+    "send": "Enviar",
+    "sending": "Enviando...",
+    "success": "¡Mensaje enviado con éxito!",
+    "error": "Error al enviar el mensaje"
+  },
+  "language": {
+    "fr": "Français",
+    "en": "English",
+    "de": "Deutsch",
+    "es": "Español"
+  }
+}

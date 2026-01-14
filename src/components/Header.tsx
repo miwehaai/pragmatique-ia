@@ -3,11 +3,14 @@ import { Menu, X, LogIn } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactForm from "./ContactForm";
+import LanguageSwitcher from "./LanguageSwitcher";
 import logoSvg from "@/assets/logo-ia-partners.svg";
+import { useLanguage } from "@/i18n/LanguageContext";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
+  const { t } = useLanguage();
 
   // Close menu on route change
   useEffect(() => {
@@ -27,11 +30,11 @@ const Header = () => {
   }, [isMenuOpen]);
 
   const navLinks = [
-    { label: "Services", href: "/#services" },
-    { label: "Promesse", href: "/#promesse" },
-    { label: "Osez IA", href: "/osez-ia", isRoute: true },
-    { label: "FAQ", href: "/faq", isRoute: true },
-    { label: "Contact", href: "/#contact" },
+    { label: t('common.services'), href: "/#services" },
+    { label: t('common.promise'), href: "/#promesse" },
+    { label: t('common.osezIA'), href: "/osez-ia", isRoute: true },
+    { label: t('common.faq'), href: "/faq", isRoute: true },
+    { label: t('common.contact'), href: "/#contact" },
   ];
 
   const handleLinkClick = () => {
@@ -75,13 +78,14 @@ const Header = () => {
                 </a>
               )
             ))}
+            <LanguageSwitcher variant="minimal" />
             <ContactForm
-              trigger={<Button className="glow-sm">Nous contacter</Button>}
+              trigger={<Button className="glow-sm">{t('common.contactUs')}</Button>}
             />
             <Link to="/auth?redirect=portail">
               <Button variant="outline" size="sm" className="gap-2">
                 <LogIn size={16} />
-                Espace Client
+                {t('common.clientArea')}
               </Button>
             </Link>
           </div>
@@ -90,7 +94,7 @@ const Header = () => {
           <button
             className="md:hidden text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
-            aria-label={isMenuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-label={isMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
             aria-expanded={isMenuOpen}
           >
             {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -133,19 +137,30 @@ const Header = () => {
                 </a>
               )
             ))}
+            
+            {/* Language Switcher in Mobile */}
+            <div 
+              className={`py-3 px-4 transition-all duration-300 ${
+                isMenuOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4"
+              }`}
+              style={{ transitionDelay: isMenuOpen ? `${navLinks.length * 50}ms` : "0ms" }}
+            >
+              <LanguageSwitcher />
+            </div>
+            
             <div 
               className={`mt-4 flex flex-col gap-3 transition-all duration-300 ${
                 isMenuOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
               }`}
-              style={{ transitionDelay: isMenuOpen ? "250ms" : "0ms" }}
+              style={{ transitionDelay: isMenuOpen ? "300ms" : "0ms" }}
             >
               <ContactForm
-                trigger={<Button className="w-full glow-sm text-lg py-6">Nous contacter</Button>}
+                trigger={<Button className="w-full glow-sm text-lg py-6">{t('common.contactUs')}</Button>}
               />
               <Link to="/auth?redirect=portail" onClick={handleLinkClick}>
                 <Button variant="outline" className="w-full gap-2 text-lg py-6">
                   <LogIn size={20} />
-                  Espace Client
+                  {t('common.clientArea')}
                 </Button>
               </Link>
             </div>

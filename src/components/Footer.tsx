@@ -2,8 +2,12 @@ import { forwardRef } from "react";
 import { Link } from "react-router-dom";
 import { Instagram, Linkedin, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import LanguageSwitcher from "./LanguageSwitcher";
+import { useLanguage } from "@/i18n/LanguageContext";
 
 const Footer = forwardRef<HTMLElement>((_, ref) => {
+  const { t } = useLanguage();
+  
   return (
     <footer ref={ref} className="py-12 border-t border-border/50">
       <div className="container mx-auto px-4">
@@ -48,27 +52,28 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
             {/* Main Links */}
             <nav className="flex flex-wrap items-center justify-center gap-4 md:gap-6 text-sm">
               <a href="/#services" className="text-muted-foreground hover:text-foreground transition-colors py-1">
-                Services
+                {t('common.services')}
               </a>
               <a href="/#promesse" className="text-muted-foreground hover:text-foreground transition-colors py-1">
-                Promesse
+                {t('common.promise')}
               </a>
               <Link to="/osez-ia" className="text-muted-foreground hover:text-foreground transition-colors py-1">
-                Osez IA
+                {t('common.osezIA')}
               </Link>
               <Link to="/faq" className="text-muted-foreground hover:text-foreground transition-colors py-1">
-                FAQ
+                {t('common.faq')}
               </Link>
               <Link to="/devenir-partenaire" className="text-muted-foreground hover:text-foreground transition-colors py-1">
-                Devenir Partenaire
+                {t('common.becomePartner')}
               </Link>
               <a href="/#contact" className="text-muted-foreground hover:text-foreground transition-colors py-1">
-                Contact
+                {t('common.contact')}
               </a>
+              <LanguageSwitcher variant="minimal" />
               <Link to="/auth?redirect=portail">
                 <Button variant="outline" size="sm" className="gap-2">
                   <LogIn size={14} />
-                  Espace Client
+                  {t('common.clientArea')}
                 </Button>
               </Link>
             </nav>
@@ -76,7 +81,7 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
 
           {/* Address */}
           <div className="text-center text-sm text-muted-foreground">
-            <p>50 avenue des Champs Élysées, 75008 Paris</p>
+            <p>{t('common.address')}</p>
             <p className="mt-1">
               <a href="mailto:contact@i-a.partners" className="hover:text-foreground transition-colors">
                 contact@i-a.partners
@@ -88,14 +93,14 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-border/30">
             <nav className="flex flex-wrap items-center justify-center gap-4 md:gap-6 text-xs">
               <Link to="/cgv" className="text-muted-foreground hover:text-foreground transition-colors py-1">
-                CGV
+                {t('common.cgv')}
               </Link>
               <Link to="/politique-de-confidentialite" className="text-muted-foreground hover:text-foreground transition-colors py-1">
-                Politique de Confidentialité
+                {t('common.privacyPolicy')}
               </Link>
             </nav>
             <p className="text-xs text-muted-foreground text-center">
-              © {new Date().getFullYear()} ia-partners. Tous droits réservés.
+              © {new Date().getFullYear()} ia-partners. {t('common.allRightsReserved')}
             </p>
           </div>
         </div>
