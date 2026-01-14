@@ -11,7 +11,12 @@
     "allRightsReserved": "Tous droits réservés",
     "cgv": "CGV",
     "privacyPolicy": "Politique de Confidentialité",
-    "address": "50 avenue des Champs Élysées, 75008 Paris"
+    "address": "50 avenue des Champs Élysées, 75008 Paris",
+    "loading": "Chargement...",
+    "seeAll": "Voir tout",
+    "backToSite": "Retour au site",
+    "logout": "Déconnexion",
+    "toDo": "À faire"
   },
   "header": {
     "openMenu": "Ouvrir le menu",
@@ -98,5 +103,75 @@
     "en": "English",
     "de": "Deutsch",
     "es": "Español"
+  },
+  "portal": {
+    "title": "Portail Client",
+    "loading": "Chargement du portail...",
+    "unauthorizedTitle": "Accès non autorisé",
+    "unauthorizedDesc": "Votre compte n'est pas associé à un espace client.",
+    "connectedAs": "Connecté en tant que",
+    "sessionExpired": "Session expirée",
+    "sessionExpiredDesc": "Vous avez été déconnecté pour inactivité",
+    "nav": {
+      "general": "Général",
+      "dashboard": "Tableau de bord",
+      "myProjects": "Mes projets",
+      "achievements": "Accomplissements",
+      "documents": "Documents",
+      "ia": "IA",
+      "aiAgents": "Agents IA",
+      "aiWorkflows": "Workflows IA",
+      "sandbox": "Sandbox",
+      "aiMonitoring": "Monitoring IA",
+      "aiKpis": "KPIs IA",
+      "technical": "Technique",
+      "apiKeys": "Clés API",
+      "integrations": "Intégrations",
+      "resources": "Ressources",
+      "training": "Formation",
+      "exclusiveResources": "Ressources exclusives",
+      "support": "Support",
+      "tickets": "Tickets"
+    },
+    "dashboard": {
+      "hello": "Bonjour",
+      "welcome": "Bienvenue sur votre espace client",
+      "projects": "Projets",
+      "documents": "Documents",
+      "aiAgents": "Agents IA",
+      "tickets": "Tickets",
+      "inProgress": "en cours",
+      "active": "actifs",
+      "open": "ouverts",
+      "myProjects": "Mes projets",
+      "noProjects": "Aucun projet pour le moment",
+      "subscription": "Votre abonnement",
+      "authorizedAgents": "Agents IA autorisés",
+      "authorizedUsers": "Utilisateurs autorisés",
+      "validUntil": "Valide jusqu'au",
+      "unlimited": "Illimité",
+      "projectsTooltip": "Nombre total de projets IA en cours ou terminés avec AI-Partners",
+      "documentsTooltip": "Documents partagés par AI-Partners : contrats, livrables, spécifications...",
+      "agentsTooltip": "Assistants IA déployés pour automatiser vos processus métier",
+      "ticketsTooltip": "Demandes de support technique ou questions en cours de traitement"
+    },
+    "status": {
+      "en_preparation": "En préparation",
+      "en_cours": "En cours",
+      "suspendu": "Suspendu",
+      "termine": "Terminé",
+      "ouvert": "Ouvert",
+      "resolu": "Résolu",
+      "brouillon": "Brouillon",
+      "valide": "Validé",
+      "signe": "Signé",
+      "en_attente_client": "En attente client"
+    },
+    "plans": {
+      "essentiel": "Essentiel",
+      "pro": "Pro",
+      "entreprise": "Entreprise",
+      "sur_mesure": "Sur mesure"
+    }
   }
 }

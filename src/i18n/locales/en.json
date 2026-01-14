@@ -11,7 +11,12 @@
     "allRightsReserved": "All rights reserved",
     "cgv": "Terms of Service",
     "privacyPolicy": "Privacy Policy",
-    "address": "50 avenue des Champs Élysées, 75008 Paris"
+    "address": "50 avenue des Champs Élysées, 75008 Paris",
+    "loading": "Loading...",
+    "seeAll": "See all",
+    "backToSite": "Back to site",
+    "logout": "Logout",
+    "toDo": "To do"
   },
   "header": {
     "openMenu": "Open menu",
@@ -98,5 +103,75 @@
     "en": "English",
     "de": "Deutsch",
     "es": "Español"
+  },
+  "portal": {
+    "title": "Client Portal",
+    "loading": "Loading portal...",
+    "unauthorizedTitle": "Unauthorized Access",
+    "unauthorizedDesc": "Your account is not associated with a client space.",
+    "connectedAs": "Connected as",
+    "sessionExpired": "Session Expired",
+    "sessionExpiredDesc": "You have been logged out due to inactivity",
+    "nav": {
+      "general": "General",
+      "dashboard": "Dashboard",
+      "myProjects": "My Projects",
+      "achievements": "Achievements",
+      "documents": "Documents",
+      "ia": "AI",
+      "aiAgents": "AI Agents",
+      "aiWorkflows": "AI Workflows",
+      "sandbox": "Sandbox",
+      "aiMonitoring": "AI Monitoring",
+      "aiKpis": "AI KPIs",
+      "technical": "Technical",
+      "apiKeys": "API Keys",
+      "integrations": "Integrations",
+      "resources": "Resources",
+      "training": "Training",
+      "exclusiveResources": "Exclusive Resources",
+      "support": "Support",
+      "tickets": "Tickets"
+    },
+    "dashboard": {
+      "hello": "Hello",
+      "welcome": "Welcome to your client space",
+      "projects": "Projects",
+      "documents": "Documents",
+      "aiAgents": "AI Agents",
+      "tickets": "Tickets",
+      "inProgress": "in progress",
+      "active": "active",
+      "open": "open",
+      "myProjects": "My Projects",
+      "noProjects": "No projects yet",
+      "subscription": "Your Subscription",
+      "authorizedAgents": "Authorized AI Agents",
+      "authorizedUsers": "Authorized Users",
+      "validUntil": "Valid until",
+      "unlimited": "Unlimited",
+      "projectsTooltip": "Total number of AI projects in progress or completed with AI-Partners",
+      "documentsTooltip": "Documents shared by AI-Partners: contracts, deliverables, specifications...",
+      "agentsTooltip": "AI assistants deployed to automate your business processes",
+      "ticketsTooltip": "Technical support requests or questions being processed"
+    },
+    "status": {
+      "en_preparation": "In Preparation",
+      "en_cours": "In Progress",
+      "suspendu": "Suspended",
+      "termine": "Completed",
+      "ouvert": "Open",
+      "resolu": "Resolved",
+      "brouillon": "Draft",
+      "valide": "Validated",
+      "signe": "Signed",
+      "en_attente_client": "Awaiting Client"
+    },
+    "plans": {
+      "essentiel": "Essential",
+      "pro": "Pro",
+      "entreprise": "Enterprise",
+      "sur_mesure": "Custom"
+    }
   }
 }
