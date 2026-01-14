@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,13 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertCircle,
-  Info
+  Info,
+  Upload,
+  Image,
+  RefreshCw
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -222,6 +227,9 @@ const getCategoryColor = (category: string) => {
 
 export default function AdminOutils() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [logoLoading, setLogoLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
 
   const filteredTools = selectedCategory 
     ? tools.filter(t => t.category === selectedCategory)
@@ -229,6 +237,75 @@ export default function AdminOutils() {
 
   const externalServices = tools.filter(t => t.envVars && t.envVars.length > 0);
   const libraries = tools.filter(t => !t.envVars || t.envVars.length === 0);
+
+  // Charger le logo depuis Storage
+  const fetchLogo = async () => {
+    setLogoLoading(true);
+    try {
+      const { data } = supabase.storage
+        .from('assets')
+        .getPublicUrl('logo-ia-partners.png');
+      
+      // Vérifier si le fichier existe vraiment
+      const response = await fetch(data.publicUrl, { method: 'HEAD' });
+      if (response.ok) {
+        setLogoUrl(data.publicUrl + '?t=' + Date.now());
+      } else {
+        setLogoUrl(null);
+      }
+    } catch (e) {
+      console.error('Error fetching logo:', e);
+      setLogoUrl(null);
+    } finally {
+      setLogoLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLogo();
+  }, []);
+
+  // Upload du logo
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.includes('png')) {
+      toast.error("Veuillez sélectionner un fichier PNG");
+      return;
+    }
+
+    if (file.size > 500 * 1024) {
+      toast.error("Le fichier est trop volumineux (max 500 Ko)");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      // Supprimer l'ancien logo s'il existe
+      await supabase.storage
+        .from('assets')
+        .remove(['logo-ia-partners.png']);
+
+      // Upload du nouveau logo
+      const { error } = await supabase.storage
+        .from('assets')
+        .upload('logo-ia-partners.png', file, {
+          cacheControl: '3600',
+          upsert: true
+        });
+
+      if (error) throw error;
+
+      toast.success("Logo uploadé avec succès");
+      await fetchLogo();
+    } catch (error: any) {
+      console.error('Error uploading logo:', error);
+      toast.error("Erreur lors de l'upload: " + error.message);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -282,6 +359,96 @@ export default function AdminOutils() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Assets & Logo */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Image className="h-5 w-5" />
+            Assets & Logo PDF
+          </CardTitle>
+          <CardDescription>
+            Logo utilisé dans les documents PDF générés (devis, factures, etc.)
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-6">
+            {/* Aperçu du logo */}
+            <div className="flex-shrink-0">
+              {logoLoading ? (
+                <div className="w-24 h-24 bg-muted rounded-lg flex items-center justify-center">
+                  <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : logoUrl ? (
+                <div className="relative">
+                  <img 
+                    src={logoUrl} 
+                    alt="Logo IA-Partners" 
+                    className="w-24 h-24 object-contain bg-muted rounded-lg p-2"
+                  />
+                  <Badge className="absolute -top-2 -right-2 bg-green-500">
+                    <CheckCircle2 className="h-3 w-3" />
+                  </Badge>
+                </div>
+              ) : (
+                <div className="w-24 h-24 bg-muted rounded-lg flex flex-col items-center justify-center border-2 border-dashed border-muted-foreground/30">
+                  <AlertCircle className="h-6 w-6 text-amber-500 mb-1" />
+                  <span className="text-xs text-muted-foreground">Non défini</span>
+                </div>
+              )}
+            </div>
+
+            {/* Infos et actions */}
+            <div className="flex-1 space-y-3">
+              <div>
+                <p className="text-sm font-medium">
+                  {logoUrl ? "Logo configuré" : "Aucun logo configuré"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {logoUrl 
+                    ? "Le logo sera affiché dans l'en-tête des documents PDF" 
+                    : "Un texte de remplacement sera utilisé dans les documents PDF"}
+                </p>
+              </div>
+              
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchLogo}
+                  disabled={logoLoading}
+                >
+                  <RefreshCw className={`h-4 w-4 mr-2 ${logoLoading ? 'animate-spin' : ''}`} />
+                  Actualiser
+                </Button>
+                
+                <Button
+                  variant="default"
+                  size="sm"
+                  disabled={uploading}
+                  asChild
+                >
+                  <label className="cursor-pointer">
+                    <Upload className="h-4 w-4 mr-2" />
+                    {uploading ? "Upload..." : "Changer le logo"}
+                    <input
+                      type="file"
+                      accept=".png"
+                      className="hidden"
+                      onChange={handleLogoUpload}
+                      disabled={uploading}
+                    />
+                  </label>
+                </Button>
+              </div>
+              
+              <p className="text-xs text-muted-foreground">
+                Format accepté : PNG uniquement, max 500 Ko, dimensions recommandées : 200x200 px
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Category filters */}
       <div className="flex flex-wrap gap-2">
