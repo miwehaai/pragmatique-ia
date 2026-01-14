@@ -6,15 +6,24 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { FileText, Eye, Download, Loader2, AlertCircle } from "lucide-react";
 import { getSignedUrl } from "@/hooks/useSignedUrl";
+import { supabase } from "@/integrations/supabase/client";
+import { generateQuotePreviewPDF } from "@/lib/quotePreviewGenerator";
 
 interface Document {
   id: string;
   titre_affiche: string;
   fichier_joint: string | null;
   contenu_rempli: string | null;
+  type_document?: string | null;
+  client_id?: string;
+  montant_ht?: number | null;
+  montant_ttc?: number | null;
+  taux_tva?: number | null;
+  numero_document?: string | null;
 }
 
 interface DocumentPreviewModalProps {
@@ -30,13 +39,66 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
 
   useEffect(() => {
     const fetchDocument = async () => {
-      if (document?.fichier_joint) {
-        setLoading(true);
-        setError(null);
-        setBlobUrl(null);
+      if (!document) return;
+      
+      setLoading(true);
+      setError(null);
+      setBlobUrl(null);
+      setSignedUrl(null);
+      
+      try {
+        // Check if this is a generated document (quote/invoice)
+        const isGeneratedDoc = document.type_document && 
+          ['quote', 'invoice', 'deposit_invoice'].includes(document.type_document);
         
-        try {
-          // Get signed URL first
+        if (isGeneratedDoc && document.client_id) {
+          // Generate PDF dynamically from document data
+          const { data: client } = await supabase
+            .from("clients")
+            .select("nom_entreprise, email_contact")
+            .eq("id", document.client_id)
+            .single();
+          
+          // Fetch line items
+          const { data: lineItems } = await supabase
+            .from("lignes_documents")
+            .select("*")
+            .eq("document_id", document.id)
+            .order("ordre");
+          
+          const formattedLineItems = (lineItems || []).map(item => ({
+            description: item.description,
+            quantity: item.quantite || 1,
+            unit: item.unite || "forfait",
+            unitPrice: item.prix_unitaire,
+            selected: true,
+          }));
+          
+          const subtotalHT = document.montant_ht || 0;
+          const vatRate = document.taux_tva || 20;
+          const vatAmount = (document.montant_ttc || 0) - subtotalHT;
+          const totalTTC = document.montant_ttc || 0;
+          
+          const pdfDoc = generateQuotePreviewPDF({
+            documentType: document.type_document as "quote" | "invoice" | "deposit_invoice",
+            recipientName: client?.nom_entreprise || "Client",
+            recipientEmail: client?.email_contact || "",
+            recipientCompany: client?.nom_entreprise || "",
+            documentNumber: document.numero_document || undefined,
+            lineItems: formattedLineItems,
+            subtotalHT,
+            vatRate,
+            vatAmount,
+            totalTTC,
+            validityDays: 30,
+            paymentTerms: "30 jours fin de mois",
+          });
+          
+          const blob = pdfDoc.output("blob");
+          const url = URL.createObjectURL(blob);
+          setBlobUrl(url);
+        } else if (document.fichier_joint) {
+          // Existing file - get signed URL
           const signed = await getSignedUrl(document.fichier_joint);
           setSignedUrl(signed);
           
@@ -50,15 +112,12 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
             const url = URL.createObjectURL(blob);
             setBlobUrl(url);
           }
-        } catch (err) {
-          console.error("Error fetching document:", err);
-          setError(err instanceof Error ? err.message : "Impossible de charger le document");
-        } finally {
-          setLoading(false);
         }
-      } else {
-        setBlobUrl(null);
-        setSignedUrl(null);
+      } catch (err) {
+        console.error("Error fetching document:", err);
+        setError(err instanceof Error ? err.message : "Impossible de charger le document");
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -70,7 +129,7 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
         URL.revokeObjectURL(blobUrl);
       }
     };
-  }, [document?.fichier_joint]);
+  }, [document?.id, document?.fichier_joint, document?.type_document]);
 
   const getFileExtension = (url: string | null): string => {
     if (!url) return "";
@@ -87,30 +146,46 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
   };
 
   const handleOpenInNewTab = async () => {
-    if (signedUrl) {
+    if (blobUrl) {
+      window.open(blobUrl, "_blank");
+    } else if (signedUrl) {
       window.open(signedUrl, "_blank");
     }
   };
 
   const handleDownload = async () => {
-    if (signedUrl && document) {
-      try {
-        const response = await fetch(signedUrl);
+    if (!document) return;
+    
+    try {
+      let downloadUrl = blobUrl || signedUrl;
+      
+      if (downloadUrl) {
+        const response = await fetch(downloadUrl);
         const blob = await response.blob();
         const url = URL.createObjectURL(blob);
         const link = window.document.createElement("a");
         link.href = url;
-        const ext = getFileExtension(document.fichier_joint);
-        link.download = `${document.titre_affiche}.${ext}`;
+        
+        // Determine extension
+        const isGenerated = document.type_document && 
+          ['quote', 'invoice', 'deposit_invoice'].includes(document.type_document);
+        const ext = isGenerated ? "pdf" : getFileExtension(document.fichier_joint);
+        
+        link.download = `IA_Partners_${document.titre_affiche}.${ext}`;
         link.click();
         URL.revokeObjectURL(url);
-      } catch (err) {
-        console.error("Download error:", err);
-        // Fallback: open in new tab
-        window.open(signedUrl, "_blank");
+      }
+    } catch (err) {
+      console.error("Download error:", err);
+      // Fallback: open in new tab
+      if (blobUrl || signedUrl) {
+        window.open(blobUrl || signedUrl || "", "_blank");
       }
     }
   };
+
+  const isGeneratedDoc = document?.type_document && 
+    ['quote', 'invoice', 'deposit_invoice'].includes(document.type_document);
 
   return (
     <Dialog open={!!document} onOpenChange={(open) => !open && onClose()}>
@@ -120,6 +195,9 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
             <FileText className="w-5 h-5" />
             {document?.titre_affiche}
           </DialogTitle>
+          <DialogDescription>
+            Prévisualisation du document
+          </DialogDescription>
         </DialogHeader>
         {document && (
           <div className="flex-1 overflow-auto">
@@ -144,9 +222,9 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
                   </Button>
                 </div>
               </div>
-            ) : document.fichier_joint && signedUrl ? (
+            ) : blobUrl || (document.fichier_joint && signedUrl) ? (
               <>
-                {isImage(document.fichier_joint) ? (
+                {isImage(document.fichier_joint) && signedUrl ? (
                   <div className="flex items-center justify-center p-4">
                     <img
                       src={signedUrl}
@@ -154,7 +232,7 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
                       className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-lg"
                     />
                   </div>
-                ) : isPdf(document.fichier_joint) && blobUrl ? (
+                ) : (isPdf(document.fichier_joint) || isGeneratedDoc) && blobUrl ? (
                   <div className="flex flex-col h-[70vh]">
                     <object
                       data={blobUrl}
