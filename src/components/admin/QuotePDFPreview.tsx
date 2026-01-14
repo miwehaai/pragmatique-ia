@@ -71,9 +71,13 @@ export function QuotePDFPreview({
     notes,
   ]);
 
+  // Filter items that are selected (treat undefined as true for backwards compatibility)
   const selectedItems = lineItems.filter(item => item.selected !== false);
   // Only require at least one line item to show preview - client can be added later
   const hasContent = selectedItems.length > 0;
+
+  // Debug log to help diagnose
+  console.log("QuotePDFPreview - lineItems:", lineItems.length, "selectedItems:", selectedItems.length, "hasContent:", hasContent);
 
   // Generate PDF function
   const generatePdf = useCallback(() => {

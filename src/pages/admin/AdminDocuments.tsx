@@ -179,6 +179,7 @@ export default function AdminDocuments() {
   const [depositQuote, setDepositQuote] = useState<any>(null);
   const [convertToInvoiceDoc, setConvertToInvoiceDoc] = useState<Document | null>(null);
   const [sendingDocId, setSendingDocId] = useState<string | null>(null);
+  const [editingQuoteDoc, setEditingQuoteDoc] = useState<Document | null>(null);
   const [formData, setFormData] = useState({
     client_id: "",
     projet_id: "",
@@ -478,6 +479,14 @@ export default function AdminDocuments() {
   };
 
   const openEditForm = (doc: Document) => {
+    // For quotes/invoices, use the specialized generator
+    if (doc.type_document && ['quote', 'invoice', 'deposit_invoice'].includes(doc.type_document)) {
+      setEditingQuoteDoc(doc);
+      setShowQuoteGenerator(true);
+      return;
+    }
+    
+    // For other documents, use the generic form
     setEditingDoc(doc);
     setFormData({
       client_id: doc.client_id,
@@ -731,29 +740,44 @@ export default function AdminDocuments() {
         if (!open) {
           setConvertToInvoiceDoc(null);
           setPreselectedClientId(null);
+          setEditingQuoteDoc(null);
         }
       }}>
-        <DialogContent className="max-w-4xl max-h-[95vh] overflow-y-auto p-0">
+        <DialogContent className="max-w-6xl max-h-[95vh] overflow-y-auto p-0">
           <QuoteInvoiceGenerator
             onBack={() => {
               setShowQuoteGenerator(false);
               setConvertToInvoiceDoc(null);
               setPreselectedClientId(null);
+              setEditingQuoteDoc(null);
             }}
             onSuccess={() => {
               setShowQuoteGenerator(false);
               setConvertToInvoiceDoc(null);
               setPreselectedClientId(null);
+              setEditingQuoteDoc(null);
               refetch();
             }}
-            initialType={convertToInvoiceDoc ? "invoice" : "quote"}
-            preselectedClientId={preselectedClientId || undefined}
+            initialType={editingQuoteDoc?.type_document as "quote" | "invoice" | "deposit_invoice" || (convertToInvoiceDoc ? "invoice" : "quote")}
+            preselectedClientId={editingQuoteDoc?.client_id || preselectedClientId || undefined}
             sourceQuote={convertToInvoiceDoc ? {
               id: convertToInvoiceDoc.id,
               client_id: convertToInvoiceDoc.client_id,
               titre_affiche: convertToInvoiceDoc.titre_affiche,
               numero_document: convertToInvoiceDoc.numero_document,
               montant_ttc: convertToInvoiceDoc.montant_ttc,
+            } : undefined}
+            editingDocument={editingQuoteDoc ? {
+              id: editingQuoteDoc.id,
+              type_document: editingQuoteDoc.type_document as "quote" | "invoice" | "deposit_invoice",
+              client_id: editingQuoteDoc.client_id,
+              projet_id: editingQuoteDoc.projet_id,
+              titre_affiche: editingQuoteDoc.titre_affiche,
+              numero_document: editingQuoteDoc.numero_document,
+              montant_ht: editingQuoteDoc.montant_ht,
+              montant_ttc: editingQuoteDoc.montant_ttc,
+              taux_tva: editingQuoteDoc.taux_tva,
+              statut: editingQuoteDoc.statut,
             } : undefined}
           />
         </DialogContent>
