@@ -36,6 +36,7 @@ import AdminDocumentsClients from "./pages/admin/AdminDocumentsClients";
 import AdminClientDetail from "./pages/admin/AdminClientDetail";
 import AdminSignatures from "./pages/admin/AdminSignatures";
 import AdminEmailTests from "./pages/admin/AdminEmailTests";
+import AdminOutils from "./pages/admin/AdminOutils";
 
 // Client imports
 import { ClientLayout } from "./components/client/ClientLayout";
@@ -99,6 +100,7 @@ const App = () => (
             <Route path="journal" element={<AdminJournal />} />
             <Route path="signatures" element={<AdminSignatures />} />
             <Route path="email-tests" element={<AdminEmailTests />} />
+            <Route path="outils" element={<AdminOutils />} />
           </Route>
           
           {/* Client Portal Routes */}
