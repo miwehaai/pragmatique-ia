@@ -42,6 +42,17 @@ interface DocumentRequest {
   fundingAmount?: string;
   projectDuration?: string;
   objectives?: string;
+  // Quote/Invoice specific fields
+  lineItems?: {
+    description: string;
+    quantity: number;
+    unit: string;
+    unitPrice: number;
+  }[];
+  documentNumber?: string;
+  subtotalHT?: string;
+  vatAmount?: string;
+  vatRate?: string;
 }
 
 // Helper functions for formatting
@@ -884,33 +895,184 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
   }
   
   function generateQuoteInvoicePDF(isInvoice: boolean) {
-    const amountHT = parseFloat(data.amount || "0");
-    const tva = amountHT * 0.20;
-    const totalTTC = amountHT + tva;
+    // Use provided values or calculate from amount
+    const subtotalHT = data.subtotalHT ? parseFloat(data.subtotalHT) : parseFloat(data.amount || "0");
+    const vatRate = data.vatRate ? parseFloat(data.vatRate) : 20;
+    const vatAmount = data.vatAmount ? parseFloat(data.vatAmount) : subtotalHT * (vatRate / 100);
+    const totalTTC = subtotalHT + vatAmount;
     
     // Recipient info box
     addInfoBox([
       `Destinataire: ${data.recipientName}`,
       data.recipientCompany ? `Societe: ${data.recipientCompany}` : "",
       `Email: ${data.recipientEmail}`,
+      data.documentNumber ? `Reference: ${data.documentNumber}` : "",
     ].filter(Boolean));
     
-    addArticle("Description");
-    addText(data.description || "Prestation de services");
-    y -= 10;
-    
-    addArticle("Detail de la prestation");
-    addTable(
-      ["Description", "Montant"],
-      [
-        [data.description || "Prestation de services IA", `${formatNumber(amountHT, 2)} EUR`],
-      ],
-      [
-        { label: "Montant HT", value: `${formatNumber(amountHT, 2)} EUR` },
-        { label: "TVA (20%)", value: `${formatNumber(tva, 2)} EUR` },
-        { label: "Total TTC", value: `${formatNumber(totalTTC, 2)} EUR`, isTotal: true },
-      ]
-    );
+    // If we have line items, display them properly
+    if (data.lineItems && data.lineItems.length > 0) {
+      addArticle("Detail des prestations");
+      
+      // Table header
+      checkPageBreak(50);
+      const colWidths = {
+        desc: contentWidth * 0.50,
+        pu: contentWidth * 0.15,
+        qty: contentWidth * 0.10,
+        unit: contentWidth * 0.10,
+        total: contentWidth * 0.15,
+      };
+      
+      // Header row
+      currentPage.drawRectangle({
+        x: margin,
+        y: y - DESIGN.tableHeaderHeight + 5,
+        width: contentWidth,
+        height: DESIGN.tableHeaderHeight,
+        color: COLORS.dark,
+      });
+      
+      let headerX = margin + 5;
+      currentPage.drawText("Description", { x: headerX, y: y - 8, size: 8, font: helveticaBold, color: COLORS.primary });
+      headerX += colWidths.desc;
+      currentPage.drawText("P.U. HT", { x: headerX, y: y - 8, size: 8, font: helveticaBold, color: COLORS.primary });
+      headerX += colWidths.pu;
+      currentPage.drawText("Qte", { x: headerX, y: y - 8, size: 8, font: helveticaBold, color: COLORS.primary });
+      headerX += colWidths.qty;
+      currentPage.drawText("Unite", { x: headerX, y: y - 8, size: 8, font: helveticaBold, color: COLORS.primary });
+      headerX += colWidths.unit;
+      const totalHeader = "Total HT";
+      const totalHeaderWidth = helveticaBold.widthOfTextAtSize(totalHeader, 8);
+      currentPage.drawText(totalHeader, { x: pageWidth - margin - 5 - totalHeaderWidth, y: y - 8, size: 8, font: helveticaBold, color: COLORS.primary });
+      
+      y -= DESIGN.tableHeaderHeight + 3;
+      
+      // Line items
+      for (let i = 0; i < data.lineItems.length; i++) {
+        const item = data.lineItems[i];
+        const lineTotal = (item.quantity || 1) * (item.unitPrice || 0);
+        const isEven = i % 2 === 0;
+        
+        // Wrap description text
+        const descMaxWidth = colWidths.desc - 10;
+        const descLines: string[] = [];
+        const words = (item.description || "Prestation").split(" ");
+        let currentLine = "";
+        
+        for (const word of words) {
+          const testLine = currentLine ? `${currentLine} ${word}` : word;
+          const testWidth = helvetica.widthOfTextAtSize(testLine, 8);
+          if (testWidth > descMaxWidth && currentLine) {
+            descLines.push(currentLine);
+            currentLine = word;
+          } else {
+            currentLine = testLine;
+          }
+        }
+        if (currentLine) descLines.push(currentLine);
+        
+        const rowHeight = Math.max(DESIGN.tableRowHeight, descLines.length * 10 + 4);
+        
+        checkPageBreak(rowHeight + 5);
+        
+        // Row background
+        if (isEven) {
+          currentPage.drawRectangle({
+            x: margin,
+            y: y - rowHeight + 5,
+            width: contentWidth,
+            height: rowHeight,
+            color: COLORS.grayLight,
+          });
+        }
+        
+        // Description (multi-line)
+        let descY = y - 6;
+        for (const line of descLines) {
+          currentPage.drawText(line, { x: margin + 5, y: descY, size: 8, font: helvetica, color: COLORS.black });
+          descY -= 10;
+        }
+        
+        // Other columns (centered vertically)
+        const centerY = y - rowHeight / 2 - 2;
+        let colX = margin + colWidths.desc;
+        
+        currentPage.drawText(`${formatNumber(item.unitPrice || 0, 2)} EUR`, { x: colX, y: centerY, size: 8, font: helvetica, color: COLORS.black });
+        colX += colWidths.pu;
+        
+        currentPage.drawText(String(item.quantity || 1), { x: colX, y: centerY, size: 8, font: helvetica, color: COLORS.black });
+        colX += colWidths.qty;
+        
+        const unitLabel = item.unit || "forfait";
+        currentPage.drawText(unitLabel, { x: colX, y: centerY, size: 8, font: helvetica, color: COLORS.black });
+        
+        const totalText = `${formatNumber(lineTotal, 2)} EUR`;
+        const totalWidth = helvetica.widthOfTextAtSize(totalText, 8);
+        currentPage.drawText(totalText, { x: pageWidth - margin - 5 - totalWidth, y: centerY, size: 8, font: helvetica, color: COLORS.black });
+        
+        y -= rowHeight + 2;
+      }
+      
+      // Totals section
+      y -= 8;
+      currentPage.drawLine({
+        start: { x: margin + colWidths.desc, y: y + 5 },
+        end: { x: pageWidth - margin, y: y + 5 },
+        thickness: 0.5,
+        color: COLORS.grayMedium,
+      });
+      y -= 10;
+      
+      const totalsX = margin + colWidths.desc + 20;
+      
+      // Subtotal HT
+      currentPage.drawText("Total HT", { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+      const htText = `${formatNumber(subtotalHT, 2)} EUR`;
+      const htWidth = helvetica.widthOfTextAtSize(htText, 9);
+      currentPage.drawText(htText, { x: pageWidth - margin - 5 - htWidth, y, size: 9, font: helvetica, color: COLORS.black });
+      y -= 14;
+      
+      // TVA
+      currentPage.drawText(`TVA (${vatRate}%)`, { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+      const tvaText = `${formatNumber(vatAmount, 2)} EUR`;
+      const tvaWidth = helvetica.widthOfTextAtSize(tvaText, 9);
+      currentPage.drawText(tvaText, { x: pageWidth - margin - 5 - tvaWidth, y, size: 9, font: helvetica, color: COLORS.black });
+      y -= 14;
+      
+      // Total TTC with highlight
+      currentPage.drawRectangle({
+        x: totalsX - 10,
+        y: y - 8,
+        width: pageWidth - margin - totalsX + 10,
+        height: 20,
+        color: COLORS.primary,
+      });
+      
+      currentPage.drawText("TOTAL TTC", { x: totalsX, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
+      const ttcText = `${formatNumber(totalTTC, 2)} EUR`;
+      const ttcWidth = helveticaBold.widthOfTextAtSize(ttcText, 10);
+      currentPage.drawText(ttcText, { x: pageWidth - margin - 5 - ttcWidth, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
+      
+      y -= 30;
+    } else {
+      // Fallback to simple description
+      addArticle("Description");
+      addText(data.description || "Prestation de services");
+      y -= 10;
+      
+      addArticle("Detail de la prestation");
+      addTable(
+        ["Description", "Montant"],
+        [
+          [data.description || "Prestation de services IA", `${formatNumber(subtotalHT, 2)} EUR`],
+        ],
+        [
+          { label: "Montant HT", value: `${formatNumber(subtotalHT, 2)} EUR` },
+          { label: `TVA (${vatRate}%)`, value: `${formatNumber(vatAmount, 2)} EUR` },
+          { label: "Total TTC", value: `${formatNumber(totalTTC, 2)} EUR`, isTotal: true },
+        ]
+      );
+    }
     
     if (data.paymentTerms) {
       addArticle("Conditions de paiement");
