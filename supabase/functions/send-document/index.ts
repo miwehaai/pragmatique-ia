@@ -1049,7 +1049,7 @@ const handler = async (req: Request): Promise<Response> => {
         Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: "IA-Partners <onboarding@resend.dev>",
+        from: "IA-Partners <contact@i-a.partners>",
         to: [documentData.recipientEmail],
         subject: `${documentLabel} - IA-Partners`,
         html: `
