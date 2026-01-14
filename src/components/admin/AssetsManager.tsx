@@ -66,7 +66,7 @@ const PREDEFINED_ASSETS: AssetConfig[] = [
     key: "logo-email.png",
     label: "Logo Email",
     description: "Logo affiché dans les emails envoyés",
-    acceptedTypes: ["image/png", "image/jpeg"],
+    acceptedTypes: ["image/png", "image/jpeg", "image/svg+xml"],
     maxSizeKb: 200,
     recommendedSize: "300x100 px"
   },
@@ -74,9 +74,17 @@ const PREDEFINED_ASSETS: AssetConfig[] = [
     key: "favicon.png",
     label: "Favicon",
     description: "Icône affichée dans l'onglet du navigateur",
-    acceptedTypes: ["image/png", "image/x-icon"],
+    acceptedTypes: ["image/png", "image/x-icon", "image/svg+xml"],
     maxSizeKb: 50,
     recommendedSize: "32x32 px"
+  },
+  {
+    key: "logo-svg.svg",
+    label: "Logo SVG",
+    description: "Logo vectoriel haute qualité (emails, web)",
+    acceptedTypes: ["image/svg+xml"],
+    maxSizeKb: 100,
+    recommendedSize: "Vectoriel"
   }
 ];
 
@@ -414,7 +422,7 @@ export default function AssetsManager() {
                 Ajouter
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,.svg,image/svg+xml"
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
