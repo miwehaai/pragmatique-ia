@@ -84,21 +84,47 @@ const DESIGN = {
   tableRowHeight: 14,
 };
 
-// Logo désactivé - utiliser le fallback texte à la place
-const LOGO_PNG_BASE64: string | null = null;
+// Fonction pour récupérer le logo depuis Supabase Storage
+async function fetchLogoFromStorage(supabase: any): Promise<Uint8Array | null> {
+  try {
+    const { data, error } = await supabase.storage
+      .from('assets')
+      .download('logo-ia-partners.png');
+    
+    if (error || !data) {
+      console.log('Logo not found in storage, using text fallback:', error?.message);
+      return null;
+    }
+    
+    const arrayBuffer = await data.arrayBuffer();
+    console.log('Logo fetched from storage, size:', arrayBuffer.byteLength);
+    return new Uint8Array(arrayBuffer);
+  } catch (e) {
+    console.log('Error fetching logo from storage:', e);
+    return null;
+  }
+}
 
 // Generate document reference number
 const generateDocRef = (docType: string): string => {
   return `${docType.toUpperCase()}-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
 };
 
-async function generatePDF(data: DocumentRequest): Promise<Uint8Array> {
+async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   
-  // Logo désactivé pour éviter les erreurs de décodage - utiliser le fallback texte
-  const logoImage = null;
+  // Essayer d'intégrer le logo depuis les bytes fournis
+  let logoImage = null;
+  if (logoBytes) {
+    try {
+      logoImage = await pdfDoc.embedPng(logoBytes);
+      console.log('Logo embedded successfully in PDF');
+    } catch (e) {
+      console.log('Error embedding logo, using text fallback:', e);
+    }
+  }
   
   const pageWidth = 595; // A4
   const pageHeight = 842;
@@ -1003,8 +1029,11 @@ const handler = async (req: Request): Promise<Response> => {
     const documentData: DocumentRequest = await req.json();
     console.log("Generating PDF document:", documentData.documentType, "for:", documentData.recipientEmail);
 
-    // Generate PDF
-    const pdfBytes = await generatePDF(documentData);
+    // Récupérer le logo depuis Storage
+    const logoBytes = await fetchLogoFromStorage(supabase);
+
+    // Generate PDF with logo
+    const pdfBytes = await generatePDF(documentData, logoBytes);
     const pdfBase64 = btoa(String.fromCharCode(...pdfBytes));
     
     const documentLabel = documentTypeLabels[documentData.documentType] || documentData.documentType;
