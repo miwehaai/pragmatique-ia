@@ -500,7 +500,7 @@ export function QuoteInvoiceGenerator({
         <div>
           <CardTitle className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-primary" />
-            Nouveau {documentTypeLabels[watchedType]}
+            {isEditMode ? `Modifier ${documentTypeLabels[watchedType]}` : `Nouveau ${documentTypeLabels[watchedType]}`}
           </CardTitle>
           {nextNumber && (
             <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
@@ -817,7 +817,7 @@ export function QuoteInvoiceGenerator({
                 ) : (
                   <Save className="w-4 h-4 mr-2" />
                 )}
-                Enregistrer brouillon
+                {isEditMode ? "Enregistrer" : "Enregistrer brouillon"}
               </Button>
               <Button 
                 type="button" 
@@ -832,7 +832,7 @@ export function QuoteInvoiceGenerator({
                 ) : (
                   <>
                     <Send className="w-4 h-4 mr-2" />
-                    Créer et envoyer
+                    {isEditMode ? "Modifier et envoyer" : "Créer et envoyer"}
                   </>
                 )}
               </Button>
