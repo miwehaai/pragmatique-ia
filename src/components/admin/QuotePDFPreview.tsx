@@ -1,5 +1,5 @@
-import { useMemo, useEffect, useState } from "react";
-import { FileText, RefreshCw, Download, Maximize2, X } from "lucide-react";
+import { useMemo, useEffect, useState, useRef, useCallback } from "react";
+import { FileText, RefreshCw, Download, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -39,6 +39,7 @@ export function QuotePDFPreview({
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const pdfUrlRef = useRef<string | null>(null);
 
   const previewData: QuotePreviewData = useMemo(() => ({
     documentType,
@@ -74,62 +75,64 @@ export function QuotePDFPreview({
   // Only require at least one line item to show preview - client can be added later
   const hasContent = selectedItems.length > 0;
 
-  // Generate PDF URL with debounce
-  useEffect(() => {
+  // Generate PDF function
+  const generatePdf = useCallback(() => {
     if (!hasContent) {
+      if (pdfUrlRef.current) {
+        URL.revokeObjectURL(pdfUrlRef.current);
+        pdfUrlRef.current = null;
+      }
       setPdfUrl(null);
       return;
     }
 
-    setIsRefreshing(true);
-    const timeoutId = setTimeout(() => {
+    try {
       // Revoke old URL to prevent memory leaks
-      if (pdfUrl) {
-        URL.revokeObjectURL(pdfUrl);
+      if (pdfUrlRef.current) {
+        URL.revokeObjectURL(pdfUrlRef.current);
       }
       
-      try {
-        const newUrl = generateQuotePreviewURL(previewData);
-        setPdfUrl(newUrl);
-      } catch (error) {
-        console.error("Error generating PDF preview:", error);
-      }
+      const newUrl = generateQuotePreviewURL(previewData);
+      pdfUrlRef.current = newUrl;
+      setPdfUrl(newUrl);
+    } catch (error) {
+      console.error("Error generating PDF preview:", error);
+    }
+  }, [previewData, hasContent]);
+
+  // Generate PDF URL with debounce
+  useEffect(() => {
+    setIsRefreshing(true);
+    const timeoutId = setTimeout(() => {
+      generatePdf();
       setIsRefreshing(false);
     }, 500); // 500ms debounce
 
     return () => {
       clearTimeout(timeoutId);
     };
-  }, [previewData, hasContent]);
+  }, [generatePdf]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (pdfUrl) {
-        URL.revokeObjectURL(pdfUrl);
+      if (pdfUrlRef.current) {
+        URL.revokeObjectURL(pdfUrlRef.current);
       }
     };
   }, []);
 
-  const handleRefresh = () => {
-    if (pdfUrl) {
-      URL.revokeObjectURL(pdfUrl);
-    }
+  const handleRefresh = useCallback(() => {
     setIsRefreshing(true);
-    try {
-      const newUrl = generateQuotePreviewURL(previewData);
-      setPdfUrl(newUrl);
-    } catch (error) {
-      console.error("Error refreshing PDF:", error);
-    }
+    generatePdf();
     setIsRefreshing(false);
-  };
+  }, [generatePdf]);
 
-  const handleDownload = () => {
+  const handleDownload = useCallback(() => {
     const doc = generateQuotePreviewPDF(previewData);
-    const filename = `${documentType}_${recipientName.replace(/\s+/g, "_")}_preview_${new Date().toISOString().split("T")[0]}.pdf`;
+    const filename = `${documentType}_${(recipientName || 'preview').replace(/\s+/g, "_")}_preview_${new Date().toISOString().split("T")[0]}.pdf`;
     doc.save(filename);
-  };
+  }, [previewData, documentType, recipientName]);
 
   const documentTypeLabels: Record<string, string> = {
     quote: "Devis",
