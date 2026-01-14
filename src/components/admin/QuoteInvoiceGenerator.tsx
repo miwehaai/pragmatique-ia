@@ -26,7 +26,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle, Save } from "lucide-react";
 import { LineItemsEditor, LineItem } from "./LineItemsEditor";
-import { Badge } from "@/components/ui/badge";
+import { QuotePDFPreview } from "./QuotePDFPreview";
 
 type DocumentType = "quote" | "invoice" | "deposit_invoice";
 
@@ -370,8 +370,11 @@ export function QuoteInvoiceGenerator({
     form.handleSubmit((data) => onSubmit(data, true))();
   };
 
+  const selectedClient = clients.find((c) => c.id === watchedClientId);
+
   return (
-    <Card className="max-w-4xl mx-auto">
+    <div className="grid lg:grid-cols-2 gap-6 max-w-7xl mx-auto">
+      <Card>
       <CardHeader className="flex flex-row items-center gap-4">
         <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft className="w-5 h-5" />
@@ -720,5 +723,31 @@ export function QuoteInvoiceGenerator({
         </Form>
       </CardContent>
     </Card>
+
+      {/* PDF Preview Panel */}
+      <div className="hidden lg:block sticky top-4 h-fit">
+        <QuotePDFPreview
+          documentType={watchedType}
+          recipientName={selectedClient?.nom_entreprise || ""}
+          recipientEmail={form.watch("recipientEmail") || ""}
+          recipientCompany={selectedClient?.nom_entreprise}
+          documentNumber={nextNumber || undefined}
+          lineItems={lineItems.map(item => ({
+            description: item.description,
+            quantity: item.quantity,
+            unit: item.unit,
+            unitPrice: item.unitPrice,
+            selected: item.selected,
+          }))}
+          subtotalHT={totals.subtotalHT}
+          vatRate={form.watch("vatRate") || 20}
+          vatAmount={totals.vatAmount}
+          totalTTC={totals.totalTTC}
+          validityDays={form.watch("validityDays")}
+          paymentTerms={form.watch("paymentTerms")}
+          notes={form.watch("notes")}
+        />
+      </div>
+    </div>
   );
 }
