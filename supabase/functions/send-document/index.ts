@@ -1199,7 +1199,8 @@ const handler = async (req: Request): Promise<Response> => {
     const pdfBase64 = btoa(String.fromCharCode(...pdfBytes));
     
     const documentLabel = documentTypeLabels[documentData.documentType] || documentData.documentType;
-    const filename = `${documentData.documentType}_${documentData.recipientName.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.pdf`;
+    const documentIdentifier = documentData.documentNumber || documentData.recipientName.replace(/\s+/g, "_");
+    const filename = `IA_Partners_${documentLabel}_${documentIdentifier}.pdf`;
 
     console.log("PDF generated, sending email with attachment...");
 
