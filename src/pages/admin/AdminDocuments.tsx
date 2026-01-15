@@ -92,6 +92,8 @@ interface Document {
   montant_ht: number | null;
   montant_ttc: number | null;
   taux_tva: number | null;
+  paidAmount?: number;
+  paidPercent?: number;
   clients?: {
     nom_entreprise: string;
   };
@@ -220,16 +222,31 @@ export default function AdminDocuments() {
       const { data, error } = await query;
       if (error) throw error;
 
+      let filteredData = data as Document[];
+      
       if (search) {
         const searchLower = search.toLowerCase();
-        return (data as Document[]).filter(
+        filteredData = filteredData.filter(
           (d) =>
             d.titre_affiche.toLowerCase().includes(searchLower) ||
             d.clients?.nom_entreprise.toLowerCase().includes(searchLower)
         );
       }
 
-      return data as Document[];
+      // For quotes, fetch paid percentage
+      const docsWithPaidInfo = await Promise.all(
+        filteredData.map(async (doc) => {
+          if (doc.type_document === "quote" && doc.montant_ttc) {
+            const { data: depositTotal } = await supabase.rpc("get_deposit_total_for_quote", { quote_id: doc.id });
+            const paidAmount = depositTotal || 0;
+            const paidPercent = Math.round((paidAmount / doc.montant_ttc) * 100);
+            return { ...doc, paidAmount, paidPercent };
+          }
+          return { ...doc, paidAmount: 0, paidPercent: 0 };
+        })
+      );
+
+      return docsWithPaidInfo;
     },
   });
 
@@ -868,7 +885,19 @@ export default function AdminDocuments() {
                                 fileName={doc.titre_affiche}
                                 size="sm"
                               />
-                              <span className="font-medium">{doc.titre_affiche}</span>
+                              <div>
+                                <span className="font-medium">{doc.titre_affiche}</span>
+                                {doc.type_document === "quote" && doc.paidPercent !== undefined && doc.paidPercent > 0 && (
+                                  <div className="mt-1">
+                                    <Badge 
+                                      variant={doc.paidPercent >= 100 ? "default" : "secondary"}
+                                      className={doc.paidPercent >= 100 ? "bg-green-500/20 text-green-600" : ""}
+                                    >
+                                      {doc.paidPercent}% payé
+                                    </Badge>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                             {doc.projets?.nom_projet && (
                               <div className="text-xs text-muted-foreground mt-1">
