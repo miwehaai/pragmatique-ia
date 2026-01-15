@@ -22,6 +22,12 @@ export interface QuotePreviewData {
   validityDays?: number;
   paymentTerms?: string;
   notes?: string;
+  // Deposit invoice specific fields
+  depositHT?: number;
+  depositTVA?: number;
+  depositTTC?: number;
+  depositPercentage?: number;
+  sourceQuoteNumber?: string;
 }
 
 // Logo base64 encodé
@@ -257,27 +263,89 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
 
   const totalsX = margin + colWidths[0] + colWidths[1];
   
-  // Subtotal HT
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-  doc.text("Total HT", totalsX, y);
-  doc.text(formatCurrency(data.subtotalHT), pageWidth - margin - 3, y, { align: "right" });
-  y += 8;
+  // For deposit invoices, show deposit-specific amounts
+  if (data.documentType === "deposit_invoice" && data.depositHT !== undefined) {
+    // Reference to source quote
+    if (data.sourceQuoteNumber) {
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
+      doc.text(`Réf. devis : ${data.sourceQuoteNumber}`, totalsX, y);
+      y += 8;
+    }
 
-  // TVA
-  doc.text(`TVA (${data.vatRate}%)`, totalsX, y);
-  doc.text(formatCurrency(data.vatAmount), pageWidth - margin - 3, y, { align: "right" });
-  y += 8;
+    // Original quote total
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+    doc.text("Total devis HT", totalsX, y);
+    doc.text(formatCurrency(data.subtotalHT), pageWidth - margin - 3, y, { align: "right" });
+    y += 8;
 
-  // Total TTC with highlight
-  doc.setFillColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
-  doc.rect(totalsX - 5, y - 5, pageWidth - margin - totalsX + 8, 14, "F");
-  
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(COLORS.white.r, COLORS.white.g, COLORS.white.b);
-  doc.text("TOTAL TTC", totalsX, y + 4);
-  doc.text(formatCurrency(data.totalTTC), pageWidth - margin - 3, y + 4, { align: "right" });
+    doc.text(`TVA devis (${data.vatRate}%)`, totalsX, y);
+    doc.text(formatCurrency(data.vatAmount), pageWidth - margin - 3, y, { align: "right" });
+    y += 8;
+
+    doc.text("Total devis TTC", totalsX, y);
+    doc.text(formatCurrency(data.totalTTC), pageWidth - margin - 3, y, { align: "right" });
+    y += 12;
+
+    // Separator
+    doc.setDrawColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
+    doc.line(totalsX - 5, y, pageWidth - margin, y);
+    y += 8;
+
+    // Deposit percentage if available
+    if (data.depositPercentage) {
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(COLORS.primaryDark.r, COLORS.primaryDark.g, COLORS.primaryDark.b);
+      doc.text(`Acompte demandé (${data.depositPercentage}%)`, totalsX, y);
+      y += 10;
+    }
+
+    // Deposit amounts - what needs to be paid
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+    doc.text("Montant acompte HT", totalsX, y);
+    doc.text(formatCurrency(data.depositHT), pageWidth - margin - 3, y, { align: "right" });
+    y += 8;
+
+    doc.setFont("helvetica", "normal");
+    doc.text(`TVA acompte (${data.vatRate}%)`, totalsX, y);
+    doc.text(formatCurrency(data.depositTVA || 0), pageWidth - margin - 3, y, { align: "right" });
+    y += 8;
+
+    // Total TTC deposit with highlight
+    doc.setFillColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
+    doc.rect(totalsX - 5, y - 5, pageWidth - margin - totalsX + 8, 14, "F");
+    
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(COLORS.white.r, COLORS.white.g, COLORS.white.b);
+    doc.text("ACOMPTE À PAYER TTC", totalsX, y + 4);
+    doc.text(formatCurrency(data.depositTTC || 0), pageWidth - margin - 3, y + 4, { align: "right" });
+  } else {
+    // Standard invoice/quote totals
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+    doc.text("Total HT", totalsX, y);
+    doc.text(formatCurrency(data.subtotalHT), pageWidth - margin - 3, y, { align: "right" });
+    y += 8;
+
+    // TVA
+    doc.text(`TVA (${data.vatRate}%)`, totalsX, y);
+    doc.text(formatCurrency(data.vatAmount), pageWidth - margin - 3, y, { align: "right" });
+    y += 8;
+
+    // Total TTC with highlight
+    doc.setFillColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
+    doc.rect(totalsX - 5, y - 5, pageWidth - margin - totalsX + 8, 14, "F");
+    
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(COLORS.white.r, COLORS.white.g, COLORS.white.b);
+    doc.text("TOTAL TTC", totalsX, y + 4);
+    doc.text(formatCurrency(data.totalTTC), pageWidth - margin - 3, y + 4, { align: "right" });
+  }
   
   y += 20;
 

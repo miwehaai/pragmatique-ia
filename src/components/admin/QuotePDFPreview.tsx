@@ -19,6 +19,12 @@ interface QuotePDFPreviewProps {
   validityDays?: number;
   paymentTerms?: string;
   notes?: string;
+  // Deposit invoice specific
+  depositHT?: number;
+  depositTVA?: number;
+  depositTTC?: number;
+  depositPercentage?: number;
+  sourceQuoteNumber?: string;
 }
 
 export function QuotePDFPreview({
@@ -35,6 +41,11 @@ export function QuotePDFPreview({
   validityDays,
   paymentTerms,
   notes,
+  depositHT,
+  depositTVA,
+  depositTTC,
+  depositPercentage,
+  sourceQuoteNumber,
 }: QuotePDFPreviewProps) {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -55,6 +66,11 @@ export function QuotePDFPreview({
     validityDays,
     paymentTerms,
     notes,
+    depositHT,
+    depositTVA,
+    depositTTC,
+    depositPercentage,
+    sourceQuoteNumber,
   }), [
     documentType,
     recipientName,
@@ -69,6 +85,11 @@ export function QuotePDFPreview({
     validityDays,
     paymentTerms,
     notes,
+    depositHT,
+    depositTVA,
+    depositTTC,
+    depositPercentage,
+    sourceQuoteNumber,
   ]);
 
   // Filter items that are selected (treat undefined as true for backwards compatibility)

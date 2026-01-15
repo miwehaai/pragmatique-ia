@@ -445,6 +445,12 @@ export function QuoteInvoiceGenerator({
       // Get client details for sending
       const client = clients.find((c) => c.id === data.clientId);
       
+      // Determine actual document type based on invoice mode
+      let actualDocType: "quote" | "invoice" | "deposit_invoice" = data.documentType;
+      if (data.documentType === "invoice" && data.invoiceMode === "deposit" && data.sourceQuoteId) {
+        actualDocType = "deposit_invoice";
+      }
+      
       let docId: string;
       let docNumber: string;
 
@@ -480,12 +486,6 @@ export function QuoteInvoiceGenerator({
           .eq("document_id", editingDocument.id);
 
       } else {
-        // Determine actual document type based on invoice mode
-        let actualDocType = data.documentType;
-        if (data.documentType === "invoice" && data.invoiceMode === "deposit" && data.sourceQuoteId) {
-          actualDocType = "deposit_invoice";
-        }
-        
         // CREATE new document
         const { data: newDocNumber, error: numError } = await supabase.rpc(
           "get_next_document_number",
@@ -558,9 +558,12 @@ export function QuoteInvoiceGenerator({
           unitPrice: item.unitPrice,
         }));
 
+        const isDepositInvoice = actualDocType === "deposit_invoice";
+        const sourceQuote = watchedSourceQuoteId ? clientQuotes.find(q => q.id === watchedSourceQuoteId) : null;
+
         const { error: sendError } = await supabase.functions.invoke("send-document", {
           body: {
-            documentType: data.documentType,
+            documentType: actualDocType,
             recipientName: client.nom_entreprise,
             recipientEmail: data.recipientEmail,
             recipientCompany: client.nom_entreprise,
@@ -573,6 +576,14 @@ export function QuoteInvoiceGenerator({
             subtotalHT: totals.subtotalHT.toFixed(2),
             vatAmount: totals.vatAmount.toFixed(2),
             vatRate: String(data.vatRate),
+            // Deposit invoice specific fields
+            ...(isDepositInvoice && {
+              depositHT: totals.depositHT.toFixed(2),
+              depositTVA: totals.depositTVA.toFixed(2),
+              depositTTC: totals.depositAmount.toFixed(2),
+              depositPercentage: data.depositType === "percentage" ? String(data.depositValue) : undefined,
+              sourceQuoteNumber: sourceQuote?.numero_document || undefined,
+            }),
           },
         });
 
@@ -1205,6 +1216,11 @@ export function QuoteInvoiceGenerator({
           validityDays={form.watch("validityDays")}
           paymentTerms={PAYMENT_TERMS_OPTIONS.find(opt => opt.value === form.watch("paymentTerms"))?.label || form.watch("paymentTerms")}
           notes={form.watch("notes")}
+          depositHT={watchedInvoiceMode === "deposit" ? totals.depositHT : undefined}
+          depositTVA={watchedInvoiceMode === "deposit" ? totals.depositTVA : undefined}
+          depositTTC={watchedInvoiceMode === "deposit" ? totals.depositAmount : undefined}
+          depositPercentage={watchedInvoiceMode === "deposit" && watchedDepositType === "percentage" ? watchedDepositValue : undefined}
+          sourceQuoteNumber={watchedSourceQuoteId ? clientQuotes.find(q => q.id === watchedSourceQuoteId)?.numero_document || undefined : undefined}
         />
       </div>
     </div>
