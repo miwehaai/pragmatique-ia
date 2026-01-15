@@ -472,7 +472,7 @@ export function QuoteInvoiceGenerator({
             pourcentage_acompte: isDepositInvoice && data.depositType === "percentage" ? data.depositValue : null,
             montant_acompte: isDepositInvoice ? totals.depositAmount : null,
             validite_jours: actualDocType === "quote" ? data.validityDays : null,
-            date_echeance: actualDocType !== "quote" ? data.dueDate : null,
+            date_echeance: actualDocType !== "quote" && data.dueDate ? data.dueDate : null,
             conditions_paiement: data.paymentTerms,
             notes: data.notes,
             statut: shouldSend ? "valide" : "brouillon",
