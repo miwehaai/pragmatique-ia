@@ -33,6 +33,18 @@ type DocumentType = "quote" | "invoice" | "deposit_invoice";
 type InvoiceMode = "global" | "deposit";
 type DepositType = "percentage" | "amount";
 
+// Payment terms options with their corresponding days
+const PAYMENT_TERMS_OPTIONS = [
+  { value: "immediate", label: "À réception", days: 0 },
+  { value: "15_days", label: "15 jours", days: 15 },
+  { value: "30_days", label: "30 jours", days: 30 },
+  { value: "30_days_end_of_month", label: "30 jours fin de mois", days: 30, endOfMonth: true },
+  { value: "45_days", label: "45 jours", days: 45 },
+  { value: "45_days_end_of_month", label: "45 jours fin de mois", days: 45, endOfMonth: true },
+  { value: "60_days", label: "60 jours", days: 60 },
+  { value: "60_days_end_of_month", label: "60 jours fin de mois", days: 60, endOfMonth: true },
+];
+
 const formSchema = z.object({
   documentType: z.enum(["quote", "invoice", "deposit_invoice"]),
   clientId: z.string().min(1, "Sélectionnez un client"),
@@ -40,6 +52,7 @@ const formSchema = z.object({
   recipientEmail: z.string().email("Email invalide").or(z.literal("")),
   vatRate: z.number().min(0).max(100),
   validityDays: z.number().min(1).optional(),
+  invoiceDate: z.string().optional(),
   dueDate: z.string().optional(),
   paymentTerms: z.string().optional(),
   notes: z.string().optional(),
@@ -100,6 +113,12 @@ export function QuoteInvoiceGenerator({
   const [isLoadingQuoteItems, setIsLoadingQuoteItems] = useState(false);
   const { toast } = useToast();
 
+  // Get today's date in YYYY-MM-DD format
+  const getTodayDate = () => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  };
+
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -109,8 +128,9 @@ export function QuoteInvoiceGenerator({
       recipientEmail: "",
       vatRate: editingDocument?.taux_tva || 20,
       validityDays: 30,
+      invoiceDate: getTodayDate(),
       dueDate: "",
-      paymentTerms: "30 jours fin de mois",
+      paymentTerms: "30_days_end_of_month",
       notes: "",
       sourceQuoteId: sourceQuote?.id || "",
       invoiceMode: "global",
@@ -125,6 +145,8 @@ export function QuoteInvoiceGenerator({
   const watchedInvoiceMode = form.watch("invoiceMode");
   const watchedDepositType = form.watch("depositType");
   const watchedDepositValue = form.watch("depositValue");
+  const watchedInvoiceDate = form.watch("invoiceDate");
+  const watchedPaymentTerms = form.watch("paymentTerms");
 
   // Fetch clients
   const { data: clients = [] } = useQuery({
@@ -326,6 +348,29 @@ export function QuoteInvoiceGenerator({
     }
   }, [watchedClientId, clients]);
 
+  // Auto-calculate due date based on invoice date and payment terms
+  useEffect(() => {
+    if (watchedType !== "quote" && watchedInvoiceDate && watchedPaymentTerms) {
+      const paymentOption = PAYMENT_TERMS_OPTIONS.find(opt => opt.value === watchedPaymentTerms);
+      if (paymentOption) {
+        const invoiceDate = new Date(watchedInvoiceDate);
+        let dueDate = new Date(invoiceDate);
+        
+        // Add the days
+        dueDate.setDate(dueDate.getDate() + paymentOption.days);
+        
+        // If end of month, set to last day of that month
+        if (paymentOption.endOfMonth) {
+          dueDate = new Date(dueDate.getFullYear(), dueDate.getMonth() + 1, 0);
+        }
+        
+        // Format as YYYY-MM-DD
+        const formattedDate = dueDate.toISOString().split('T')[0];
+        form.setValue("dueDate", formattedDate);
+      }
+    }
+  }, [watchedInvoiceDate, watchedPaymentTerms, watchedType]);
+
   // Calculate totals based on invoice mode
   const totals = useMemo(() => {
     const selectedItems = lineItems.filter((item) => item.selected);
@@ -418,8 +463,8 @@ export function QuoteInvoiceGenerator({
             montant_ttc: Math.round(totals.totalTTC * 100) / 100,
             taux_tva: data.vatRate,
             validite_jours: data.documentType === "quote" ? data.validityDays : null,
-            date_echeance: data.documentType !== "quote" ? data.dueDate : null,
-            conditions_paiement: data.paymentTerms,
+            date_echeance: data.documentType !== "quote" && data.dueDate ? data.dueDate : null,
+            conditions_paiement: PAYMENT_TERMS_OPTIONS.find(opt => opt.value === data.paymentTerms)?.label || data.paymentTerms,
             notes: data.notes,
             statut: shouldSend ? "valide" : (editingDocument.statut as "brouillon" | "valide" | "signe" | "archive"),
             visible_client: shouldSend || editingDocument.statut !== "brouillon",
@@ -473,7 +518,7 @@ export function QuoteInvoiceGenerator({
             montant_acompte: isDepositInvoice ? totals.depositAmount : null,
             validite_jours: actualDocType === "quote" ? data.validityDays : null,
             date_echeance: actualDocType !== "quote" && data.dueDate ? data.dueDate : null,
-            conditions_paiement: data.paymentTerms,
+            conditions_paiement: PAYMENT_TERMS_OPTIONS.find(opt => opt.value === data.paymentTerms)?.label || data.paymentTerms,
             notes: data.notes,
             statut: shouldSend ? "valide" : "brouillon",
             visible_client: shouldSend,
@@ -521,7 +566,7 @@ export function QuoteInvoiceGenerator({
             recipientCompany: client.nom_entreprise,
             amount: totals.totalTTC.toFixed(2),
             description: selectedItems.map(item => item.description).join(", "),
-            paymentTerms: data.paymentTerms || "30 jours fin de mois",
+            paymentTerms: PAYMENT_TERMS_OPTIONS.find(opt => opt.value === data.paymentTerms)?.label || data.paymentTerms || "30 jours fin de mois",
             validityDays: String(data.validityDays || 30),
             lineItems: formattedLineItems,
             documentNumber: docNumber,
@@ -994,13 +1039,13 @@ export function QuoteInvoiceGenerator({
                 />
               )}
 
-              {watchedType === "invoice" && (
+              {watchedType !== "quote" && (
                 <FormField
                   control={form.control}
-                  name="dueDate"
+                  name="invoiceDate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Date d'échéance</FormLabel>
+                      <FormLabel>Date de facturation</FormLabel>
                       <FormControl>
                         <Input type="date" {...field} />
                       </FormControl>
@@ -1015,12 +1060,38 @@ export function QuoteInvoiceGenerator({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Conditions de paiement</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="30 jours fin de mois" />
-                    </FormControl>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner les conditions" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {PAYMENT_TERMS_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </FormItem>
                 )}
               />
+
+              {watchedType !== "quote" && (
+                <FormField
+                  control={form.control}
+                  name="dueDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date d'échéance (calculée automatiquement)</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} readOnly className="bg-muted cursor-not-allowed" />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              )}
             </div>
 
             {/* Totals Summary */}
@@ -1132,7 +1203,7 @@ export function QuoteInvoiceGenerator({
           vatAmount={totals.vatAmount}
           totalTTC={totals.totalTTC}
           validityDays={form.watch("validityDays")}
-          paymentTerms={form.watch("paymentTerms")}
+          paymentTerms={PAYMENT_TERMS_OPTIONS.find(opt => opt.value === form.watch("paymentTerms"))?.label || form.watch("paymentTerms")}
           notes={form.watch("notes")}
         />
       </div>
