@@ -15,7 +15,8 @@ import {
   AlertCircle,
   Info,
   Image,
-  Wrench
+  Wrench,
+  FileText
 } from "lucide-react";
 import {
   Table,
@@ -32,6 +33,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import AssetsManager from "@/components/admin/AssetsManager";
+import PDFTemplateEditor from "@/components/admin/PDFTemplateEditor";
 
 interface Tool {
   name: string;
@@ -244,6 +246,10 @@ export default function AdminOutils() {
           <TabsTrigger value="tools" className="flex items-center gap-2">
             <Wrench className="h-4 w-4" />
             Outils & Services
+          </TabsTrigger>
+          <TabsTrigger value="templates" className="flex items-center gap-2">
+            <FileText className="h-4 w-4" />
+            Modèles PDF
           </TabsTrigger>
           <TabsTrigger value="assets" className="flex items-center gap-2">
             <Image className="h-4 w-4" />
@@ -462,6 +468,11 @@ export default function AdminOutils() {
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Tab Modèles PDF */}
+        <TabsContent value="templates">
+          <PDFTemplateEditor />
         </TabsContent>
 
         {/* Tab Assets */}

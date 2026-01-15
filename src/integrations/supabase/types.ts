@@ -1336,6 +1336,45 @@ export type Database = {
         }
         Relationships: []
       }
+      modeles_pdf: {
+        Row: {
+          actif: boolean
+          blocs: Json
+          configuration: Json
+          created_at: string
+          description: string | null
+          id: string
+          nom_affiche: string
+          styles_globaux: Json
+          type_document: string
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean
+          blocs?: Json
+          configuration?: Json
+          created_at?: string
+          description?: string | null
+          id?: string
+          nom_affiche: string
+          styles_globaux?: Json
+          type_document: string
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean
+          blocs?: Json
+          configuration?: Json
+          created_at?: string
+          description?: string | null
+          id?: string
+          nom_affiche?: string
+          styles_globaux?: Json
+          type_document?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       modules_formation: {
         Row: {
           accessible_client: boolean
