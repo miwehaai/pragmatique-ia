@@ -617,14 +617,17 @@ export function QuoteInvoiceGenerator({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Depuis un devis (optionnel)</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
+                    <Select 
+                      value={field.value || "none"} 
+                      onValueChange={(val) => field.onChange(val === "none" ? "" : val)}
+                    >
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Créer depuis un devis existant" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">Création manuelle</SelectItem>
+                        <SelectItem value="none">Création manuelle</SelectItem>
                         {clientQuotes.map((quote) => (
                           <SelectItem key={quote.id} value={quote.id}>
                             {quote.numero_document || quote.titre_affiche} -{" "}
