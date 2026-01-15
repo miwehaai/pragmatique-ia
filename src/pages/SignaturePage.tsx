@@ -37,10 +37,8 @@ interface SignatureData {
   document_hash: string | null;
   sms_verified: boolean;
   signataire_telephone: string | null;
-  documents: {
-    titre_affiche: string;
-    fichier_joint: string | null;
-  } | null;
+  document_titre: string | null;
+  document_fichier: string | null;
 }
 
 export default function SignaturePage() {
@@ -63,26 +61,12 @@ export default function SignaturePage() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [smsVerified, setSmsVerified] = useState(false);
 
-  // Fetch signature request by token
+  // Fetch signature request by token using secure RPC function
   const { data: signatureData, isLoading, error, refetch } = useQuery({
     queryKey: ["signature-token", token],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("demandes_signature")
-        .select(`
-          id,
-          document_id,
-          signataire_nom,
-          signataire_email,
-          demandeur_email,
-          statut,
-          date_expiration,
-          document_hash,
-          sms_verified,
-          signataire_telephone,
-          documents:document_id (titre_affiche, fichier_joint)
-        `)
-        .eq("token", token)
+        .rpc("get_signature_request_by_token", { p_token: token })
         .single();
 
       if (error) throw error;
@@ -340,7 +324,7 @@ export default function SignaturePage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <p className="font-medium text-lg">{signatureData.documents?.titre_affiche}</p>
+              <p className="font-medium text-lg">{signatureData.document_titre}</p>
               <p className="text-sm text-muted-foreground mt-1">
                 Demandé par : {signatureData.demandeur_email}
               </p>
@@ -349,10 +333,10 @@ export default function SignaturePage() {
               </p>
             </div>
 
-            {signatureData.documents?.fichier_joint && (
+            {signatureData.document_fichier && (
               <Button
                 variant="outline"
-                onClick={() => window.open(signatureData.documents!.fichier_joint!, "_blank")}
+                onClick={() => window.open(signatureData.document_fichier!, "_blank")}
               >
                 <Download className="w-4 h-4 mr-2" />
                 Télécharger le document

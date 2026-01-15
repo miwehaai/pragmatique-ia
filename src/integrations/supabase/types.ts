@@ -2029,6 +2029,26 @@ export type Database = {
       }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
       get_next_document_number: { Args: { doc_type: string }; Returns: string }
+      get_signature_request_by_token: {
+        Args: { p_token: string }
+        Returns: {
+          commentaire_refus: string
+          date_demande: string
+          date_expiration: string
+          date_signature: string
+          demandeur_email: string
+          document_fichier: string
+          document_hash: string
+          document_id: string
+          document_titre: string
+          id: string
+          signataire_email: string
+          signataire_nom: string
+          signataire_telephone: string
+          sms_verified: boolean
+          statut: string
+        }[]
+      }
       get_user_client_id: { Args: never; Returns: string }
       has_role: {
         Args: {
