@@ -24,11 +24,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle, Save } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle, Save, Receipt, Percent } from "lucide-react";
 import { LineItemsEditor, LineItem } from "./LineItemsEditor";
 import { QuotePDFPreview } from "./QuotePDFPreview";
 
 type DocumentType = "quote" | "invoice" | "deposit_invoice";
+type InvoiceMode = "global" | "deposit";
+type DepositType = "percentage" | "amount";
 
 const formSchema = z.object({
   documentType: z.enum(["quote", "invoice", "deposit_invoice"]),
@@ -41,6 +44,9 @@ const formSchema = z.object({
   paymentTerms: z.string().optional(),
   notes: z.string().optional(),
   sourceQuoteId: z.string().optional(),
+  invoiceMode: z.enum(["global", "deposit"]).optional(),
+  depositType: z.enum(["percentage", "amount"]).optional(),
+  depositValue: z.number().min(0).optional(),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -89,7 +95,9 @@ export function QuoteInvoiceGenerator({
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [nextNumber, setNextNumber] = useState<string | null>(null);
   const [existingDeposits, setExistingDeposits] = useState<number>(0);
+  const [sourceQuoteTotalTTC, setSourceQuoteTotalTTC] = useState<number>(0);
   const [isEditMode] = useState(!!editingDocument);
+  const [isLoadingQuoteItems, setIsLoadingQuoteItems] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<FormData>({
@@ -105,11 +113,18 @@ export function QuoteInvoiceGenerator({
       paymentTerms: "30 jours fin de mois",
       notes: "",
       sourceQuoteId: sourceQuote?.id || "",
+      invoiceMode: "global",
+      depositType: "percentage",
+      depositValue: 30,
     },
   });
 
   const watchedType = form.watch("documentType");
   const watchedClientId = form.watch("clientId");
+  const watchedSourceQuoteId = form.watch("sourceQuoteId");
+  const watchedInvoiceMode = form.watch("invoiceMode");
+  const watchedDepositType = form.watch("depositType");
+  const watchedDepositValue = form.watch("depositValue");
 
   // Fetch clients
   const { data: clients = [] } = useQuery({
@@ -162,23 +177,79 @@ export function QuoteInvoiceGenerator({
     enabled: !!watchedClientId && watchedType === "quote",
   });
 
-  // Fetch existing quotes for invoice creation
+  // Fetch existing quotes for invoice creation (with paid info)
   const { data: clientQuotes = [] } = useQuery({
-    queryKey: ["client-quotes", watchedClientId],
+    queryKey: ["client-quotes-with-deposits", watchedClientId],
     queryFn: async () => {
       if (!watchedClientId) return [];
       const { data, error } = await supabase
         .from("documents")
-        .select("id, titre_affiche, numero_document, montant_ttc")
+        .select("id, titre_affiche, numero_document, montant_ttc, montant_ht, taux_tva")
         .eq("client_id", watchedClientId)
         .eq("type_document", "quote")
         .in("statut", ["valide", "signe"])
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data;
+      
+      // Get deposits for each quote
+      const quotesWithDeposits = await Promise.all(
+        (data || []).map(async (quote) => {
+          const { data: depositTotal } = await supabase.rpc("get_deposit_total_for_quote", { quote_id: quote.id });
+          const paidAmount = depositTotal || 0;
+          const paidPercent = quote.montant_ttc ? Math.round((paidAmount / quote.montant_ttc) * 100) : 0;
+          return { ...quote, paidAmount, paidPercent };
+        })
+      );
+      
+      return quotesWithDeposits;
     },
-    enabled: !!watchedClientId && watchedType === "invoice",
+    enabled: !!watchedClientId && (watchedType === "invoice" || watchedType === "deposit_invoice"),
   });
+
+  // Load line items from source quote when selected
+  useEffect(() => {
+    const loadQuoteLineItems = async () => {
+      if (!watchedSourceQuoteId || isEditMode) return;
+      
+      setIsLoadingQuoteItems(true);
+      try {
+        // Fetch quote details
+        const selectedQuote = clientQuotes.find(q => q.id === watchedSourceQuoteId);
+        if (selectedQuote) {
+          setSourceQuoteTotalTTC(selectedQuote.montant_ttc || 0);
+          if (selectedQuote.taux_tva) {
+            form.setValue("vatRate", selectedQuote.taux_tva);
+          }
+        }
+        
+        // Fetch line items from the quote
+        const { data: quoteLines, error } = await supabase
+          .from("lignes_documents")
+          .select("*")
+          .eq("document_id", watchedSourceQuoteId)
+          .order("ordre");
+        
+        if (!error && quoteLines && quoteLines.length > 0) {
+          const mappedLines: LineItem[] = quoteLines.map((line) => ({
+            id: `quote-line-${line.id}`,
+            etapeId: line.etape_accompagnement_id || undefined,
+            description: line.description,
+            quantity: line.quantite || 1,
+            unit: (line.unite as LineItem["unit"]) || "forfait",
+            unitPrice: line.prix_unitaire,
+            selected: true,
+          }));
+          setLineItems(mappedLines);
+        }
+      } catch (error) {
+        console.error("Error loading quote items:", error);
+      } finally {
+        setIsLoadingQuoteItems(false);
+      }
+    };
+    
+    loadQuoteLineItems();
+  }, [watchedSourceQuoteId, isEditMode, clientQuotes]);
 
   // Load existing line items when editing a document
   useEffect(() => {
@@ -255,7 +326,7 @@ export function QuoteInvoiceGenerator({
     }
   }, [watchedClientId, clients]);
 
-  // Calculate totals
+  // Calculate totals based on invoice mode
   const totals = useMemo(() => {
     const selectedItems = lineItems.filter((item) => item.selected);
     const subtotalHT = selectedItems.reduce(
@@ -265,10 +336,37 @@ export function QuoteInvoiceGenerator({
     const vatRate = form.getValues("vatRate") || 20;
     const vatAmount = subtotalHT * (vatRate / 100);
     const totalTTC = subtotalHT + vatAmount;
+    
+    // For deposit invoices, calculate deposit amount
+    let depositAmount = 0;
+    let depositHT = 0;
+    let depositTVA = 0;
+    if (watchedInvoiceMode === "deposit" && watchedSourceQuoteId) {
+      if (watchedDepositType === "percentage") {
+        depositAmount = (sourceQuoteTotalTTC * (watchedDepositValue || 0)) / 100;
+        depositHT = depositAmount / (1 + vatRate / 100);
+        depositTVA = depositAmount - depositHT;
+      } else {
+        depositAmount = watchedDepositValue || 0;
+        depositHT = depositAmount / (1 + vatRate / 100);
+        depositTVA = depositAmount - depositHT;
+      }
+    }
+    
     const remainingToPay = totalTTC - existingDeposits;
+    const remainingAfterDeposit = totalTTC - existingDeposits - depositAmount;
 
-    return { subtotalHT, vatAmount, totalTTC, remainingToPay };
-  }, [lineItems, form.watch("vatRate"), existingDeposits]);
+    return { 
+      subtotalHT, 
+      vatAmount, 
+      totalTTC, 
+      remainingToPay,
+      depositAmount,
+      depositHT,
+      depositTVA,
+      remainingAfterDeposit,
+    };
+  }, [lineItems, form.watch("vatRate"), existingDeposits, watchedInvoiceMode, watchedDepositType, watchedDepositValue, sourceQuoteTotalTTC, watchedSourceQuoteId]);
 
   const formatPrice = (value: number) => {
     return new Intl.NumberFormat("fr-FR", {
@@ -337,30 +435,44 @@ export function QuoteInvoiceGenerator({
           .eq("document_id", editingDocument.id);
 
       } else {
+        // Determine actual document type based on invoice mode
+        let actualDocType = data.documentType;
+        if (data.documentType === "invoice" && data.invoiceMode === "deposit" && data.sourceQuoteId) {
+          actualDocType = "deposit_invoice";
+        }
+        
         // CREATE new document
         const { data: newDocNumber, error: numError } = await supabase.rpc(
           "get_next_document_number",
-          { doc_type: data.documentType }
+          { doc_type: actualDocType }
         );
         if (numError) throw numError;
         docNumber = newDocNumber;
 
+        // For deposit invoices, use deposit amounts
+        const isDepositInvoice = actualDocType === "deposit_invoice";
+        const finalHT = isDepositInvoice ? Math.round(totals.depositHT * 100) / 100 : Math.round(totals.subtotalHT * 100) / 100;
+        const finalTVA = isDepositInvoice ? Math.round(totals.depositTVA * 100) / 100 : Math.round(totals.vatAmount * 100) / 100;
+        const finalTTC = isDepositInvoice ? Math.round(totals.depositAmount * 100) / 100 : Math.round(totals.totalTTC * 100) / 100;
+        
         const { data: newDoc, error: docError } = await supabase
           .from("documents")
           .insert({
             client_id: data.clientId,
             projet_id: data.projectId || null,
-            titre_affiche: `${documentTypeLabels[data.documentType]} ${newDocNumber}`,
-            categorie: data.documentType === "quote" ? "Devis" : "Facture",
-            type_document: data.documentType,
+            titre_affiche: `${documentTypeLabels[actualDocType]} ${newDocNumber}`,
+            categorie: actualDocType === "quote" ? "Devis" : "Facture",
+            type_document: actualDocType,
             numero_document: newDocNumber,
             document_parent_id: data.sourceQuoteId || null,
-            montant_ht: Math.round(totals.subtotalHT * 100) / 100,
-            montant_tva: Math.round(totals.vatAmount * 100) / 100,
-            montant_ttc: Math.round(totals.totalTTC * 100) / 100,
+            montant_ht: finalHT,
+            montant_tva: finalTVA,
+            montant_ttc: finalTTC,
             taux_tva: data.vatRate,
-            validite_jours: data.documentType === "quote" ? data.validityDays : null,
-            date_echeance: data.documentType !== "quote" ? data.dueDate : null,
+            pourcentage_acompte: isDepositInvoice && data.depositType === "percentage" ? data.depositValue : null,
+            montant_acompte: isDepositInvoice ? totals.depositAmount : null,
+            validite_jours: actualDocType === "quote" ? data.validityDays : null,
+            date_echeance: actualDocType !== "quote" ? data.dueDate : null,
             conditions_paiement: data.paymentTerms,
             notes: data.notes,
             statut: shouldSend ? "valide" : "brouillon",
@@ -611,38 +723,193 @@ export function QuoteInvoiceGenerator({
 
             {/* Source Quote (for invoice) */}
             {watchedType === "invoice" && clientQuotes.length > 0 && (
-              <FormField
-                control={form.control}
-                name="sourceQuoteId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Depuis un devis (optionnel)</FormLabel>
-                    <Select 
-                      value={field.value || "none"} 
-                      onValueChange={(val) => field.onChange(val === "none" ? "" : val)}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Créer depuis un devis existant" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">Création manuelle</SelectItem>
-                        {clientQuotes.map((quote) => (
-                          <SelectItem key={quote.id} value={quote.id}>
-                            {quote.numero_document || quote.titre_affiche} -{" "}
-                            {formatPrice(quote.montant_ttc || 0)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
+              <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
+                <FormField
+                  control={form.control}
+                  name="sourceQuoteId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Depuis un devis (optionnel)</FormLabel>
+                      <Select 
+                        value={field.value || "none"} 
+                        onValueChange={(val) => {
+                          field.onChange(val === "none" ? "" : val);
+                          if (val === "none") {
+                            setLineItems([]);
+                            setSourceQuoteTotalTTC(0);
+                          }
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Créer depuis un devis existant" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">Création manuelle</SelectItem>
+                          {clientQuotes.map((quote) => (
+                            <SelectItem key={quote.id} value={quote.id}>
+                              <div className="flex items-center gap-2">
+                                <span>{quote.numero_document || quote.titre_affiche}</span>
+                                <span className="text-muted-foreground">-</span>
+                                <span>{formatPrice(quote.montant_ttc || 0)}</span>
+                                {quote.paidPercent > 0 && (
+                                  <Badge variant="outline" className="ml-2 text-xs">
+                                    {quote.paidPercent}% payé
+                                  </Badge>
+                                )}
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {isLoadingQuoteItems && (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          Chargement des lignes du devis...
+                        </div>
+                      )}
+                    </FormItem>
+                  )}
+                />
+
+                {/* Invoice Mode Selection (only if source quote selected) */}
+                {watchedSourceQuoteId && (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="invoiceMode"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Type de facturation</FormLabel>
+                          <Select 
+                            value={field.value || "global"} 
+                            onValueChange={(val) => field.onChange(val as InvoiceMode)}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="global">
+                                <div className="flex items-center gap-2">
+                                  <Receipt className="w-4 h-4" />
+                                  Facture globale (solde)
+                                </div>
+                              </SelectItem>
+                              <SelectItem value="deposit">
+                                <div className="flex items-center gap-2">
+                                  <Percent className="w-4 h-4" />
+                                  Facture d'acompte
+                                </div>
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )}
+                    />
+
+                    {/* Deposit Options */}
+                    {watchedInvoiceMode === "deposit" && (
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="depositType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Type d'acompte</FormLabel>
+                              <Select 
+                                value={field.value || "percentage"} 
+                                onValueChange={(val) => field.onChange(val as DepositType)}
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="percentage">Pourcentage (%)</SelectItem>
+                                  <SelectItem value="amount">Montant fixe (€)</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="depositValue"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>
+                                {watchedDepositType === "percentage" ? "Pourcentage" : "Montant"} de l'acompte
+                              </FormLabel>
+                              <FormControl>
+                                <div className="relative">
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    max={watchedDepositType === "percentage" ? 100 : undefined}
+                                    value={field.value || ""}
+                                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                                    className="pr-8"
+                                  />
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                                    {watchedDepositType === "percentage" ? "%" : "€"}
+                                  </span>
+                                </div>
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    )}
+
+                    {/* Quote Summary Info */}
+                    <div className="bg-background rounded-lg p-3 space-y-2 border">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Total devis TTC</span>
+                        <span className="font-medium">{formatPrice(sourceQuoteTotalTTC)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Déjà payé</span>
+                        <span className="font-medium text-green-600">{formatPrice(existingDeposits)}</span>
+                      </div>
+                      {existingDeposits > 0 && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">% payé</span>
+                          <Badge variant="secondary">
+                            {Math.round((existingDeposits / sourceQuoteTotalTTC) * 100)}%
+                          </Badge>
+                        </div>
+                      )}
+                      {watchedInvoiceMode === "deposit" && totals.depositAmount > 0 && (
+                        <>
+                          <div className="border-t pt-2 mt-2">
+                            <div className="flex justify-between text-sm font-medium">
+                              <span>Acompte à facturer</span>
+                              <span className="text-primary">{formatPrice(totals.depositAmount)}</span>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                      <div className="border-t pt-2 mt-2">
+                        <div className="flex justify-between text-sm font-medium">
+                          <span>Reste à payer après cette facture</span>
+                          <span className={totals.remainingAfterDeposit <= 0 ? "text-green-600" : ""}>
+                            {formatPrice(watchedInvoiceMode === "deposit" ? totals.remainingAfterDeposit : totals.remainingToPay)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </>
                 )}
-              />
+              </div>
             )}
 
-            {/* Existing Deposits Warning */}
-            {existingDeposits > 0 && watchedType === "invoice" && (
+            {/* Existing Deposits Warning (for manual creation) */}
+            {existingDeposits > 0 && watchedType === "invoice" && !watchedSourceQuoteId && (
               <div className="flex items-center gap-3 p-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-lg">
                 <AlertTriangle className="w-5 h-5 text-orange-600" />
                 <div>
