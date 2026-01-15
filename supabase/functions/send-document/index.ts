@@ -53,6 +53,12 @@ interface DocumentRequest {
   subtotalHT?: string;
   vatAmount?: string;
   vatRate?: string;
+  // Deposit invoice specific fields
+  depositHT?: string;
+  depositTVA?: string;
+  depositTTC?: string;
+  depositPercentage?: string;
+  sourceQuoteNumber?: string;
 }
 
 // Helper functions for formatting
@@ -809,7 +815,8 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
       break;
     case "quote":
     case "invoice":
-      generateQuoteInvoicePDF(data.documentType === "invoice");
+    case "deposit_invoice":
+      generateQuoteInvoicePDF(data.documentType === "invoice" || data.documentType === "deposit_invoice");
       break;
     case "subcontract":
     case "support_contract":
@@ -1025,33 +1032,109 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
       
       const totalsX = margin + colWidths.desc + 20;
       
-      // Subtotal HT
-      currentPage.drawText("Total HT", { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
-      const htText = `${formatNumber(subtotalHT, 2)} EUR`;
-      const htWidth = helvetica.widthOfTextAtSize(htText, 9);
-      currentPage.drawText(htText, { x: pageWidth - margin - 5 - htWidth, y, size: 9, font: helvetica, color: COLORS.black });
-      y -= 14;
+      // Check if this is a deposit invoice with deposit amounts
+      const isDepositInvoice = data.documentType === "deposit_invoice" && data.depositHT;
       
-      // TVA
-      currentPage.drawText(`TVA (${vatRate}%)`, { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
-      const tvaText = `${formatNumber(vatAmount, 2)} EUR`;
-      const tvaWidth = helvetica.widthOfTextAtSize(tvaText, 9);
-      currentPage.drawText(tvaText, { x: pageWidth - margin - 5 - tvaWidth, y, size: 9, font: helvetica, color: COLORS.black });
-      y -= 14;
-      
-      // Total TTC with highlight
-      currentPage.drawRectangle({
-        x: totalsX - 10,
-        y: y - 8,
-        width: pageWidth - margin - totalsX + 10,
-        height: 20,
-        color: COLORS.primary,
-      });
-      
-      currentPage.drawText("TOTAL TTC", { x: totalsX, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
-      const ttcText = `${formatNumber(totalTTC, 2)} EUR`;
-      const ttcWidth = helveticaBold.widthOfTextAtSize(ttcText, 10);
-      currentPage.drawText(ttcText, { x: pageWidth - margin - 5 - ttcWidth, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
+      if (isDepositInvoice) {
+        // Source quote reference
+        if (data.sourceQuoteNumber) {
+          currentPage.drawText(`Ref. devis : ${data.sourceQuoteNumber}`, { x: totalsX, y, size: 8, font: helvetica, color: COLORS.gray });
+          y -= 12;
+        }
+        
+        // Original quote totals
+        currentPage.drawText("Total devis HT", { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+        const htText = `${formatNumber(subtotalHT, 2)} EUR`;
+        const htWidth = helvetica.widthOfTextAtSize(htText, 9);
+        currentPage.drawText(htText, { x: pageWidth - margin - 5 - htWidth, y, size: 9, font: helvetica, color: COLORS.black });
+        y -= 12;
+        
+        currentPage.drawText(`TVA devis (${vatRate}%)`, { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+        const tvaText = `${formatNumber(vatAmount, 2)} EUR`;
+        const tvaWidth = helvetica.widthOfTextAtSize(tvaText, 9);
+        currentPage.drawText(tvaText, { x: pageWidth - margin - 5 - tvaWidth, y, size: 9, font: helvetica, color: COLORS.black });
+        y -= 12;
+        
+        currentPage.drawText("Total devis TTC", { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+        const quoteTtcText = `${formatNumber(totalTTC, 2)} EUR`;
+        const quoteTtcWidth = helvetica.widthOfTextAtSize(quoteTtcText, 9);
+        currentPage.drawText(quoteTtcText, { x: pageWidth - margin - 5 - quoteTtcWidth, y, size: 9, font: helvetica, color: COLORS.black });
+        y -= 18;
+        
+        // Separator
+        currentPage.drawLine({
+          start: { x: totalsX - 10, y: y + 5 },
+          end: { x: pageWidth - margin, y: y + 5 },
+          thickness: 0.5,
+          color: COLORS.primary,
+        });
+        y -= 12;
+        
+        // Deposit percentage if available
+        if (data.depositPercentage) {
+          currentPage.drawText(`Acompte demande (${data.depositPercentage}%)`, { x: totalsX, y, size: 9, font: helveticaBold, color: COLORS.primaryDark });
+          y -= 14;
+        }
+        
+        // Deposit amounts
+        const depositHT = parseFloat(data.depositHT || "0");
+        const depositTVA = parseFloat(data.depositTVA || "0");
+        const depositTTC = parseFloat(data.depositTTC || "0");
+        
+        currentPage.drawText("Montant acompte HT", { x: totalsX, y, size: 9, font: helveticaBold, color: COLORS.black });
+        const depHtText = `${formatNumber(depositHT, 2)} EUR`;
+        const depHtWidth = helveticaBold.widthOfTextAtSize(depHtText, 9);
+        currentPage.drawText(depHtText, { x: pageWidth - margin - 5 - depHtWidth, y, size: 9, font: helveticaBold, color: COLORS.black });
+        y -= 12;
+        
+        currentPage.drawText(`TVA acompte (${vatRate}%)`, { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+        const depTvaText = `${formatNumber(depositTVA, 2)} EUR`;
+        const depTvaWidth = helvetica.widthOfTextAtSize(depTvaText, 9);
+        currentPage.drawText(depTvaText, { x: pageWidth - margin - 5 - depTvaWidth, y, size: 9, font: helvetica, color: COLORS.black });
+        y -= 14;
+        
+        // Total TTC deposit with highlight
+        currentPage.drawRectangle({
+          x: totalsX - 10,
+          y: y - 8,
+          width: pageWidth - margin - totalsX + 10,
+          height: 20,
+          color: COLORS.primary,
+        });
+        
+        currentPage.drawText("ACOMPTE A PAYER TTC", { x: totalsX, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
+        const depTtcText = `${formatNumber(depositTTC, 2)} EUR`;
+        const depTtcWidth = helveticaBold.widthOfTextAtSize(depTtcText, 10);
+        currentPage.drawText(depTtcText, { x: pageWidth - margin - 5 - depTtcWidth, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
+      } else {
+        // Standard invoice/quote totals
+        currentPage.drawText("Total HT", { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+        const htText = `${formatNumber(subtotalHT, 2)} EUR`;
+        const htWidth = helvetica.widthOfTextAtSize(htText, 9);
+        currentPage.drawText(htText, { x: pageWidth - margin - 5 - htWidth, y, size: 9, font: helvetica, color: COLORS.black });
+        y -= 14;
+        
+        // TVA
+        currentPage.drawText(`TVA (${vatRate}%)`, { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+        const tvaText = `${formatNumber(vatAmount, 2)} EUR`;
+        const tvaWidth = helvetica.widthOfTextAtSize(tvaText, 9);
+        currentPage.drawText(tvaText, { x: pageWidth - margin - 5 - tvaWidth, y, size: 9, font: helvetica, color: COLORS.black });
+        y -= 14;
+        
+        // Total TTC with highlight
+        currentPage.drawRectangle({
+          x: totalsX - 10,
+          y: y - 8,
+          width: pageWidth - margin - totalsX + 10,
+          height: 20,
+          color: COLORS.primary,
+        });
+        
+        currentPage.drawText("TOTAL TTC", { x: totalsX, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
+        const ttcText = `${formatNumber(totalTTC, 2)} EUR`;
+        const ttcWidth = helveticaBold.widthOfTextAtSize(ttcText, 10);
+        currentPage.drawText(ttcText, { x: pageWidth - margin - 5 - ttcWidth, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
+      }
       
       y -= 30;
     } else {
