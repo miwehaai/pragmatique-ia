@@ -56,6 +56,7 @@ import ClientImpact from "./pages/client/ClientImpact";
 import ClientIntegrations from "./pages/client/ClientIntegrations";
 import ClientSandbox from "./pages/client/ClientSandbox";
 import ClientAccomplissements from "./pages/client/ClientAccomplissements";
+import ClientEquipe from "./pages/client/ClientEquipe";
 import SignaturePage from "./pages/SignaturePage";
 
 // Partner imports
@@ -127,6 +128,7 @@ const App = () => (
             <Route path="integrations" element={<ClientIntegrations />} />
             <Route path="sandbox" element={<ClientSandbox />} />
             <Route path="accomplissements" element={<ClientAccomplissements />} />
+            <Route path="equipe" element={<ClientEquipe />} />
             <Route path="support" element={<ClientSupport />} />
             <Route path="profil" element={<ClientProfil />} />
           </Route>

@@ -2791,6 +2791,7 @@ export type Database = {
       }
       utilisateurs_client: {
         Row: {
+          actif: boolean
           client_id: string
           created_at: string
           derniere_connexion: string | null
@@ -2808,6 +2809,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          actif?: boolean
           client_id: string
           created_at?: string
           derniere_connexion?: string | null
@@ -2825,6 +2827,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          actif?: boolean
           client_id?: string
           created_at?: string
           derniere_connexion?: string | null
