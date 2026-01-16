@@ -172,6 +172,11 @@ export function LeadToClientDialog({
       const { data: session } = await supabase.auth.getSession();
       const contactName = `${lead.first_name} ${lead.last_name}`;
       
+      const accessToken = session?.session?.access_token;
+      if (!accessToken) {
+        throw new Error("Session expirée, veuillez vous reconnecter");
+      }
+      
       const { data: userResult, error: userError } = await supabase.functions.invoke(
         "create-client-user-with-credentials",
         {
@@ -181,6 +186,9 @@ export function LeadToClientDialog({
             client_id: clientData.id,
             nom_entreprise: formData.nom_entreprise,
             telephone: formData.telephone_contact || null,
+          },
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
           },
         }
       );
