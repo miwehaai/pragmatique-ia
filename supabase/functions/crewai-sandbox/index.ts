@@ -12,6 +12,50 @@ interface SandboxRequest {
   context?: Record<string, any>;
 }
 
+interface OllamaMetrics {
+  inference_time_ms?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+}
+
+// Helper function to log Ollama metrics
+async function logOllamaMetrics(
+  supabase: any,
+  params: {
+    clientId: string;
+    agentId?: string;
+    modelName: string;
+    source: string;
+    metrics?: OllamaMetrics;
+    totalLatencyMs: number;
+    status: "success" | "error" | "timeout";
+    errorType?: string;
+    errorMessage?: string;
+    endpoint: string;
+  }
+) {
+  try {
+    await supabase.from("ollama_metrics").insert({
+      client_id: params.clientId,
+      agent_id: params.agentId || null,
+      model_name: params.modelName,
+      source: params.source,
+      prompt_tokens: params.metrics?.prompt_tokens || null,
+      completion_tokens: params.metrics?.completion_tokens || null,
+      total_tokens: params.metrics?.total_tokens || null,
+      inference_time_ms: params.metrics?.inference_time_ms || null,
+      total_latency_ms: params.totalLatencyMs,
+      status: params.status,
+      error_type: params.errorType || null,
+      error_message: params.errorMessage || null,
+      endpoint: params.endpoint,
+    });
+  } catch (e) {
+    console.error("Failed to log Ollama metrics:", e);
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -113,7 +157,9 @@ serve(async (req) => {
 
     const startTime = Date.now();
     let response: any;
-    let source: "crewai" | "local" = "local";
+    let source: "crewai" | "lovable_ai" | "sandbox" = "sandbox";
+    let modelName = client?.ollama_model || "mistral";
+    let ollamaMetrics: OllamaMetrics = {};
 
     // If agent is deployed and client has CrewAI endpoint, use it
     if (deployment?.status === "deployed" && client?.crewai_endpoint) {
@@ -148,8 +194,27 @@ serve(async (req) => {
         if (crewaiResponse.ok) {
           response = await crewaiResponse.json();
           source = "crewai";
+          
+          // Extract metrics from response
+          ollamaMetrics = response.metrics || response.ollama_metrics || {};
         } else {
-          console.error("CrewAI server error:", await crewaiResponse.text());
+          const errorText = await crewaiResponse.text();
+          console.error("CrewAI server error:", errorText);
+          
+          // Log error metrics
+          const latencyMs = Date.now() - startTime;
+          await logOllamaMetrics(supabase, {
+            clientId: clientUser.client_id,
+            agentId,
+            modelName,
+            source: "sandbox",
+            totalLatencyMs: latencyMs,
+            status: "error",
+            errorType: "http_error",
+            errorMessage: errorText.substring(0, 500),
+            endpoint: "/api/agent/chat",
+          });
+          
           throw new Error("CrewAI server error");
         }
       } catch (crewaiError: any) {
@@ -198,7 +263,17 @@ Limites: ${agent.limites || "Aucune limite spécifique."}`;
               agent: agent.nom_agent,
               model: "gemini-2.5-flash",
             };
-            source = "local";
+            source = "lovable_ai";
+            modelName = "gemini-2.5-flash";
+            
+            // Extract usage metrics from Lovable AI response
+            if (aiData.usage) {
+              ollamaMetrics = {
+                prompt_tokens: aiData.usage.prompt_tokens,
+                completion_tokens: aiData.usage.completion_tokens,
+                total_tokens: aiData.usage.total_tokens,
+              };
+            }
           }
         } catch (aiError) {
           console.error("Lovable AI fallback error:", aiError);
@@ -218,9 +293,22 @@ Je suis prêt à vous aider. Ce message est une simulation car le serveur CrewAI
         agent: agent.nom_agent,
         simulated: true,
       };
+      modelName = "simulation";
     }
 
     const latencyMs = Date.now() - startTime;
+
+    // Log Ollama metrics
+    await logOllamaMetrics(supabase, {
+      clientId: clientUser.client_id,
+      agentId,
+      modelName,
+      source,
+      metrics: ollamaMetrics,
+      totalLatencyMs: latencyMs,
+      status: "success",
+      endpoint: "/api/agent/chat",
+    });
 
     // Save test to sandbox history
     await supabase
@@ -243,7 +331,7 @@ Je suis prêt à vous aider. Ce message est une simulation car le serveur CrewAI
           deployed: deployment?.status === "deployed",
           deployedAt: deployment?.deployed_at,
           latencyMs,
-          model: response.model,
+          model: response.model || modelName,
           simulated: response.simulated || false,
         },
       }),

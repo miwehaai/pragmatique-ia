@@ -2596,6 +2596,105 @@ export type Database = {
         }
         Relationships: []
       }
+      ollama_metrics: {
+        Row: {
+          agent_id: string | null
+          client_id: string
+          completion_tokens: number | null
+          created_at: string | null
+          crew_id: string | null
+          endpoint: string | null
+          error_message: string | null
+          error_type: string | null
+          execution_id: string | null
+          id: string
+          inference_time_ms: number | null
+          metadata: Json | null
+          model_name: string
+          prompt_tokens: number | null
+          source: string | null
+          status: string | null
+          total_latency_ms: number | null
+          total_tokens: number | null
+        }
+        Insert: {
+          agent_id?: string | null
+          client_id: string
+          completion_tokens?: number | null
+          created_at?: string | null
+          crew_id?: string | null
+          endpoint?: string | null
+          error_message?: string | null
+          error_type?: string | null
+          execution_id?: string | null
+          id?: string
+          inference_time_ms?: number | null
+          metadata?: Json | null
+          model_name: string
+          prompt_tokens?: number | null
+          source?: string | null
+          status?: string | null
+          total_latency_ms?: number | null
+          total_tokens?: number | null
+        }
+        Update: {
+          agent_id?: string | null
+          client_id?: string
+          completion_tokens?: number | null
+          created_at?: string | null
+          crew_id?: string | null
+          endpoint?: string | null
+          error_message?: string | null
+          error_type?: string | null
+          execution_id?: string | null
+          id?: string
+          inference_time_ms?: number | null
+          metadata?: Json | null
+          model_name?: string
+          prompt_tokens?: number | null
+          source?: string | null
+          status?: string | null
+          total_latency_ms?: number | null
+          total_tokens?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ollama_metrics_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ollama_metrics_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ollama_metrics_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ollama_metrics_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews_crewai"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ollama_metrics_execution_id_fkey"
+            columns: ["execution_id"]
+            isOneToOne: false
+            referencedRelation: "executions_crewai"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       partenaires: {
         Row: {
           adresse: string | null
@@ -3417,6 +3516,57 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      ollama_client_stats: {
+        Row: {
+          avg_latency_ms: number | null
+          client_id: string | null
+          date: string | null
+          error_rate: number | null
+          failed_requests: number | null
+          model_name: string | null
+          source: string | null
+          successful_requests: number | null
+          total_requests: number | null
+          total_tokens: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ollama_metrics_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ollama_metrics_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ollama_model_stats: {
+        Row: {
+          avg_inference_ms: number | null
+          avg_latency_ms: number | null
+          avg_tokens_per_request: number | null
+          date: string | null
+          error_rate: number | null
+          failed_requests: number | null
+          model_name: string | null
+          p50_latency_ms: number | null
+          p95_latency_ms: number | null
+          p99_latency_ms: number | null
+          successful_requests: number | null
+          timeout_requests: number | null
+          total_completion_tokens: number | null
+          total_prompt_tokens: number | null
+          total_requests: number | null
+          total_tokens: number | null
+        }
+        Relationships: []
       }
     }
     Functions: {
