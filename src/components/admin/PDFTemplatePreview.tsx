@@ -1,6 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { PREVIEW_VALUES, replaceVariablesWithPreview } from "./VariablePreview";
 
 interface TemplateBlock {
   id: string;
@@ -35,30 +36,24 @@ interface PDFTemplatePreviewProps {
   documentType: string;
 }
 
-const MOCK_DATA = {
-  companyName: "IA Partners",
-  companyAddress: "123 Avenue de l'Innovation, 75001 Paris",
-  companySiret: "123 456 789 00012",
-  companyEmail: "contact@ia-partners.fr",
-  companyPhone: "+33 1 23 45 67 89",
-  clientName: "Entreprise Exemple",
-  clientAddress: "456 Rue du Commerce, 69001 Lyon",
-  clientEmail: "contact@exemple.com",
-  documentNumber: "DEV-2025-0001",
-  documentDate: "15/01/2025",
-  dueDate: "14/02/2025",
-  validityDays: 30,
-  items: [
-    { description: "Audit IA initial", quantity: 1, unitPrice: 2500 },
-    { description: "Développement agent conversationnel", quantity: 1, unitPrice: 8000 },
-    { description: "Formation équipe", quantity: 2, unitPrice: 1500 },
-  ],
-  totalHT: 13500,
-  tva: 2700,
-  totalTTC: 16200,
-  paymentTerms: "30 jours fin de mois",
-  notes: "Merci pour votre confiance.",
+// Default content templates with variables
+const defaultBlockContent: Record<string, string> = {
+  payment_terms: "Conditions de paiement :\n- Acompte de {pourcentage_acompte} à la commande\n- Solde à réception de la facture",
+  payment_info: "Règlement par virement bancaire :\nIBAN: {entreprise_iban}\nBIC: XXXXXXXX",
+  validity: "Ce devis est valable {duree_validite} à compter de sa date d'émission.",
+  footer: "{entreprise_name} - SIRET : {entreprise_siret}\n{entreprise_email} - {entreprise_phone}",
+  notes: "Merci pour votre confiance. N'hésitez pas à nous contacter pour toute question.",
+  articles: "Article 1 - Objet\nLe présent accord définit les conditions de collaboration entre {entreprise_name} et {client_name}.\n\nArticle 2 - Durée\nCe contrat prend effet à la date de signature.\n\nArticle 3 - Confidentialité\nLes parties s'engagent à maintenir confidentielles toutes les informations échangées.",
+  legal_mentions: "Conformément à la législation en vigueur, le présent document constitue un engagement contractuel entre les parties.",
+  conditions: "Conditions générales de vente :\n1. Acceptation des conditions par le client\n2. Prix : {montant_ttc} toutes taxes comprises\n3. Délai de paiement : 30 jours",
+  confidentiality: "Les parties s'engagent à maintenir confidentielles toutes les informations échangées dans le cadre de cette collaboration.",
 };
+
+const MOCK_ITEMS = [
+  { description: "Audit IA initial", quantity: 1, unitPrice: 2500 },
+  { description: "Développement agent conversationnel", quantity: 1, unitPrice: 8000 },
+  { description: "Formation équipe", quantity: 2, unitPrice: 1500 },
+];
 
 const documentTitles: Record<string, string> = {
   quote: "DEVIS",
@@ -68,6 +63,13 @@ const documentTitles: Record<string, string> = {
   subcontract: "CONTRAT DE SOUS-TRAITANCE",
   support_contract: "CONTRAT DE SUPPORT",
 };
+
+// Helper to get block content with variable replacement
+function getBlockContent(bloc: TemplateBlock, defaultContent?: string): string {
+  const content = bloc.customContent || defaultContent || "";
+  const { result } = replaceVariablesWithPreview(content);
+  return result;
+}
 
 export default function PDFTemplatePreview({
   blocs,
@@ -113,9 +115,9 @@ export default function PDFTemplatePreview({
                       color: styles.primaryColor
                     }}
                   >
-                    {MOCK_DATA.companyName}
+                    {PREVIEW_VALUES.entreprise_name}
                   </div>
-                  <div className="text-xs text-gray-500">{MOCK_DATA.companyAddress}</div>
+                  <div className="text-xs text-gray-500">{PREVIEW_VALUES.entreprise_address}</div>
                 </div>
               </div>
             )}
@@ -157,9 +159,10 @@ export default function PDFTemplatePreview({
               Client
             </div>
             <div style={{ fontSize: `${styles.fontSize}px` }}>
-              <div className="font-medium">{MOCK_DATA.clientName}</div>
-              <div className="text-gray-600">{MOCK_DATA.clientAddress}</div>
-              <div className="text-gray-600">{MOCK_DATA.clientEmail}</div>
+              <div className="font-medium">{PREVIEW_VALUES.client_name}</div>
+              <div className="text-gray-600">{PREVIEW_VALUES.client_address}</div>
+              <div className="text-gray-600">{PREVIEW_VALUES.client_email}</div>
+              <div className="text-gray-600">SIRET: {PREVIEW_VALUES.client_siret}</div>
             </div>
           </div>
         );
@@ -173,13 +176,13 @@ export default function PDFTemplatePreview({
             <div>
               <div className="text-gray-500 text-xs">Numéro</div>
               <div className="font-medium" style={{ fontSize: `${styles.fontSize}px` }}>
-                {MOCK_DATA.documentNumber}
+                {PREVIEW_VALUES.document_number}
               </div>
             </div>
             <div>
               <div className="text-gray-500 text-xs">Date</div>
               <div className="font-medium" style={{ fontSize: `${styles.fontSize}px` }}>
-                {MOCK_DATA.documentDate}
+                {PREVIEW_VALUES.date_emission}
               </div>
             </div>
           </div>
@@ -201,7 +204,7 @@ export default function PDFTemplatePreview({
                 </tr>
               </thead>
               <tbody>
-                {MOCK_DATA.items.map((item, idx) => (
+                {MOCK_ITEMS.map((item, idx) => (
                   <tr key={idx} className={idx % 2 === 0 ? "bg-gray-50" : ""}>
                     <td className="p-2">{item.description}</td>
                     <td className="p-2 text-center">{item.quantity}</td>
@@ -223,11 +226,11 @@ export default function PDFTemplatePreview({
             <div className="w-64 space-y-1" style={{ fontSize: `${styles.fontSize}px` }}>
               <div className="flex justify-between">
                 <span>Total HT</span>
-                <span>{MOCK_DATA.totalHT.toLocaleString('fr-FR')} €</span>
+                <span>{PREVIEW_VALUES.montant_ht}</span>
               </div>
               <div className="flex justify-between text-gray-600">
-                <span>TVA (20%)</span>
-                <span>{MOCK_DATA.tva.toLocaleString('fr-FR')} €</span>
+                <span>TVA ({PREVIEW_VALUES.taux_tva})</span>
+                <span>{PREVIEW_VALUES.montant_tva}</span>
               </div>
               <Separator />
               <div 
@@ -235,7 +238,7 @@ export default function PDFTemplatePreview({
                 style={{ color: styles.primaryColor }}
               >
                 <span>Total TTC</span>
-                <span>{MOCK_DATA.totalTTC.toLocaleString('fr-FR')} €</span>
+                <span>{PREVIEW_VALUES.montant_ttc}</span>
               </div>
             </div>
           </div>
@@ -243,32 +246,33 @@ export default function PDFTemplatePreview({
 
       case "payment_terms":
       case "payment_info":
+        const paymentContent = getBlockContent(bloc, defaultBlockContent[bloc.type]);
         return (
           <div 
             key={bloc.id}
-            className="p-3 rounded border-l-4 mb-4"
+            className="p-3 rounded border-l-4 mb-4 whitespace-pre-wrap"
             style={{ 
               borderLeftColor: styles.primaryColor,
               backgroundColor: styles.secondaryColor,
               fontSize: `${styles.fontSize}px`
             }}
           >
-            <span className="font-medium">Conditions de paiement: </span>
-            {MOCK_DATA.paymentTerms}
+            {paymentContent}
           </div>
         );
 
       case "validity":
+        const validityContent = getBlockContent(bloc, defaultBlockContent.validity);
         return (
           <div 
             key={bloc.id}
-            className="text-center p-2 rounded mb-4"
+            className="text-center p-2 rounded mb-4 whitespace-pre-wrap"
             style={{ 
               backgroundColor: styles.secondaryColor,
               fontSize: `${styles.fontSize}px`
             }}
           >
-            Devis valable {MOCK_DATA.validityDays} jours à compter de sa date d'émission
+            {validityContent}
           </div>
         );
 
@@ -280,18 +284,19 @@ export default function PDFTemplatePreview({
             style={{ fontSize: `${styles.fontSize}px` }}
           >
             <span className="font-medium">Date d'échéance: </span>
-            {MOCK_DATA.dueDate}
+            {PREVIEW_VALUES.date_echeance}
           </div>
         );
 
       case "notes":
+        const notesContent = getBlockContent(bloc, defaultBlockContent.notes);
         return (
           <div 
             key={bloc.id}
-            className="p-3 rounded bg-gray-50 italic mb-4"
+            className="p-3 rounded bg-gray-50 italic mb-4 whitespace-pre-wrap"
             style={{ fontSize: `${styles.fontSize}px` }}
           >
-            {MOCK_DATA.notes}
+            {notesContent}
           </div>
         );
 
@@ -330,34 +335,56 @@ export default function PDFTemplatePreview({
               Entre les soussignés:
             </div>
             <div className="p-3 rounded mb-2" style={{ backgroundColor: styles.secondaryColor }}>
-              <strong>{MOCK_DATA.companyName}</strong> - {MOCK_DATA.companyAddress}
+              <strong>{PREVIEW_VALUES.entreprise_name}</strong> - {PREVIEW_VALUES.entreprise_address}
+              <br />
+              <span className="text-gray-600">SIRET: {PREVIEW_VALUES.entreprise_siret}</span>
             </div>
-            <div className="text-center my-2">et</div>
+            <div className="text-center my-2 font-medium">et</div>
             <div className="p-3 rounded" style={{ backgroundColor: styles.secondaryColor }}>
-              <strong>{MOCK_DATA.clientName}</strong> - {MOCK_DATA.clientAddress}
+              <strong>{PREVIEW_VALUES.client_name}</strong> - {PREVIEW_VALUES.client_address}
+              <br />
+              <span className="text-gray-600">SIRET: {PREVIEW_VALUES.client_siret}</span>
             </div>
           </div>
         );
 
       case "articles":
+        const articlesContent = getBlockContent(bloc, defaultBlockContent.articles);
         return (
-          <div key={bloc.id} className="mb-6" style={{ fontSize: `${styles.fontSize}px` }}>
-            {[1, 2, 3].map((num) => (
-              <div key={num} className="mb-4">
-                <div className="flex items-start gap-2 mb-1">
-                  <div 
-                    className="w-6 h-6 rounded flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
-                    style={{ backgroundColor: styles.primaryColor }}
-                  >
-                    {num}
-                  </div>
-                  <div className="font-semibold">Article {num}</div>
-                </div>
-                <p className="text-gray-600 ml-8">
-                  Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore.
-                </p>
-              </div>
-            ))}
+          <div key={bloc.id} className="mb-6 whitespace-pre-wrap" style={{ fontSize: `${styles.fontSize}px` }}>
+            {articlesContent}
+          </div>
+        );
+
+      case "legal_mentions":
+        const legalContent = getBlockContent(bloc, defaultBlockContent.legal_mentions);
+        return (
+          <div 
+            key={bloc.id} 
+            className="mb-4 p-3 rounded bg-gray-50 text-gray-600 whitespace-pre-wrap"
+            style={{ fontSize: `${styles.fontSize}px` }}
+          >
+            {legalContent}
+          </div>
+        );
+
+      case "conditions":
+        const conditionsContent = getBlockContent(bloc, defaultBlockContent.conditions);
+        return (
+          <div key={bloc.id} className="mb-4 whitespace-pre-wrap" style={{ fontSize: `${styles.fontSize}px` }}>
+            {conditionsContent}
+          </div>
+        );
+
+      case "confidentiality":
+        const confidentialityContent = getBlockContent(bloc, defaultBlockContent.confidentiality);
+        return (
+          <div 
+            key={bloc.id} 
+            className="mb-4 p-3 rounded border whitespace-pre-wrap"
+            style={{ fontSize: `${styles.fontSize}px` }}
+          >
+            {confidentialityContent}
           </div>
         );
 
@@ -372,7 +399,7 @@ export default function PDFTemplatePreview({
             }}
           >
             <span className="font-medium">Référence devis: </span>
-            DEV-2025-0001
+            {PREVIEW_VALUES.document_number}
           </div>
         );
 
@@ -384,16 +411,16 @@ export default function PDFTemplatePreview({
             style={{ borderColor: styles.primaryColor }}
           >
             <div className="text-center mb-3 font-bold" style={{ color: styles.primaryColor }}>
-              ACOMPTE DE 30%
+              ACOMPTE DE {PREVIEW_VALUES.pourcentage_acompte}
             </div>
             <div className="space-y-1" style={{ fontSize: `${styles.fontSize}px` }}>
               <div className="flex justify-between">
                 <span>Montant devis HT</span>
-                <span>{MOCK_DATA.totalHT.toLocaleString('fr-FR')} €</span>
+                <span>{PREVIEW_VALUES.montant_ht}</span>
               </div>
               <div className="flex justify-between text-gray-600">
-                <span>Acompte HT (30%)</span>
-                <span>{(MOCK_DATA.totalHT * 0.3).toLocaleString('fr-FR')} €</span>
+                <span>Acompte HT ({PREVIEW_VALUES.pourcentage_acompte})</span>
+                <span>{PREVIEW_VALUES.montant_acompte}</span>
               </div>
               <Separator />
               <div 
@@ -401,7 +428,7 @@ export default function PDFTemplatePreview({
                 style={{ color: styles.primaryColor }}
               >
                 <span>ACOMPTE À PAYER TTC</span>
-                <span>{(MOCK_DATA.totalTTC * 0.3).toLocaleString('fr-FR')} €</span>
+                <span>{PREVIEW_VALUES.montant_acompte}</span>
               </div>
             </div>
           </div>
@@ -409,17 +436,30 @@ export default function PDFTemplatePreview({
 
       case "footer":
         if (!config.showFooter) return null;
+        const footerContent = getBlockContent(bloc, defaultBlockContent.footer);
         return (
           <div 
             key={bloc.id}
-            className="mt-8 pt-4 border-t text-center text-xs text-gray-500"
+            className="mt-8 pt-4 border-t text-center text-xs text-gray-500 whitespace-pre-wrap"
           >
-            <div>{MOCK_DATA.companyName} - SIRET: {MOCK_DATA.companySiret}</div>
-            <div>{MOCK_DATA.companyEmail} - {MOCK_DATA.companyPhone}</div>
+            {footerContent}
           </div>
         );
 
       default:
+        // For any custom block type, try to render custom content with variables
+        if (bloc.customContent) {
+          const content = getBlockContent(bloc, "");
+          return (
+            <div 
+              key={bloc.id}
+              className="p-3 rounded border mb-4 whitespace-pre-wrap"
+              style={{ fontSize: `${styles.fontSize}px` }}
+            >
+              {content}
+            </div>
+          );
+        }
         return (
           <div 
             key={bloc.id}
@@ -435,7 +475,7 @@ export default function PDFTemplatePreview({
     <Card className="bg-gray-100">
       <CardContent className="p-6">
         <div className="text-center text-sm text-muted-foreground mb-4">
-          Aperçu du document (données fictives)
+          Aperçu du document (variables remplacées par des valeurs exemple)
         </div>
         <ScrollArea className="h-[600px]">
           <div 
