@@ -58,6 +58,7 @@ import {
   Bell,
   Send,
   Settings,
+  Mail as MailIcon,
 } from "lucide-react";
 
 export default function AdminClientDetail() {
@@ -318,6 +319,39 @@ export default function AdminClientDetail() {
     },
   });
 
+  // Send credentials mutation
+  const sendCredentialsMutation = useMutation({
+    mutationFn: async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Non authentifié");
+
+      const response = await supabase.functions.invoke("create-client-user-with-credentials", {
+        body: {
+          email: client?.email_contact,
+          nom_complet: client?.nom_entreprise,
+          client_id: clientId,
+          nom_entreprise: client?.nom_entreprise,
+          telephone: client?.telephone_contact || null,
+        },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (response.error) throw response.error;
+      if (response.data?.error) throw new Error(response.data.error);
+
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["client-utilisateurs", clientId] });
+      toast.success("Identifiants envoyés par email avec succès");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Erreur lors de l'envoi des identifiants");
+    },
+  });
+
   const generatePassword = () => {
     const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%";
     let password = "";
@@ -499,19 +533,35 @@ export default function AdminClientDetail() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Utilisateurs portail</CardTitle>
-              <Button onClick={() => setShowCreateUser(true)}>
-                <UserPlus className="w-4 h-4 mr-2" />
-                Créer un accès
-              </Button>
+              <div className="flex gap-2">
+                {utilisateurs.length === 0 && (
+                  <Button 
+                    variant="outline" 
+                    onClick={() => sendCredentialsMutation.mutate()}
+                    disabled={sendCredentialsMutation.isPending}
+                  >
+                    {sendCredentialsMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <MailIcon className="w-4 h-4 mr-2" />
+                    )}
+                    Envoyer identifiants par email
+                  </Button>
+                )}
+                <Button onClick={() => setShowCreateUser(true)}>
+                  <UserPlus className="w-4 h-4 mr-2" />
+                  Créer un accès
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               {utilisateurs.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
                   <p>Aucun utilisateur portail</p>
-                  <Button variant="outline" className="mt-4" onClick={() => setShowCreateUser(true)}>
-                    Créer le premier accès
-                  </Button>
+                  <p className="text-sm mt-2">
+                    Cliquez sur "Envoyer identifiants par email" pour créer automatiquement un accès et envoyer les identifiants au client.
+                  </p>
                 </div>
               ) : (
                 <Table>
