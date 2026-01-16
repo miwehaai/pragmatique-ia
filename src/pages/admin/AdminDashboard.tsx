@@ -22,21 +22,21 @@ export default function AdminDashboard() {
     queryFn: async () => {
       const [
         clientsRes,
-        demandesRes,
+        leadsRes,
         projetsRes,
         documentsRes,
         agentsRes,
         ticketsRes,
       ] = await Promise.all([
         supabase.from("clients").select("id", { count: "exact", head: true }),
-        supabase.from("demandes_inscription").select("id, statut", { count: "exact" }),
+        supabase.from("leads").select("id, status", { count: "exact" }),
         supabase.from("projets").select("id, statut", { count: "exact" }),
         supabase.from("documents").select("id", { count: "exact", head: true }),
         supabase.from("agents_ia").select("id, actif", { count: "exact" }),
         supabase.from("tickets_support").select("id, statut", { count: "exact" }),
       ]);
 
-      const demandes = demandesRes.data || [];
+      const leads = leadsRes.data || [];
       const projets = projetsRes.data || [];
       const agents = agentsRes.data || [];
       const tickets = ticketsRes.data || [];
@@ -44,8 +44,8 @@ export default function AdminDashboard() {
       return {
         clients: clientsRes.count || 0,
         demandes: {
-          total: demandes.length,
-          nouvelles: demandes.filter((d) => d.statut === "nouveau").length,
+          total: leads.length,
+          nouvelles: leads.filter((d) => d.status === "nouveau").length,
         },
         projets: {
           total: projets.length,
@@ -64,13 +64,13 @@ export default function AdminDashboard() {
     },
   });
 
-  const { data: recentDemandes } = useQuery({
-    queryKey: ["recent-demandes"],
+  const { data: recentLeads } = useQuery({
+    queryKey: ["recent-leads"],
     queryFn: async () => {
       const { data } = await supabase
-        .from("demandes_inscription")
+        .from("leads")
         .select("*")
-        .order("date_demande", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(5);
       return data || [];
     },
@@ -140,9 +140,9 @@ export default function AdminDashboard() {
   const getStatutBadge = (statut: string) => {
     const variants: Record<string, { label: string; className: string }> = {
       nouveau: { label: "Nouveau", className: "bg-yellow-500/20 text-yellow-500" },
-      en_contact: { label: "En contact", className: "bg-blue-500/20 text-blue-500" },
+      contacte: { label: "Contacté", className: "bg-blue-500/20 text-blue-500" },
       qualifie: { label: "Qualifié", className: "bg-green-500/20 text-green-500" },
-      refuse: { label: "Refusé", className: "bg-red-500/20 text-red-500" },
+      perdu: { label: "Perdu", className: "bg-red-500/20 text-red-500" },
       converti: { label: "Converti", className: "bg-primary/20 text-primary" },
       ouvert: { label: "Ouvert", className: "bg-yellow-500/20 text-yellow-500" },
       en_cours: { label: "En cours", className: "bg-blue-500/20 text-blue-500" },
@@ -195,24 +195,24 @@ export default function AdminDashboard() {
             </Link>
           </CardHeader>
           <CardContent>
-            {recentDemandes?.length === 0 ? (
+            {recentLeads?.length === 0 ? (
               <p className="text-muted-foreground text-sm text-center py-8">
-                Aucune demande d'inscription
+                Aucune demande
               </p>
             ) : (
               <div className="space-y-3">
-                {recentDemandes?.map((demande) => (
+                {recentLeads?.map((lead) => (
                   <div
-                    key={demande.id}
+                    key={lead.id}
                     className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium truncate">{demande.nom_entreprise}</p>
+                      <p className="font-medium truncate">{lead.company_name}</p>
                       <p className="text-sm text-muted-foreground truncate">
-                        {demande.nom_contact} • {demande.email_contact}
+                        {lead.first_name} {lead.last_name} • {lead.email}
                       </p>
                     </div>
-                    {getStatutBadge(demande.statut)}
+                    {getStatutBadge(lead.status)}
                   </div>
                 ))}
               </div>
