@@ -27,8 +27,8 @@ export interface AideItem {
   aideNom?: string;
   montant: number;
   verseeA: "client" | "prestataire";
-  etapeId?: string;
-  etapeLibelle?: string;
+  etapeIds?: string[];
+  etapeLabels?: string[];
 }
 
 export interface QuotePreviewData {
@@ -309,7 +309,7 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     
     // Convert to array and add aides
     etapeGroups.forEach((value, key) => {
-      const etapeAides = data.aides?.filter(a => a.etapeId === key) || [];
+      const etapeAides = data.aides?.filter(a => a.etapeIds?.includes(key)) || [];
       groupedItems.push({
         etapeId: key,
         etapeLibelle: value.libelle,
@@ -328,7 +328,7 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
   }
   
   // Get aides without etape (global aides)
-  const globalAides = data.aides?.filter(a => !a.etapeId) || [];
+  const globalAides = data.aides?.filter(a => !a.etapeIds || a.etapeIds.length === 0) || [];
   
   // Draw table header for first group
   drawTableHeader();
@@ -573,7 +573,7 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     // Only show aides that are NOT attached to a phase (global aides) here
     // Aides attached to phases are shown inline under each phase above
     if (data.aides && data.aides.length > 0) {
-      const globalAidesOnly = data.aides.filter(a => !a.etapeId);
+      const globalAidesOnly = data.aides.filter(a => !a.etapeIds || a.etapeIds.length === 0);
       const allAidesClient = data.aides.filter(a => a.verseeA === "client");
       const allAidesPrestataire = data.aides.filter(a => a.verseeA === "prestataire");
       const totalAidesClient = allAidesClient.reduce((sum, a) => sum + a.montant, 0);

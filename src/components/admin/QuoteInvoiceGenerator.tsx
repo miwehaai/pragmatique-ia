@@ -190,7 +190,7 @@ export function QuoteInvoiceGenerator({
           id,
           etape_id,
           active,
-          etapes_accompagnement(id, libelle, description, ordre)
+          etapes_accompagnement(id, code, libelle, description, ordre)
         `)
         .eq("client_id", watchedClientId)
         .eq("active", true)
@@ -1014,9 +1014,18 @@ export function QuoteInvoiceGenerator({
                   .filter((ec) => ec.etapes_accompagnement)
                   .map((ec) => ({
                     id: ec.etape_id,
+                    code: (ec.etapes_accompagnement as any)?.code || "",
                     libelle: ec.etapes_accompagnement?.libelle || "",
                     description: ec.etapes_accompagnement?.description,
                   }))}
+                lineItems={lineItems.map(item => ({
+                  id: item.id,
+                  description: item.description,
+                  quantity: item.quantity,
+                  unit: item.unit,
+                  unitPrice: item.unitPrice,
+                  etapeId: item.etapeId,
+                }))}
               />
             )}
 
@@ -1245,8 +1254,8 @@ export function QuoteInvoiceGenerator({
             aideNom: item.aideNom,
             montant: item.montant,
             verseeA: item.verseeA,
-            etapeId: item.etapeId,
-            etapeLibelle: item.etapeLibelle,
+            etapeIds: item.etapeIds,
+            etapeLabels: item.etapeLabels,
           })) : undefined}
           lineItemsWithEtapes={watchedType === "quote" ? lineItems.map(item => ({
             description: item.description,
