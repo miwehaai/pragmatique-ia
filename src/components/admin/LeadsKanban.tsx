@@ -32,6 +32,7 @@ import {
   Eye,
   UserPlus,
   FileCheck,
+  Trash2,
 } from "lucide-react";
 
 type LeadStatus = "nouveau" | "contacte" | "qualifie" | "converti" | "perdu";
@@ -65,6 +66,7 @@ interface LeadsKanbanProps {
   onViewLead: (lead: Lead) => void;
   onConvertLead: (lead: Lead) => void;
   onCreateQuote: (lead: Lead) => void;
+  onDeleteLead: (lead: Lead) => void;
 }
 
 const columns: { id: LeadStatus; title: string; icon: React.ReactNode; color: string; bgColor: string }[] = [
@@ -111,12 +113,14 @@ function LeadCard({
   onView,
   onConvert,
   onQuote,
+  onDelete,
 }: { 
   lead: Lead; 
   isDragging?: boolean;
   onView: () => void;
   onConvert: () => void;
   onQuote: () => void;
+  onDelete: () => void;
 }) {
   return (
     <Card 
@@ -190,6 +194,14 @@ function LeadCard({
                 </Button>
               </>
             )}
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="h-6 w-6 text-destructive hover:text-destructive"
+              onClick={onDelete}
+            >
+              <Trash2 className="w-3 h-3" />
+            </Button>
           </div>
         </div>
       </CardContent>
@@ -203,12 +215,14 @@ function DroppableColumn({
   onViewLead,
   onConvertLead,
   onCreateQuote,
+  onDeleteLead,
 }: { 
   column: typeof columns[0]; 
   leads: Lead[];
   onViewLead: (lead: Lead) => void;
   onConvertLead: (lead: Lead) => void;
   onCreateQuote: (lead: Lead) => void;
+  onDeleteLead: (lead: Lead) => void;
 }) {
   return (
     <div className="flex flex-col min-w-[280px] max-w-[280px]">
@@ -237,6 +251,7 @@ function DroppableColumn({
                   onView={() => onViewLead(lead)}
                   onConvert={() => onConvertLead(lead)}
                   onQuote={() => onCreateQuote(lead)}
+                  onDelete={() => onDeleteLead(lead)}
                 />
               </div>
             ))
@@ -247,7 +262,7 @@ function DroppableColumn({
   );
 }
 
-export function LeadsKanban({ leads, onViewLead, onConvertLead, onCreateQuote }: LeadsKanbanProps) {
+export function LeadsKanban({ leads, onViewLead, onConvertLead, onCreateQuote, onDeleteLead }: LeadsKanbanProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -339,6 +354,7 @@ export function LeadsKanban({ leads, onViewLead, onConvertLead, onCreateQuote }:
             onViewLead={onViewLead}
             onConvertLead={onConvertLead}
             onCreateQuote={onCreateQuote}
+            onDeleteLead={onDeleteLead}
           />
         ))}
       </div>
@@ -352,6 +368,7 @@ export function LeadsKanban({ leads, onViewLead, onConvertLead, onCreateQuote }:
               onView={() => {}}
               onConvert={() => {}}
               onQuote={() => {}}
+              onDelete={() => {}}
             />
           </div>
         )}

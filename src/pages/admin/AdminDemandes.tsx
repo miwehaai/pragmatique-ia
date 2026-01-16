@@ -407,6 +407,11 @@ export default function AdminDemandes() {
           }}
           onConvertLead={handleConvertToClient}
           onCreateQuote={handleCreateQuote}
+          onDeleteLead={(lead) => {
+            if (confirm("Supprimer cette demande ?")) {
+              deleteMutation.mutate(lead.id);
+            }
+          }}
         />
       ) : (
         /* Table View */
