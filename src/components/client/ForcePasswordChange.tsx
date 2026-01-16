@@ -66,7 +66,26 @@ export function ForcePasswordChange({
     setIsLoading(true);
 
     try {
-      // Update password
+      // First, get the user's email
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user?.email) {
+        throw new Error("Session utilisateur invalide. Veuillez vous reconnecter.");
+      }
+
+      // Re-authenticate with current password to ensure session is valid
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+
+      if (signInError) {
+        setErrors({ currentPassword: "Mot de passe actuel incorrect" });
+        setIsLoading(false);
+        return;
+      }
+
+      // Now update password
       const { error: updateError } = await supabase.auth.updateUser({
         password: newPassword,
       });

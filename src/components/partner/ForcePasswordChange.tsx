@@ -15,16 +15,25 @@ interface ForcePasswordChangeProps {
 }
 
 export const ForcePasswordChange = ({ partnerId, partnerName, onPasswordChanged }: ForcePasswordChangeProps) => {
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [currentPasswordError, setCurrentPasswordError] = useState("");
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCurrentPasswordError("");
     
+    if (!currentPassword) {
+      setCurrentPasswordError("Veuillez entrer votre mot de passe provisoire");
+      return;
+    }
+
     if (newPassword !== confirmPassword) {
       toast({
         title: "Erreur",
@@ -43,8 +52,36 @@ export const ForcePasswordChange = ({ partnerId, partnerName, onPasswordChanged 
       return;
     }
 
+    if (newPassword === currentPassword) {
+      toast({
+        title: "Erreur",
+        description: "Le nouveau mot de passe doit être différent du mot de passe provisoire.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsLoading(true);
     try {
+      // Get current user email
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user?.email) {
+        throw new Error("Session utilisateur invalide. Veuillez vous reconnecter.");
+      }
+
+      // Re-authenticate with current password to ensure session is valid
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+
+      if (signInError) {
+        setCurrentPasswordError("Mot de passe provisoire incorrect");
+        setIsLoading(false);
+        return;
+      }
+
       // Update password in auth
       const { error: authError } = await supabase.auth.updateUser({
         password: newPassword,
@@ -98,6 +135,35 @@ export const ForcePasswordChange = ({ partnerId, partnerName, onPasswordChanged 
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
+              <Label htmlFor="currentPassword">Mot de passe provisoire (reçu par email)</Label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="currentPassword"
+                  type={showCurrentPassword ? "text" : "password"}
+                  value={currentPassword}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    setCurrentPasswordError("");
+                  }}
+                  className="pl-10 pr-10"
+                  placeholder="Entrez le mot de passe reçu par email"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {currentPasswordError && (
+                <p className="text-sm text-destructive">{currentPasswordError}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="newPassword">Nouveau mot de passe</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -150,7 +216,7 @@ export const ForcePasswordChange = ({ partnerId, partnerName, onPasswordChanged 
             <Button
               type="submit"
               className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700"
-              disabled={isLoading || !isPasswordStrong(newPassword) || newPassword !== confirmPassword}
+              disabled={isLoading || !isPasswordStrong(newPassword) || newPassword !== confirmPassword || !currentPassword}
             >
               {isLoading ? (
                 <>
