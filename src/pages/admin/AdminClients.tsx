@@ -269,7 +269,7 @@ export default function AdminClients() {
     setFormData(initialFormData);
   };
 
-  const ClientForm = () => (
+  const clientFormContent = (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid md:grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -363,7 +363,7 @@ export default function AdminClients() {
                   {editingClient ? "Modifier le client" : "Nouveau client"}
                 </DialogTitle>
               </DialogHeader>
-              <ClientForm />
+              {clientFormContent}
             </DialogContent>
           </Dialog>
         </div>

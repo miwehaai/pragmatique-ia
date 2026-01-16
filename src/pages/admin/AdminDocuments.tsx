@@ -561,7 +561,7 @@ export default function AdminDocuments() {
     ? projets.filter((p) => p.client_id === formData.client_id)
     : projets;
 
-  const DocumentForm = () => (
+  const documentFormContent = (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid md:grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -743,7 +743,7 @@ export default function AdminDocuments() {
                       {editingDoc ? "Modifier le document" : "Nouveau document"}
                     </DialogTitle>
                   </DialogHeader>
-                  <DocumentForm />
+                  {documentFormContent}
                 </DialogContent>
               </Dialog>
             </>
