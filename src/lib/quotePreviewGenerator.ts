@@ -1,4 +1,15 @@
 import jsPDF from "jspdf";
+import { 
+  PDFTemplate, 
+  TemplateStyles, 
+  TemplateConfig,
+  hexToRgb,
+  mapFontFamily,
+  getBlockContent,
+  isBlockVisible,
+  buildVariableContext,
+  VariableContext
+} from "./pdfTemplateService";
 
 export interface QuoteLineItem {
   description: string;
@@ -28,29 +39,69 @@ export interface QuotePreviewData {
   depositTTC?: number;
   depositPercentage?: number;
   sourceQuoteNumber?: string;
+  // Template integration
+  template?: PDFTemplate | null;
 }
 
 // Logo base64 encodé
 const logoDataUrl = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIHZpZXdCb3g9IjAgMCAyMjQuODggMjI1IiBoZWlnaHQ9IjMwMCI+PGRlZnM+PGNsaXBQYXRoIGlkPSJhIj48cGF0aCBkPSJNIDAgLjA2IEwgMjI0Ljc2IC4wNiBMIDIyNC43NiAyMjQuOTQgTCAwIDIyNC45NCBaIi8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImIiPjxwYXRoIGQ9Ik0gNi4xNSAxMi40NCBMIDIxOC43NyAxMi40NCBMIDIxOC43NyAyMTIuNTYgTCA2LjE1IDIxMi41NiBaIi8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImMiPjxwYXRoIGQ9Ik0gNTEuMTMgMTIuNDQgTCAxNzMuNzUgMTIuNDQgQyAxOTguNTkgMTIuNDQgMjE4LjczIDMyLjU4IDIxOC43MyA1Ny40MiBMIDIxOC43MyAxNjcuNTggQyAyMTguNzMgMTkyLjQyIDE5OC41OSAyMTIuNTYgMTczLjc1IDIxMi41NiBMIDUxLjEzIDIxMi41NiBDIDI2LjI5IDIxMi41NiA2LjE1IDE5Mi40MiA2LjE1IDE2Ny41OCBMIDYuMTUgNTcuNDIgQyA2LjE1IDMyLjU4IDI2LjI5IDEyLjQ0IDUxLjEzIDEyLjQ0IFoiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBjbGlwLXBhdGg9InVybCgjYSkiPjxwYXRoIGZpbGw9IiMwMDAiIGQ9Ik0gMCAuMDYgTCAyMjQuODggLjA2IEwgMjI0Ljg4IDIyNC45NCBMIDAIO0yMjQuOTQgWiIvPjwvZz48ZyBjbGlwLXBhdGg9InVybCgjYikiPjxnIGNsaXAtcGF0aD0idXJsKCNjKSI+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHRyYW5zZm9ybT0ibWF0cml4KC43NSAwIDAgLjc1IDYuMTUgMTIuNDQpIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNIDYwIDAgTCAyMjMuNTggMCBDIDI1Ni43MiAwIDI4My41OCAyNi44NiAyODMuNTggNjAgTCAyODMuNTggMjA2Ljk1IEMgMjgzLjU4IDI0MC4wOSAyNTYuNzIgMjY2Ljk1IDIyMy41OCAyNjYuOTUgTCA2MCAyNjYuOTUgQyAyNi44NiAyNjYuOTUgMCAyNDAuMDkgMCAyMDYuOTUgTCAwIDYwIEMgMCAyNi44NiAyNi44NiAwIDYwIDAgWiIgc3Ryb2tlPSIjMGNjNWRkIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1taXRlcmxpbWl0PSI0Ii8+PC9nPjwvZz48cGF0aCBmaWxsPSIjMGNjNWRkIiBkPSJNIDEzNy43OSA1OC4xNiBMIDE1Ny43MSA1OC4xNiBMIDE0Mi4xNCAxMTIuODMgQyAxNDEuMDcgMTE2LjI3IDEzOS40MyAxMjEuNjggMTM3LjIyIDEyOS4wNiBDIDE0MC4yNSAxNDEuMzUgMTQyLjU1IDE0OC43MyAxNDQuMDIgMTUxLjE4IEMgMTQ2Ljg5IDE1NS42MSAxNTAuNTggMTU3LjgyIDE1NC45MiAxNTcuODIgQyAxNTguMTIgMTU3LjgyIDE2MS4wNyAxNTYuNTEgMTYzLjc3IDE1My44OSBDIDE2Ni40OCAxNTEuMjcgMTY4LjI4IDE0Ny4wOSAxNjkuMTggMTQxLjUyIEwgMTc0LjAyIDE0MS41MiBDIDE3Mi44NyAxNTMuMDcgMTcwLjQ5IDE2MS4wMiAxNjYuNzIgMTY1LjQ1IEMgMTYzLjA0IDE2OS44NyAxNTguNjkgMTcyLjA5IDE1My44NiAxNzIuMDkgQyAxNDkuMjcgMTcyLjA5IDE0NS4xNyAxNzAuMiAxNDEuNCAxNjYuMzUgQyAxMzcuNzEgMTYyLjUgMTM0LjM1IDE1NC4zIDEzMS40IDE0MS42IEMgMTI3Ljg4IDE0OC41NiAxMjQuNDMgMTUzLjgxIDEyMS4wNyAxNTcuNDEgQyAxMTYuMzIgMTYyLjQxIDExMS4yNCAxNjYuMSAxMDUuNjYgMTY4LjQ4IEMgMTAwLjE4IDE3MC45NCA5My44NiAxNzIuMTcgODYuODIgMTcyLjE3IEMgNjkuMTEgMTcyLjE3IDU2LjA4IDE2Ni4yNyA0Ny44IDE1NC41NSBDIDM5LjQ1IDE0Mi43NCAzNS4zNSAxMjkuMzkgMzUuMzUgMTE0LjMgQyAzNS4zNSA5Ni42OCA0MC4yNiA4Mi40MiA1MC4wMiA3MS41MiBDIDU5Ljc3IDYwLjYyIDcxLjI0IDU1LjEzIDg0LjM2IDU1LjEzIEMgOTMuNDUgNTUuMTMgMTAxLjQ4IDU3LjkyIDEwOC40NSA2My40OSBDIDE1LjQyIDY5LjA2IDEyMS43MyA3OS4zOSAxMjcuMzggOTQuNTUgWiBNIDEyMy4yOSAxMDcuNzUgQyAxMTguOTQgOTEuMjcgMTEzLjM3IDc5LjcyIDEwNi41NyA3My4yNCBDIDk5Ljc3IDY2LjY5IDkyLjg4IDYzLjQ5IDg1LjgzIDYzLjQ5IEMgNzcuOTYgNjMuNDkgNzEuNDkgNjcuODQgNjYuMjQgNzYuMzYgQyA2MS4wOCA4NC45NiA1OC40NiA5OC42NSA1OC40NiAxMTcuNSBDIDU4LjQ2IDEyOC42NSA1OS42MSAxMzcuMzQgNjEuODIgMTQzLjczIEMgNjQuMDMgMTUwLjEyIDY3LjQ3IDE1NS4wNCA3MS45OCAxNTguNDggQyA3Ni40OSAxNjEuOTIgODEuMzIgMTYzLjczIDg2LjMyIDE2My43MyBDIDkyLjQ3IDE2My43MyA5OC4xMyAxNjAuODYgMTAzLjI5IDE1NS4yIEMgMTEwLjE3IDE0Ny41IDExNi44MSAxMzEuNjggMTIzLjI5IDEwNy43NSBaIi8+PGcgdHJhbnNmb3JtPSJtYXRyaXgoMSAwIDAgMSAxNjIgNikiPjxnIGZpbGw9IiMwY2M1ZGQiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEuMTkgNzYuNDUpIj48cGF0aCBkPSJNIDE1Ljk3IC00NS4zMyBDIDEzLjMgLTQ1LjMzIDExLjk3IC00Ni42MyAxMS45NyAtNDkuMjMgQyAxMS45NyAtNTAuNzMgMTIuMzUgLTUxLjk0IDEzLjEzIC01Mi44NiBDIDEzLjkxIC01My43NyAxNC45NSAtNTQuMjMgMTYuMjUgLTU0LjIzIEMgMTguOTEgLTU0LjIzIDIwLjI1IC01Mi45MyAyMC4yNSAtNTAuMzEgQyAyMC4yNSAtNDguNjkgMTkuODUgLTQ3LjQ1IDE5LjA1IC00Ni41OSBDIDE4LjI0IC00NS43NSAxNy4yMiAtNDUuMzMgMTUuOTcgLTQ1LjMzIFogTSA0LjQyIC0zNS4yIEwgNS4wNSAtMzguMiBMIDE3LjgxIC0zOC4yIEwgMTIuOTggLTE1LjMxIEMgMTIuMjUgLTExLjg5IDExLjg5IC05LjI2IDExLjg5IC03LjQxIEMgMTEuODkgLTUgMTIuNjggLTMuOCAxNC4yNyAtMy44IEMgMTUuNjMgLTMuOCAxNy4zMyAtNC40MSAxOS4zOCAtNS42NCBMIDIwLjY3IC0zLjU1IEMgMTcuMzcgLS43MSAxNC4xNiAuNyAxMS4wMyAuNyBDIDkuMjcgLjcgNy44NCAuMDcgNi43NSAtMS4yIEMgNS42NiAtMi40OCA1LjExIC00LjEgNS4xMSAtNi4wNSBDIDUuMTEgLTguMTggNS42NCAtMTEuOTEgNi43MiAtMTcuMjUgTCA5LjQ3IC0zMC4zNCBDIDkuNjMgLTMxLjEgOS43IC0zMS43MyA5LjcgLTMyLjIyIEMgOS43IC0zNC4yMSA4LjI1IC0zNS4yIDUuMzYgLTM1LjIgWiIvPjwvZz48L2c+PC9nPjwvc3ZnPg==";
 
-const COLORS = {
-  primary: { r: 12, g: 197, b: 221 },
-  primaryDark: { r: 8, g: 140, b: 157 },
-  dark: { r: 15, g: 20, b: 25 },
-  black: { r: 0, g: 0, b: 0 },
-  white: { r: 255, g: 255, b: 255 },
-  gray: { r: 120, g: 120, b: 120 },
-  grayLight: { r: 245, g: 245, b: 245 },
-  grayMedium: { r: 200, g: 200, b: 200 },
-};
+// Build colors from template or use defaults
+function getColors(template?: PDFTemplate | null) {
+  if (template?.styles_globaux) {
+    const styles = template.styles_globaux;
+    return {
+      primary: hexToRgb(styles.primaryColor),
+      primaryDark: hexToRgb(styles.secondaryColor),
+      dark: { r: 15, g: 20, b: 25 },
+      black: { r: 0, g: 0, b: 0 },
+      white: { r: 255, g: 255, b: 255 },
+      gray: { r: 120, g: 120, b: 120 },
+      grayLight: { r: 245, g: 245, b: 245 },
+      grayMedium: { r: 200, g: 200, b: 200 },
+    };
+  }
+  
+  return {
+    primary: { r: 12, g: 197, b: 221 },
+    primaryDark: { r: 8, g: 140, b: 157 },
+    dark: { r: 15, g: 20, b: 25 },
+    black: { r: 0, g: 0, b: 0 },
+    white: { r: 255, g: 255, b: 255 },
+    gray: { r: 120, g: 120, b: 120 },
+    grayLight: { r: 245, g: 245, b: 245 },
+    grayMedium: { r: 200, g: 200, b: 200 },
+  };
+}
 
-const DESIGN = {
-  headerHeight: 55,
-  footerHeight: 35,
-  margin: 20,
-  tableHeaderHeight: 14,
-  tableRowHeight: 12,
-};
+// Get design settings from template
+function getDesign(template?: PDFTemplate | null) {
+  const baseDesign = {
+    headerHeight: 55,
+    footerHeight: 35,
+    margin: 20,
+    tableHeaderHeight: 14,
+    tableRowHeight: 12,
+  };
+  
+  if (template?.styles_globaux) {
+    return {
+      ...baseDesign,
+      fontSize: template.styles_globaux.fontSize,
+      headerFontSize: template.styles_globaux.headerFontSize,
+      titleFontSize: template.styles_globaux.titleFontSize,
+      fontFamily: mapFontFamily(template.styles_globaux.fontFamily),
+    };
+  }
+  
+  return {
+    ...baseDesign,
+    fontSize: 10,
+    headerFontSize: 24,
+    titleFontSize: 14,
+    fontFamily: "helvetica",
+  };
+}
 
 const documentTypeLabels: Record<string, string> = {
   quote: "Devis",
@@ -69,6 +120,11 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
+  
+  // Get colors and design from template or use defaults
+  const COLORS = getColors(data.template);
+  const DESIGN = getDesign(data.template);
+  
   const margin = DESIGN.margin;
   const contentWidth = pageWidth - 2 * margin;
   let y = DESIGN.headerHeight + 20;
