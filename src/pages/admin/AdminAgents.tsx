@@ -8,19 +8,47 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Bot, Search, ExternalLink } from "lucide-react";
+import { Plus, Pencil, Trash2, Bot, Search, ExternalLink, Cpu } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Agent = Tables<"agents_ia">;
+
+const CREWAI_TOOLS = [
+  { value: "search_tool", label: "Search Tool" },
+  { value: "scrape_tool", label: "Scrape Tool" },
+  { value: "file_read_tool", label: "File Read Tool" },
+  { value: "file_write_tool", label: "File Write Tool" },
+  { value: "directory_read_tool", label: "Directory Read Tool" },
+  { value: "code_interpreter_tool", label: "Code Interpreter Tool" },
+  { value: "json_search_tool", label: "JSON Search Tool" },
+  { value: "csv_search_tool", label: "CSV Search Tool" },
+  { value: "pdf_search_tool", label: "PDF Search Tool" },
+  { value: "website_search_tool", label: "Website Search Tool" },
+];
 
 export default function AdminAgents() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [activeTab, setActiveTab] = useState("general");
+  
+  // CrewAI specific form state
+  const [crewAIForm, setCrewAIForm] = useState({
+    role_crewai: "",
+    goal_crewai: "",
+    backstory_crewai: "",
+    tools_crewai: [] as string[],
+    allow_delegation: false,
+    max_iter: 15,
+    max_rpm: 0,
+  });
+  
   const queryClient = useQueryClient();
 
   const { data: agents, isLoading } = useQuery({
@@ -62,6 +90,7 @@ export default function AdminAgents() {
       toast.success(editingAgent ? "Agent mis à jour" : "Agent créé");
       setIsDialogOpen(false);
       setEditingAgent(null);
+      resetCrewAIForm();
     },
     onError: () => toast.error("Erreur lors de la sauvegarde"),
   });
@@ -89,6 +118,33 @@ export default function AdminAgents() {
     },
   });
 
+  const resetCrewAIForm = () => {
+    setCrewAIForm({
+      role_crewai: "",
+      goal_crewai: "",
+      backstory_crewai: "",
+      tools_crewai: [],
+      allow_delegation: false,
+      max_iter: 15,
+      max_rpm: 0,
+    });
+  };
+
+  const handleEditAgent = (agent: Agent) => {
+    setEditingAgent(agent);
+    setCrewAIForm({
+      role_crewai: agent.role_crewai || "",
+      goal_crewai: agent.goal_crewai || "",
+      backstory_crewai: agent.backstory_crewai || "",
+      tools_crewai: (agent.tools_crewai as string[]) || [],
+      allow_delegation: agent.allow_delegation || false,
+      max_iter: agent.max_iter || 15,
+      max_rpm: agent.max_rpm || 0,
+    });
+    setActiveTab("general");
+    setIsDialogOpen(true);
+  };
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
@@ -106,7 +162,24 @@ export default function AdminAgents() {
       date_mise_en_production: formData.get("date_mise_en_production") as string || null,
       actif: formData.get("actif") === "on",
       est_assistant_portail: formData.get("est_assistant_portail") === "on",
+      // CrewAI fields
+      role_crewai: crewAIForm.role_crewai || null,
+      goal_crewai: crewAIForm.goal_crewai || null,
+      backstory_crewai: crewAIForm.backstory_crewai || null,
+      tools_crewai: crewAIForm.tools_crewai.length > 0 ? crewAIForm.tools_crewai : null,
+      allow_delegation: crewAIForm.allow_delegation,
+      max_iter: crewAIForm.max_iter,
+      max_rpm: crewAIForm.max_rpm > 0 ? crewAIForm.max_rpm : null,
     });
+  };
+
+  const toggleTool = (tool: string) => {
+    setCrewAIForm(prev => ({
+      ...prev,
+      tools_crewai: prev.tools_crewai.includes(tool)
+        ? prev.tools_crewai.filter(t => t !== tool)
+        : [...prev.tools_crewai, tool]
+    }));
   };
 
   const filteredAgents = agents?.filter(
@@ -122,114 +195,248 @@ export default function AdminAgents() {
           <h1 className="text-2xl font-display font-bold">Agents IA</h1>
           <p className="text-muted-foreground">Gérez les agents IA des projets clients</p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isDialogOpen} onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) {
+            setEditingAgent(null);
+            resetCrewAIForm();
+            setActiveTab("general");
+          }
+        }}>
           <DialogTrigger asChild>
-            <Button onClick={() => setEditingAgent(null)}>
+            <Button onClick={() => {
+              setEditingAgent(null);
+              resetCrewAIForm();
+              setActiveTab("general");
+            }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvel agent
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingAgent ? "Modifier l'agent" : "Nouvel agent"}</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="nom_agent">Nom de l'agent *</Label>
-                  <Input id="nom_agent" name="nom_agent" defaultValue={editingAgent?.nom_agent} required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="projet_id">Projet *</Label>
-                  <Select name="projet_id" defaultValue={editingAgent?.projet_id}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionner un projet" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {projets?.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.nom_projet} - {(p.clients as any)?.nom_entreprise}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="mission">Mission</Label>
-                <Textarea id="mission" name="mission" defaultValue={editingAgent?.mission || ""} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="instructions">Instructions</Label>
-                <Textarea
-                  id="instructions"
-                  name="instructions"
-                  defaultValue={editingAgent?.instructions || ""}
-                  rows={4}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="sources_donnees">Sources de données</Label>
-                  <Input
-                    id="sources_donnees"
-                    name="sources_donnees"
-                    defaultValue={editingAgent?.sources_donnees || ""}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="limites">Limites</Label>
-                  <Input id="limites" name="limites" defaultValue={editingAgent?.limites || ""} />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="utilisateurs_finaux">Utilisateurs finaux</Label>
-                  <Input
-                    id="utilisateurs_finaux"
-                    name="utilisateurs_finaux"
-                    defaultValue={editingAgent?.utilisateurs_finaux || ""}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="variables">Variables</Label>
-                  <Input id="variables" name="variables" defaultValue={editingAgent?.variables || ""} />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="version">Version</Label>
-                  <Input id="version" name="version" defaultValue={editingAgent?.version || ""} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="lien_interface">Lien interface</Label>
-                  <Input id="lien_interface" name="lien_interface" defaultValue={editingAgent?.lien_interface || ""} />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="date_mise_en_production">Date de mise en production</Label>
-                <Input
-                  id="date_mise_en_production"
-                  name="date_mise_en_production"
-                  type="date"
-                  defaultValue={editingAgent?.date_mise_en_production || ""}
-                />
-              </div>
-              <div className="flex items-center gap-6">
-                <div className="flex items-center gap-2">
-                  <Switch id="actif" name="actif" defaultChecked={editingAgent?.actif ?? true} />
-                  <Label htmlFor="actif">Actif</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch
-                    id="est_assistant_portail"
-                    name="est_assistant_portail"
-                    defaultChecked={editingAgent?.est_assistant_portail ?? false}
-                  />
-                  <Label htmlFor="est_assistant_portail">Assistant portail</Label>
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
+              <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="general">Général</TabsTrigger>
+                  <TabsTrigger value="crewai" className="flex items-center gap-2">
+                    <Cpu className="w-4 h-4" />
+                    CrewAI
+                  </TabsTrigger>
+                </TabsList>
+
+                {/* General Tab */}
+                <TabsContent value="general" className="space-y-4 mt-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="nom_agent">Nom de l'agent *</Label>
+                      <Input id="nom_agent" name="nom_agent" defaultValue={editingAgent?.nom_agent} required />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="projet_id">Projet *</Label>
+                      <Select name="projet_id" defaultValue={editingAgent?.projet_id}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner un projet" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {projets?.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.nom_projet} - {(p.clients as any)?.nom_entreprise}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="mission">Mission</Label>
+                    <Textarea id="mission" name="mission" defaultValue={editingAgent?.mission || ""} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="instructions">Instructions</Label>
+                    <Textarea
+                      id="instructions"
+                      name="instructions"
+                      defaultValue={editingAgent?.instructions || ""}
+                      rows={4}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="sources_donnees">Sources de données</Label>
+                      <Input
+                        id="sources_donnees"
+                        name="sources_donnees"
+                        defaultValue={editingAgent?.sources_donnees || ""}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="limites">Limites</Label>
+                      <Input id="limites" name="limites" defaultValue={editingAgent?.limites || ""} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="utilisateurs_finaux">Utilisateurs finaux</Label>
+                      <Input
+                        id="utilisateurs_finaux"
+                        name="utilisateurs_finaux"
+                        defaultValue={editingAgent?.utilisateurs_finaux || ""}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="variables">Variables</Label>
+                      <Input id="variables" name="variables" defaultValue={editingAgent?.variables || ""} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="version">Version</Label>
+                      <Input id="version" name="version" defaultValue={editingAgent?.version || ""} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="lien_interface">Lien interface</Label>
+                      <Input id="lien_interface" name="lien_interface" defaultValue={editingAgent?.lien_interface || ""} />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="date_mise_en_production">Date de mise en production</Label>
+                    <Input
+                      id="date_mise_en_production"
+                      name="date_mise_en_production"
+                      type="date"
+                      defaultValue={editingAgent?.date_mise_en_production || ""}
+                    />
+                  </div>
+                  <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-2">
+                      <Switch id="actif" name="actif" defaultChecked={editingAgent?.actif ?? true} />
+                      <Label htmlFor="actif">Actif</Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        id="est_assistant_portail"
+                        name="est_assistant_portail"
+                        defaultChecked={editingAgent?.est_assistant_portail ?? false}
+                      />
+                      <Label htmlFor="est_assistant_portail">Assistant portail</Label>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                {/* CrewAI Tab */}
+                <TabsContent value="crewai" className="space-y-4 mt-4">
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Cpu className="w-4 h-4" />
+                        Configuration CrewAI
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="role_crewai">Rôle CrewAI</Label>
+                        <Input
+                          id="role_crewai"
+                          value={crewAIForm.role_crewai}
+                          onChange={(e) => setCrewAIForm({ ...crewAIForm, role_crewai: e.target.value })}
+                          placeholder="Ex: Senior Data Analyst"
+                        />
+                        <p className="text-xs text-muted-foreground">Le rôle définit l'expertise et les responsabilités de l'agent</p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="goal_crewai">Objectif CrewAI</Label>
+                        <Textarea
+                          id="goal_crewai"
+                          value={crewAIForm.goal_crewai}
+                          onChange={(e) => setCrewAIForm({ ...crewAIForm, goal_crewai: e.target.value })}
+                          placeholder="Ex: Analyser les données et fournir des insights exploitables"
+                          rows={3}
+                        />
+                        <p className="text-xs text-muted-foreground">L'objectif principal que l'agent cherche à atteindre</p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="backstory_crewai">Backstory CrewAI</Label>
+                        <Textarea
+                          id="backstory_crewai"
+                          value={crewAIForm.backstory_crewai}
+                          onChange={(e) => setCrewAIForm({ ...crewAIForm, backstory_crewai: e.target.value })}
+                          placeholder="Ex: Vous êtes un analyste expérimenté avec 10 ans d'expérience dans l'analyse de données financières..."
+                          rows={4}
+                        />
+                        <p className="text-xs text-muted-foreground">Le contexte et l'histoire de l'agent pour guider son comportement</p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Outils disponibles</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {CREWAI_TOOLS.map((tool) => (
+                            <div
+                              key={tool.value}
+                              className={`flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-colors ${
+                                crewAIForm.tools_crewai.includes(tool.value)
+                                  ? "bg-primary/10 border-primary"
+                                  : "hover:bg-muted"
+                              }`}
+                              onClick={() => toggleTool(tool.value)}
+                            >
+                              <Switch
+                                checked={crewAIForm.tools_crewai.includes(tool.value)}
+                                onCheckedChange={() => toggleTool(tool.value)}
+                              />
+                              <span className="text-sm">{tool.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          id="allow_delegation"
+                          checked={crewAIForm.allow_delegation}
+                          onCheckedChange={(checked) => setCrewAIForm({ ...crewAIForm, allow_delegation: checked })}
+                        />
+                        <Label htmlFor="allow_delegation">Autoriser la délégation</Label>
+                        <p className="text-xs text-muted-foreground ml-2">Permet à l'agent de déléguer des tâches à d'autres agents</p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex justify-between">
+                          <Label>Max Iterations: {crewAIForm.max_iter}</Label>
+                        </div>
+                        <Slider
+                          value={[crewAIForm.max_iter]}
+                          onValueChange={([value]) => setCrewAIForm({ ...crewAIForm, max_iter: value })}
+                          min={1}
+                          max={50}
+                          step={1}
+                        />
+                        <p className="text-xs text-muted-foreground">Nombre maximum d'itérations pour accomplir une tâche</p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex justify-between">
+                          <Label>Max RPM (Rate Limit): {crewAIForm.max_rpm || "Illimité"}</Label>
+                        </div>
+                        <Slider
+                          value={[crewAIForm.max_rpm]}
+                          onValueChange={([value]) => setCrewAIForm({ ...crewAIForm, max_rpm: value })}
+                          min={0}
+                          max={100}
+                          step={1}
+                        />
+                        <p className="text-xs text-muted-foreground">Limite de requêtes par minute (0 = illimité)</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+
+              <div className="flex justify-end gap-2 pt-4 border-t">
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                   Annuler
                 </Button>
@@ -271,6 +478,7 @@ export default function AdminAgents() {
                   <TableHead>Nom</TableHead>
                   <TableHead>Projet</TableHead>
                   <TableHead>Mission</TableHead>
+                  <TableHead>CrewAI</TableHead>
                   <TableHead>Version</TableHead>
                   <TableHead>Actif</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -297,6 +505,16 @@ export default function AdminAgents() {
                       </span>
                     </TableCell>
                     <TableCell className="max-w-xs truncate">{agent.mission}</TableCell>
+                    <TableCell>
+                      {agent.role_crewai ? (
+                        <Badge variant="secondary" className="gap-1">
+                          <Cpu className="w-3 h-3" />
+                          Configuré
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">—</span>
+                      )}
+                    </TableCell>
                     <TableCell>{agent.version || "-"}</TableCell>
                     <TableCell>
                       <Switch
@@ -315,10 +533,7 @@ export default function AdminAgents() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => {
-                          setEditingAgent(agent);
-                          setIsDialogOpen(true);
-                        }}
+                        onClick={() => handleEditAgent(agent)}
                       >
                         <Pencil className="w-4 h-4" />
                       </Button>

@@ -35,6 +35,7 @@ import { fr } from "date-fns/locale";
 import { Textarea } from "@/components/ui/textarea";
 import { ProjetAvancementManager } from "@/components/admin/ProjetAvancementManager";
 import { ClientEtapesConfig } from "@/components/admin/ClientEtapesConfig";
+import { AIServerConfig } from "@/components/admin/AIServerConfig";
 import {
   ArrowLeft,
   Building,
@@ -934,7 +935,8 @@ export default function AdminClientDetail() {
         </TabsContent>
 
         {/* Configuration Tab */}
-        <TabsContent value="configuration">
+        <TabsContent value="configuration" className="space-y-6">
+          <AIServerConfig clientId={clientId!} client={client} />
           <ClientEtapesConfig clientId={clientId!} />
         </TabsContent>
       </Tabs>

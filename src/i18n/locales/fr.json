@@ -121,6 +121,7 @@
       "documents": "Documents",
       "ia": "IA",
       "aiAgents": "Agents IA",
+      "aiCrews": "Crews IA",
       "aiWorkflows": "Workflows IA",
       "sandbox": "Sandbox",
       "aiMonitoring": "Monitoring IA",
