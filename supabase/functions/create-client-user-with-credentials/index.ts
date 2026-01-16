@@ -108,7 +108,10 @@ Deno.serve(async (req) => {
     // Generate temporary password
     const tempPassword = generateTempPassword();
 
-    // Create the auth user
+    // Try to create the auth user
+    let authUserId: string;
+    let isExistingUser = false;
+    
     const { data: authData, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: tempPassword,
@@ -119,45 +122,124 @@ Deno.serve(async (req) => {
     });
 
     if (createError) {
-      console.error("Error creating auth user:", createError);
-      return new Response(
-        JSON.stringify({ error: createError.message }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      // Check if user already exists
+      if (createError.message.includes("already been registered") || (createError as any).code === "email_exists") {
+        console.log("User already exists, looking up existing user...");
+        
+        // Get existing user by email
+        const { data: existingUsers, error: listError } = await supabaseAdmin.auth.admin.listUsers();
+        
+        if (listError) {
+          console.error("Error listing users:", listError);
+          return new Response(
+            JSON.stringify({ error: "Erreur lors de la recherche de l'utilisateur existant" }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        
+        const existingUser = existingUsers.users.find(u => u.email?.toLowerCase() === email.toLowerCase());
+        
+        if (!existingUser) {
+          return new Response(
+            JSON.stringify({ error: "Utilisateur introuvable" }),
+            { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        
+        authUserId = existingUser.id;
+        isExistingUser = true;
+        
+        // Update the user's password to the new temporary one
+        const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(authUserId, {
+          password: tempPassword,
+        });
+        
+        if (updateError) {
+          console.error("Error updating user password:", updateError);
+          return new Response(
+            JSON.stringify({ error: "Erreur lors de la mise à jour du mot de passe" }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        
+        console.log("Updated password for existing user:", authUserId);
+      } else {
+        console.error("Error creating auth user:", createError);
+        return new Response(
+          JSON.stringify({ error: createError.message }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    } else {
+      if (!authData.user) {
+        return new Response(
+          JSON.stringify({ error: "Failed to create user" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      authUserId = authData.user.id;
     }
 
-    if (!authData.user) {
-      return new Response(
-        JSON.stringify({ error: "Failed to create user" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Create the utilisateurs_client record with must_change_password flag
-    const { data: clientUser, error: clientUserError } = await supabaseAdmin
+    // Check if utilisateurs_client record already exists
+    const { data: existingClientUser } = await supabaseAdmin
       .from("utilisateurs_client")
-      .insert({
-        user_id: authData.user.id,
-        client_id,
-        email,
-        nom_complet,
-        role_client: "admin_client",
-        telephone: telephone || null,
-        mode_auth: "email",
-        must_change_password: true,
-        temp_password_created_at: new Date().toISOString(),
-      })
-      .select()
-      .single();
+      .select("*")
+      .eq("user_id", authUserId)
+      .eq("client_id", client_id)
+      .maybeSingle();
 
-    if (clientUserError) {
-      console.error("Error creating client user:", clientUserError);
-      // Rollback: delete the auth user if client user creation fails
-      await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
-      return new Response(
-        JSON.stringify({ error: clientUserError.message }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    let clientUser;
+    
+    if (existingClientUser) {
+      // Update existing record
+      const { data: updatedUser, error: updateError } = await supabaseAdmin
+        .from("utilisateurs_client")
+        .update({
+          must_change_password: true,
+          temp_password_created_at: new Date().toISOString(),
+        })
+        .eq("id", existingClientUser.id)
+        .select()
+        .single();
+      
+      if (updateError) {
+        console.error("Error updating client user:", updateError);
+        return new Response(
+          JSON.stringify({ error: updateError.message }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      clientUser = updatedUser;
+    } else {
+      // Create the utilisateurs_client record with must_change_password flag
+      const { data: newClientUser, error: clientUserError } = await supabaseAdmin
+        .from("utilisateurs_client")
+        .insert({
+          user_id: authUserId,
+          client_id,
+          email,
+          nom_complet,
+          role_client: "admin_client",
+          telephone: telephone || null,
+          mode_auth: "email",
+          must_change_password: true,
+          temp_password_created_at: new Date().toISOString(),
+        })
+        .select()
+        .single();
+
+      if (clientUserError) {
+        console.error("Error creating client user:", clientUserError);
+        // Rollback: delete the auth user if client user creation fails (only if we created it)
+        if (!isExistingUser) {
+          await supabaseAdmin.auth.admin.deleteUser(authUserId);
+        }
+        return new Response(
+          JSON.stringify({ error: clientUserError.message }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      clientUser = newClientUser;
     }
 
     // Send email with credentials
