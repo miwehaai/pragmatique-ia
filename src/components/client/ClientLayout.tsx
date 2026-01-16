@@ -81,6 +81,7 @@ const navGroups: { titleKey: string; items: NavItem[] }[] = [
     titleKey: "portal.nav.ia",
     items: [
       { titleKey: "portal.nav.aiAgents", href: "/portail/agents", icon: Bot, roles: ["admin_client", "referent_ia"] },
+      { titleKey: "portal.nav.aiCrews", href: "/portail/crews", icon: UsersRound, roles: ["admin_client", "referent_ia"] },
       { titleKey: "portal.nav.aiWorkflows", href: "/portail/workflows", icon: GitBranch, roles: ["admin_client", "referent_ia"] },
       { titleKey: "portal.nav.sandbox", href: "/portail/sandbox", icon: FlaskConical, roles: ["admin_client", "referent_ia"] },
       { titleKey: "portal.nav.aiMonitoring", href: "/portail/monitoring", icon: Activity, roles: ["admin_client", "referent_ia"] },

@@ -76,6 +76,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "IA",
     items: [
       { title: "Workflows IA", href: "/admin/workflows", icon: Workflow },
+      { title: "Crews IA", href: "/admin/crews", icon: Users },
       { title: "Agents IA", href: "/admin/agents", icon: Bot },
       { title: "Monitoring IA", href: "/admin/monitoring", icon: Activity },
       { title: "Impact IA", href: "/admin/impact", icon: TrendingUp },
