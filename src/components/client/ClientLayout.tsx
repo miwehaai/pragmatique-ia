@@ -33,10 +33,10 @@ import {
   Key,
   Activity,
   TrendingUp,
-  
   Trophy,
   Puzzle,
   FlaskConical,
+  UsersRound,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NotificationsDropdown } from "./NotificationsDropdown";
@@ -92,6 +92,12 @@ const navGroups: { titleKey: string; items: NavItem[] }[] = [
     items: [
       { titleKey: "portal.nav.apiKeys", href: "/portail/api", icon: Key, roles: ["admin_client", "referent_ia"] },
       { titleKey: "portal.nav.integrations", href: "/portail/integrations", icon: Puzzle, roles: ["admin_client", "referent_ia"] },
+    ],
+  },
+  {
+    titleKey: "portal.nav.organization",
+    items: [
+      { titleKey: "portal.nav.team", href: "/portail/equipe", icon: UsersRound, roles: ["admin_client"] },
     ],
   },
   {
