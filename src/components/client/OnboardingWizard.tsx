@@ -208,7 +208,7 @@ export function OnboardingWizard() {
 
   return (
     <Dialog open={showOnboarding} onOpenChange={setShowOnboarding}>
-      <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden">
+      <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header with progress */}
         <div className="relative bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-6 pb-4">
           <DialogHeader>
@@ -231,7 +231,7 @@ export function OnboardingWizard() {
         </div>
 
         {/* Steps list */}
-        <div className="p-6 pt-4">
+        <div className="p-6 pt-4 overflow-y-auto flex-1">
           <div className="space-y-2 mb-6">
             {steps.map((step, index) => {
               const stepConf = stepConfig[step.code];
