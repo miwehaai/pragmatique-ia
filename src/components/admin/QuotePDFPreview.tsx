@@ -28,6 +28,8 @@ interface QuotePDFPreviewProps {
   sourceQuoteNumber?: string;
   // Aides & Subventions
   aides?: AideItem[];
+  // Line items with etapes (for grouping in PDF)
+  lineItemsWithEtapes?: QuoteLineItem[];
 }
 
 export function QuotePDFPreview({
@@ -50,6 +52,7 @@ export function QuotePDFPreview({
   depositPercentage,
   sourceQuoteNumber,
   aides,
+  lineItemsWithEtapes,
 }: QuotePDFPreviewProps) {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -65,7 +68,7 @@ export function QuotePDFPreview({
     recipientEmail,
     recipientCompany,
     documentNumber,
-    lineItems,
+    lineItems: lineItemsWithEtapes || lineItems, // Use lineItemsWithEtapes if available
     subtotalHT,
     vatRate,
     vatAmount,
@@ -87,6 +90,7 @@ export function QuotePDFPreview({
     recipientCompany,
     documentNumber,
     lineItems,
+    lineItemsWithEtapes,
     subtotalHT,
     vatRate,
     vatAmount,

@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -22,6 +21,8 @@ export interface AideItem {
   aideNom?: string;
   montant: number;
   verseeA: "client" | "prestataire";
+  etapeId?: string;
+  etapeLibelle?: string;
 }
 
 interface AideSubvention {
@@ -36,10 +37,17 @@ interface AideSubvention {
   conditions_eligibilite: string | null;
 }
 
+interface EtapeAccompagnement {
+  id: string;
+  libelle: string;
+  description?: string | null;
+}
+
 interface AidesEditorProps {
   items: AideItem[];
   onChange: (items: AideItem[]) => void;
   totalHT: number;
+  etapes?: EtapeAccompagnement[];
   readOnly?: boolean;
 }
 
@@ -47,9 +55,11 @@ export function AidesEditor({
   items,
   onChange,
   totalHT,
+  etapes = [],
   readOnly = false,
 }: AidesEditorProps) {
   const [selectedAideId, setSelectedAideId] = useState<string>("");
+  const [selectedEtapeId, setSelectedEtapeId] = useState<string>("");
 
   const { data: aides = [] } = useQuery({
     queryKey: ["aides-subventions-active"],
@@ -88,6 +98,9 @@ export function AidesEditor({
       defaultVerseeA = "prestataire";
     }
 
+    // Find etape for label
+    const etape = etapes.find((e) => e.id === selectedEtapeId);
+
     onChange([
       ...items,
       {
@@ -96,13 +109,27 @@ export function AidesEditor({
         aideNom: aide.nom,
         montant: suggestedAmount,
         verseeA: defaultVerseeA,
+        etapeId: selectedEtapeId || undefined,
+        etapeLibelle: etape?.libelle,
       },
     ]);
     setSelectedAideId("");
+    setSelectedEtapeId("");
   };
 
   const updateItem = (id: string, updates: Partial<AideItem>) => {
-    onChange(items.map((item) => (item.id === id ? { ...item, ...updates } : item)));
+    onChange(items.map((item) => {
+      if (item.id === id) {
+        const updated = { ...item, ...updates };
+        // Update etapeLibelle if etapeId changed
+        if (updates.etapeId !== undefined) {
+          const etape = etapes.find((e) => e.id === updates.etapeId);
+          updated.etapeLibelle = etape?.libelle;
+        }
+        return updated;
+      }
+      return item;
+    }));
   };
 
   const removeItem = (id: string) => {
@@ -127,10 +154,18 @@ export function AidesEditor({
 
   const totalAides = totalAidesClient + totalAidesPrestataire;
 
-  // Available aides (not already added)
-  const availableAides = aides.filter(
-    (aide) => !items.some((item) => item.aideId === aide.id)
-  );
+  // Available aides (can add same aide to different phases)
+  const availableAides = aides;
+
+  // Group aides by etape for display
+  const aidesByEtape = items.reduce((acc, item) => {
+    const key = item.etapeId || "sans-phase";
+    if (!acc[key]) {
+      acc[key] = [];
+    }
+    acc[key].push(item);
+    return acc;
+  }, {} as Record<string, AideItem[]>);
 
   return (
     <Card className="border-emerald-200 dark:border-emerald-800">
@@ -145,6 +180,7 @@ export function AidesEditor({
             <TooltipContent className="max-w-xs">
               <p>Les aides versées au client sont déduites du montant qu'il paie.</p>
               <p className="mt-1">Les aides versées au prestataire sont exclues de la facturation client.</p>
+              <p className="mt-1 font-medium">Associez chaque aide à une phase pour l'afficher sous la phase concernée dans le devis.</p>
             </TooltipContent>
           </Tooltip>
         </CardTitle>
@@ -152,92 +188,168 @@ export function AidesEditor({
       <CardContent className="space-y-4">
         {/* Add aide */}
         {!readOnly && availableAides.length > 0 && (
-          <div className="flex gap-2">
-            <Select value={selectedAideId} onValueChange={setSelectedAideId}>
-              <SelectTrigger className="flex-1">
-                <SelectValue placeholder="Sélectionner une aide..." />
-              </SelectTrigger>
-              <SelectContent>
-                {availableAides.map((aide) => (
-                  <SelectItem key={aide.id} value={aide.id}>
-                    <div className="flex items-center gap-2">
-                      <span>{aide.nom}</span>
-                      <Badge variant="outline" className="text-xs">
-                        {aide.organisme}
-                      </Badge>
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button type="button" onClick={addAide} disabled={!selectedAideId}>
-              <Plus className="w-4 h-4" />
-            </Button>
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <Select value={selectedAideId} onValueChange={setSelectedAideId}>
+                <SelectTrigger className="flex-1">
+                  <SelectValue placeholder="Sélectionner une aide..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableAides.map((aide) => (
+                    <SelectItem key={aide.id} value={aide.id}>
+                      <div className="flex items-center gap-2">
+                        <span>{aide.nom}</span>
+                        <Badge variant="outline" className="text-xs">
+                          {aide.organisme}
+                        </Badge>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {selectedAideId && etapes.length > 0 && (
+              <div className="flex gap-2">
+                <Select value={selectedEtapeId} onValueChange={setSelectedEtapeId}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue placeholder="Associer à une phase (optionnel)..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Aucune phase (section séparée)</SelectItem>
+                    {etapes.map((etape) => (
+                      <SelectItem key={etape.id} value={etape.id}>
+                        {etape.libelle}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button type="button" onClick={addAide}>
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+            )}
+            
+            {selectedAideId && etapes.length === 0 && (
+              <Button type="button" onClick={addAide} className="w-full">
+                <Plus className="w-4 h-4 mr-2" />
+                Ajouter l'aide
+              </Button>
+            )}
           </div>
         )}
 
-        {/* Aides list */}
+        {/* Aides list grouped by phase */}
         {items.length > 0 ? (
-          <div className="space-y-3">
-            {items.map((item) => {
-              const aide = aides.find((a) => a.id === item.aideId);
+          <div className="space-y-4">
+            {Object.entries(aidesByEtape).map(([etapeId, etapeAides]) => {
+              const etape = etapes.find((e) => e.id === etapeId);
+              const isGlobal = etapeId === "sans-phase";
+              
               return (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-3 p-3 rounded-lg border bg-background"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium truncate">{item.aideNom || aide?.nom}</div>
-                    {aide?.organisme && (
-                      <div className="text-xs text-muted-foreground">{aide.organisme}</div>
-                    )}
-                  </div>
-
-                  {readOnly ? (
-                    <>
-                      <Badge variant={item.verseeA === "prestataire" ? "default" : "secondary"}>
-                        {item.verseeA === "prestataire" ? "Nous" : "Client"}
-                      </Badge>
-                      <span className="font-medium text-emerald-600">{formatPrice(item.montant)}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Select
-                        value={item.verseeA}
-                        onValueChange={(v) => updateItem(item.id, { verseeA: v as "client" | "prestataire" })}
-                      >
-                        <SelectTrigger className="w-32">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="client">Au client</SelectItem>
-                          <SelectItem value="prestataire">À nous</SelectItem>
-                        </SelectContent>
-                      </Select>
-
-                      <div className="flex items-center gap-1">
-                        <Input
-                          type="number"
-                          value={item.montant}
-                          onChange={(e) => updateItem(item.id, { montant: parseFloat(e.target.value) || 0 })}
-                          className="w-24 text-right"
-                          min={0}
-                          step={0.01}
-                        />
-                        <span className="text-muted-foreground">€</span>
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeItem(item.id)}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </>
+                <div key={etapeId} className="space-y-2">
+                  {/* Phase header if grouped */}
+                  {!isGlobal && (
+                    <div className="flex items-center gap-2 px-2 py-1 bg-primary/5 rounded">
+                      <span className="text-xs font-medium text-primary">
+                        Phase: {etape?.libelle || etapeAides[0]?.etapeLibelle || "Phase inconnue"}
+                      </span>
+                    </div>
                   )}
+                  {isGlobal && items.some(i => i.etapeId) && (
+                    <div className="flex items-center gap-2 px-2 py-1 bg-muted rounded">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Aides générales (section séparée)
+                      </span>
+                    </div>
+                  )}
+                  
+                  {etapeAides.map((item) => {
+                    const aide = aides.find((a) => a.id === item.aideId);
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center gap-3 p-3 rounded-lg border bg-background"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium truncate">{item.aideNom || aide?.nom}</div>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            {aide?.organisme && (
+                              <span className="text-xs text-muted-foreground">{aide.organisme}</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {readOnly ? (
+                          <>
+                            <Badge variant={item.verseeA === "prestataire" ? "default" : "secondary"}>
+                              {item.verseeA === "prestataire" ? "Nous" : "Client"}
+                            </Badge>
+                            <span className="font-medium text-emerald-600">{formatPrice(item.montant)}</span>
+                          </>
+                        ) : (
+                          <>
+                            {/* Phase selector */}
+                            {etapes.length > 0 && (
+                              <Select
+                                value={item.etapeId || ""}
+                                onValueChange={(v) => updateItem(item.id, { etapeId: v || undefined })}
+                              >
+                                <SelectTrigger className="w-36 text-xs">
+                                  <SelectValue placeholder="Phase..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="">Aucune</SelectItem>
+                                  {etapes.map((etape) => (
+                                    <SelectItem key={etape.id} value={etape.id}>
+                                      {etape.libelle.length > 20 
+                                        ? `${etape.libelle.substring(0, 20)}...` 
+                                        : etape.libelle}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            )}
+                            
+                            <Select
+                              value={item.verseeA}
+                              onValueChange={(v) => updateItem(item.id, { verseeA: v as "client" | "prestataire" })}
+                            >
+                              <SelectTrigger className="w-28">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="client">Au client</SelectItem>
+                                <SelectItem value="prestataire">À nous</SelectItem>
+                              </SelectContent>
+                            </Select>
+
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="number"
+                                value={item.montant}
+                                onChange={(e) => updateItem(item.id, { montant: parseFloat(e.target.value) || 0 })}
+                                className="w-24 text-right"
+                                min={0}
+                                step={0.01}
+                              />
+                              <span className="text-muted-foreground">€</span>
+                            </div>
+
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeItem(item.id)}
+                              className="text-destructive hover:text-destructive"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}

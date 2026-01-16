@@ -1010,6 +1010,13 @@ export function QuoteInvoiceGenerator({
                 items={aideItems}
                 onChange={setAideItems}
                 totalHT={totals.subtotalHT}
+                etapes={clientEtapes
+                  .filter((ec) => ec.etapes_accompagnement)
+                  .map((ec) => ({
+                    id: ec.etape_id,
+                    libelle: ec.etapes_accompagnement?.libelle || "",
+                    description: ec.etapes_accompagnement?.description,
+                  }))}
               />
             )}
 
@@ -1238,6 +1245,17 @@ export function QuoteInvoiceGenerator({
             aideNom: item.aideNom,
             montant: item.montant,
             verseeA: item.verseeA,
+            etapeId: item.etapeId,
+            etapeLibelle: item.etapeLibelle,
+          })) : undefined}
+          lineItemsWithEtapes={watchedType === "quote" ? lineItems.map(item => ({
+            description: item.description,
+            quantity: item.quantity,
+            unit: item.unit,
+            unitPrice: item.unitPrice,
+            selected: item.selected,
+            etapeId: item.etapeId,
+            etapeLibelle: item.etapeLibelle,
           })) : undefined}
         />
       </div>
