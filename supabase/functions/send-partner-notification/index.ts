@@ -117,7 +117,25 @@ const partnerTypeLabels: Record<string, string> = {
   developer: "Développeur / Intégrateur",
   training_center: "Centre de formation",
   business_introducer: "Apporteur d'affaires",
+  apporteur_affaires: "Apporteur d'affaires",
+  consultant_bpi: "Consultant BPI",
+  formateur: "Formateur",
   other: "Autre partenariat",
+};
+
+// Map form partner types to database enum values
+const mapPartnerTypeToEnum = (formType: string): "apporteur_affaires" | "consultant_bpi" | "expert_ia" | "formateur" => {
+  const mapping: Record<string, "apporteur_affaires" | "consultant_bpi" | "expert_ia" | "formateur"> = {
+    business_introducer: "apporteur_affaires",
+    apporteur_affaires: "apporteur_affaires",
+    consultant_bpi: "consultant_bpi",
+    expert_ia: "expert_ia",
+    training_center: "formateur",
+    formateur: "formateur",
+    developer: "expert_ia", // Map developers to expert_ia
+    other: "apporteur_affaires", // Default to apporteur_affaires
+  };
+  return mapping[formType] || "apporteur_affaires";
 };
 
 const handler = async (req: Request): Promise<Response> => {
@@ -494,11 +512,42 @@ const handler = async (req: Request): Promise<Response> => {
     const confirmationEmailResult = await confirmationEmailResponse.json();
     console.log("Confirmation email sent:", confirmationEmailResult);
 
+    // Insert partner request into database
+    console.log("Inserting partner request into database...");
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+
+    const dbPartnerType = mapPartnerTypeToEnum(data.partnerType);
+    
+    const { data: insertedRequest, error: insertError } = await supabaseAdmin
+      .from('partner_requests')
+      .insert({
+        type_partenaire: dbPartnerType,
+        nom_complet: `${data.firstName} ${data.lastName}`,
+        email: data.email,
+        telephone: data.phone || null,
+        nom_structure: data.companyName,
+        site_web: data.website || null,
+        message: [data.expertise, data.message].filter(Boolean).join('\n\n---\n\n') || null,
+        statut: 'en_attente',
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      console.error("Error inserting partner request:", insertError);
+      // Don't fail the request, just log the error - emails were already sent
+    } else {
+      console.log("Partner request inserted:", insertedRequest?.id);
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
         teamEmail: teamEmailResult,
-        confirmationEmail: confirmationEmailResult
+        confirmationEmail: confirmationEmailResult,
+        requestId: insertedRequest?.id,
       }),
       {
         status: 200,

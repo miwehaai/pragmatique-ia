@@ -19,7 +19,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle, Loader2, Users, Briefcase, GraduationCap, Handshake, Mail } from "lucide-react";
+import { CheckCircle, Loader2, Users, Briefcase, GraduationCap, Handshake, Mail, Building } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 const HCAPTCHA_SITE_KEY = "15e4533e-f53c-4ea8-9a54-7b1ea6c4496a";
@@ -42,11 +42,10 @@ const partnerSchema = z.object({
 type PartnerFormData = z.infer<typeof partnerSchema>;
 
 const partnerTypes = [
+  { value: "apporteur_affaires", label: "Apporteur d'affaires", icon: Handshake },
+  { value: "consultant_bpi", label: "Consultant BPI", icon: Building },
   { value: "expert_ia", label: "Expert IA agréé", icon: Users },
-  { value: "developer", label: "Développeur / Intégrateur", icon: Briefcase },
-  { value: "training_center", label: "Centre de formation", icon: GraduationCap },
-  { value: "business_introducer", label: "Apporteur d'affaires", icon: Handshake },
-  { value: "other", label: "Autre partenariat", icon: Users },
+  { value: "formateur", label: "Formateur / Centre de formation", icon: GraduationCap },
 ];
 
 const BecomePartner = () => {
