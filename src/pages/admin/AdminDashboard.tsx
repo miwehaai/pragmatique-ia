@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Activity,
   ArrowUpRight,
+  FileCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ export default function AdminDashboard() {
         documentsRes,
         agentsRes,
         ticketsRes,
+        docsClientsRes,
       ] = await Promise.all([
         supabase.from("clients").select("id", { count: "exact", head: true }),
         supabase.from("leads").select("id, status", { count: "exact" }),
@@ -34,12 +36,14 @@ export default function AdminDashboard() {
         supabase.from("documents").select("id", { count: "exact", head: true }),
         supabase.from("agents_ia").select("id, actif", { count: "exact" }),
         supabase.from("tickets_support").select("id, statut", { count: "exact" }),
+        supabase.from("documents_client").select("id, valide_admin, commentaire_admin", { count: "exact" }),
       ]);
 
       const leads = leadsRes.data || [];
       const projets = projetsRes.data || [];
       const agents = agentsRes.data || [];
       const tickets = ticketsRes.data || [];
+      const docsClients = docsClientsRes.data || [];
 
       return {
         clients: clientsRes.count || 0,
@@ -59,6 +63,10 @@ export default function AdminDashboard() {
         tickets: {
           total: tickets.length,
           ouverts: tickets.filter((t) => t.statut === "ouvert").length,
+        },
+        docsClients: {
+          total: docsClients.length,
+          enAttente: docsClients.filter((d) => !d.valide_admin && !d.commentaire_admin).length,
         },
       };
     },
@@ -120,6 +128,15 @@ export default function AdminDashboard() {
       color: "text-purple-500",
     },
     {
+      title: "Docs clients",
+      value: stats?.docsClients.total || 0,
+      badge: stats?.docsClients.enAttente ? `${stats.docsClients.enAttente} en attente` : undefined,
+      badgeHighlight: (stats?.docsClients.enAttente || 0) > 0,
+      icon: FileCheck,
+      href: "/admin/documents-clients",
+      color: "text-orange-500",
+    },
+    {
       title: "Agents IA",
       value: stats?.agents.total || 0,
       badge: stats?.agents.actifs ? `${stats.agents.actifs} actifs` : undefined,
@@ -160,20 +177,25 @@ export default function AdminDashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
         {statCards.map((stat) => (
           <Link key={stat.title} to={stat.href}>
-            <Card className="hover:border-primary/50 transition-colors cursor-pointer h-full">
+            <Card className={`hover:border-primary/50 transition-colors cursor-pointer h-full ${stat.badgeHighlight ? 'border-orange-500/50 bg-orange-50/50 dark:bg-orange-950/20' : ''}`}>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
                   {stat.title}
-                  <stat.icon className={`w-4 h-4 ${stat.color}`} />
+                  <div className="relative">
+                    <stat.icon className={`w-4 h-4 ${stat.color}`} />
+                    {stat.badgeHighlight && (
+                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-orange-500 rounded-full animate-pulse" />
+                    )}
+                  </div>
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{stat.value}</div>
                 {stat.badge && (
-                  <p className="text-xs text-muted-foreground mt-1">{stat.badge}</p>
+                  <p className={`text-xs mt-1 ${stat.badgeHighlight ? 'text-orange-600 font-medium' : 'text-muted-foreground'}`}>{stat.badge}</p>
                 )}
               </CardContent>
             </Card>

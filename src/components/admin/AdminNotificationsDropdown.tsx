@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Bell, Euro, FileText, Check, ExternalLink } from "lucide-react";
+import { Bell, Euro, FileText, Check, ExternalLink, FileCheck } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Link } from "react-router-dom";
@@ -30,6 +30,7 @@ interface AdminNotification {
 const typeIcons: Record<string, React.ReactNode> = {
   demande_paiement: <Euro className="h-4 w-4 text-green-500" />,
   facture_manquante: <FileText className="h-4 w-4 text-yellow-500" />,
+  document_client: <FileCheck className="h-4 w-4 text-blue-500" />,
 };
 
 export function AdminNotificationsDropdown() {
