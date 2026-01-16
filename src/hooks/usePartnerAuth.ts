@@ -20,6 +20,8 @@ export interface Partner {
   statut: 'en_attente' | 'actif' | 'suspendu' | 'inactif';
   date_activation: string | null;
   notes_internes: string | null;
+  must_change_password: boolean;
+  temp_password_created_at: string | null;
   created_at: string;
   updated_at: string;
 }

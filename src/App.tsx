@@ -57,6 +57,10 @@ import ClientSandbox from "./pages/client/ClientSandbox";
 import ClientAccomplissements from "./pages/client/ClientAccomplissements";
 import SignaturePage from "./pages/SignaturePage";
 
+// Partner imports
+import { PartnerLayout } from "./components/partner/PartnerLayout";
+import PartnerDashboard from "./pages/partner/PartnerDashboard";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -120,6 +124,11 @@ const App = () => (
             <Route path="accomplissements" element={<ClientAccomplissements />} />
             <Route path="support" element={<ClientSupport />} />
             <Route path="profil" element={<ClientProfil />} />
+          </Route>
+          
+          {/* Partner Portal Routes */}
+          <Route path="/partenaire" element={<PartnerLayout />}>
+            <Route index element={<PartnerDashboard />} />
           </Route>
           
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

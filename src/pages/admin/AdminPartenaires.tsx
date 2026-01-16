@@ -195,7 +195,7 @@ const AdminPartenaires = () => {
     setIsProcessing(true);
 
     try {
-      // Create partner profile
+      // Create partner profile first
       const { data: newPartner, error: partnerError } = await supabase
         .from("partenaires")
         .insert({
@@ -216,6 +216,37 @@ const AdminPartenaires = () => {
 
       if (partnerError) throw partnerError;
 
+      // Create user account with credentials via edge function
+      const { data: session } = await supabase.auth.getSession();
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-partner-user-with-credentials`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session?.session?.access_token}`,
+          },
+          body: JSON.stringify({
+            email: selectedRequest.email,
+            nom_complet: selectedRequest.nom_complet,
+            partner_id: newPartner.id,
+            type_partenaire: selectedRequest.type_partenaire,
+            nom_structure: selectedRequest.nom_structure,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error("Error creating partner user:", errorData);
+        // Don't throw, the partner is created, just warn
+        toast({
+          title: "Attention",
+          description: "Partenaire créé mais l'envoi des identifiants a échoué. Vous devrez les créer manuellement.",
+          variant: "destructive",
+        });
+      }
+
       // Update request status
       const { error: updateError } = await supabase
         .from("partner_requests")
@@ -231,7 +262,7 @@ const AdminPartenaires = () => {
 
       toast({
         title: "Demande approuvée",
-        description: `${selectedRequest.nom_complet} est maintenant partenaire.`,
+        description: `${selectedRequest.nom_complet} est maintenant partenaire. Un email avec ses identifiants lui a été envoyé.`,
       });
 
       setShowRequestDialog(false);
