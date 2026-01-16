@@ -17,6 +17,8 @@ export interface QuoteLineItem {
   unit: string;
   unitPrice: number;
   selected?: boolean;
+  etapeId?: string;
+  etapeLibelle?: string;
 }
 
 export interface AideItem {
@@ -25,6 +27,8 @@ export interface AideItem {
   aideNom?: string;
   montant: number;
   verseeA: "client" | "prestataire";
+  etapeId?: string;
+  etapeLibelle?: string;
 }
 
 export interface QuotePreviewData {
@@ -248,77 +252,228 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
   // Table header
   const colWidths = [contentWidth * 0.5, contentWidth * 0.12, contentWidth * 0.08, contentWidth * 0.15, contentWidth * 0.15];
   
-  doc.setFillColor(COLORS.dark.r, COLORS.dark.g, COLORS.dark.b);
-  doc.rect(margin, y, contentWidth, DESIGN.tableHeaderHeight, "F");
-  
-  doc.setFontSize(8);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
-  
-  let xPos = margin + 3;
-  doc.text("Description", xPos, y + 9);
-  xPos += colWidths[0];
-  doc.text("P.U. HT", xPos, y + 9);
-  xPos += colWidths[1];
-  doc.text("Qté", xPos, y + 9);
-  xPos += colWidths[2];
-  doc.text("Unité", xPos, y + 9);
-  xPos += colWidths[3];
-  doc.text("Total HT", xPos, y + 9, { align: "right" });
-  
-  y += DESIGN.tableHeaderHeight + 2;
+  const drawTableHeader = () => {
+    doc.setFillColor(COLORS.dark.r, COLORS.dark.g, COLORS.dark.b);
+    doc.rect(margin, y, contentWidth, DESIGN.tableHeaderHeight, "F");
+    
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
+    
+    let xPos = margin + 3;
+    doc.text("Description", xPos, y + 9);
+    xPos += colWidths[0];
+    doc.text("P.U. HT", xPos, y + 9);
+    xPos += colWidths[1];
+    doc.text("Qté", xPos, y + 9);
+    xPos += colWidths[2];
+    doc.text("Unité", xPos, y + 9);
+    xPos += colWidths[3];
+    doc.text("Total HT", xPos, y + 9, { align: "right" });
+    
+    y += DESIGN.tableHeaderHeight + 2;
+  };
 
-  // Table rows
+  // Group items by etape
   const selectedItems = data.lineItems.filter(item => item.selected !== false);
   
-  selectedItems.forEach((item, i) => {
-    const isEven = i % 2 === 0;
-    const lineTotal = (item.quantity || 1) * (item.unitPrice || 0);
+  // Check if we have etape-based grouping
+  const hasEtapes = selectedItems.some(item => item.etapeId || item.etapeLibelle);
+  
+  // Group items by etape
+  interface GroupedItems {
+    etapeId: string;
+    etapeLibelle: string;
+    items: typeof selectedItems;
+    aides: typeof data.aides;
+  }
+  
+  let groupedItems: GroupedItems[] = [];
+  
+  if (hasEtapes) {
+    // Create groups
+    const etapeGroups = new Map<string, { items: typeof selectedItems; libelle: string }>();
     
-    // Calculate row height based on description - ensure proper text wrapping
-    const descText = item.description || "Prestation";
-    const descLines = doc.splitTextToSize(descText, colWidths[0] - 8);
-    const lineHeight = 4;
-    const padding = 6;
-    const rowHeight = Math.max(DESIGN.tableRowHeight, descLines.length * lineHeight + padding);
+    selectedItems.forEach(item => {
+      const key = item.etapeId || "sans-phase";
+      const existing = etapeGroups.get(key);
+      if (existing) {
+        existing.items.push(item);
+      } else {
+        etapeGroups.set(key, {
+          items: [item],
+          libelle: item.etapeLibelle || "Autres prestations"
+        });
+      }
+    });
     
-    // Check for page break
-    if (y + rowHeight > pageHeight - DESIGN.footerHeight - 20) {
-      doc.addPage();
-      addHeader();
-      y = DESIGN.headerHeight + 20;
+    // Convert to array and add aides
+    etapeGroups.forEach((value, key) => {
+      const etapeAides = data.aides?.filter(a => a.etapeId === key) || [];
+      groupedItems.push({
+        etapeId: key,
+        etapeLibelle: value.libelle,
+        items: value.items,
+        aides: etapeAides
+      });
+    });
+  } else {
+    // No grouping, single group
+    groupedItems = [{
+      etapeId: "all",
+      etapeLibelle: "",
+      items: selectedItems,
+      aides: []
+    }];
+  }
+  
+  // Get aides without etape (global aides)
+  const globalAides = data.aides?.filter(a => !a.etapeId) || [];
+  
+  // Draw table header for first group
+  drawTableHeader();
+  
+  let rowCounter = 0;
+  
+  // Render each group
+  groupedItems.forEach((group, groupIndex) => {
+    // Draw phase header if we have grouping
+    if (hasEtapes && group.etapeLibelle) {
+      // Check for page break before phase header
+      if (y + 20 > pageHeight - DESIGN.footerHeight - 20) {
+        doc.addPage();
+        addHeader();
+        y = DESIGN.headerHeight + 20;
+        drawTableHeader();
+      }
+      
+      // Phase header
+      doc.setFillColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
+      doc.rect(margin, y, 3, 12, "F");
+      doc.setFillColor(240, 248, 255);
+      doc.rect(margin + 3, y, contentWidth - 3, 12, "F");
+      
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(COLORS.primaryDark.r, COLORS.primaryDark.g, COLORS.primaryDark.b);
+      doc.text(group.etapeLibelle, margin + 8, y + 8);
+      y += 14;
     }
     
-    // Draw row background
-    if (isEven) {
-      doc.setFillColor(COLORS.grayLight.r, COLORS.grayLight.g, COLORS.grayLight.b);
-      doc.rect(margin, y, contentWidth, rowHeight, "F");
+    // Draw items for this group
+    group.items.forEach((item, i) => {
+      const isEven = rowCounter % 2 === 0;
+      rowCounter++;
+      const lineTotal = (item.quantity || 1) * (item.unitPrice || 0);
+      
+      // Calculate row height based on description
+      const descText = item.description || "Prestation";
+      const descLines = doc.splitTextToSize(descText, colWidths[0] - 8);
+      const lineHeight = 4;
+      const padding = 6;
+      const rowHeight = Math.max(DESIGN.tableRowHeight, descLines.length * lineHeight + padding);
+      
+      // Check for page break
+      if (y + rowHeight > pageHeight - DESIGN.footerHeight - 20) {
+        doc.addPage();
+        addHeader();
+        y = DESIGN.headerHeight + 20;
+        drawTableHeader();
+      }
+      
+      // Draw row background
+      if (isEven) {
+        doc.setFillColor(COLORS.grayLight.r, COLORS.grayLight.g, COLORS.grayLight.b);
+        doc.rect(margin, y, contentWidth, rowHeight, "F");
+      }
+      
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+      doc.setFontSize(8);
+      
+      // Description
+      const textY = y + lineHeight + 1;
+      let currentX = margin + 3;
+      doc.text(descLines, currentX, textY);
+      
+      // Other columns
+      const centerY = y + rowHeight / 2 + 1;
+      currentX = margin + colWidths[0] + 3;
+      doc.text(formatCurrency(item.unitPrice || 0), currentX, centerY);
+      
+      currentX += colWidths[1];
+      doc.text(String(item.quantity || 1), currentX, centerY);
+      
+      currentX += colWidths[2];
+      doc.text(item.unit || "forfait", currentX, centerY);
+      
+      currentX += colWidths[3];
+      doc.text(formatCurrency(lineTotal), pageWidth - margin - 3, centerY, { align: "right" });
+      
+      y += rowHeight;
+    });
+    
+    // Draw aides for this phase (if any)
+    if (group.aides && group.aides.length > 0) {
+      y += 2;
+      
+      group.aides.forEach((aide) => {
+        // Check for page break
+        if (y + 10 > pageHeight - DESIGN.footerHeight - 20) {
+          doc.addPage();
+          addHeader();
+          y = DESIGN.headerHeight + 20;
+        }
+        
+        // Aide row with green accent
+        doc.setFillColor(240, 255, 240);
+        doc.rect(margin, y, contentWidth, 10, "F");
+        doc.setFillColor(40, 167, 69);
+        doc.rect(margin, y, 2, 10, "F");
+        
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(40, 167, 69);
+        
+        const aideName = `↳ Aide: ${aide.aideNom || "Aide"}`;
+        doc.text(aideName, margin + 8, y + 6);
+        
+        // Beneficiary info
+        doc.setFontSize(7);
+        doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
+        const benefLabel = aide.verseeA === "prestataire" ? "(versée au prestataire)" : "(versée au client)";
+        doc.text(benefLabel, margin + 8 + doc.getTextWidth(aideName) + 3, y + 6);
+        
+        // Amount
+        doc.setFontSize(8);
+        doc.setTextColor(40, 167, 69);
+        doc.text(`- ${formatCurrency(aide.montant)}`, pageWidth - margin - 3, y + 6, { align: "right" });
+        
+        y += 11;
+      });
+      
+      // Phase subtotal with aides
+      const phaseTotal = group.items.reduce((sum, item) => sum + (item.quantity || 1) * (item.unitPrice || 0), 0);
+      const phaseAidesClient = group.aides.filter(a => a.verseeA === "client").reduce((sum, a) => sum + a.montant, 0);
+      
+      if (phaseAidesClient > 0) {
+        doc.setFillColor(COLORS.grayLight.r, COLORS.grayLight.g, COLORS.grayLight.b);
+        doc.rect(margin + colWidths[0], y, contentWidth - colWidths[0], 10, "F");
+        
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+        doc.text("Sous-total phase après aides:", margin + colWidths[0] + 3, y + 6);
+        doc.setTextColor(40, 167, 69);
+        doc.text(formatCurrency(phaseTotal - phaseAidesClient), pageWidth - margin - 3, y + 6, { align: "right" });
+        y += 12;
+      }
     }
     
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-    doc.setFontSize(8);
-    
-    // Description - multi-line support
-    const textY = y + lineHeight + 1;
-    let currentX = margin + 3;
-    doc.text(descLines, currentX, textY);
-    
-    // Other columns - vertically centered
-    const centerY = y + rowHeight / 2 + 1;
-    currentX = margin + colWidths[0] + 3;
-    doc.text(formatCurrency(item.unitPrice || 0), currentX, centerY);
-    
-    currentX += colWidths[1];
-    doc.text(String(item.quantity || 1), currentX, centerY);
-    
-    currentX += colWidths[2];
-    doc.text(item.unit || "forfait", currentX, centerY);
-    
-    currentX += colWidths[3];
-    doc.text(formatCurrency(lineTotal), pageWidth - margin - 3, centerY, { align: "right" });
-    
-    y += rowHeight;
+    // Add some space between groups
+    if (hasEtapes && groupIndex < groupedItems.length - 1) {
+      y += 5;
+    }
   });
 
   // Totals section
@@ -415,61 +570,68 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     y += 18;
     
     // ==================== AIDES & SUBVENTIONS SECTION ====================
+    // Only show aides that are NOT attached to a phase (global aides) here
+    // Aides attached to phases are shown inline under each phase above
     if (data.aides && data.aides.length > 0) {
-      const aidesClient = data.aides.filter(a => a.verseeA === "client");
-      const aidesPrestataire = data.aides.filter(a => a.verseeA === "prestataire");
-      const totalAidesClient = aidesClient.reduce((sum, a) => sum + a.montant, 0);
-      const totalAidesPrestataire = aidesPrestataire.reduce((sum, a) => sum + a.montant, 0);
+      const globalAidesOnly = data.aides.filter(a => !a.etapeId);
+      const allAidesClient = data.aides.filter(a => a.verseeA === "client");
+      const allAidesPrestataire = data.aides.filter(a => a.verseeA === "prestataire");
+      const totalAidesClient = allAidesClient.reduce((sum, a) => sum + a.montant, 0);
+      const totalAidesPrestataire = allAidesPrestataire.reduce((sum, a) => sum + a.montant, 0);
       const totalAides = totalAidesClient + totalAidesPrestataire;
       
       // Check for page break
-      const aidesBlockHeight = 30 + data.aides.length * 8 + (totalAidesClient > 0 ? 16 : 0) + (totalAidesPrestataire > 0 ? 16 : 0);
+      const aidesBlockHeight = 30 + globalAidesOnly.length * 8 + 30;
       if (y + aidesBlockHeight > pageHeight - DESIGN.footerHeight - 20) {
         doc.addPage();
         addHeader();
         y = DESIGN.headerHeight + 20;
       }
       
-      // Section title with icon-like element
+      // Section title
       doc.setFillColor(40, 167, 69); // Green
       doc.rect(margin, y - 3, 3, 14, "F");
       
       doc.setFontSize(11);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(40, 167, 69);
-      doc.text("Aides & Subventions", margin + 8, y + 5);
+      doc.text("Récapitulatif Aides & Subventions", margin + 8, y + 5);
       y += 18;
       
-      // List each aide
-      doc.setFontSize(9);
-      doc.setFont("helvetica", "normal");
-      
-      for (const aide of data.aides) {
-        doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-        
-        // Aide name
-        const aideName = aide.aideNom || "Aide";
-        doc.text(aideName, margin + 5, y);
-        
-        // Beneficiary badge
-        const benefLabel = aide.verseeA === "prestataire" ? "(versée au prestataire)" : "(versée au client)";
-        doc.setFontSize(7);
+      // List global aides (not attached to phases)
+      if (globalAidesOnly.length > 0) {
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "italic");
         doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
-        const nameWidth = doc.getTextWidth(aideName);
-        doc.text(benefLabel, margin + 8 + nameWidth, y);
+        doc.text("Aides générales (non liées à une phase spécifique):", margin + 5, y);
+        y += 8;
         
-        // Amount
         doc.setFontSize(9);
-        doc.setTextColor(40, 167, 69);
-        doc.text(formatCurrency(aide.montant), pageWidth - margin - 3, y, { align: "right" });
+        doc.setFont("helvetica", "normal");
         
-        y += 7;
+        for (const aide of globalAidesOnly) {
+          doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+          
+          const aideName = aide.aideNom || "Aide";
+          doc.text(aideName, margin + 8, y);
+          
+          const benefLabel = aide.verseeA === "prestataire" ? "(versée au prestataire)" : "(versée au client)";
+          doc.setFontSize(7);
+          doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
+          const nameWidth = doc.getTextWidth(aideName);
+          doc.text(benefLabel, margin + 11 + nameWidth, y);
+          
+          doc.setFontSize(9);
+          doc.setTextColor(40, 167, 69);
+          doc.text(formatCurrency(aide.montant), pageWidth - margin - 3, y, { align: "right" });
+          
+          y += 7;
+        }
+        y += 5;
       }
       
-      y += 5;
-      
-      // Summary box
-      doc.setFillColor(240, 255, 240); // Light green background
+      // Summary box with all aides totals
+      doc.setFillColor(240, 255, 240);
       const summaryBoxHeight = 12 + (totalAidesClient > 0 && totalAidesPrestataire > 0 ? 20 : 8);
       doc.rect(margin, y - 5, contentWidth, summaryBoxHeight, "F");
       doc.setFillColor(40, 167, 69);
@@ -481,7 +643,7 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
       if (totalAidesClient > 0) {
         doc.setFont("helvetica", "normal");
         doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-        doc.text("Aides déduites du montant client", margin + 10, summaryY);
+        doc.text("Total aides déduites du montant client", margin + 10, summaryY);
         doc.setTextColor(40, 167, 69);
         doc.text(`- ${formatCurrency(totalAidesClient)}`, pageWidth - margin - 10, summaryY, { align: "right" });
         summaryY += 8;
@@ -490,8 +652,8 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
       if (totalAidesPrestataire > 0) {
         doc.setFont("helvetica", "normal");
         doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-        doc.text("Aides versées au prestataire (exclues de la facturation)", margin + 10, summaryY);
-        doc.setTextColor(59, 130, 246); // Blue
+        doc.text("Total aides versées au prestataire", margin + 10, summaryY);
+        doc.setTextColor(59, 130, 246);
         doc.text(formatCurrency(totalAidesPrestataire), pageWidth - margin - 10, summaryY, { align: "right" });
         summaryY += 8;
       }
