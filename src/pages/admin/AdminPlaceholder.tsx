@@ -11,7 +11,6 @@ const pageTitles: Record<string, string> = {
   "/admin/api-licences": "Clés API & Licences",
   "/admin/integrations": "Intégrations",
   "/admin/formation": "Formation",
-  "/admin/ressources": "Ressources exclusives",
   "/admin/support": "Tickets Support",
   "/admin/journal": "Journal d'activité",
 };

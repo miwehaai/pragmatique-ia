@@ -17,7 +17,7 @@ import {
   Key,
   Puzzle,
   GraduationCap,
-  BookOpen,
+  
   LifeBuoy,
   ScrollText,
   LogOut,
@@ -88,7 +88,6 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "Ressources",
     items: [
       { title: "Formation", href: "/admin/formation", icon: GraduationCap },
-      { title: "Ressources exclusives", href: "/admin/ressources", icon: BookOpen },
     ],
   },
   {
