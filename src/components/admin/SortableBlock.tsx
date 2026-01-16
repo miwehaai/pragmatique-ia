@@ -3,8 +3,8 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import VariableAutocomplete from "./VariableAutocomplete";
 import { 
   GripVertical, 
   Eye, 
@@ -84,14 +84,14 @@ const editableBlockTypes = [
 // Placeholder text for different block types
 const placeholderContent: Record<string, string> = {
   notes: "Notes additionnelles pour le document...",
-  payment_terms: "Conditions de paiement : \n- Acompte de 30% à la commande\n- Solde à réception de la facture",
-  payment_info: "Règlement par virement bancaire :\nIBAN: FR76 XXXX XXXX XXXX\nBIC: XXXXXXXX",
-  validity: "Ce devis est valable 30 jours à compter de sa date d'émission.",
-  footer: "IA Partners SAS - Capital : 10 000€ - SIRET : XXX XXX XXX XXXXX\nwww.ia-partners.fr - contact@ia-partners.fr",
-  articles: "Article 1 - Objet\nLe présent accord définit les conditions...\n\nArticle 2 - Durée\nCet accord est conclu pour une durée de...",
+  payment_terms: "Conditions de paiement : \n- Acompte de {pourcentage_acompte}% à la commande\n- Solde à réception de la facture",
+  payment_info: "Règlement par virement bancaire :\nIBAN: {entreprise_iban}\nBIC: XXXXXXXX",
+  validity: "Ce devis est valable {duree_validite} jours à compter de sa date d'émission.",
+  footer: "{entreprise_name} - Capital : 10 000€ - SIRET : {entreprise_siret}\n{entreprise_email}",
+  articles: "Article 1 - Objet\nLe présent accord définit les conditions entre {entreprise_name} et {client_name}...",
   legal_mentions: "Mentions légales obligatoires...\nConformément à la loi...",
-  conditions: "Conditions générales de vente...\n1. Acceptation des conditions\n2. Prix et paiement\n3. Livraison",
-  confidentiality: "Les parties s'engagent à maintenir confidentielles toutes les informations échangées dans le cadre de cette collaboration...",
+  conditions: "Conditions générales de vente...\n1. Acceptation des conditions\n2. Prix : {montant_ttc} TTC",
+  confidentiality: "Les parties s'engagent à maintenir confidentielles toutes les informations échangées...",
 };
 
 export default function SortableBlock({
@@ -231,15 +231,11 @@ export default function SortableBlock({
                     </Button>
                   )}
                 </div>
-                <Textarea
+                <VariableAutocomplete
                   value={bloc.customContent || ""}
-                  onChange={(e) => handleContentChange(e.target.value)}
+                  onChange={handleContentChange}
                   placeholder={placeholderContent[bloc.type] || "Contenu personnalisé..."}
-                  className="min-h-[120px] text-sm font-mono"
                 />
-                <p className="text-[10px] text-muted-foreground mt-2">
-                  Laissez vide pour utiliser le contenu par défaut. Les variables comme {"{client_name}"} seront remplacées automatiquement.
-                </p>
               </div>
             </div>
           </CollapsibleContent>
