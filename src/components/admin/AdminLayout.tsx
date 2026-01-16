@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { Button } from "@/components/ui/button";
+import { AdminNotificationsDropdown } from "./AdminNotificationsDropdown";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
@@ -320,6 +321,7 @@ export function AdminLayout() {
             </Link>
           </div>
           <div className="flex items-center gap-2">
+            <AdminNotificationsDropdown />
             <span className="text-sm text-muted-foreground hidden md:block">
               {user?.email}
             </span>

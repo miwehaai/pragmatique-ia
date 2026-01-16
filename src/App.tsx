@@ -60,6 +60,8 @@ import SignaturePage from "./pages/SignaturePage";
 // Partner imports
 import { PartnerLayout } from "./components/partner/PartnerLayout";
 import PartnerDashboard from "./pages/partner/PartnerDashboard";
+import PartnerPaymentRequests from "./pages/partner/PartnerPaymentRequests";
+import PartnerInvoices from "./pages/partner/PartnerInvoices";
 
 const queryClient = new QueryClient();
 
@@ -129,6 +131,8 @@ const App = () => (
           {/* Partner Portal Routes */}
           <Route path="/partenaire" element={<PartnerLayout />}>
             <Route index element={<PartnerDashboard />} />
+            <Route path="paiements" element={<PartnerPaymentRequests />} />
+            <Route path="factures" element={<PartnerInvoices />} />
           </Route>
           
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

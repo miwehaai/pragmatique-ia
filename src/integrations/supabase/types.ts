@@ -691,6 +691,103 @@ export type Database = {
         }
         Relationships: []
       }
+      demandes_paiement_partenaire: {
+        Row: {
+          client_id: string | null
+          commission_id: string | null
+          created_at: string
+          date_demande: string
+          date_traitement: string | null
+          description: string | null
+          facture_partenaire_id: string | null
+          id: string
+          montant: number
+          notes_admin: string | null
+          partenaire_id: string
+          projet_id: string | null
+          statut: string
+          traite_par: string | null
+          updated_at: string
+        }
+        Insert: {
+          client_id?: string | null
+          commission_id?: string | null
+          created_at?: string
+          date_demande?: string
+          date_traitement?: string | null
+          description?: string | null
+          facture_partenaire_id?: string | null
+          id?: string
+          montant: number
+          notes_admin?: string | null
+          partenaire_id: string
+          projet_id?: string | null
+          statut?: string
+          traite_par?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string | null
+          commission_id?: string | null
+          created_at?: string
+          date_demande?: string
+          date_traitement?: string | null
+          description?: string | null
+          facture_partenaire_id?: string | null
+          id?: string
+          montant?: number
+          notes_admin?: string | null
+          partenaire_id?: string
+          projet_id?: string | null
+          statut?: string
+          traite_par?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demandes_paiement_partenaire_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demandes_paiement_partenaire_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demandes_paiement_partenaire_commission_id_fkey"
+            columns: ["commission_id"]
+            isOneToOne: false
+            referencedRelation: "commissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demandes_paiement_partenaire_facture_id_fkey"
+            columns: ["facture_partenaire_id"]
+            isOneToOne: false
+            referencedRelation: "factures_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demandes_paiement_partenaire_partenaire_id_fkey"
+            columns: ["partenaire_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demandes_paiement_partenaire_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       demandes_signature: {
         Row: {
           certificat_signature_url: string | null
@@ -1159,6 +1256,69 @@ export type Database = {
             columns: ["utilisateur_id"]
             isOneToOne: false
             referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      factures_partenaires: {
+        Row: {
+          created_at: string
+          date_facture: string
+          demande_paiement_id: string | null
+          fichier: string
+          id: string
+          montant_ht: number
+          montant_ttc: number
+          notes: string | null
+          numero_facture: string
+          partenaire_id: string
+          statut: string
+          taux_tva: number | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          date_facture: string
+          demande_paiement_id?: string | null
+          fichier: string
+          id?: string
+          montant_ht: number
+          montant_ttc: number
+          notes?: string | null
+          numero_facture: string
+          partenaire_id: string
+          statut?: string
+          taux_tva?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          date_facture?: string
+          demande_paiement_id?: string | null
+          fichier?: string
+          id?: string
+          montant_ht?: number
+          montant_ttc?: number
+          notes?: string | null
+          numero_facture?: string
+          partenaire_id?: string
+          statut?: string
+          taux_tva?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "factures_partenaires_demande_paiement_id_fkey"
+            columns: ["demande_paiement_id"]
+            isOneToOne: false
+            referencedRelation: "demandes_paiement_partenaire"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "factures_partenaires_partenaire_id_fkey"
+            columns: ["partenaire_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
             referencedColumns: ["id"]
           },
         ]
@@ -1759,6 +1919,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      notifications_admin: {
+        Row: {
+          created_at: string
+          id: string
+          lien: string | null
+          lu: boolean
+          message: string | null
+          metadata: Json | null
+          titre: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          lien?: string | null
+          lu?: boolean
+          message?: string | null
+          metadata?: Json | null
+          titre: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lien?: string | null
+          lu?: boolean
+          message?: string | null
+          metadata?: Json | null
+          titre?: string
+          type?: string
+        }
+        Relationships: []
       }
       notifications_client: {
         Row: {
