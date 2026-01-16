@@ -29,7 +29,6 @@ import AdminImpact from "./pages/admin/AdminImpact";
 import AdminApiLicences from "./pages/admin/AdminApiLicences";
 import AdminIntegrations from "./pages/admin/AdminIntegrations";
 import AdminFormation from "./pages/admin/AdminFormation";
-import AdminRessources from "./pages/admin/AdminRessources";
 import AdminSupport from "./pages/admin/AdminSupport";
 import AdminJournal from "./pages/admin/AdminJournal";
 import AdminDocumentsClients from "./pages/admin/AdminDocumentsClients";
@@ -52,7 +51,6 @@ import ClientWorkflows from "./pages/client/ClientWorkflows";
 import ClientApiKeys from "./pages/client/ClientApiKeys";
 import ClientMonitoring from "./pages/client/ClientMonitoring";
 import ClientImpact from "./pages/client/ClientImpact";
-import ClientRessources from "./pages/client/ClientRessources";
 import ClientIntegrations from "./pages/client/ClientIntegrations";
 import ClientSandbox from "./pages/client/ClientSandbox";
 import ClientAccomplissements from "./pages/client/ClientAccomplissements";
@@ -96,7 +94,6 @@ const App = () => (
             <Route path="api-licences" element={<AdminApiLicences />} />
             <Route path="integrations" element={<AdminIntegrations />} />
             <Route path="formation" element={<AdminFormation />} />
-            <Route path="ressources" element={<AdminRessources />} />
             <Route path="support" element={<AdminSupport />} />
             <Route path="journal" element={<AdminJournal />} />
             <Route path="signatures" element={<AdminSignatures />} />
@@ -116,7 +113,6 @@ const App = () => (
             <Route path="monitoring" element={<ClientMonitoring />} />
             <Route path="impact" element={<ClientImpact />} />
             <Route path="formation" element={<ClientFormation />} />
-            <Route path="ressources" element={<ClientRessources />} />
             <Route path="integrations" element={<ClientIntegrations />} />
             <Route path="sandbox" element={<ClientSandbox />} />
             <Route path="accomplissements" element={<ClientAccomplissements />} />

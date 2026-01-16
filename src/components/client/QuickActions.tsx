@@ -6,7 +6,6 @@ import {
   GraduationCap,
   TrendingUp,
   User,
-  BookOpen,
 } from "lucide-react";
 
 const quickActions = [
@@ -15,7 +14,6 @@ const quickActions = [
   { label: "Formation", icon: GraduationCap, href: "/portail/formation", color: "text-blue-500", bgColor: "bg-blue-500/10" },
   { label: "Impact IA", icon: TrendingUp, href: "/portail/impact", color: "text-green-500", bgColor: "bg-green-500/10" },
   { label: "Mon profil", icon: User, href: "/portail/profil", color: "text-primary", bgColor: "bg-primary/10" },
-  { label: "Ressources", icon: BookOpen, href: "/portail/ressources", color: "text-amber-500", bgColor: "bg-amber-500/10" },
 ];
 
 export function QuickActions() {

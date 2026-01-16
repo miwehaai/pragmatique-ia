@@ -32,7 +32,7 @@ import {
   Key,
   Activity,
   TrendingUp,
-  Sparkles,
+  
   Trophy,
   Puzzle,
   FlaskConical,
@@ -97,7 +97,6 @@ const navGroups: { titleKey: string; items: NavItem[] }[] = [
     titleKey: "portal.nav.resources",
     items: [
       { titleKey: "portal.nav.training", href: "/portail/formation", icon: GraduationCap },
-      { titleKey: "portal.nav.exclusiveResources", href: "/portail/ressources", icon: Sparkles },
     ],
   },
   {
