@@ -3,7 +3,7 @@ import { FileText, RefreshCw, Download, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { generateQuotePreviewURL, generateQuotePreviewPDF, QuotePreviewData, QuoteLineItem } from "@/lib/quotePreviewGenerator";
+import { generateQuotePreviewURL, generateQuotePreviewPDF, QuotePreviewData, QuoteLineItem, AideItem } from "@/lib/quotePreviewGenerator";
 import { usePDFTemplate } from "@/hooks/usePDFTemplate";
 
 interface QuotePDFPreviewProps {
@@ -26,6 +26,8 @@ interface QuotePDFPreviewProps {
   depositTTC?: number;
   depositPercentage?: number;
   sourceQuoteNumber?: string;
+  // Aides & Subventions
+  aides?: AideItem[];
 }
 
 export function QuotePDFPreview({
@@ -47,6 +49,7 @@ export function QuotePDFPreview({
   depositTTC,
   depositPercentage,
   sourceQuoteNumber,
+  aides,
 }: QuotePDFPreviewProps) {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -75,6 +78,7 @@ export function QuotePDFPreview({
     depositTTC,
     depositPercentage,
     sourceQuoteNumber,
+    aides,
     template, // Include template in preview data
   }), [
     documentType,
@@ -95,6 +99,7 @@ export function QuotePDFPreview({
     depositTTC,
     depositPercentage,
     sourceQuoteNumber,
+    aides,
     template,
   ]);
 

@@ -54,6 +54,7 @@ const blockTypeIcons: Record<string, React.ReactNode> = {
   document_info: <Info className="h-4 w-4" />,
   items_table: <Table className="h-4 w-4" />,
   totals: <Calculator className="h-4 w-4" />,
+  aides_subventions: <Sparkles className="h-4 w-4" />,
   payment_terms: <CreditCard className="h-4 w-4" />,
   payment_info: <CreditCard className="h-4 w-4" />,
   validity: <Calendar className="h-4 w-4" />,
@@ -82,6 +83,7 @@ const editableBlockTypes = [
   "legal_mentions",
   "conditions",
   "confidentiality",
+  "aides_subventions",
 ];
 
 // Comprehensive placeholder text for different block types with all variables
@@ -95,6 +97,7 @@ const placeholderContent: Record<string, string> = {
   legal_mentions: "MENTIONS LÉGALES\n\n{entreprise_name} - SAS au capital de 10 000€\nSIRET: {entreprise_siret}\nRCS Lyon - N° TVA: FR12345678901\n\nConformément à la loi n°2004-575 du 21 juin 2004.",
   conditions: "CONDITIONS GÉNÉRALES DE VENTE\n\n1. ACCEPTATION\nToute commande implique l'acceptation des présentes conditions.\n\n2. PRIX\nPrix total: {montant_ttc} (TVA: {taux_tva})\n\n3. PAIEMENT\nPaiement par virement sous 30 jours.\n\n4. LITIGES\nTribunaux de Lyon compétents.",
   confidentiality: "CLAUSE DE CONFIDENTIALITÉ\n\nLes parties s'engagent à :\n• Maintenir confidentielles toutes les informations échangées\n• Ne pas divulguer à des tiers sans accord préalable\n• Utiliser ces informations uniquement aux fins du contrat\n\nDurée: 5 ans après la fin du contrat.",
+  aides_subventions: "AIDES & SUBVENTIONS\n\nLes aides et subventions suivantes sont applicables à ce projet :\n• {aide_nom} : {aide_montant} (versée au {aide_beneficiaire})\n\nTotal des aides : {total_aides}\nReste à charge client après déduction des aides : {reste_a_charge}",
 };
 
 export default function SortableBlock({

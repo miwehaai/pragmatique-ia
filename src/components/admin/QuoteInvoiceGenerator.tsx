@@ -1232,6 +1232,13 @@ export function QuoteInvoiceGenerator({
           depositTTC={watchedInvoiceMode === "deposit" ? totals.depositAmount : undefined}
           depositPercentage={watchedInvoiceMode === "deposit" && watchedDepositType === "percentage" ? watchedDepositValue : undefined}
           sourceQuoteNumber={watchedSourceQuoteId ? clientQuotes.find(q => q.id === watchedSourceQuoteId)?.numero_document || undefined : undefined}
+          aides={watchedType === "quote" ? aideItems.map(item => ({
+            id: item.id,
+            aideId: item.aideId,
+            aideNom: item.aideNom,
+            montant: item.montant,
+            verseeA: item.verseeA,
+          })) : undefined}
         />
       </div>
     </div>

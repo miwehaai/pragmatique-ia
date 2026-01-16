@@ -19,6 +19,14 @@ export interface QuoteLineItem {
   selected?: boolean;
 }
 
+export interface AideItem {
+  id: string;
+  aideId: string;
+  aideNom?: string;
+  montant: number;
+  verseeA: "client" | "prestataire";
+}
+
 export interface QuotePreviewData {
   documentType: "quote" | "invoice" | "deposit_invoice";
   recipientName: string;
@@ -39,6 +47,8 @@ export interface QuotePreviewData {
   depositTTC?: number;
   depositPercentage?: number;
   sourceQuoteNumber?: string;
+  // Aides & Subventions
+  aides?: AideItem[];
   // Template integration
   template?: PDFTemplate | null;
 }
@@ -401,6 +411,106 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     doc.setTextColor(COLORS.white.r, COLORS.white.g, COLORS.white.b);
     doc.text("TOTAL TTC", totalsX, y + 4);
     doc.text(formatCurrency(data.totalTTC), pageWidth - margin - 3, y + 4, { align: "right" });
+    
+    y += 18;
+    
+    // ==================== AIDES & SUBVENTIONS SECTION ====================
+    if (data.aides && data.aides.length > 0) {
+      const aidesClient = data.aides.filter(a => a.verseeA === "client");
+      const aidesPrestataire = data.aides.filter(a => a.verseeA === "prestataire");
+      const totalAidesClient = aidesClient.reduce((sum, a) => sum + a.montant, 0);
+      const totalAidesPrestataire = aidesPrestataire.reduce((sum, a) => sum + a.montant, 0);
+      const totalAides = totalAidesClient + totalAidesPrestataire;
+      
+      // Check for page break
+      const aidesBlockHeight = 30 + data.aides.length * 8 + (totalAidesClient > 0 ? 16 : 0) + (totalAidesPrestataire > 0 ? 16 : 0);
+      if (y + aidesBlockHeight > pageHeight - DESIGN.footerHeight - 20) {
+        doc.addPage();
+        addHeader();
+        y = DESIGN.headerHeight + 20;
+      }
+      
+      // Section title with icon-like element
+      doc.setFillColor(40, 167, 69); // Green
+      doc.rect(margin, y - 3, 3, 14, "F");
+      
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(40, 167, 69);
+      doc.text("Aides & Subventions", margin + 8, y + 5);
+      y += 18;
+      
+      // List each aide
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      
+      for (const aide of data.aides) {
+        doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+        
+        // Aide name
+        const aideName = aide.aideNom || "Aide";
+        doc.text(aideName, margin + 5, y);
+        
+        // Beneficiary badge
+        const benefLabel = aide.verseeA === "prestataire" ? "(versée au prestataire)" : "(versée au client)";
+        doc.setFontSize(7);
+        doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
+        const nameWidth = doc.getTextWidth(aideName);
+        doc.text(benefLabel, margin + 8 + nameWidth, y);
+        
+        // Amount
+        doc.setFontSize(9);
+        doc.setTextColor(40, 167, 69);
+        doc.text(formatCurrency(aide.montant), pageWidth - margin - 3, y, { align: "right" });
+        
+        y += 7;
+      }
+      
+      y += 5;
+      
+      // Summary box
+      doc.setFillColor(240, 255, 240); // Light green background
+      const summaryBoxHeight = 12 + (totalAidesClient > 0 && totalAidesPrestataire > 0 ? 20 : 8);
+      doc.rect(margin, y - 5, contentWidth, summaryBoxHeight, "F");
+      doc.setFillColor(40, 167, 69);
+      doc.rect(margin, y - 5, 3, summaryBoxHeight, "F");
+      
+      doc.setFontSize(9);
+      let summaryY = y + 3;
+      
+      if (totalAidesClient > 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+        doc.text("Aides déduites du montant client", margin + 10, summaryY);
+        doc.setTextColor(40, 167, 69);
+        doc.text(`- ${formatCurrency(totalAidesClient)}`, pageWidth - margin - 10, summaryY, { align: "right" });
+        summaryY += 8;
+      }
+      
+      if (totalAidesPrestataire > 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+        doc.text("Aides versées au prestataire (exclues de la facturation)", margin + 10, summaryY);
+        doc.setTextColor(59, 130, 246); // Blue
+        doc.text(formatCurrency(totalAidesPrestataire), pageWidth - margin - 10, summaryY, { align: "right" });
+        summaryY += 8;
+      }
+      
+      // Net amount after client aides
+      if (totalAidesClient > 0) {
+        y += summaryBoxHeight + 8;
+        
+        doc.setFillColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
+        doc.rect(margin, y - 5, contentWidth, 14, "F");
+        
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(COLORS.white.r, COLORS.white.g, COLORS.white.b);
+        doc.text("RESTE À CHARGE CLIENT", margin + 10, y + 4);
+        doc.text(formatCurrency(data.totalTTC - totalAidesClient), pageWidth - margin - 10, y + 4, { align: "right" });
+      } else {
+        y += summaryBoxHeight;
+      }
+    }
   }
   
   y += 20;
