@@ -67,7 +67,7 @@ const navGroups: { titleKey: string; items: NavItem[] }[] = [
     titleKey: "portal.nav.general",
     items: [
       { titleKey: "portal.nav.dashboard", href: "/portail", icon: LayoutDashboard },
-      { titleKey: "portal.nav.myProjects", href: "/portail/projets", icon: FolderKanban },
+      { titleKey: "portal.nav.myProjects", href: "/portail/projets", icon: FolderKanban, roles: ["admin_client", "referent_ia", "finance"] },
       { titleKey: "portal.nav.achievements", href: "/portail/accomplissements", icon: Trophy },
     ],
   },
