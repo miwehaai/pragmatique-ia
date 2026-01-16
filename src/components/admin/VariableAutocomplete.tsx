@@ -47,6 +47,7 @@ const allVariables: Variable[] = [
   { name: "taux_tva", label: "Taux TVA", description: "Taux de TVA appliqué", category: "montants", icon: <Percent className="h-3 w-3" /> },
   { name: "montant_acompte", label: "Acompte", description: "Montant de l'acompte", category: "montants", icon: <Euro className="h-3 w-3" /> },
   { name: "pourcentage_acompte", label: "% Acompte", description: "Pourcentage d'acompte", category: "montants", icon: <Percent className="h-3 w-3" /> },
+  { name: "taux_penalites", label: "Taux pénalités", description: "Taux annuel des pénalités de retard", category: "montants", icon: <Percent className="h-3 w-3" /> },
   
   // Dates
   { name: "date", label: "Date du jour", description: "Date actuelle", category: "dates", icon: <Calendar className="h-3 w-3" /> },
@@ -54,14 +55,23 @@ const allVariables: Variable[] = [
   { name: "date_echeance", label: "Date échéance", description: "Date limite de paiement", category: "dates", icon: <Calendar className="h-3 w-3" /> },
   { name: "date_validite", label: "Date validité", description: "Date de fin de validité", category: "dates", icon: <Clock className="h-3 w-3" /> },
   { name: "duree_validite", label: "Durée validité", description: "Durée de validité en jours", category: "dates", icon: <Clock className="h-3 w-3" /> },
+  { name: "delai_paiement", label: "Délai paiement", description: "Nombre de jours pour le paiement", category: "dates", icon: <Clock className="h-3 w-3" /> },
   
-  // Entreprise (IA Partners)
-  { name: "entreprise_name", label: "Nom entreprise", description: "IA Partners SAS", category: "entreprise", icon: <Building2 className="h-3 w-3" /> },
-  { name: "entreprise_siret", label: "SIRET", description: "Numéro SIRET", category: "entreprise", icon: <Hash className="h-3 w-3" /> },
-  { name: "entreprise_address", label: "Adresse", description: "Adresse de l'entreprise", category: "entreprise", icon: <MapPin className="h-3 w-3" /> },
+  // Entreprise (IA Partners) - Informations légales complètes
+  { name: "entreprise_name", label: "Raison sociale", description: "Nom légal de l'entreprise", category: "entreprise", icon: <Building2 className="h-3 w-3" /> },
+  { name: "entreprise_forme", label: "Forme juridique", description: "SAS, SARL, etc.", category: "entreprise", icon: <Building2 className="h-3 w-3" /> },
+  { name: "entreprise_siret", label: "SIRET", description: "Numéro SIRET (14 chiffres)", category: "entreprise", icon: <Hash className="h-3 w-3" /> },
+  { name: "entreprise_siren", label: "SIREN", description: "Numéro SIREN (9 chiffres)", category: "entreprise", icon: <Hash className="h-3 w-3" /> },
+  { name: "entreprise_tva", label: "N° TVA", description: "Numéro TVA intracommunautaire", category: "entreprise", icon: <Hash className="h-3 w-3" /> },
+  { name: "entreprise_rcs", label: "RCS", description: "Ville du RCS", category: "entreprise", icon: <Hash className="h-3 w-3" /> },
+  { name: "entreprise_capital", label: "Capital social", description: "Montant du capital social", category: "entreprise", icon: <Euro className="h-3 w-3" /> },
+  { name: "entreprise_ape", label: "Code APE", description: "Code APE/NAF", category: "entreprise", icon: <Hash className="h-3 w-3" /> },
+  { name: "entreprise_address", label: "Adresse", description: "Adresse complète de l'entreprise", category: "entreprise", icon: <MapPin className="h-3 w-3" /> },
   { name: "entreprise_email", label: "Email", description: "Email de contact", category: "entreprise", icon: <Mail className="h-3 w-3" /> },
   { name: "entreprise_phone", label: "Téléphone", description: "Téléphone de l'entreprise", category: "entreprise", icon: <Phone className="h-3 w-3" /> },
   { name: "entreprise_iban", label: "IBAN", description: "Coordonnées bancaires", category: "entreprise", icon: <Euro className="h-3 w-3" /> },
+  { name: "mention_penalites", label: "Pénalités retard", description: "Mention légale sur les pénalités", category: "entreprise", icon: <FileText className="h-3 w-3" /> },
+  { name: "mention_escompte", label: "Escompte", description: "Mention sur l'escompte", category: "entreprise", icon: <FileText className="h-3 w-3" /> },
 ];
 
 const categoryLabels: Record<string, string> = {

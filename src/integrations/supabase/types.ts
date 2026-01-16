@@ -391,6 +391,90 @@ export type Database = {
         }
         Relationships: []
       }
+      company_settings: {
+        Row: {
+          adresse: string | null
+          capital_social: number | null
+          code_ape: string | null
+          code_postal: string | null
+          created_at: string
+          delai_paiement_jours: number | null
+          email: string | null
+          escompte_paiement_anticipe: boolean | null
+          forme_juridique: string | null
+          id: string
+          mention_escompte: string | null
+          mention_mediateur: string | null
+          mention_penalites: string | null
+          numero_tva: string | null
+          pays: string | null
+          raison_sociale: string
+          rcs_ville: string | null
+          siren: string | null
+          siret: string | null
+          site_web: string | null
+          taux_escompte: number | null
+          taux_penalites_retard: number | null
+          telephone: string | null
+          updated_at: string
+          ville: string | null
+        }
+        Insert: {
+          adresse?: string | null
+          capital_social?: number | null
+          code_ape?: string | null
+          code_postal?: string | null
+          created_at?: string
+          delai_paiement_jours?: number | null
+          email?: string | null
+          escompte_paiement_anticipe?: boolean | null
+          forme_juridique?: string | null
+          id?: string
+          mention_escompte?: string | null
+          mention_mediateur?: string | null
+          mention_penalites?: string | null
+          numero_tva?: string | null
+          pays?: string | null
+          raison_sociale?: string
+          rcs_ville?: string | null
+          siren?: string | null
+          siret?: string | null
+          site_web?: string | null
+          taux_escompte?: number | null
+          taux_penalites_retard?: number | null
+          telephone?: string | null
+          updated_at?: string
+          ville?: string | null
+        }
+        Update: {
+          adresse?: string | null
+          capital_social?: number | null
+          code_ape?: string | null
+          code_postal?: string | null
+          created_at?: string
+          delai_paiement_jours?: number | null
+          email?: string | null
+          escompte_paiement_anticipe?: boolean | null
+          forme_juridique?: string | null
+          id?: string
+          mention_escompte?: string | null
+          mention_mediateur?: string | null
+          mention_penalites?: string | null
+          numero_tva?: string | null
+          pays?: string | null
+          raison_sociale?: string
+          rcs_ville?: string | null
+          siren?: string | null
+          siret?: string | null
+          site_web?: string | null
+          taux_escompte?: number | null
+          taux_penalites_retard?: number | null
+          telephone?: string | null
+          updated_at?: string
+          ville?: string | null
+        }
+        Relationships: []
+      }
       demandes_inscription: {
         Row: {
           besoins_principaux: string | null
