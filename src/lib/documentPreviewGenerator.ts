@@ -335,25 +335,32 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     if (data.lineItems && data.lineItems.length > 0) {
       const colWidths = [contentWidth * 0.5, contentWidth * 0.12, contentWidth * 0.08, contentWidth * 0.15, contentWidth * 0.15];
       
-      doc.setFillColor(COLORS.dark.r, COLORS.dark.g, COLORS.dark.b);
-      doc.rect(margin, y, contentWidth, DESIGN.tableHeaderHeight, "F");
+      // Function to draw table header
+      const drawTableHeader = () => {
+        doc.setFillColor(COLORS.dark.r, COLORS.dark.g, COLORS.dark.b);
+        doc.rect(margin, y, contentWidth, DESIGN.tableHeaderHeight, "F");
+        
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
+        
+        let xPos = margin + 3;
+        doc.text("Description", xPos, y + 9);
+        xPos += colWidths[0];
+        doc.text("P.U. HT", xPos, y + 9);
+        xPos += colWidths[1];
+        doc.text("Qté", xPos, y + 9);
+        xPos += colWidths[2];
+        doc.text("Unité", xPos, y + 9);
+        xPos += colWidths[3];
+        doc.text("Total HT", xPos, y + 9, { align: "right" });
+        
+        y += DESIGN.tableHeaderHeight + 2;
+      };
       
-      doc.setFontSize(8);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
-      
-      let xPos = margin + 3;
-      doc.text("Description", xPos, y + 9);
-      xPos += colWidths[0];
-      doc.text("P.U. HT", xPos, y + 9);
-      xPos += colWidths[1];
-      doc.text("Qté", xPos, y + 9);
-      xPos += colWidths[2];
-      doc.text("Unité", xPos, y + 9);
-      xPos += colWidths[3];
-      doc.text("Total HT", xPos, y + 9, { align: "right" });
-      
-      y += DESIGN.tableHeaderHeight + 2;
+      // Check space for header + at least one row
+      checkPageBreak(DESIGN.tableHeaderHeight + DESIGN.tableRowHeight + 10);
+      drawTableHeader();
 
       const selectedItems = data.lineItems.filter(item => item.selected !== false);
       
@@ -367,7 +374,14 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
         const padding = 6;
         const rowHeight = Math.max(DESIGN.tableRowHeight, descLines.length * lineHeight + padding);
         
-        checkPageBreak(rowHeight);
+        // Check if we need a page break, and if so, redraw header
+        const needsPageBreak = y + rowHeight > pageHeight - DESIGN.footerHeight - 20;
+        if (needsPageBreak) {
+          doc.addPage();
+          addHeader();
+          y = DESIGN.headerHeight + 20;
+          drawTableHeader();
+        }
         
         if (isEven) {
           doc.setFillColor(COLORS.grayLight.r, COLORS.grayLight.g, COLORS.grayLight.b);
@@ -397,7 +411,8 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
         y += rowHeight;
       });
 
-      // Totals
+      // Totals - ensure they stay together
+      checkPageBreak(50);
       y += 5;
       doc.setDrawColor(COLORS.grayMedium.r, COLORS.grayMedium.g, COLORS.grayMedium.b);
       doc.line(margin + colWidths[0] + colWidths[1] + colWidths[2], y, pageWidth - margin, y);
@@ -429,6 +444,9 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
 
     // Payment terms
     if (data.paymentTerms) {
+      const paymentLines = doc.splitTextToSize(data.paymentTerms, contentWidth);
+      checkPageBreak(16 + paymentLines.length * 4);
+      
       doc.setFontSize(9);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(COLORS.primaryDark.r, COLORS.primaryDark.g, COLORS.primaryDark.b);
@@ -436,12 +454,15 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
       y += 6;
       doc.setFont("helvetica", "normal");
       doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-      doc.text(data.paymentTerms, margin, y);
-      y += 10;
+      doc.text(paymentLines, margin, y);
+      y += paymentLines.length * 4 + 10;
     }
 
     // Notes
     if (data.notes) {
+      const noteLines = doc.splitTextToSize(data.notes, contentWidth);
+      checkPageBreak(16 + noteLines.length * 4);
+      
       doc.setFontSize(9);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(COLORS.primaryDark.r, COLORS.primaryDark.g, COLORS.primaryDark.b);
@@ -449,12 +470,12 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
       y += 6;
       doc.setFont("helvetica", "normal");
       doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-      const noteLines = doc.splitTextToSize(data.notes, contentWidth);
       doc.text(noteLines, margin, y);
       y += noteLines.length * 4 + 5;
     }
 
     // Legal mentions
+    checkPageBreak(25);
     y += 10;
     doc.setFontSize(7);
     doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
