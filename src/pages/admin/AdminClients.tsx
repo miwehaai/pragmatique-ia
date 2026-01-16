@@ -298,8 +298,18 @@ export default function AdminClients() {
         });
       }
     },
-    onError: () => {
-      toast({ title: "Erreur", description: "Impossible de créer le client", variant: "destructive" });
+    onError: (error: any) => {
+      let description = "Impossible de créer le client";
+      if (error?.code === "23505" || error?.message?.includes("unique constraint")) {
+        if (error?.message?.includes("siret")) {
+          description = "Ce numéro SIRET existe déjà dans la base";
+        } else if (error?.message?.includes("email")) {
+          description = "Cette adresse email existe déjà dans la base";
+        } else {
+          description = "Un client avec ces informations existe déjà";
+        }
+      }
+      toast({ title: "Erreur", description, variant: "destructive" });
     },
   });
 
