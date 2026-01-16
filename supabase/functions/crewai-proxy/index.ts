@@ -1,0 +1,357 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+interface CrewExecutionRequest {
+  crewId: string;
+  inputs?: Record<string, unknown>;
+}
+
+interface AgentConfig {
+  id: string;
+  nom_agent: string;
+  role_crewai: string;
+  goal_crewai: string;
+  backstory_crewai: string;
+  tools_crewai: string[];
+  allow_delegation: boolean;
+  max_iter: number;
+  max_rpm: number | null;
+  instructions: string | null;
+}
+
+interface TaskConfig {
+  id: string;
+  nom_task: string;
+  description: string;
+  expected_output: string | null;
+  agent_id: string;
+  ordre: number;
+  async_execution: boolean;
+  context_task_ids: string[];
+}
+
+interface CrewConfig {
+  id: string;
+  nom_crew: string;
+  description: string | null;
+  process: "sequential" | "hierarchical";
+  is_verbose: boolean;
+  use_memory: boolean;
+  config: Record<string, unknown>;
+}
+
+interface ClientConfig {
+  crewai_endpoint: string;
+  crewai_cert_client: string | null;
+  crewai_cert_ca: string | null;
+  crewai_key_client_secret: string | null;
+  ollama_model: string;
+}
+
+serve(async (req) => {
+  // Handle CORS preflight
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Get authorization header
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: "Authorization header required" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Verify user
+    const { data: { user }, error: authError } = await supabase.auth.getUser(
+      authHeader.replace("Bearer ", "")
+    );
+
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: "Invalid authorization" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const { crewId, inputs = {} }: CrewExecutionRequest = await req.json();
+
+    if (!crewId) {
+      return new Response(
+        JSON.stringify({ error: "crewId is required" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get crew configuration
+    const { data: crew, error: crewError } = await supabase
+      .from("crews_crewai")
+      .select("*")
+      .eq("id", crewId)
+      .eq("actif", true)
+      .single();
+
+    if (crewError || !crew) {
+      return new Response(
+        JSON.stringify({ error: "Crew not found or inactive" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const crewConfig: CrewConfig = crew;
+
+    // Get client configuration
+    const { data: client, error: clientError } = await supabase
+      .from("clients")
+      .select("crewai_endpoint, crewai_cert_client, crewai_cert_ca, crewai_key_client_secret, ollama_model")
+      .eq("id", crew.client_id)
+      .single();
+
+    if (clientError || !client) {
+      return new Response(
+        JSON.stringify({ error: "Client configuration not found" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const clientConfig: ClientConfig = client;
+
+    if (!clientConfig.crewai_endpoint) {
+      return new Response(
+        JSON.stringify({ error: "CrewAI endpoint not configured for this client" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get crew agents
+    const { data: crewAgents, error: crewAgentsError } = await supabase
+      .from("crew_agents")
+      .select(`
+        ordre,
+        agent:agents_ia (
+          id, nom_agent, role_crewai, goal_crewai, backstory_crewai,
+          tools_crewai, allow_delegation, max_iter, max_rpm, instructions
+        )
+      `)
+      .eq("crew_id", crewId)
+      .order("ordre");
+
+    if (crewAgentsError) {
+      return new Response(
+        JSON.stringify({ error: "Failed to fetch crew agents" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const agents: AgentConfig[] = (crewAgents || [])
+      .filter((ca: any) => ca.agent !== null)
+      .map((ca: any) => ca.agent as AgentConfig);
+
+    // Get tasks
+    const { data: tasks, error: tasksError } = await supabase
+      .from("tasks_crewai")
+      .select("*")
+      .eq("crew_id", crewId)
+      .order("ordre");
+
+    if (tasksError) {
+      return new Response(
+        JSON.stringify({ error: "Failed to fetch crew tasks" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const taskConfigs: TaskConfig[] = tasks;
+
+    // Get user's client info
+    const { data: utilisateur } = await supabase
+      .from("utilisateurs_client")
+      .select("id, client_id")
+      .eq("user_id", user.id)
+      .single();
+
+    // Create execution record
+    const { data: execution, error: execError } = await supabase
+      .from("executions_crewai")
+      .insert({
+        crew_id: crewId,
+        client_id: crew.client_id,
+        utilisateur_id: utilisateur?.id || null,
+        inputs,
+        status: "running",
+        started_at: new Date().toISOString(),
+      })
+      .select()
+      .single();
+
+    if (execError) {
+      console.error("Failed to create execution record:", execError);
+    }
+
+    // Build CrewAI payload
+    const crewaiPayload = {
+      crew: {
+        name: crewConfig.nom_crew,
+        process: crewConfig.process,
+        verbose: crewConfig.is_verbose,
+        memory: crewConfig.use_memory,
+        config: crewConfig.config,
+      },
+      agents: agents.map((agent, index) => ({
+        index,
+        id: agent.id,
+        name: agent.nom_agent,
+        role: agent.role_crewai || agent.nom_agent,
+        goal: agent.goal_crewai || "",
+        backstory: agent.backstory_crewai || "",
+        tools: agent.tools_crewai || [],
+        allow_delegation: agent.allow_delegation,
+        max_iter: agent.max_iter,
+        max_rpm: agent.max_rpm,
+        instructions: agent.instructions,
+      })),
+      tasks: taskConfigs.map((task) => {
+        const agentIndex = agents.findIndex((a) => a.id === task.agent_id);
+        return {
+          id: task.id,
+          name: task.nom_task,
+          description: task.description,
+          expected_output: task.expected_output || "",
+          agent_index: agentIndex >= 0 ? agentIndex : 0,
+          async_execution: task.async_execution,
+          context_task_ids: task.context_task_ids || [],
+        };
+      }),
+      inputs,
+      ollama_model: clientConfig.ollama_model || "mistral",
+    };
+
+    console.log("Sending request to CrewAI server:", clientConfig.crewai_endpoint);
+
+    // Prepare fetch options
+    const fetchOptions: RequestInit = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(crewaiPayload),
+    };
+
+    // Note: mTLS in Deno requires custom TLS configuration
+    // For production, you would use Deno.createHttpClient with cert/key
+    // For now, we send the certs in headers for the Flask server to validate
+    if (clientConfig.crewai_cert_client && clientConfig.crewai_cert_ca) {
+      (fetchOptions.headers as Record<string, string>)["X-Client-Cert"] = btoa(clientConfig.crewai_cert_client);
+      (fetchOptions.headers as Record<string, string>)["X-CA-Cert"] = btoa(clientConfig.crewai_cert_ca);
+      
+      if (clientConfig.crewai_key_client_secret) {
+        const privateKey = Deno.env.get(clientConfig.crewai_key_client_secret);
+        if (privateKey) {
+          (fetchOptions.headers as Record<string, string>)["X-Client-Key"] = btoa(privateKey);
+        }
+      }
+    }
+
+    const startTime = Date.now();
+
+    try {
+      const response = await fetch(
+        `${clientConfig.crewai_endpoint}/api/crew/execute`,
+        fetchOptions
+      );
+
+      const endTime = Date.now();
+      const durationMs = endTime - startTime;
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        
+        // Update execution with error
+        if (execution) {
+          await supabase
+            .from("executions_crewai")
+            .update({
+              status: "failed",
+              error_message: errorText,
+              completed_at: new Date().toISOString(),
+              duration_ms: durationMs,
+            })
+            .eq("id", execution.id);
+        }
+
+        return new Response(
+          JSON.stringify({ error: `CrewAI server error: ${errorText}` }),
+          { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const result = await response.json();
+
+      // Update execution with success
+      if (execution) {
+        await supabase
+          .from("executions_crewai")
+          .update({
+            status: "completed",
+            outputs: result,
+            completed_at: new Date().toISOString(),
+            duration_ms: durationMs,
+            logs: result.logs || [],
+          })
+          .eq("id", execution.id);
+      }
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          executionId: execution?.id,
+          result: result.result,
+          logs: result.logs || [],
+          durationMs,
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+
+    } catch (fetchError) {
+      const endTime = Date.now();
+      const durationMs = endTime - startTime;
+      
+      // Update execution with error
+      if (execution) {
+        await supabase
+          .from("executions_crewai")
+          .update({
+            status: "failed",
+            error_message: String(fetchError),
+            completed_at: new Date().toISOString(),
+            duration_ms: durationMs,
+          })
+          .eq("id", execution.id);
+      }
+
+      console.error("CrewAI request failed:", fetchError);
+      return new Response(
+        JSON.stringify({ error: `Failed to connect to CrewAI server: ${fetchError}` }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+  } catch (error) {
+    console.error("Error in crewai-proxy:", error);
+    return new Response(
+      JSON.stringify({ error: String(error) }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+});
