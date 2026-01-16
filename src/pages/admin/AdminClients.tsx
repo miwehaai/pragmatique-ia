@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { AddressInput } from "@/components/admin/AddressInput";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
@@ -81,13 +81,19 @@ interface Client {
   created_at: string;
 }
 
+interface AddressData {
+  adresse: string;
+  code_postal: string;
+  ville: string;
+}
+
 interface ClientFormData {
   nom_entreprise: string;
   siret: string;
   secteur_activite: string;
   email_contact: string;
   telephone_contact: string;
-  adresse: string;
+  address: AddressData;
   nom_contact: string;
   nom_projet: string;
 }
@@ -106,7 +112,11 @@ const initialFormData: ClientFormData = {
   secteur_activite: "",
   email_contact: "",
   telephone_contact: "",
-  adresse: "",
+  address: {
+    adresse: "",
+    code_postal: "",
+    ville: "",
+  },
   nom_contact: "",
   nom_projet: "",
 };
@@ -200,7 +210,9 @@ export default function AdminClients() {
         secteur_activite: data.secteur_activite || null,
         email_contact: data.email_contact,
         telephone_contact: data.telephone_contact || null,
-        adresse: data.adresse || null,
+        adresse: data.address.adresse || null,
+        code_postal: data.address.code_postal || null,
+        ville: data.address.ville || null,
       }).select().single();
       
       if (error) throw error;
@@ -301,7 +313,9 @@ export default function AdminClients() {
           secteur_activite: data.secteur_activite || null,
           email_contact: data.email_contact,
           telephone_contact: data.telephone_contact || null,
-          adresse: data.adresse || null,
+          adresse: data.address.adresse || null,
+          code_postal: data.address.code_postal || null,
+          ville: data.address.ville || null,
         })
         .eq("id", id);
       if (error) throw error;
@@ -352,7 +366,11 @@ export default function AdminClients() {
       secteur_activite: client.secteur_activite || "",
       email_contact: client.email_contact,
       telephone_contact: client.telephone_contact || "",
-      adresse: client.adresse || "",
+      address: {
+        adresse: client.adresse || "",
+        code_postal: (client as any).code_postal || "",
+        ville: (client as any).ville || "",
+      },
       nom_contact: "",
       nom_projet: "",
     });
@@ -447,15 +465,10 @@ export default function AdminClients() {
           </SelectContent>
         </Select>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="adresse">Adresse</Label>
-        <Textarea
-          id="adresse"
-          value={formData.adresse}
-          onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
-          rows={2}
-        />
-      </div>
+      <AddressInput
+        value={formData.address}
+        onChange={(address) => setFormData({ ...formData, address })}
+      />
       <div className="flex gap-2 justify-end">
         <Button type="button" variant="outline" onClick={closeForm}>
           Annuler
@@ -564,15 +577,10 @@ export default function AdminClients() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="adresse">Adresse</Label>
-            <Textarea
-              id="adresse"
-              value={formData.adresse}
-              onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
-              rows={2}
-            />
-          </div>
+          <AddressInput
+            value={formData.address}
+            onChange={(address) => setFormData({ ...formData, address })}
+          />
 
           <div className="space-y-2 pt-4 border-t">
             <Label htmlFor="nom_projet">Nom du premier projet</Label>
