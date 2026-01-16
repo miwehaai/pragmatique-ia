@@ -35,3 +35,36 @@ verify_jwt = false
 
 [functions.create-partner-user-with-credentials]
 verify_jwt = false
+
+[functions.crewai-sync-config]
+verify_jwt = false
+
+[functions.crewai-validate-key]
+verify_jwt = false
+
+[functions.crewai-sandbox]
+verify_jwt = false
+
+[functions.crewai-api]
+verify_jwt = false
+
+[functions.crewai-proxy]
+verify_jwt = false
+
+[functions.crewai-test-connection]
+verify_jwt = false
+
+[functions.send-notification-email]
+verify_jwt = false
+
+[functions.notify-missing-invoice]
+verify_jwt = false
+
+[functions.send-invoice-reminder]
+verify_jwt = false
+
+[functions.create-client-team-member]
+verify_jwt = false
+
+[functions.sandbox-test]
+verify_jwt = false

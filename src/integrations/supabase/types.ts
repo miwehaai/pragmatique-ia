@@ -127,6 +127,70 @@ export type Database = {
           },
         ]
       }
+      agent_deployments: {
+        Row: {
+          agent_id: string
+          client_id: string
+          config_hash: string | null
+          created_at: string | null
+          deployed_at: string | null
+          id: string
+          last_sync_at: string | null
+          status: string | null
+          sync_error: string | null
+          updated_at: string | null
+          version_deployed: string | null
+        }
+        Insert: {
+          agent_id: string
+          client_id: string
+          config_hash?: string | null
+          created_at?: string | null
+          deployed_at?: string | null
+          id?: string
+          last_sync_at?: string | null
+          status?: string | null
+          sync_error?: string | null
+          updated_at?: string | null
+          version_deployed?: string | null
+        }
+        Update: {
+          agent_id?: string
+          client_id?: string
+          config_hash?: string | null
+          created_at?: string | null
+          deployed_at?: string | null
+          id?: string
+          last_sync_at?: string | null
+          status?: string | null
+          sync_error?: string | null
+          updated_at?: string | null
+          version_deployed?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_deployments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deployments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deployments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agents_ia: {
         Row: {
           actif: boolean
@@ -333,6 +397,44 @@ export type Database = {
         }
         Relationships: []
       }
+      api_request_logs: {
+        Row: {
+          api_key_id: string
+          created_at: string | null
+          endpoint: string
+          id: string
+          method: string
+          response_time_ms: number | null
+          status_code: number | null
+        }
+        Insert: {
+          api_key_id: string
+          created_at?: string | null
+          endpoint: string
+          id?: string
+          method: string
+          response_time_ms?: number | null
+          status_code?: number | null
+        }
+        Update: {
+          api_key_id?: string
+          created_at?: string | null
+          endpoint?: string
+          id?: string
+          method?: string
+          response_time_ms?: number | null
+          status_code?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_request_logs_api_key_id_fkey"
+            columns: ["api_key_id"]
+            isOneToOne: false
+            referencedRelation: "cles_api"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_signatures: {
         Row: {
           action: string
@@ -503,38 +605,66 @@ export type Database = {
       cles_api: {
         Row: {
           active: boolean
+          agent_id: string | null
           cle: string
           client_id: string
           commentaire: string | null
           created_at: string
+          crew_id: string | null
           date_expiration: string
           date_generation: string
           id: string
+          last_used_at: string | null
           projet_id: string | null
+          rate_limit_rpm: number | null
+          scope: string | null
+          statut: string | null
+          total_requests: number | null
         }
         Insert: {
           active?: boolean
+          agent_id?: string | null
           cle: string
           client_id: string
           commentaire?: string | null
           created_at?: string
+          crew_id?: string | null
           date_expiration: string
           date_generation?: string
           id?: string
+          last_used_at?: string | null
           projet_id?: string | null
+          rate_limit_rpm?: number | null
+          scope?: string | null
+          statut?: string | null
+          total_requests?: number | null
         }
         Update: {
           active?: boolean
+          agent_id?: string | null
           cle?: string
           client_id?: string
           commentaire?: string | null
           created_at?: string
+          crew_id?: string | null
           date_expiration?: string
           date_generation?: string
           id?: string
+          last_used_at?: string | null
           projet_id?: string | null
+          rate_limit_rpm?: number | null
+          scope?: string | null
+          statut?: string | null
+          total_requests?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "cles_api_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cles_api_client_id_fkey"
             columns: ["client_id"]
@@ -547,6 +677,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cles_api_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews_crewai"
             referencedColumns: ["id"]
           },
           {
@@ -2829,6 +2966,57 @@ export type Database = {
           },
         ]
       }
+      sync_logs: {
+        Row: {
+          client_id: string
+          completed_at: string | null
+          created_at: string | null
+          error_message: string | null
+          id: string
+          payload: Json | null
+          response: Json | null
+          status: string | null
+          sync_type: string
+        }
+        Insert: {
+          client_id: string
+          completed_at?: string | null
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          payload?: Json | null
+          response?: Json | null
+          status?: string | null
+          sync_type: string
+        }
+        Update: {
+          client_id?: string
+          completed_at?: string | null
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          payload?: Json | null
+          response?: Json | null
+          status?: string | null
+          sync_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sync_logs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sync_logs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tasks_crewai: {
         Row: {
           agent_id: string | null
@@ -3232,6 +3420,10 @@ export type Database = {
       }
     }
     Functions: {
+      check_api_rate_limit: {
+        Args: { p_api_key_id: string; p_rate_limit: number }
+        Returns: boolean
+      }
       check_rate_limit: {
         Args: {
           check_function: string
@@ -3300,6 +3492,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      increment_api_key_usage: {
+        Args: { p_api_key_id: string }
+        Returns: undefined
       }
       is_apporteur_affaires: { Args: never; Returns: boolean }
       is_client_admin: { Args: never; Returns: boolean }
