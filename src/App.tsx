@@ -39,6 +39,7 @@ import AdminOutils from "./pages/admin/AdminOutils";
 import AdminLegalSettings from "./pages/admin/AdminLegalSettings";
 import AdminPartenaires from "./pages/admin/AdminPartenaires";
 import AdminAidesSubventions from "./pages/admin/AdminAidesSubventions";
+import AdminCrews from "./pages/admin/AdminCrews";
 
 // Client imports
 import { ClientLayout } from "./components/client/ClientLayout";
@@ -57,6 +58,7 @@ import ClientIntegrations from "./pages/client/ClientIntegrations";
 import ClientSandbox from "./pages/client/ClientSandbox";
 import ClientAccomplissements from "./pages/client/ClientAccomplissements";
 import ClientEquipe from "./pages/client/ClientEquipe";
+import ClientCrews from "./pages/client/ClientCrews";
 import SignaturePage from "./pages/SignaturePage";
 
 // Partner imports
@@ -112,6 +114,7 @@ const App = () => (
             <Route path="parametres-legaux" element={<AdminLegalSettings />} />
             <Route path="partenaires" element={<AdminPartenaires />} />
             <Route path="aides-subventions" element={<AdminAidesSubventions />} />
+            <Route path="crews" element={<AdminCrews />} />
           </Route>
           
           {/* Client Portal Routes */}
@@ -129,6 +132,7 @@ const App = () => (
             <Route path="sandbox" element={<ClientSandbox />} />
             <Route path="accomplissements" element={<ClientAccomplissements />} />
             <Route path="equipe" element={<ClientEquipe />} />
+            <Route path="crews" element={<ClientCrews />} />
             <Route path="support" element={<ClientSupport />} />
             <Route path="profil" element={<ClientProfil />} />
           </Route>

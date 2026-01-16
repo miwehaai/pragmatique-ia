@@ -130,17 +130,25 @@ export type Database = {
       agents_ia: {
         Row: {
           actif: boolean
+          allow_delegation: boolean | null
+          backstory_crewai: string | null
+          config_crewai: Json | null
           created_at: string
           date_mise_en_production: string | null
           est_assistant_portail: boolean
+          goal_crewai: string | null
           id: string
           instructions: string | null
           lien_interface: string | null
           limites: string | null
+          max_iter: number | null
+          max_rpm: number | null
           mission: string | null
           nom_agent: string
           projet_id: string
+          role_crewai: string | null
           sources_donnees: string | null
+          tools_crewai: Json | null
           updated_at: string
           utilisateurs_finaux: string | null
           variables: string | null
@@ -148,17 +156,25 @@ export type Database = {
         }
         Insert: {
           actif?: boolean
+          allow_delegation?: boolean | null
+          backstory_crewai?: string | null
+          config_crewai?: Json | null
           created_at?: string
           date_mise_en_production?: string | null
           est_assistant_portail?: boolean
+          goal_crewai?: string | null
           id?: string
           instructions?: string | null
           lien_interface?: string | null
           limites?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
           mission?: string | null
           nom_agent: string
           projet_id: string
+          role_crewai?: string | null
           sources_donnees?: string | null
+          tools_crewai?: Json | null
           updated_at?: string
           utilisateurs_finaux?: string | null
           variables?: string | null
@@ -166,17 +182,25 @@ export type Database = {
         }
         Update: {
           actif?: boolean
+          allow_delegation?: boolean | null
+          backstory_crewai?: string | null
+          config_crewai?: Json | null
           created_at?: string
           date_mise_en_production?: string | null
           est_assistant_portail?: boolean
+          goal_crewai?: string | null
           id?: string
           instructions?: string | null
           lien_interface?: string | null
           limites?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
           mission?: string | null
           nom_agent?: string
           projet_id?: string
+          role_crewai?: string | null
           sources_donnees?: string | null
+          tools_crewai?: Json | null
           updated_at?: string
           utilisateurs_finaux?: string | null
           variables?: string | null
@@ -540,9 +564,14 @@ export type Database = {
           apporteur_id: string | null
           code_postal: string | null
           created_at: string
+          crewai_cert_ca: string | null
+          crewai_cert_client: string | null
+          crewai_endpoint: string | null
+          crewai_key_client_secret: string | null
           email_contact: string
           id: string
           nom_entreprise: string
+          ollama_model: string | null
           secteur_activite: string | null
           session_timeout_minutes: number
           siret: string | null
@@ -555,9 +584,14 @@ export type Database = {
           apporteur_id?: string | null
           code_postal?: string | null
           created_at?: string
+          crewai_cert_ca?: string | null
+          crewai_cert_client?: string | null
+          crewai_endpoint?: string | null
+          crewai_key_client_secret?: string | null
           email_contact: string
           id?: string
           nom_entreprise: string
+          ollama_model?: string | null
           secteur_activite?: string | null
           session_timeout_minutes?: number
           siret?: string | null
@@ -570,9 +604,14 @@ export type Database = {
           apporteur_id?: string | null
           code_postal?: string | null
           created_at?: string
+          crewai_cert_ca?: string | null
+          crewai_cert_client?: string | null
+          crewai_endpoint?: string | null
+          crewai_key_client_secret?: string | null
           email_contact?: string
           id?: string
           nom_entreprise?: string
+          ollama_model?: string | null
           secteur_activite?: string | null
           session_timeout_minutes?: number
           siret?: string | null
@@ -753,6 +792,102 @@ export type Database = {
           ville?: string | null
         }
         Relationships: []
+      }
+      crew_agents: {
+        Row: {
+          agent_id: string
+          created_at: string | null
+          crew_id: string
+          id: string
+          ordre: number | null
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string | null
+          crew_id: string
+          id?: string
+          ordre?: number | null
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string | null
+          crew_id?: string
+          id?: string
+          ordre?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crew_agents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crew_agents_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews_crewai"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crews_crewai: {
+        Row: {
+          actif: boolean | null
+          client_id: string
+          config: Json | null
+          created_at: string | null
+          description: string | null
+          id: string
+          is_verbose: boolean | null
+          nom_crew: string
+          process: string | null
+          updated_at: string | null
+          use_memory: boolean | null
+        }
+        Insert: {
+          actif?: boolean | null
+          client_id: string
+          config?: Json | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_verbose?: boolean | null
+          nom_crew: string
+          process?: string | null
+          updated_at?: string | null
+          use_memory?: boolean | null
+        }
+        Update: {
+          actif?: boolean | null
+          client_id?: string
+          config?: Json | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_verbose?: boolean | null
+          nom_crew?: string
+          process?: string | null
+          updated_at?: string | null
+          use_memory?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crews_crewai_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crews_crewai_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       demandes_inscription: {
         Row: {
@@ -1406,6 +1541,83 @@ export type Database = {
           },
           {
             foreignKeyName: "etats_onboarding_utilisateur_id_fkey"
+            columns: ["utilisateur_id"]
+            isOneToOne: false
+            referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      executions_crewai: {
+        Row: {
+          client_id: string
+          completed_at: string | null
+          created_at: string | null
+          crew_id: string
+          duration_ms: number | null
+          error_message: string | null
+          id: string
+          inputs: Json
+          logs: Json | null
+          outputs: Json | null
+          started_at: string | null
+          status: string | null
+          utilisateur_id: string | null
+        }
+        Insert: {
+          client_id: string
+          completed_at?: string | null
+          created_at?: string | null
+          crew_id: string
+          duration_ms?: number | null
+          error_message?: string | null
+          id?: string
+          inputs?: Json
+          logs?: Json | null
+          outputs?: Json | null
+          started_at?: string | null
+          status?: string | null
+          utilisateur_id?: string | null
+        }
+        Update: {
+          client_id?: string
+          completed_at?: string | null
+          created_at?: string | null
+          crew_id?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          id?: string
+          inputs?: Json
+          logs?: Json | null
+          outputs?: Json | null
+          started_at?: string | null
+          status?: string | null
+          utilisateur_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "executions_crewai_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "executions_crewai_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "executions_crewai_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews_crewai"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "executions_crewai_utilisateur_id_fkey"
             columns: ["utilisateur_id"]
             isOneToOne: false
             referencedRelation: "utilisateurs_client"
@@ -2613,6 +2825,63 @@ export type Database = {
             columns: ["aide_document_id"]
             isOneToOne: false
             referencedRelation: "aides_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tasks_crewai: {
+        Row: {
+          agent_id: string | null
+          async_execution: boolean | null
+          config: Json | null
+          context_task_ids: string[] | null
+          created_at: string | null
+          crew_id: string
+          description: string
+          expected_output: string | null
+          id: string
+          nom_task: string
+          ordre: number | null
+        }
+        Insert: {
+          agent_id?: string | null
+          async_execution?: boolean | null
+          config?: Json | null
+          context_task_ids?: string[] | null
+          created_at?: string | null
+          crew_id: string
+          description: string
+          expected_output?: string | null
+          id?: string
+          nom_task: string
+          ordre?: number | null
+        }
+        Update: {
+          agent_id?: string | null
+          async_execution?: boolean | null
+          config?: Json | null
+          context_task_ids?: string[] | null
+          created_at?: string | null
+          crew_id?: string
+          description?: string
+          expected_output?: string | null
+          id?: string
+          nom_task?: string
+          ordre?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_crewai_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_crewai_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews_crewai"
             referencedColumns: ["id"]
           },
         ]
