@@ -32,6 +32,7 @@ import {
   Wrench,
   Euro,
   FileCheck,
+  Cpu,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
