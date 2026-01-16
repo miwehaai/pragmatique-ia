@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import { Link } from "react-router-dom";
-import { Instagram, Linkedin, LogIn } from "lucide-react";
+import { Instagram, Linkedin, LogIn, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { useLanguage } from "@/i18n/LanguageContext";
@@ -74,6 +74,12 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
                 <Button variant="outline" size="sm" className="gap-2">
                   <LogIn size={14} />
                   {t('common.clientArea')}
+                </Button>
+              </Link>
+              <Link to="/auth?redirect=partenaire">
+                <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground">
+                  <Users size={14} />
+                  {t('common.partnerArea')}
                 </Button>
               </Link>
             </nav>
