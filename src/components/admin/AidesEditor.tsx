@@ -1,0 +1,285 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Plus, Trash2, Gift, AlertCircle, Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+export interface AideItem {
+  id: string;
+  aideId: string;
+  aideNom?: string;
+  montant: number;
+  verseeA: "client" | "prestataire";
+}
+
+interface AideSubvention {
+  id: string;
+  nom: string;
+  code: string;
+  organisme: string;
+  type_beneficiaire: "client" | "prestataire" | "les_deux";
+  montant_fixe: number | null;
+  pourcentage_max: number | null;
+  plafond: number | null;
+  conditions_eligibilite: string | null;
+}
+
+interface AidesEditorProps {
+  items: AideItem[];
+  onChange: (items: AideItem[]) => void;
+  totalHT: number;
+  readOnly?: boolean;
+}
+
+export function AidesEditor({
+  items,
+  onChange,
+  totalHT,
+  readOnly = false,
+}: AidesEditorProps) {
+  const [selectedAideId, setSelectedAideId] = useState<string>("");
+
+  const { data: aides = [] } = useQuery({
+    queryKey: ["aides-subventions-active"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("aides_subventions")
+        .select("*")
+        .eq("actif", true)
+        .order("nom");
+      if (error) throw error;
+      return data as AideSubvention[];
+    },
+  });
+
+  const generateId = () => `aide-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+  const addAide = () => {
+    if (!selectedAideId) return;
+    const aide = aides.find((a) => a.id === selectedAideId);
+    if (!aide) return;
+
+    // Calculate suggested amount
+    let suggestedAmount = 0;
+    if (aide.montant_fixe) {
+      suggestedAmount = aide.montant_fixe;
+    } else if (aide.pourcentage_max) {
+      suggestedAmount = (totalHT * aide.pourcentage_max) / 100;
+      if (aide.plafond && suggestedAmount > aide.plafond) {
+        suggestedAmount = aide.plafond;
+      }
+    }
+
+    // Default verseeA based on aide type
+    let defaultVerseeA: "client" | "prestataire" = "client";
+    if (aide.type_beneficiaire === "prestataire") {
+      defaultVerseeA = "prestataire";
+    }
+
+    onChange([
+      ...items,
+      {
+        id: generateId(),
+        aideId: aide.id,
+        aideNom: aide.nom,
+        montant: suggestedAmount,
+        verseeA: defaultVerseeA,
+      },
+    ]);
+    setSelectedAideId("");
+  };
+
+  const updateItem = (id: string, updates: Partial<AideItem>) => {
+    onChange(items.map((item) => (item.id === id ? { ...item, ...updates } : item)));
+  };
+
+  const removeItem = (id: string) => {
+    onChange(items.filter((item) => item.id !== id));
+  };
+
+  const formatPrice = (value: number) => {
+    return new Intl.NumberFormat("fr-FR", {
+      style: "currency",
+      currency: "EUR",
+    }).format(value);
+  };
+
+  // Calculate totals
+  const totalAidesClient = items
+    .filter((a) => a.verseeA === "client")
+    .reduce((sum, a) => sum + a.montant, 0);
+
+  const totalAidesPrestataire = items
+    .filter((a) => a.verseeA === "prestataire")
+    .reduce((sum, a) => sum + a.montant, 0);
+
+  const totalAides = totalAidesClient + totalAidesPrestataire;
+
+  // Available aides (not already added)
+  const availableAides = aides.filter(
+    (aide) => !items.some((item) => item.aideId === aide.id)
+  );
+
+  return (
+    <Card className="border-emerald-200 dark:border-emerald-800">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <Gift className="h-5 w-5 text-emerald-600" />
+          Aides & Subventions
+          <Tooltip>
+            <TooltipTrigger>
+              <Info className="h-4 w-4 text-muted-foreground" />
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs">
+              <p>Les aides versées au client sont déduites du montant qu'il paie.</p>
+              <p className="mt-1">Les aides versées au prestataire sont exclues de la facturation client.</p>
+            </TooltipContent>
+          </Tooltip>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Add aide */}
+        {!readOnly && availableAides.length > 0 && (
+          <div className="flex gap-2">
+            <Select value={selectedAideId} onValueChange={setSelectedAideId}>
+              <SelectTrigger className="flex-1">
+                <SelectValue placeholder="Sélectionner une aide..." />
+              </SelectTrigger>
+              <SelectContent>
+                {availableAides.map((aide) => (
+                  <SelectItem key={aide.id} value={aide.id}>
+                    <div className="flex items-center gap-2">
+                      <span>{aide.nom}</span>
+                      <Badge variant="outline" className="text-xs">
+                        {aide.organisme}
+                      </Badge>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button type="button" onClick={addAide} disabled={!selectedAideId}>
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
+        )}
+
+        {/* Aides list */}
+        {items.length > 0 ? (
+          <div className="space-y-3">
+            {items.map((item) => {
+              const aide = aides.find((a) => a.id === item.aideId);
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center gap-3 p-3 rounded-lg border bg-background"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium truncate">{item.aideNom || aide?.nom}</div>
+                    {aide?.organisme && (
+                      <div className="text-xs text-muted-foreground">{aide.organisme}</div>
+                    )}
+                  </div>
+
+                  {readOnly ? (
+                    <>
+                      <Badge variant={item.verseeA === "prestataire" ? "default" : "secondary"}>
+                        {item.verseeA === "prestataire" ? "Nous" : "Client"}
+                      </Badge>
+                      <span className="font-medium text-emerald-600">{formatPrice(item.montant)}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Select
+                        value={item.verseeA}
+                        onValueChange={(v) => updateItem(item.id, { verseeA: v as "client" | "prestataire" })}
+                      >
+                        <SelectTrigger className="w-32">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="client">Au client</SelectItem>
+                          <SelectItem value="prestataire">À nous</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="number"
+                          value={item.montant}
+                          onChange={(e) => updateItem(item.id, { montant: parseFloat(e.target.value) || 0 })}
+                          className="w-24 text-right"
+                          min={0}
+                          step={0.01}
+                        />
+                        <span className="text-muted-foreground">€</span>
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeItem(item.id)}
+                        className="text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="text-center py-4 text-muted-foreground text-sm">
+            Aucune aide ajoutée
+          </div>
+        )}
+
+        {/* Summary */}
+        {items.length > 0 && (
+          <div className="pt-3 border-t space-y-2">
+            {totalAidesClient > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Aides versées au client</span>
+                <span className="text-emerald-600 font-medium">- {formatPrice(totalAidesClient)}</span>
+              </div>
+            )}
+            {totalAidesPrestataire > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Aides versées au prestataire</span>
+                <span className="text-blue-600 font-medium">{formatPrice(totalAidesPrestataire)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-medium">
+              <span>Total aides</span>
+              <span className="text-emerald-600">{formatPrice(totalAides)}</span>
+            </div>
+
+            {totalAidesPrestataire > 0 && (
+              <div className="flex items-start gap-2 p-2 bg-blue-50 dark:bg-blue-950/30 rounded text-xs text-blue-700 dark:text-blue-300">
+                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <span>
+                  {formatPrice(totalAidesPrestataire)} sera exclu de la facturation client
+                  (aide versée directement au prestataire)
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

@@ -30,6 +30,7 @@ import {
   FileSignature,
   TestTube,
   Wrench,
+  Euro,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -60,6 +61,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { title: "Tableau de bord", href: "/admin/finances", icon: TrendingUp },
       { title: "Documents", href: "/admin/documents", icon: FileText },
+      { title: "Aides & Subventions", href: "/admin/aides-subventions", icon: Euro },
     ],
   },
   {

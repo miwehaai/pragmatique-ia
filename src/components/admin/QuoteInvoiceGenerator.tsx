@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle, Save, Receipt, Percent } from "lucide-react";
 import { LineItemsEditor, LineItem } from "./LineItemsEditor";
 import { QuotePDFPreview } from "./QuotePDFPreview";
+import { AidesEditor, AideItem } from "./AidesEditor";
 
 type DocumentType = "quote" | "invoice" | "deposit_invoice";
 type InvoiceMode = "global" | "deposit";
@@ -106,6 +107,7 @@ export function QuoteInvoiceGenerator({
 }: QuoteInvoiceGeneratorProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
+  const [aideItems, setAideItems] = useState<AideItem[]>([]);
   const [nextNumber, setNextNumber] = useState<string | null>(null);
   const [existingDeposits, setExistingDeposits] = useState<number>(0);
   const [sourceQuoteTotalTTC, setSourceQuoteTotalTTC] = useState<number>(0);
@@ -999,6 +1001,15 @@ export function QuoteInvoiceGenerator({
               <LineItemsEditor
                 items={lineItems}
                 onChange={setLineItems}
+              />
+            )}
+
+            {/* Aides Section - Only for quotes */}
+            {watchedClientId && watchedType === "quote" && (
+              <AidesEditor
+                items={aideItems}
+                onChange={setAideItems}
+                totalHT={totals.subtotalHT}
               />
             )}
 

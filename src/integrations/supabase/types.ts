@@ -192,6 +192,123 @@ export type Database = {
           },
         ]
       }
+      aides_documents: {
+        Row: {
+          aide_id: string
+          created_at: string
+          date_accord: string | null
+          date_demande: string | null
+          date_versement: string | null
+          document_id: string
+          id: string
+          montant: number
+          notes: string | null
+          numero_dossier: string | null
+          statut: string
+          updated_at: string
+          versee_a: string
+        }
+        Insert: {
+          aide_id: string
+          created_at?: string
+          date_accord?: string | null
+          date_demande?: string | null
+          date_versement?: string | null
+          document_id: string
+          id?: string
+          montant: number
+          notes?: string | null
+          numero_dossier?: string | null
+          statut?: string
+          updated_at?: string
+          versee_a: string
+        }
+        Update: {
+          aide_id?: string
+          created_at?: string
+          date_accord?: string | null
+          date_demande?: string | null
+          date_versement?: string | null
+          document_id?: string
+          id?: string
+          montant?: number
+          notes?: string | null
+          numero_dossier?: string | null
+          statut?: string
+          updated_at?: string
+          versee_a?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aides_documents_aide_id_fkey"
+            columns: ["aide_id"]
+            isOneToOne: false
+            referencedRelation: "aides_subventions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aides_documents_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aides_subventions: {
+        Row: {
+          actif: boolean
+          code: string
+          conditions_eligibilite: string | null
+          created_at: string
+          description: string | null
+          documents_requis: string[] | null
+          id: string
+          montant_fixe: number | null
+          nom: string
+          organisme: string
+          plafond: number | null
+          pourcentage_max: number | null
+          type_beneficiaire: string
+          updated_at: string
+          url_info: string | null
+        }
+        Insert: {
+          actif?: boolean
+          code: string
+          conditions_eligibilite?: string | null
+          created_at?: string
+          description?: string | null
+          documents_requis?: string[] | null
+          id?: string
+          montant_fixe?: number | null
+          nom: string
+          organisme: string
+          plafond?: number | null
+          pourcentage_max?: number | null
+          type_beneficiaire?: string
+          updated_at?: string
+          url_info?: string | null
+        }
+        Update: {
+          actif?: boolean
+          code?: string
+          conditions_eligibilite?: string | null
+          created_at?: string
+          description?: string | null
+          documents_requis?: string[] | null
+          id?: string
+          montant_fixe?: number | null
+          nom?: string
+          organisme?: string
+          plafond?: number | null
+          pourcentage_max?: number | null
+          type_beneficiaire?: string
+          updated_at?: string
+          url_info?: string | null
+        }
+        Relationships: []
+      }
       audit_signatures: {
         Row: {
           action: string
@@ -2369,6 +2486,53 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_demandes_aides: {
+        Row: {
+          action: string
+          aide_document_id: string
+          created_at: string
+          date_action: string
+          date_prochaine_action: string | null
+          description: string | null
+          document_joint: string | null
+          effectue_par: string
+          id: string
+          prochaine_action: string | null
+        }
+        Insert: {
+          action: string
+          aide_document_id: string
+          created_at?: string
+          date_action?: string
+          date_prochaine_action?: string | null
+          description?: string | null
+          document_joint?: string | null
+          effectue_par: string
+          id?: string
+          prochaine_action?: string | null
+        }
+        Update: {
+          action?: string
+          aide_document_id?: string
+          created_at?: string
+          date_action?: string
+          date_prochaine_action?: string | null
+          description?: string | null
+          document_joint?: string | null
+          effectue_par?: string
+          id?: string
+          prochaine_action?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_demandes_aides_aide_document_id_fkey"
+            columns: ["aide_document_id"]
+            isOneToOne: false
+            referencedRelation: "aides_documents"
             referencedColumns: ["id"]
           },
         ]
