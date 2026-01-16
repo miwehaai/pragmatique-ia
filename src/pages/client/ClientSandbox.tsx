@@ -8,12 +8,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Bot, Send, Loader2, Clock, MessageSquare, Sparkles, History, AlertCircle } from "lucide-react";
+import { 
+  Bot, Send, Loader2, Clock, MessageSquare, Sparkles, History, 
+  AlertCircle, Server, Cloud, CheckCircle2, XCircle, Wifi, WifiOff,
+  Timer, Zap
+} from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
+
+type DeploymentStatus = "pending" | "deployed" | "failed" | "outdated";
 
 export default function ClientSandbox() {
   const { clientUser } = useClientAuth();
@@ -21,9 +28,11 @@ export default function ClientSandbox() {
   const [selectedAgent, setSelectedAgent] = useState<string>("");
   const [prompt, setPrompt] = useState("");
   const [response, setResponse] = useState<string | null>(null);
-  const [isStreaming, setIsStreaming] = useState(false);
+  const [responseTime, setResponseTime] = useState<number | null>(null);
+  const [useDeployedAgent, setUseDeployedAgent] = useState(true);
+  const [executionSource, setExecutionSource] = useState<"server" | "lovable" | null>(null);
 
-  // Fetch agents for the client's projects
+  // Fetch agents with deployment status
   const { data: agents, isLoading: agentsLoading } = useQuery({
     queryKey: ["sandbox-agents", clientUser?.client_id],
     queryFn: async () => {
@@ -38,14 +47,42 @@ export default function ClientSandbox() {
       
       const projetIds = projets.map(p => p.id);
       
-      const { data, error } = await supabase
+      // Fetch agents with their deployment status
+      const { data: agentsData, error } = await supabase
         .from("agents_ia")
-        .select("*")
+        .select(`
+          *,
+          agent_deployments (
+            status,
+            version_deployed,
+            config_hash,
+            deployed_at,
+            last_sync_at
+          )
+        `)
         .in("projet_id", projetIds)
         .eq("actif", true);
       
       if (error) throw error;
-      return data || [];
+      return agentsData || [];
+    },
+    enabled: !!clientUser?.client_id,
+  });
+
+  // Fetch client config to check if CrewAI server is configured
+  const { data: clientConfig } = useQuery({
+    queryKey: ["client-config", clientUser?.client_id],
+    queryFn: async () => {
+      if (!clientUser?.client_id) return null;
+      
+      const { data, error } = await supabase
+        .from("clients")
+        .select("crewai_endpoint, ollama_model")
+        .eq("id", clientUser.client_id)
+        .single();
+      
+      if (error) throw error;
+      return data;
     },
     enabled: !!clientUser?.client_id,
   });
@@ -81,43 +118,80 @@ export default function ClientSandbox() {
     enabled: !!clientUser?.client_id,
   });
 
-  // Test mutation
+  // Test mutation with deployed agent support
   const testMutation = useMutation({
     mutationFn: async ({ agentId, promptText }: { agentId: string; promptText: string }) => {
       const agent = agents?.find(a => a.id === agentId);
       if (!agent) throw new Error("Agent non trouvé");
 
-      // Get projet_id for the agent
       const projetId = agent.projet_id;
+      const startTime = Date.now();
+      
+      // Check if agent is deployed and user wants to use deployed version
+      const deployment = agent.agent_deployments?.[0];
+      const isDeployed = deployment?.status === "deployed";
+      const hasServer = !!clientConfig?.crewai_endpoint;
+      const shouldUseServer = useDeployedAgent && isDeployed && hasServer;
 
-      // Build system prompt from agent config
-      const systemPrompt = `Tu es ${agent.nom_agent}, un agent IA.
+      let reply: string;
+
+      if (shouldUseServer) {
+        // Use crewai-sandbox edge function to call client's Flask server
+        setExecutionSource("server");
+        
+        const response = await supabase.functions.invoke("crewai-sandbox", {
+          body: {
+            agentId,
+            prompt: promptText,
+            clientId: clientUser?.client_id,
+          },
+        });
+
+        if (response.error) {
+          throw new Error(response.error.message || "Erreur serveur CrewAI");
+        }
+
+        reply = response.data.reply;
+        
+        // Check if fallback was used
+        if (response.data.source === "lovable_ai") {
+          setExecutionSource("lovable");
+        }
+      } else {
+        // Fallback to Lovable AI (sandbox-test)
+        setExecutionSource("lovable");
+        
+        const systemPrompt = `Tu es ${agent.nom_agent}, un agent IA.
 ${agent.mission ? `Mission: ${agent.mission}` : ""}
 ${agent.instructions ? `Instructions: ${agent.instructions}` : ""}
 ${agent.limites ? `Limites: ${agent.limites}` : ""}
 
 Réponds de manière professionnelle et utile.`;
 
-      // Call AI
-      const aiResponse = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sandbox-test`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-        },
-        body: JSON.stringify({
-          prompt: promptText,
-          systemPrompt,
-          agentName: agent.nom_agent,
-        }),
-      });
+        const aiResponse = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sandbox-test`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          body: JSON.stringify({
+            prompt: promptText,
+            systemPrompt,
+            agentName: agent.nom_agent,
+          }),
+        });
 
-      if (!aiResponse.ok) {
-        const errorData = await aiResponse.json().catch(() => ({}));
-        throw new Error(errorData.error || "Erreur lors de l'appel IA");
+        if (!aiResponse.ok) {
+          const errorData = await aiResponse.json().catch(() => ({}));
+          throw new Error(errorData.error || "Erreur lors de l'appel IA");
+        }
+
+        const data = await aiResponse.json();
+        reply = data.reply;
       }
 
-      const { reply } = await aiResponse.json();
+      const endTime = Date.now();
+      setResponseTime(endTime - startTime);
 
       // Save to tests_sandbox
       const { error: insertError } = await supabase
@@ -141,6 +215,7 @@ Réponds de manière professionnelle et utile.`;
       toast.success("Test exécuté avec succès");
     },
     onError: (error) => {
+      setExecutionSource(null);
       toast.error(error instanceof Error ? error.message : "Erreur lors du test");
     },
   });
@@ -156,6 +231,8 @@ Réponds de manière professionnelle et utile.`;
     }
     
     setResponse(null);
+    setResponseTime(null);
+    setExecutionSource(null);
     testMutation.mutate({ agentId: selectedAgent, promptText: prompt });
   };
 
@@ -163,20 +240,75 @@ Réponds de manière professionnelle et utile.`;
     if (test.agent_id) setSelectedAgent(test.agent_id);
     setPrompt(test.prompt_test);
     setResponse(test.reponse_obtenue);
+    setResponseTime(null);
+    setExecutionSource(null);
   };
 
   const selectedAgentData = agents?.find(a => a.id === selectedAgent);
+  const selectedDeployment = selectedAgentData?.agent_deployments?.[0];
+  const isAgentDeployed = selectedDeployment?.status === "deployed";
+  const hasServer = !!clientConfig?.crewai_endpoint;
+
+  const getDeploymentStatusBadge = (status: DeploymentStatus | undefined) => {
+    switch (status) {
+      case "deployed":
+        return <Badge className="bg-green-500/10 text-green-600 border-green-500/30"><CheckCircle2 className="w-3 h-3 mr-1" />Déployé</Badge>;
+      case "pending":
+        return <Badge variant="outline" className="text-amber-600"><Loader2 className="w-3 h-3 mr-1 animate-spin" />En cours</Badge>;
+      case "failed":
+        return <Badge variant="destructive"><XCircle className="w-3 h-3 mr-1" />Échec</Badge>;
+      case "outdated":
+        return <Badge variant="outline" className="text-orange-600"><AlertCircle className="w-3 h-3 mr-1" />Obsolète</Badge>;
+      default:
+        return <Badge variant="secondary"><Cloud className="w-3 h-3 mr-1" />Local</Badge>;
+    }
+  };
 
   return (
     <div className="space-y-6">
       <SectionTitleWithHelp
         title="Sandbox de test"
-        tooltip="Testez vos agents IA en envoyant des prompts et visualisez leurs réponses en temps réel."
+        tooltip="Testez vos agents IA en envoyant des prompts. Les agents déployés s'exécutent sur votre serveur, sinon via Lovable AI."
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Main testing area */}
         <div className="lg:col-span-2 space-y-6">
+          {/* Server Status Card */}
+          <Card className={hasServer ? "bg-green-500/5 border-green-500/20" : "bg-muted/50"}>
+            <CardContent className="flex items-center justify-between py-4">
+              <div className="flex items-center gap-3">
+                {hasServer ? (
+                  <Wifi className="w-5 h-5 text-green-500" />
+                ) : (
+                  <WifiOff className="w-5 h-5 text-muted-foreground" />
+                )}
+                <div>
+                  <p className="font-medium text-sm">
+                    {hasServer ? "Serveur CrewAI connecté" : "Serveur non configuré"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {hasServer 
+                      ? clientConfig?.crewai_endpoint 
+                      : "Les tests utiliseront Lovable AI"}
+                  </p>
+                </div>
+              </div>
+              {hasServer && (
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="use-deployed" className="text-sm text-muted-foreground">
+                    Utiliser serveur
+                  </Label>
+                  <Switch
+                    id="use-deployed"
+                    checked={useDeployedAgent}
+                    onCheckedChange={setUseDeployedAgent}
+                  />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Agent Selection */}
           <Card>
             <CardHeader>
@@ -200,24 +332,41 @@ Réponds de manière professionnelle et utile.`;
                       <SelectValue placeholder="Sélectionner un agent..." />
                     </SelectTrigger>
                     <SelectContent>
-                      {agents.map((agent) => (
-                        <SelectItem key={agent.id} value={agent.id}>
-                          <div className="flex items-center gap-2">
-                            <Bot className="w-4 h-4" />
-                            {agent.nom_agent}
-                            {agent.version && (
-                              <Badge variant="secondary" className="text-xs">
-                                v{agent.version}
-                              </Badge>
-                            )}
-                          </div>
-                        </SelectItem>
-                      ))}
+                      {agents.map((agent) => {
+                        const deployment = agent.agent_deployments?.[0];
+                        return (
+                          <SelectItem key={agent.id} value={agent.id}>
+                            <div className="flex items-center gap-2">
+                              <Bot className="w-4 h-4" />
+                              {agent.nom_agent}
+                              {agent.version && (
+                                <Badge variant="secondary" className="text-xs">
+                                  v{agent.version}
+                                </Badge>
+                              )}
+                              {deployment?.status === "deployed" && (
+                                <Server className="w-3 h-3 text-green-500" />
+                              )}
+                            </div>
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
 
                   {selectedAgentData && (
-                    <div className="p-3 rounded-lg bg-muted/50 space-y-2">
+                    <div className="p-3 rounded-lg bg-muted/50 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">Statut de déploiement</span>
+                        {getDeploymentStatusBadge(selectedDeployment?.status as DeploymentStatus)}
+                      </div>
+                      
+                      {selectedDeployment?.deployed_at && (
+                        <div className="text-xs text-muted-foreground">
+                          Déployé le {format(new Date(selectedDeployment.deployed_at), "dd MMM yyyy à HH:mm", { locale: fr })}
+                        </div>
+                      )}
+                      
                       <div className="text-sm">
                         <span className="font-medium">Mission :</span>{" "}
                         <span className="text-muted-foreground">
@@ -232,6 +381,21 @@ Réponds de manière professionnelle et utile.`;
                           </span>
                         </div>
                       )}
+                      
+                      {/* Execution mode indicator */}
+                      <div className="flex items-center gap-2 pt-2 border-t text-xs">
+                        {useDeployedAgent && isAgentDeployed && hasServer ? (
+                          <>
+                            <Server className="w-3 h-3 text-green-500" />
+                            <span className="text-green-600">Exécution sur votre serveur</span>
+                          </>
+                        ) : (
+                          <>
+                            <Cloud className="w-3 h-3 text-blue-500" />
+                            <span className="text-blue-600">Exécution via Lovable AI</span>
+                          </>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -294,10 +458,33 @@ Réponds de manière professionnelle et utile.`;
           {(response || testMutation.isPending) && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-primary" />
-                  Réponse de l'agent
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-primary" />
+                    Réponse de l'agent
+                  </CardTitle>
+                  {responseTime && executionSource && (
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <div className="flex items-center gap-1">
+                        <Timer className="w-3 h-3" />
+                        {(responseTime / 1000).toFixed(2)}s
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {executionSource === "server" ? (
+                          <>
+                            <Server className="w-3 h-3 text-green-500" />
+                            <span className="text-green-600">Serveur</span>
+                          </>
+                        ) : (
+                          <>
+                            <Cloud className="w-3 h-3 text-blue-500" />
+                            <span className="text-blue-600">Lovable AI</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </CardHeader>
               <CardContent>
                 {testMutation.isPending ? (
@@ -305,6 +492,11 @@ Réponds de manière professionnelle et utile.`;
                     <div className="text-center space-y-3">
                       <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
                       <p className="text-muted-foreground">Génération de la réponse...</p>
+                      <p className="text-xs text-muted-foreground">
+                        {useDeployedAgent && isAgentDeployed && hasServer 
+                          ? "Exécution sur votre serveur CrewAI..." 
+                          : "Exécution via Lovable AI..."}
+                      </p>
                     </div>
                   </div>
                 ) : (
@@ -366,6 +558,30 @@ Réponds de manière professionnelle et utile.`;
                   <p className="text-sm">Aucun test effectué</p>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Quick tips */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Zap className="w-5 h-5 text-amber-500" />
+                Conseils
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              <div className="flex items-start gap-2">
+                <Server className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
+                <p>Les agents déployés s'exécutent sur votre serveur CrewAI pour plus de contrôle.</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <Cloud className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                <p>Les agents non déployés utilisent Lovable AI comme fallback.</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <History className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <p>Cliquez sur un test historique pour le recharger rapidement.</p>
+              </div>
             </CardContent>
           </Card>
         </div>
