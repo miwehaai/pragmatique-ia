@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSignedUrl } from "@/hooks/useSignedUrl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -168,6 +169,11 @@ export default function AdminDocumentsClients() {
     });
   };
 
+  const handleOpenFile = async (fileUrl: string) => {
+    const signedUrl = await getSignedUrl(fileUrl);
+    window.open(signedUrl, "_blank");
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -303,7 +309,7 @@ export default function AdminDocumentsClients() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => window.open(doc.fichier!, "_blank")}
+                            onClick={() => handleOpenFile(doc.fichier!)}
                             title="Télécharger"
                           >
                             <Download className="h-4 w-4" />
@@ -379,7 +385,7 @@ export default function AdminDocumentsClients() {
                 <Button
                   variant="outline"
                   className="w-full"
-                  onClick={() => window.open(selectedDocument.fichier!, "_blank")}
+                  onClick={() => handleOpenFile(selectedDocument.fichier!)}
                 >
                   <Download className="h-4 w-4 mr-2" />
                   Télécharger le fichier
