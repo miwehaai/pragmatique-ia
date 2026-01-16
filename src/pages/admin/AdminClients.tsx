@@ -30,6 +30,13 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -50,6 +57,18 @@ import {
   Loader2,
   User,
 } from "lucide-react";
+
+const secteurs = [
+  "Agriculture / Agroalimentaire",
+  "BTP / Construction",
+  "Commerce / Distribution",
+  "Industrie / Manufacturing",
+  "Santé / Médical",
+  "Services aux entreprises",
+  "Tech / Digital",
+  "Transport / Logistique",
+  "Autre",
+];
 
 interface Client {
   id: string;
@@ -412,11 +431,21 @@ export default function AdminClients() {
       </div>
       <div className="space-y-2">
         <Label htmlFor="secteur_activite">Secteur d'activité</Label>
-        <Input
-          id="secteur_activite"
-          value={formData.secteur_activite}
-          onChange={(e) => setFormData({ ...formData, secteur_activite: e.target.value })}
-        />
+        <Select 
+          value={formData.secteur_activite} 
+          onValueChange={(value) => setFormData({ ...formData, secteur_activite: value })}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Sélectionnez un secteur" />
+          </SelectTrigger>
+          <SelectContent>
+            {secteurs.map((secteur) => (
+              <SelectItem key={secteur} value={secteur}>
+                {secteur}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label htmlFor="adresse">Adresse</Label>
@@ -517,11 +546,21 @@ export default function AdminClients() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="secteur_activite">Secteur d'activité</Label>
-              <Input
-                id="secteur_activite"
-                value={formData.secteur_activite}
-                onChange={(e) => setFormData({ ...formData, secteur_activite: e.target.value })}
-              />
+              <Select 
+                value={formData.secteur_activite} 
+                onValueChange={(value) => setFormData({ ...formData, secteur_activite: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sélectionnez un secteur" />
+                </SelectTrigger>
+                <SelectContent>
+                  {secteurs.map((secteur) => (
+                    <SelectItem key={secteur} value={secteur}>
+                      {secteur}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
