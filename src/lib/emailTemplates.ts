@@ -1,5 +1,5 @@
 // Constantes globales pour les emails
-export const SITE_URL = "https://pragmatique-ia.lovable.app";
+export const SITE_URL = "https://ia-partners.com";
 export const CONTACT_EMAIL = "contact@i-a.partners";
 export const COMPANY_NAME = "ia-partners";
 export const COMPANY_ADDRESS = "50 avenue des Champs Élysées, 75008 Paris";
