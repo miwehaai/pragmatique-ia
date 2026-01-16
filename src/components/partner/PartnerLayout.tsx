@@ -35,6 +35,8 @@ import {
   Handshake,
   Building,
   FileText,
+  CreditCard,
+  Receipt,
 } from "lucide-react";
 import { useEffect } from "react";
 
@@ -91,6 +93,8 @@ export const PartnerLayout = () => {
         ...baseItems,
         { title: "Mes leads", icon: Users, url: "/partenaire/leads" },
         { title: "Mes commissions", icon: Euro, url: "/partenaire/commissions" },
+        { title: "Demandes de paiement", icon: CreditCard, url: "/partenaire/paiements" },
+        { title: "Mes factures", icon: Receipt, url: "/partenaire/factures" },
         { title: "Ressources", icon: FileText, url: "/partenaire/ressources" },
       ];
     }
@@ -100,6 +104,8 @@ export const PartnerLayout = () => {
         ...baseItems,
         { title: "Mes clients", icon: Building, url: "/partenaire/clients" },
         { title: "Projets suivis", icon: FileText, url: "/partenaire/projets" },
+        { title: "Demandes de paiement", icon: CreditCard, url: "/partenaire/paiements" },
+        { title: "Mes factures", icon: Receipt, url: "/partenaire/factures" },
         { title: "Ressources", icon: FileText, url: "/partenaire/ressources" },
       ];
     }
