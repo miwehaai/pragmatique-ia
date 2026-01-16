@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Loader2, Save, Building2, CreditCard, FileText, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Loader2, Save, Building2, CreditCard, FileText, AlertTriangle, CheckCircle2, KeyRound, Eye, EyeOff } from "lucide-react";
 import { CompanySettings, formatLegalFooter, formatPenaltiesNotice } from "@/lib/companySettingsService";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -18,6 +18,15 @@ export default function AdminLegalSettings() {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState<Partial<CompanySettings>>({});
   const [hasChanges, setHasChanges] = useState(false);
+  
+  // Password change state
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordLoading, setPasswordLoading] = useState(false);
 
   // Fetch settings
   const { data: settings, isLoading } = useQuery({
@@ -68,6 +77,41 @@ export default function AdminLegalSettings() {
   const handleSave = () => {
     if (settings?.id) {
       updateMutation.mutate({ ...formData, id: settings.id });
+    }
+  };
+
+  const handlePasswordChange = async () => {
+    if (!newPassword || !confirmPassword) {
+      toast.error("Veuillez remplir tous les champs");
+      return;
+    }
+    
+    if (newPassword !== confirmPassword) {
+      toast.error("Les mots de passe ne correspondent pas");
+      return;
+    }
+    
+    if (newPassword.length < 8) {
+      toast.error("Le mot de passe doit contenir au moins 8 caractères");
+      return;
+    }
+
+    setPasswordLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword
+      });
+
+      if (error) throw error;
+
+      toast.success("Mot de passe modifié avec succès");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error: any) {
+      toast.error(error.message || "Erreur lors de la modification du mot de passe");
+    } finally {
+      setPasswordLoading(false);
     }
   };
 
@@ -146,18 +190,22 @@ export default function AdminLegalSettings() {
       </Card>
 
       <Tabs defaultValue="identity" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="identity" className="flex items-center gap-2">
             <Building2 className="h-4 w-4" />
-            Identité
+            <span className="hidden sm:inline">Identité</span>
           </TabsTrigger>
           <TabsTrigger value="payment" className="flex items-center gap-2">
             <CreditCard className="h-4 w-4" />
-            Paiement
+            <span className="hidden sm:inline">Paiement</span>
           </TabsTrigger>
           <TabsTrigger value="legal" className="flex items-center gap-2">
             <FileText className="h-4 w-4" />
-            Mentions légales
+            <span className="hidden sm:inline">Mentions</span>
+          </TabsTrigger>
+          <TabsTrigger value="account" className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4" />
+            <span className="hidden sm:inline">Compte</span>
           </TabsTrigger>
         </TabsList>
 
@@ -467,6 +515,81 @@ export default function AdminLegalSettings() {
                     {formatPenaltiesNotice(formData as CompanySettings)}
                   </p>
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Account Tab */}
+        <TabsContent value="account" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Changer le mot de passe</CardTitle>
+              <CardDescription>
+                Modifiez votre mot de passe de connexion administrateur
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="max-w-md space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="new_password">Nouveau mot de passe</Label>
+                  <div className="relative">
+                    <Input
+                      id="new_password"
+                      type={showNewPassword ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="••••••••"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-full px-3"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                    >
+                      {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Minimum 8 caractères
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="confirm_password">Confirmer le mot de passe</Label>
+                  <div className="relative">
+                    <Input
+                      id="confirm_password"
+                      type={showConfirmPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="••••••••"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-full px-3"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </div>
+
+                <Button 
+                  onClick={handlePasswordChange} 
+                  disabled={passwordLoading || !newPassword || !confirmPassword}
+                  className="w-full"
+                >
+                  {passwordLoading ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <KeyRound className="h-4 w-4 mr-2" />
+                  )}
+                  Modifier le mot de passe
+                </Button>
               </div>
             </CardContent>
           </Card>
