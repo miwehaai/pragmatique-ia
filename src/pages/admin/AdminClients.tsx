@@ -130,21 +130,57 @@ export default function AdminClients() {
 
   const createMutation = useMutation({
     mutationFn: async (data: ClientFormData) => {
-      const { error } = await supabase.from("clients").insert({
+      // 1. Create the client
+      const { data: clientData, error } = await supabase.from("clients").insert({
         nom_entreprise: data.nom_entreprise,
         siret: data.siret || null,
         secteur_activite: data.secteur_activite || null,
         email_contact: data.email_contact,
         telephone_contact: data.telephone_contact || null,
         adresse: data.adresse || null,
-      });
+      }).select().single();
+      
       if (error) throw error;
+      
+      // 2. Create user account with credentials and send email
+      const { data: userResult, error: userError } = await supabase.functions.invoke(
+        "create-client-user-with-credentials",
+        {
+          body: {
+            email: data.email_contact,
+            nom_complet: data.nom_entreprise, // Use company name as default contact name
+            client_id: clientData.id,
+            nom_entreprise: data.nom_entreprise,
+            telephone: data.telephone_contact || null,
+          },
+        }
+      );
+
+      if (userError) {
+        console.error("Error creating user:", userError);
+        // Don't fail - client is created, we'll notify admin
+        return { client: clientData, userCreated: false };
+      }
+
+      return { client: clientData, userCreated: true };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
       setShowForm(false);
       setFormData(initialFormData);
-      toast({ title: "Client créé avec succès" });
+      
+      if (result.userCreated) {
+        toast({ 
+          title: "Client créé avec succès",
+          description: "Les identifiants de connexion ont été envoyés par email."
+        });
+      } else {
+        toast({ 
+          title: "Client créé",
+          description: "Le client a été créé mais l'envoi des identifiants a échoué. Vous pouvez renvoyer les identifiants depuis la fiche client.",
+          variant: "default"
+        });
+      }
     },
     onError: () => {
       toast({ title: "Erreur", description: "Impossible de créer le client", variant: "destructive" });

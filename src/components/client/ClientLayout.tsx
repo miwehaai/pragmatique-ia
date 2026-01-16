@@ -10,6 +10,7 @@ import { BadgeUnlockerProvider } from "@/hooks/useBadgeUnlocker";
 import { OnboardingProgress } from "@/components/client/OnboardingProgress";
 import { OnboardingWizard } from "@/components/client/OnboardingWizard";
 import { SessionTimeoutWarning } from "@/components/SessionTimeoutWarning";
+import { ForcePasswordChange } from "@/components/client/ForcePasswordChange";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -114,6 +115,7 @@ export function ClientLayout() {
   const { t } = useLanguage();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -124,6 +126,28 @@ export function ClientLayout() {
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  // Check if user must change password
+  useEffect(() => {
+    if (clientUser?.must_change_password) {
+      setMustChangePassword(true);
+    }
+  }, [clientUser]);
+
+  const handlePasswordChanged = () => {
+    setMustChangePassword(false);
+  };
+
+  // Show force password change screen if needed
+  if (mustChangePassword && user && clientUser) {
+    return (
+      <ForcePasswordChange
+        userId={user.id}
+        utilisateurClientId={clientUser.id}
+        onPasswordChanged={handlePasswordChanged}
+      />
+    );
+  }
 
   if (isLoading) {
     return (
