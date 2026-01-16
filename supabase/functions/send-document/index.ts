@@ -1621,7 +1621,7 @@ const handler = async (req: Request): Promise<Response> => {
             
             <p style="color: #333; font-size: 16px; line-height: 1.6;">
               Pour valider ce document, rendez-vous sur votre 
-              <a href="https://pragmatique-ia.lovable.app/auth" style="color: #0cc5dd; font-weight: 600;">espace client</a> 
+              <a href="https://i-a.partners/client/dashboard" style="color: #0cc5dd; font-weight: 600;">espace client</a> 
               afin de le signer électroniquement.
             </p>
             
