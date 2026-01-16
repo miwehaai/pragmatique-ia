@@ -4,7 +4,9 @@ import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import VariableAutocomplete from "./VariableAutocomplete";
+import VariablePreview from "./VariablePreview";
 import { 
   GripVertical, 
   Eye, 
@@ -25,7 +27,8 @@ import {
   Hash,
   ChevronDown,
   ChevronRight,
-  Edit3
+  Edit3,
+  Sparkles
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -100,6 +103,7 @@ export default function SortableBlock({
   onContentChange,
 }: SortableBlockProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("edit");
   const isEditable = editableBlockTypes.includes(bloc.type);
 
   const {
@@ -122,6 +126,9 @@ export default function SortableBlock({
   const handleContentChange = (content: string) => {
     onContentChange(bloc.id, content);
   };
+
+  // Get preview content (use placeholder if no custom content)
+  const previewContent = bloc.customContent || placeholderContent[bloc.type] || "";
 
   return (
     <div
@@ -211,31 +218,47 @@ export default function SortableBlock({
           )}
         </div>
 
-        {/* Editable content area */}
+        {/* Editable content area with tabs */}
         {isEditable && (
           <CollapsibleContent>
             <div className="px-3 pb-3 pt-0">
               <div className="border-t pt-3">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Contenu personnalisé
-                  </span>
-                  {bloc.customContent && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 text-xs text-muted-foreground hover:text-destructive"
-                      onClick={() => handleContentChange("")}
-                    >
-                      Réinitialiser
-                    </Button>
-                  )}
-                </div>
-                <VariableAutocomplete
-                  value={bloc.customContent || ""}
-                  onChange={handleContentChange}
-                  placeholder={placeholderContent[bloc.type] || "Contenu personnalisé..."}
-                />
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                  <div className="flex items-center justify-between mb-3">
+                    <TabsList className="h-8">
+                      <TabsTrigger value="edit" className="text-xs px-3 h-7">
+                        <Edit3 className="h-3 w-3 mr-1.5" />
+                        Édition
+                      </TabsTrigger>
+                      <TabsTrigger value="preview" className="text-xs px-3 h-7">
+                        <Sparkles className="h-3 w-3 mr-1.5" />
+                        Aperçu
+                      </TabsTrigger>
+                    </TabsList>
+                    {bloc.customContent && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 text-xs text-muted-foreground hover:text-destructive"
+                        onClick={() => handleContentChange("")}
+                      >
+                        Réinitialiser
+                      </Button>
+                    )}
+                  </div>
+                  
+                  <TabsContent value="edit" className="mt-0">
+                    <VariableAutocomplete
+                      value={bloc.customContent || ""}
+                      onChange={handleContentChange}
+                      placeholder={placeholderContent[bloc.type] || "Contenu personnalisé..."}
+                    />
+                  </TabsContent>
+                  
+                  <TabsContent value="preview" className="mt-0">
+                    <VariablePreview content={previewContent} />
+                  </TabsContent>
+                </Tabs>
               </div>
             </div>
           </CollapsibleContent>
