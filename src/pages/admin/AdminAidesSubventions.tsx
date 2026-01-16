@@ -59,11 +59,18 @@ interface AideDocument {
   date_versement: string | null;
   numero_dossier: string | null;
   notes: string | null;
+  created_at: string;
   aides_subventions?: AideSubvention;
   documents?: {
+    id: string;
     numero_document: string;
     titre_affiche: string;
-    clients?: { nom_entreprise: string };
+    type_document: string | null;
+    created_at: string;
+    montant_ht: number | null;
+    statut: string;
+    clients?: { id: string; nom_entreprise: string };
+    projets?: { id: string; nom_projet: string } | null;
   };
 }
 
@@ -147,7 +154,17 @@ const AdminAidesSubventions = () => {
         .select(`
           *,
           aides_subventions(*),
-          documents(numero_document, titre_affiche, clients(nom_entreprise))
+          documents(
+            id,
+            numero_document, 
+            titre_affiche, 
+            type_document,
+            created_at,
+            montant_ht,
+            statut,
+            clients(id, nom_entreprise),
+            projets:projet_id(id, nom_projet)
+          )
         `)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -525,29 +542,60 @@ const AdminAidesSubventions = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Client / Document</TableHead>
+                      <TableHead>Client</TableHead>
+                      <TableHead>Devis / Document</TableHead>
+                      <TableHead>Projet</TableHead>
                       <TableHead>Aide</TableHead>
                       <TableHead>Organisme</TableHead>
-                      <TableHead>Montant</TableHead>
+                      <TableHead>Montant aide</TableHead>
                       <TableHead>Versée à</TableHead>
                       <TableHead>Statut</TableHead>
+                      <TableHead>Dates</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredAidesDocuments?.map((ad) => {
                       const status = statusConfig[ad.statut] || statusConfig.prevue;
+                      const docTypeLabel = ad.documents?.type_document === "quote" ? "Devis" : 
+                                          ad.documents?.type_document === "invoice" ? "Facture" : 
+                                          ad.documents?.type_document || "Document";
                       return (
                         <TableRow key={ad.id}>
                           <TableCell>
+                            <p className="font-medium">{ad.documents?.clients?.nom_entreprise || "—"}</p>
+                          </TableCell>
+                          <TableCell>
                             <div>
-                              <p className="font-medium">{ad.documents?.clients?.nom_entreprise}</p>
-                              <p className="text-xs text-muted-foreground">{ad.documents?.numero_document}</p>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="text-xs">
+                                  {docTypeLabel}
+                                </Badge>
+                                <span className="font-mono text-sm">{ad.documents?.numero_document || "—"}</span>
+                              </div>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {ad.documents?.titre_affiche}
+                              </p>
+                              {ad.documents?.montant_ht && (
+                                <p className="text-xs text-muted-foreground">
+                                  Montant HT: {ad.documents.montant_ht.toLocaleString("fr-FR")} €
+                                </p>
+                              )}
                             </div>
                           </TableCell>
-                          <TableCell>{ad.aides_subventions?.nom}</TableCell>
+                          <TableCell>
+                            <p className="text-sm">{ad.documents?.projets?.nom_projet || "—"}</p>
+                          </TableCell>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{ad.aides_subventions?.nom}</p>
+                              <p className="text-xs text-muted-foreground">{ad.aides_subventions?.code}</p>
+                            </div>
+                          </TableCell>
                           <TableCell>{ad.aides_subventions?.organisme}</TableCell>
-                          <TableCell className="font-medium">{ad.montant.toLocaleString("fr-FR")} €</TableCell>
+                          <TableCell className="font-medium text-green-600">
+                            {ad.montant.toLocaleString("fr-FR")} €
+                          </TableCell>
                           <TableCell>
                             <Badge variant={ad.versee_a === "prestataire" ? "default" : "outline"}>
                               {ad.versee_a === "prestataire" ? "Nous" : "Client"}
@@ -560,10 +608,27 @@ const AdminAidesSubventions = () => {
                             </Badge>
                           </TableCell>
                           <TableCell>
+                            <div className="text-xs space-y-0.5">
+                              {ad.date_demande && (
+                                <p>Demande: {format(new Date(ad.date_demande), "dd/MM/yyyy", { locale: fr })}</p>
+                              )}
+                              {ad.date_accord && (
+                                <p className="text-green-600">Accord: {format(new Date(ad.date_accord), "dd/MM/yyyy", { locale: fr })}</p>
+                              )}
+                              {ad.date_versement && (
+                                <p className="text-emerald-600 font-medium">Versement: {format(new Date(ad.date_versement), "dd/MM/yyyy", { locale: fr })}</p>
+                              )}
+                              {!ad.date_demande && !ad.date_accord && !ad.date_versement && (
+                                <p className="text-muted-foreground">—</p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
                             <div className="flex gap-2">
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                title="Historique des actions"
                                 onClick={() => {
                                   setSelectedAideDoc(ad);
                                   setShowSuiviDialog(true);
