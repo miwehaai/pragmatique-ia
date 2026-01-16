@@ -216,12 +216,12 @@ export function AidesEditor({
             
             {selectedAideId && etapes.length > 0 && (
               <div className="flex gap-2">
-                <Select value={selectedEtapeId} onValueChange={setSelectedEtapeId}>
+                <Select value={selectedEtapeId || "none"} onValueChange={(v) => setSelectedEtapeId(v === "none" ? "" : v)}>
                   <SelectTrigger className="flex-1">
                     <SelectValue placeholder="Associer à une phase (optionnel)..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Aucune phase (section séparée)</SelectItem>
+                    <SelectItem value="none">Aucune phase (section séparée)</SelectItem>
                     {etapes.map((etape) => (
                       <SelectItem key={etape.id} value={etape.id}>
                         {etape.libelle}
@@ -305,14 +305,14 @@ export function AidesEditor({
                             {/* Phase selector */}
                             {etapes.length > 0 && (
                               <Select
-                                value={item.etapeId || ""}
-                                onValueChange={(v) => updateItem(item.id, { etapeId: v || undefined })}
+                                value={item.etapeId || "none"}
+                                onValueChange={(v) => updateItem(item.id, { etapeId: v === "none" ? undefined : v })}
                               >
                                 <SelectTrigger className="w-36 text-xs">
                                   <SelectValue placeholder="Phase..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="">Aucune</SelectItem>
+                                  <SelectItem value="none">Aucune</SelectItem>
                                   {etapes.map((etape) => (
                                     <SelectItem key={etape.id} value={etape.id}>
                                       {etape.libelle.length > 20 
