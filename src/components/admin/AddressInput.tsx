@@ -1,18 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import { MapPin, Loader2 } from "lucide-react";
-import "leaflet/dist/leaflet.css";
-import L from "leaflet";
-
-// Fix for default marker icon
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
-  iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
-  shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
-});
 
 interface AddressData {
   adresse: string;
@@ -34,18 +23,8 @@ interface AddressSuggestion {
   coordinates: [number, number];
 }
 
-// Component to update map view when coordinates change
-function MapUpdater({ center }: { center: [number, number] | null }) {
-  const map = useMap();
-  
-  useEffect(() => {
-    if (center) {
-      map.setView(center, 15);
-    }
-  }, [center, map]);
-  
-  return null;
-}
+// Lazy load the map component to avoid SSR issues
+const AddressMap = lazy(() => import("./AddressMap"));
 
 export function AddressInput({ value, onChange }: AddressInputProps) {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
@@ -220,21 +199,14 @@ export function AddressInput({ value, onChange }: AddressInputProps) {
       {/* Mini map */}
       <div className="h-40 rounded-lg overflow-hidden border bg-muted">
         {coordinates ? (
-          <MapContainer
-            center={coordinates}
-            zoom={15}
-            style={{ height: "100%", width: "100%" }}
-            scrollWheelZoom={false}
-            dragging={false}
-            zoomControl={false}
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            <Marker position={coordinates} />
-            <MapUpdater center={coordinates} />
-          </MapContainer>
+          <Suspense fallback={
+            <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
+              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+              Chargement de la carte...
+            </div>
+          }>
+            <AddressMap coordinates={coordinates} />
+          </Suspense>
         ) : (
           <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
             <MapPin className="w-5 h-5 mr-2" />
