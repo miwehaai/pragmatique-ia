@@ -82,9 +82,18 @@ export default function PDFTemplateDesigner({
   onConfigChange,
 }: PDFTemplateDesignerProps) {
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8, // Require 8px movement before starting drag
+      },
+    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: {
+        start: [], // Disable keyboard start - prevents input conflicts
+        cancel: ['Escape'],
+        end: [],
+      },
     })
   );
 
