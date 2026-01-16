@@ -24,6 +24,12 @@ interface Document {
   montant_ttc?: number | null;
   taux_tva?: number | null;
   numero_document?: string | null;
+  // Optional client info to avoid needing RLS access to clients table
+  clients?: {
+    nom_entreprise: string;
+    email_contact?: string;
+    adresse?: string | null;
+  } | null;
 }
 
 interface DocumentPreviewModalProps {
@@ -54,39 +60,52 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
         const isGeneratedDoc = document.type_document && 
           GENERATED_DOC_TYPES.includes(document.type_document);
         
-        if (isGeneratedDoc && document.client_id) {
-          // Get client data
-          const { data: client } = await supabase
-            .from("clients")
-            .select("nom_entreprise, email_contact, adresse")
-            .eq("id", document.client_id)
-            .maybeSingle();
+        if (isGeneratedDoc) {
+          // Try to get client data - first check if passed in document, else fetch
+          let clientData = document.clients;
+          
+          if (!clientData && document.client_id) {
+            try {
+              const { data: client } = await supabase
+                .from("clients")
+                .select("nom_entreprise, email_contact, adresse")
+                .eq("id", document.client_id)
+                .maybeSingle();
+              clientData = client;
+            } catch (e) {
+              console.log("Could not fetch client data (RLS), using defaults");
+            }
+          }
           
           // Fetch line items for quotes/invoices
           let lineItems: any[] = [];
           if (['quote', 'invoice', 'deposit_invoice'].includes(document.type_document!)) {
-            const { data: items } = await supabase
-              .from("lignes_documents")
-              .select("*")
-              .eq("document_id", document.id)
-              .order("ordre");
-            
-            lineItems = (items || []).map(item => ({
-              description: item.description,
-              quantity: item.quantite || 1,
-              unit: item.unite || "forfait",
-              unitPrice: item.prix_unitaire,
-              selected: true,
-            }));
+            try {
+              const { data: items } = await supabase
+                .from("lignes_documents")
+                .select("*")
+                .eq("document_id", document.id)
+                .order("ordre");
+              
+              lineItems = (items || []).map(item => ({
+                description: item.description,
+                quantity: item.quantite || 1,
+                unit: item.unite || "forfait",
+                unitPrice: item.prix_unitaire,
+                selected: true,
+              }));
+            } catch (e) {
+              console.log("Could not fetch line items (RLS)");
+            }
           }
           
           // Build preview data
           const previewData: DocumentPreviewData = {
             documentType: document.type_document!,
-            recipientName: client?.nom_entreprise || "Client",
-            recipientEmail: client?.email_contact || "",
-            recipientCompany: client?.nom_entreprise || "",
-            recipientAddress: client?.adresse || undefined,
+            recipientName: clientData?.nom_entreprise || "Client",
+            recipientEmail: clientData?.email_contact || "",
+            recipientCompany: clientData?.nom_entreprise || "",
+            recipientAddress: clientData?.adresse || undefined,
             documentNumber: document.numero_document || undefined,
             lineItems: lineItems,
             subtotalHT: document.montant_ht || 0,
