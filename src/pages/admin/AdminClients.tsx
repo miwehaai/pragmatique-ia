@@ -143,6 +143,14 @@ export default function AdminClients() {
       if (error) throw error;
       
       // 2. Create user account with credentials and send email
+      const { data: session } = await supabase.auth.getSession();
+      const accessToken = session?.session?.access_token;
+      
+      if (!accessToken) {
+        console.error("No access token available");
+        return { client: clientData, userCreated: false };
+      }
+      
       const { data: userResult, error: userError } = await supabase.functions.invoke(
         "create-client-user-with-credentials",
         {
@@ -152,6 +160,9 @@ export default function AdminClients() {
             client_id: clientData.id,
             nom_entreprise: data.nom_entreprise,
             telephone: data.telephone_contact || null,
+          },
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
           },
         }
       );
