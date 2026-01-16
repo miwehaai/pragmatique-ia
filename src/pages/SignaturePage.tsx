@@ -526,20 +526,22 @@ export default function SignaturePage() {
         </Card>
 
         {/* Consent checkbox - eIDAS compliance */}
-        <Card className="border-primary/30 bg-primary/5">
+        <Card className="border-primary/30 bg-card">
           <CardContent className="pt-6">
             <div className="flex items-start gap-3">
               <Checkbox
                 id="consentement"
                 checked={consentement}
                 onCheckedChange={(checked) => setConsentement(checked === true)}
-                className="mt-1"
+                className="mt-1 border-foreground data-[state=checked]:bg-primary data-[state=checked]:border-primary"
               />
-              <Label htmlFor="consentement" className="text-sm leading-relaxed cursor-pointer">
-                <span className="font-medium">Je certifie avoir lu et compris le document ci-dessus.</span>
+              <Label htmlFor="consentement" className="text-sm leading-relaxed cursor-pointer text-foreground">
+                <span className="font-medium text-foreground">Je certifie avoir lu et compris le document ci-dessus.</span>
                 <br />
-                En signant électroniquement, je reconnais que cette signature a la même valeur juridique 
-                qu'une signature manuscrite conformément au règlement européen eIDAS (UE) N° 910/2014.
+                <span className="text-muted-foreground">
+                  En signant électroniquement, je reconnais que cette signature a la même valeur juridique 
+                  qu'une signature manuscrite conformément au règlement européen eIDAS (UE) N° 910/2014.
+                </span>
               </Label>
             </div>
           </CardContent>
