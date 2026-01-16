@@ -281,7 +281,7 @@ const handler = async (req: Request): Promise<Response> => {
     console.log("Signature request created:", signatureRequest.id);
 
     // Build signature URL
-    const baseUrl = Deno.env.get("SITE_URL") || "https://ia-partners.com";
+    const baseUrl = Deno.env.get("SITE_URL") || "https://i-a.partners";
     const signatureUrl = `${baseUrl}/signature/${signatureRequest.token}`;
 
     // Send email with improved design
