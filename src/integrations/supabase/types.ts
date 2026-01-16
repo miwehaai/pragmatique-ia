@@ -1211,6 +1211,36 @@ export type Database = {
           },
         ]
       }
+      email_notification_queue: {
+        Row: {
+          created_at: string
+          details: Json | null
+          id: string
+          processed: boolean
+          recipient_email: string
+          recipient_name: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          details?: Json | null
+          id?: string
+          processed?: boolean
+          recipient_email: string
+          recipient_name: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          details?: Json | null
+          id?: string
+          processed?: boolean
+          recipient_email?: string
+          recipient_name?: string
+          type?: string
+        }
+        Relationships: []
+      }
       equipes_client: {
         Row: {
           client_id: string
@@ -2130,6 +2160,50 @@ export type Database = {
             columns: ["utilisateur_id"]
             isOneToOne: false
             referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications_partenaire: {
+        Row: {
+          created_at: string
+          id: string
+          lien: string | null
+          lu: boolean
+          message: string | null
+          metadata: Json | null
+          partenaire_id: string
+          titre: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          lien?: string | null
+          lu?: boolean
+          message?: string | null
+          metadata?: Json | null
+          partenaire_id: string
+          titre: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lien?: string | null
+          lu?: boolean
+          message?: string | null
+          metadata?: Json | null
+          partenaire_id?: string
+          titre?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_partenaire_partenaire_id_fkey"
+            columns: ["partenaire_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
             referencedColumns: ["id"]
           },
         ]
