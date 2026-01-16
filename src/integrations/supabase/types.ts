@@ -14,6 +14,57 @@ export type Database = {
   }
   public: {
     Tables: {
+      acces_projets_bpi: {
+        Row: {
+          consultant_id: string
+          created_at: string
+          date_debut: string
+          date_fin: string | null
+          id: string
+          notes: string | null
+          projet_id: string
+          role_mission: string | null
+          updated_at: string
+        }
+        Insert: {
+          consultant_id: string
+          created_at?: string
+          date_debut?: string
+          date_fin?: string | null
+          id?: string
+          notes?: string | null
+          projet_id: string
+          role_mission?: string | null
+          updated_at?: string
+        }
+        Update: {
+          consultant_id?: string
+          created_at?: string
+          date_debut?: string
+          date_fin?: string | null
+          id?: string
+          notes?: string | null
+          projet_id?: string
+          role_mission?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acces_projets_bpi_consultant_id_fkey"
+            columns: ["consultant_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acces_projets_bpi_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       activations_integration: {
         Row: {
           actif: boolean
@@ -51,6 +102,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activations_integration_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
           {
@@ -344,6 +402,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "cles_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "cles_api_projet_id_fkey"
             columns: ["projet_id"]
             isOneToOne: false
@@ -355,6 +420,7 @@ export type Database = {
       clients: {
         Row: {
           adresse: string | null
+          apporteur_id: string | null
           created_at: string
           email_contact: string
           id: string
@@ -367,6 +433,7 @@ export type Database = {
         }
         Insert: {
           adresse?: string | null
+          apporteur_id?: string | null
           created_at?: string
           email_contact: string
           id?: string
@@ -379,6 +446,7 @@ export type Database = {
         }
         Update: {
           adresse?: string | null
+          apporteur_id?: string | null
           created_at?: string
           email_contact?: string
           id?: string
@@ -389,7 +457,95 @@ export type Database = {
           telephone_contact?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "clients_apporteur_id_fkey"
+            columns: ["apporteur_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commissions: {
+        Row: {
+          client_id: string
+          created_at: string
+          date_calcul: string
+          date_reglement: string | null
+          document_id: string | null
+          id: string
+          montant_base: number
+          montant_commission: number
+          notes: string | null
+          partenaire_id: string
+          reference_paiement: string | null
+          statut: Database["public"]["Enums"]["commission_status"]
+          taux_applique: number
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          date_calcul?: string
+          date_reglement?: string | null
+          document_id?: string | null
+          id?: string
+          montant_base: number
+          montant_commission: number
+          notes?: string | null
+          partenaire_id: string
+          reference_paiement?: string | null
+          statut?: Database["public"]["Enums"]["commission_status"]
+          taux_applique: number
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          date_calcul?: string
+          date_reglement?: string | null
+          document_id?: string | null
+          id?: string
+          montant_base?: number
+          montant_commission?: number
+          notes?: string | null
+          partenaire_id?: string
+          reference_paiement?: string | null
+          statut?: Database["public"]["Enums"]["commission_status"]
+          taux_applique?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_partenaire_id_fkey"
+            columns: ["partenaire_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       company_settings: {
         Row: {
@@ -626,6 +782,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "demandes_signature_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "demandes_signature_document_id_fkey"
             columns: ["document_id"]
             isOneToOne: false
@@ -728,6 +891,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "documents_document_parent_id_fkey"
             columns: ["document_parent_id"]
             isOneToOne: false
@@ -799,6 +969,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "documents_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "documents_client_projet_id_fkey"
             columns: ["projet_id"]
             isOneToOne: false
@@ -839,6 +1016,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipes_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
         ]
@@ -898,6 +1082,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "etapes_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
           {
@@ -1163,6 +1354,7 @@ export type Database = {
       leads: {
         Row: {
           annual_revenue: string | null
+          apporteur_id: string | null
           company_name: string
           converted_client_id: string | null
           created_at: string
@@ -1186,6 +1378,7 @@ export type Database = {
         }
         Insert: {
           annual_revenue?: string | null
+          apporteur_id?: string | null
           company_name: string
           converted_client_id?: string | null
           created_at?: string
@@ -1209,6 +1402,7 @@ export type Database = {
         }
         Update: {
           annual_revenue?: string | null
+          apporteur_id?: string | null
           company_name?: string
           converted_client_id?: string | null
           created_at?: string
@@ -1232,10 +1426,24 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "leads_apporteur_id_fkey"
+            columns: ["apporteur_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "leads_converted_client_id_fkey"
             columns: ["converted_client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_converted_client_id_fkey"
+            columns: ["converted_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
         ]
@@ -1286,6 +1494,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "licences_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
           {
@@ -1588,6 +1803,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "notifications_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "notifications_client_utilisateur_id_fkey"
             columns: ["utilisateur_id"]
             isOneToOne: false
@@ -1634,6 +1856,131 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: []
+      }
+      partenaires: {
+        Row: {
+          adresse: string | null
+          created_at: string
+          date_activation: string | null
+          email: string
+          id: string
+          nom_complet: string
+          nom_structure: string | null
+          notes_internes: string | null
+          siret: string | null
+          site_web: string | null
+          statut: Database["public"]["Enums"]["partner_status"]
+          taux_commission: number | null
+          telephone: string | null
+          type_partenaire: Database["public"]["Enums"]["partner_type"]
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          adresse?: string | null
+          created_at?: string
+          date_activation?: string | null
+          email: string
+          id?: string
+          nom_complet: string
+          nom_structure?: string | null
+          notes_internes?: string | null
+          siret?: string | null
+          site_web?: string | null
+          statut?: Database["public"]["Enums"]["partner_status"]
+          taux_commission?: number | null
+          telephone?: string | null
+          type_partenaire: Database["public"]["Enums"]["partner_type"]
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          adresse?: string | null
+          created_at?: string
+          date_activation?: string | null
+          email?: string
+          id?: string
+          nom_complet?: string
+          nom_structure?: string | null
+          notes_internes?: string | null
+          siret?: string | null
+          site_web?: string | null
+          statut?: Database["public"]["Enums"]["partner_status"]
+          taux_commission?: number | null
+          telephone?: string | null
+          type_partenaire?: Database["public"]["Enums"]["partner_type"]
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      partner_requests: {
+        Row: {
+          created_at: string
+          date_demande: string
+          date_traitement: string | null
+          email: string
+          id: string
+          message: string | null
+          nom_complet: string
+          nom_structure: string | null
+          notes_admin: string | null
+          partenaire_id: string | null
+          siret: string | null
+          site_web: string | null
+          statut: Database["public"]["Enums"]["partner_request_status"]
+          telephone: string | null
+          traite_par: string | null
+          type_partenaire: Database["public"]["Enums"]["partner_type"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          date_demande?: string
+          date_traitement?: string | null
+          email: string
+          id?: string
+          message?: string | null
+          nom_complet: string
+          nom_structure?: string | null
+          notes_admin?: string | null
+          partenaire_id?: string | null
+          siret?: string | null
+          site_web?: string | null
+          statut?: Database["public"]["Enums"]["partner_request_status"]
+          telephone?: string | null
+          traite_par?: string | null
+          type_partenaire: Database["public"]["Enums"]["partner_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          date_demande?: string
+          date_traitement?: string | null
+          email?: string
+          id?: string
+          message?: string | null
+          nom_complet?: string
+          nom_structure?: string | null
+          notes_admin?: string | null
+          partenaire_id?: string | null
+          siret?: string | null
+          site_web?: string | null
+          statut?: Database["public"]["Enums"]["partner_request_status"]
+          telephone?: string | null
+          traite_par?: string | null
+          type_partenaire?: Database["public"]["Enums"]["partner_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_requests_partenaire_id_fkey"
+            columns: ["partenaire_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       progressions_formation: {
         Row: {
@@ -1711,6 +2058,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
           {
@@ -1923,6 +2277,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tickets_support_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tickets_support_projet_id_fkey"
             columns: ["projet_id"]
             isOneToOne: false
@@ -2040,6 +2401,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "utilisateurs_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "utilisateurs_client_equipe_id_fkey"
             columns: ["equipe_id"]
             isOneToOne: false
@@ -2109,7 +2477,38 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      clients_vue_partenaires: {
+        Row: {
+          apporteur_id: string | null
+          created_at: string | null
+          id: string | null
+          nom_entreprise: string | null
+          secteur_activite: string | null
+        }
+        Insert: {
+          apporteur_id?: string | null
+          created_at?: string | null
+          id?: string | null
+          nom_entreprise?: string | null
+          secteur_activite?: string | null
+        }
+        Update: {
+          apporteur_id?: string | null
+          created_at?: string | null
+          id?: string | null
+          nom_entreprise?: string | null
+          secteur_activite?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_apporteur_id_fkey"
+            columns: ["apporteur_id"]
+            isOneToOne: false
+            referencedRelation: "partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       check_rate_limit: {
@@ -2152,6 +2551,7 @@ export type Database = {
       }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
       get_next_document_number: { Args: { doc_type: string }; Returns: string }
+      get_partner_id: { Args: never; Returns: string }
       get_signature_request_by_token: {
         Args: { p_token: string }
         Returns: {
@@ -2180,7 +2580,9 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_apporteur_affaires: { Args: never; Returns: boolean }
       is_client_admin: { Args: never; Returns: boolean }
+      is_consultant_bpi: { Args: never; Returns: boolean }
       is_finance: { Args: never; Returns: boolean }
       is_login_blocked: { Args: { check_email: string }; Returns: boolean }
       is_referent_ia: { Args: never; Returns: boolean }
@@ -2199,7 +2601,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "user"
+      app_role: "admin" | "user" | "apporteur_affaires" | "consultant_bpi"
       auth_mode: "email" | "telephone" | "google"
       categorie_ressource: "prompts" | "modeles" | "scripts" | "workflows"
       client_user_role:
@@ -2207,6 +2609,7 @@ export type Database = {
         | "utilisateur"
         | "referent_ia"
         | "finance"
+      commission_status: "a_payer" | "payee" | "annulee"
       demande_statut:
         | "nouveau"
         | "en_contact"
@@ -2228,6 +2631,13 @@ export type Database = {
       lead_status: "nouveau" | "contacte" | "qualifie" | "converti" | "perdu"
       niveau_complexite: "simple" | "intermediaire" | "avance"
       niveau_formation: "debutant" | "intermediaire" | "avance"
+      partner_request_status: "en_attente" | "approuvee" | "refusee"
+      partner_status: "en_attente" | "actif" | "suspendu" | "inactif"
+      partner_type:
+        | "apporteur_affaires"
+        | "consultant_bpi"
+        | "expert_ia"
+        | "formateur"
       plan_type: "essentiel" | "pro" | "entreprise" | "sur_mesure"
       priorite: "basse" | "normale" | "haute"
       projet_statut: "en_preparation" | "en_cours" | "suspendu" | "termine"
@@ -2364,7 +2774,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "user"],
+      app_role: ["admin", "user", "apporteur_affaires", "consultant_bpi"],
       auth_mode: ["email", "telephone", "google"],
       categorie_ressource: ["prompts", "modeles", "scripts", "workflows"],
       client_user_role: [
@@ -2373,6 +2783,7 @@ export const Constants = {
         "referent_ia",
         "finance",
       ],
+      commission_status: ["a_payer", "payee", "annulee"],
       demande_statut: [
         "nouveau",
         "en_contact",
@@ -2396,6 +2807,14 @@ export const Constants = {
       lead_status: ["nouveau", "contacte", "qualifie", "converti", "perdu"],
       niveau_complexite: ["simple", "intermediaire", "avance"],
       niveau_formation: ["debutant", "intermediaire", "avance"],
+      partner_request_status: ["en_attente", "approuvee", "refusee"],
+      partner_status: ["en_attente", "actif", "suspendu", "inactif"],
+      partner_type: [
+        "apporteur_affaires",
+        "consultant_bpi",
+        "expert_ia",
+        "formateur",
+      ],
       plan_type: ["essentiel", "pro", "entreprise", "sur_mesure"],
       priorite: ["basse", "normale", "haute"],
       projet_statut: ["en_preparation", "en_cours", "suspendu", "termine"],
