@@ -68,7 +68,9 @@ import PartnerPaymentRequests from "./pages/partner/PartnerPaymentRequests";
 import PartnerInvoices from "./pages/partner/PartnerInvoices";
 import PartnerProfil from "./pages/partner/PartnerProfil";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1 } }
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
