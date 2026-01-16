@@ -47,6 +47,9 @@ import {
   Mail,
   Phone,
   ExternalLink,
+  CreditCard,
+  FileText,
+  AlertCircle,
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -96,6 +99,23 @@ interface Commission {
   clients?: { nom_entreprise: string };
 }
 
+interface PaymentRequest {
+  id: string;
+  partenaire_id: string;
+  montant: number;
+  description: string | null;
+  statut: string;
+  date_demande: string;
+  date_traitement: string | null;
+  notes_admin: string | null;
+  client_id: string | null;
+  projet_id: string | null;
+  facture_partenaire_id: string | null;
+  partenaires?: { nom_complet: string; nom_structure: string | null; email: string };
+  clients?: { nom_entreprise: string } | null;
+  projets?: { nom_projet: string } | null;
+}
+
 const partnerTypeLabels: Record<string, string> = {
   apporteur_affaires: "Apporteur d'affaires",
   consultant_bpi: "Consultant BPI",
@@ -113,6 +133,7 @@ const statusColors: Record<string, string> = {
   a_payer: "bg-blue-500/10 text-blue-600 border-blue-500/20",
   payee: "bg-green-500/10 text-green-600 border-green-500/20",
   annulee: "bg-muted text-muted-foreground border-border",
+  en_attente_facture: "bg-purple-500/10 text-purple-600 border-purple-500/20",
 };
 
 const statusLabels: Record<string, string> = {
@@ -125,6 +146,7 @@ const statusLabels: Record<string, string> = {
   a_payer: "À payer",
   payee: "Payée",
   annulee: "Annulée",
+  en_attente_facture: "En attente facture",
 };
 
 const AdminPartenaires = () => {
@@ -132,15 +154,19 @@ const AdminPartenaires = () => {
   const [requests, setRequests] = useState<PartnerRequest[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
+  const [paymentRequests, setPaymentRequests] = useState<PaymentRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRequest, setSelectedRequest] = useState<PartnerRequest | null>(null);
   const [selectedPartner, setSelectedPartner] = useState<Partner | null>(null);
+  const [selectedPaymentRequest, setSelectedPaymentRequest] = useState<PaymentRequest | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [showRequestDialog, setShowRequestDialog] = useState(false);
   const [showPartnerDialog, setShowPartnerDialog] = useState(false);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [adminNotes, setAdminNotes] = useState("");
   const [commissionRate, setCommissionRate] = useState("10");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>("all");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -177,6 +203,18 @@ const AdminPartenaires = () => {
           .order("date_calcul", { ascending: false });
         if (error) throw error;
         setCommissions(data || []);
+      } else if (activeTab === "paiements") {
+        const { data, error } = await supabase
+          .from("demandes_paiement_partenaire")
+          .select(`
+            *,
+            partenaires:partenaire_id (nom_complet, nom_structure, email),
+            clients:client_id (nom_entreprise),
+            projets:projet_id (nom_projet)
+          `)
+          .order("date_demande", { ascending: false });
+        if (error) throw error;
+        setPaymentRequests(data || []);
       }
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -430,11 +468,124 @@ const AdminPartenaires = () => {
       (p.nom_structure && p.nom_structure.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
+  const handleApprovePaymentRequest = async () => {
+    if (!selectedPaymentRequest) return;
+    setIsProcessing(true);
+
+    try {
+      const { error } = await supabase
+        .from("demandes_paiement_partenaire")
+        .update({
+          statut: "en_attente_facture",
+          date_traitement: new Date().toISOString(),
+          notes_admin: adminNotes || null,
+        })
+        .eq("id", selectedPaymentRequest.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Demande approuvée",
+        description: "Le partenaire sera notifié pour envoyer sa facture.",
+      });
+
+      setShowPaymentDialog(false);
+      setSelectedPaymentRequest(null);
+      setAdminNotes("");
+      fetchData();
+    } catch (error) {
+      console.error("Error approving payment request:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible d'approuver la demande.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleRejectPaymentRequest = async () => {
+    if (!selectedPaymentRequest) return;
+    setIsProcessing(true);
+
+    try {
+      const { error } = await supabase
+        .from("demandes_paiement_partenaire")
+        .update({
+          statut: "refusee",
+          date_traitement: new Date().toISOString(),
+          notes_admin: adminNotes || null,
+        })
+        .eq("id", selectedPaymentRequest.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Demande refusée",
+        description: "La demande de paiement a été refusée.",
+      });
+
+      setShowPaymentDialog(false);
+      setSelectedPaymentRequest(null);
+      setAdminNotes("");
+      fetchData();
+    } catch (error) {
+      console.error("Error rejecting payment request:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de refuser la demande.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleMarkPaymentPaid = async (paymentId: string) => {
+    try {
+      const { error } = await supabase
+        .from("demandes_paiement_partenaire")
+        .update({
+          statut: "payee",
+          date_traitement: new Date().toISOString(),
+        })
+        .eq("id", paymentId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Paiement effectué",
+        description: "Le paiement a été marqué comme effectué.",
+      });
+
+      fetchData();
+    } catch (error) {
+      console.error("Error marking payment paid:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de mettre à jour le statut.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const filteredPaymentRequests = paymentRequests.filter((pr) => {
+    const matchesSearch =
+      pr.partenaires?.nom_complet?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      pr.partenaires?.nom_structure?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      pr.clients?.nom_entreprise?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = paymentStatusFilter === "all" || pr.statut === paymentStatusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
   const stats = {
     pendingRequests: requests.filter((r) => r.statut === "en_attente").length,
     activeApporteurs: partners.filter((p) => p.type_partenaire === "apporteur_affaires" && p.statut === "actif").length,
     activeConsultants: partners.filter((p) => p.type_partenaire === "consultant_bpi" && p.statut === "actif").length,
     pendingCommissions: commissions.filter((c) => c.statut === "a_payer").reduce((sum, c) => sum + Number(c.montant_commission), 0),
+    pendingPayments: paymentRequests.filter((pr) => pr.statut === "en_attente").length,
+    pendingPaymentsAmount: paymentRequests.filter((pr) => pr.statut === "en_attente").reduce((sum, pr) => sum + Number(pr.montant), 0),
   };
 
   return (
@@ -447,7 +598,7 @@ const AdminPartenaires = () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Demandes en attente</CardTitle>
@@ -486,6 +637,23 @@ const AdminPartenaires = () => {
             </div>
           </CardContent>
         </Card>
+        <Card className={stats.pendingPayments > 0 ? "border-orange-500/50 bg-orange-500/5" : ""}>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Demandes paiement</CardTitle>
+            <div className="relative">
+              <CreditCard className="h-4 w-4 text-muted-foreground" />
+              {stats.pendingPayments > 0 && (
+                <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-orange-500 animate-pulse" />
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.pendingPayments}</div>
+            <p className="text-xs text-muted-foreground">
+              {stats.pendingPaymentsAmount.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} € en attente
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Tabs */}
@@ -511,6 +679,15 @@ const AdminPartenaires = () => {
           <TabsTrigger value="commissions" className="gap-2">
             <Euro className="h-4 w-4" />
             Commissions
+          </TabsTrigger>
+          <TabsTrigger value="paiements" className="gap-2">
+            <CreditCard className="h-4 w-4" />
+            Demandes paiement
+            {stats.pendingPayments > 0 && (
+              <Badge variant="destructive" className="ml-1 animate-pulse">
+                {stats.pendingPayments}
+              </Badge>
+            )}
           </TabsTrigger>
         </TabsList>
 
@@ -719,6 +896,148 @@ const AdminPartenaires = () => {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Demandes de paiement Tab */}
+        <TabsContent value="paiements" className="mt-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Demandes de paiement partenaires</CardTitle>
+                  <CardDescription>
+                    Gérez les demandes de paiement et leur traitement
+                  </CardDescription>
+                </div>
+                <Select value={paymentStatusFilter} onValueChange={setPaymentStatusFilter}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Filtrer par statut" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tous les statuts</SelectItem>
+                    <SelectItem value="en_attente">En attente</SelectItem>
+                    <SelectItem value="approuvee">Approuvée</SelectItem>
+                    <SelectItem value="en_attente_facture">En attente facture</SelectItem>
+                    <SelectItem value="payee">Payée</SelectItem>
+                    <SelectItem value="refusee">Refusée</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : filteredPaymentRequests.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  Aucune demande de paiement
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Partenaire</TableHead>
+                      <TableHead>Client / Projet</TableHead>
+                      <TableHead className="text-right">Montant</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Statut</TableHead>
+                      <TableHead>Facture</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPaymentRequests.map((payment) => (
+                      <TableRow key={payment.id} className={payment.statut === "en_attente" ? "bg-orange-500/5" : ""}>
+                        <TableCell className="whitespace-nowrap">
+                          {format(new Date(payment.date_demande), "dd/MM/yyyy", { locale: fr })}
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            <div className="font-medium">
+                              {payment.partenaires?.nom_complet || "-"}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {payment.partenaires?.nom_structure || ""}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="text-sm">
+                            {payment.clients?.nom_entreprise && (
+                              <div className="flex items-center gap-1">
+                                <Building className="h-3 w-3" />
+                                {payment.clients.nom_entreprise}
+                              </div>
+                            )}
+                            {payment.projets?.nom_projet && (
+                              <div className="text-muted-foreground flex items-center gap-1">
+                                <FileText className="h-3 w-3" />
+                                {payment.projets.nom_projet}
+                              </div>
+                            )}
+                            {!payment.clients && !payment.projets && "-"}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-medium">
+                          {Number(payment.montant).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €
+                        </TableCell>
+                        <TableCell className="max-w-[200px] truncate">
+                          {payment.description || "-"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge className={statusColors[payment.statut]}>
+                            {statusLabels[payment.statut] || payment.statut}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {payment.facture_partenaire_id ? (
+                            <Badge variant="outline" className="gap-1">
+                              <FileText className="h-3 w-3" />
+                              Reçue
+                            </Badge>
+                          ) : payment.statut === "en_attente_facture" ? (
+                            <Badge variant="outline" className="gap-1 text-orange-600 border-orange-500/20">
+                              <AlertCircle className="h-3 w-3" />
+                              En attente
+                            </Badge>
+                          ) : (
+                            "-"
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedPaymentRequest(payment);
+                                setAdminNotes(payment.notes_admin || "");
+                                setShowPaymentDialog(true);
+                              }}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {payment.statut === "en_attente_facture" && payment.facture_partenaire_id && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleMarkPaymentPaid(payment.id)}
+                                title="Marquer comme payé"
+                              >
+                                <CheckCircle className="h-4 w-4 text-green-500" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
 
       {/* Request Dialog */}
@@ -909,6 +1228,131 @@ const AdminPartenaires = () => {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Payment Request Dialog */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Demande de paiement</DialogTitle>
+            <DialogDescription>
+              Examinez et traitez la demande de paiement du partenaire
+            </DialogDescription>
+          </DialogHeader>
+          {selectedPaymentRequest && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-muted-foreground">Partenaire</Label>
+                  <p className="font-medium">{selectedPaymentRequest.partenaires?.nom_complet}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedPaymentRequest.partenaires?.nom_structure}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Montant demandé</Label>
+                  <p className="text-xl font-bold text-primary">
+                    {Number(selectedPaymentRequest.montant).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} €
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Date de demande</Label>
+                  <p className="font-medium">
+                    {format(new Date(selectedPaymentRequest.date_demande), "dd MMMM yyyy", { locale: fr })}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Statut</Label>
+                  <Badge className={statusColors[selectedPaymentRequest.statut]}>
+                    {statusLabels[selectedPaymentRequest.statut] || selectedPaymentRequest.statut}
+                  </Badge>
+                </div>
+                {selectedPaymentRequest.clients && (
+                  <div>
+                    <Label className="text-muted-foreground">Client</Label>
+                    <p className="font-medium">{selectedPaymentRequest.clients.nom_entreprise}</p>
+                  </div>
+                )}
+                {selectedPaymentRequest.projets && (
+                  <div>
+                    <Label className="text-muted-foreground">Projet</Label>
+                    <p className="font-medium">{selectedPaymentRequest.projets.nom_projet}</p>
+                  </div>
+                )}
+                {selectedPaymentRequest.description && (
+                  <div className="col-span-2">
+                    <Label className="text-muted-foreground">Description</Label>
+                    <p className="text-sm bg-muted p-3 rounded-lg mt-1">
+                      {selectedPaymentRequest.description}
+                    </p>
+                  </div>
+                )}
+                {selectedPaymentRequest.facture_partenaire_id && (
+                  <div className="col-span-2">
+                    <Label className="text-muted-foreground">Facture</Label>
+                    <Badge variant="outline" className="gap-1 mt-1">
+                      <FileText className="h-3 w-3" />
+                      Facture reçue
+                    </Badge>
+                  </div>
+                )}
+              </div>
+
+              {selectedPaymentRequest.statut === "en_attente" && (
+                <div className="space-y-2">
+                  <Label>Notes admin (optionnel)</Label>
+                  <Textarea
+                    value={adminNotes}
+                    onChange={(e) => setAdminNotes(e.target.value)}
+                    placeholder="Notes visibles uniquement par les administrateurs..."
+                  />
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            {selectedPaymentRequest?.statut === "en_attente" && (
+              <>
+                <Button
+                  variant="destructive"
+                  onClick={handleRejectPaymentRequest}
+                  disabled={isProcessing}
+                >
+                  {isProcessing ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <XCircle className="h-4 w-4 mr-2" />
+                  )}
+                  Refuser
+                </Button>
+                <Button onClick={handleApprovePaymentRequest} disabled={isProcessing}>
+                  {isProcessing ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                  )}
+                  Approuver
+                </Button>
+              </>
+            )}
+            {selectedPaymentRequest?.statut === "en_attente_facture" && !selectedPaymentRequest.facture_partenaire_id && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <AlertCircle className="h-4 w-4" />
+                En attente de la facture du partenaire
+              </div>
+            )}
+            {selectedPaymentRequest?.statut === "en_attente_facture" && selectedPaymentRequest.facture_partenaire_id && (
+              <Button onClick={() => handleMarkPaymentPaid(selectedPaymentRequest.id)} disabled={isProcessing}>
+                {isProcessing ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                )}
+                Marquer comme payé
+              </Button>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
