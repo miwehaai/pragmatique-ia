@@ -17,7 +17,7 @@ import {
   Key,
   Puzzle,
   GraduationCap,
-  
+  Handshake,
   LifeBuoy,
   ScrollText,
   LogOut,
@@ -75,6 +75,12 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { title: "Agents IA", href: "/admin/agents", icon: Bot },
       { title: "Monitoring IA", href: "/admin/monitoring", icon: Activity },
       { title: "Impact IA", href: "/admin/impact", icon: TrendingUp },
+    ],
+  },
+  {
+    title: "Partenaires",
+    items: [
+      { title: "Gestion partenaires", href: "/admin/partenaires", icon: Handshake },
     ],
   },
   {
