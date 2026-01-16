@@ -88,6 +88,9 @@ export default function AdminDocumentsClients() {
 
   const validateMutation = useMutation({
     mutationFn: async ({ id, valide, commentaire }: { id: string; valide: boolean; commentaire: string }) => {
+      // Get document details for email
+      const doc = documents?.find(d => d.id === id);
+      
       const { error } = await supabase
         .from("documents_client")
         .update({
@@ -97,6 +100,35 @@ export default function AdminDocumentsClients() {
         .eq("id", id);
 
       if (error) throw error;
+
+      // Send email notification
+      if (doc?.clients?.nom_entreprise) {
+        try {
+          // Get client email
+          const { data: clientData } = await supabase
+            .from("clients")
+            .select("email_contact")
+            .eq("id", doc.client_id)
+            .single();
+
+          if (clientData?.email_contact) {
+            await supabase.functions.invoke("send-notification-email", {
+              body: {
+                type: valide ? "document_validated" : "document_rejected",
+                recipient_email: clientData.email_contact,
+                recipient_name: doc.clients.nom_entreprise,
+                details: {
+                  document_name: doc.types_document_client?.titre || "Document",
+                  comment: commentaire || undefined,
+                },
+              },
+            });
+          }
+        } catch (emailError) {
+          console.error("Failed to send email notification:", emailError);
+          // Don't fail the mutation if email fails
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["documents-clients"] });
