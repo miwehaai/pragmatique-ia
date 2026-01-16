@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { generateQuotePreviewURL, generateQuotePreviewPDF, QuotePreviewData, QuoteLineItem } from "@/lib/quotePreviewGenerator";
+import { usePDFTemplate } from "@/hooks/usePDFTemplate";
 
 interface QuotePDFPreviewProps {
   documentType: "quote" | "invoice" | "deposit_invoice";
@@ -52,6 +53,9 @@ export function QuotePDFPreview({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const pdfUrlRef = useRef<string | null>(null);
 
+  // Fetch PDF template for this document type
+  const { data: template } = usePDFTemplate(documentType);
+
   const previewData: QuotePreviewData = useMemo(() => ({
     documentType,
     recipientName,
@@ -71,6 +75,7 @@ export function QuotePDFPreview({
     depositTTC,
     depositPercentage,
     sourceQuoteNumber,
+    template, // Include template in preview data
   }), [
     documentType,
     recipientName,
@@ -90,6 +95,7 @@ export function QuotePDFPreview({
     depositTTC,
     depositPercentage,
     sourceQuoteNumber,
+    template,
   ]);
 
   // Filter items that are selected (treat undefined as true for backwards compatibility)
