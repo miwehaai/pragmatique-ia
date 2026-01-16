@@ -65,7 +65,15 @@ interface Document {
   statut: string;
   created_at: string;
   fichier_joint: string | null;
+  contenu_rempli: string | null;
+  type_document: string | null;
+  client_id: string;
+  montant_ht: number | null;
+  montant_ttc: number | null;
+  taux_tva: number | null;
+  numero_document: string | null;
   projets?: { nom_projet: string } | null;
+  clients?: { nom_entreprise: string; email_contact: string; adresse: string | null } | null;
 }
 
 interface DocumentClient {
@@ -117,7 +125,9 @@ export default function ClientDocuments() {
         .from("documents")
         .select(`
           id, titre_affiche, categorie, statut, created_at, fichier_joint,
-          projets (nom_projet)
+          contenu_rempli, type_document, client_id, montant_ht, montant_ttc, taux_tva, numero_document,
+          projets (nom_projet),
+          clients (nom_entreprise, email_contact, adresse)
         `)
         .eq("visible_client", true)
         .order("created_at", { ascending: false });
@@ -853,7 +863,14 @@ export default function ClientDocuments() {
           id: previewDocument.id,
           titre_affiche: previewDocument.titre_affiche,
           fichier_joint: previewDocument.fichier_joint,
-          contenu_rempli: null,
+          contenu_rempli: previewDocument.contenu_rempli,
+          type_document: previewDocument.type_document,
+          client_id: previewDocument.client_id,
+          montant_ht: previewDocument.montant_ht,
+          montant_ttc: previewDocument.montant_ttc,
+          taux_tva: previewDocument.taux_tva,
+          numero_document: previewDocument.numero_document,
+          clients: previewDocument.clients,
         } : null}
         onClose={() => setPreviewDocument(null)}
       />
