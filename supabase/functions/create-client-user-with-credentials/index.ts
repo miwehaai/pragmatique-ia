@@ -70,19 +70,9 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Create a client with the user's token to verify their identity
+    // Extract token and verify user directly with admin client
     const token = authHeader.replace("Bearer ", "");
-    const supabaseUser = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-      {
-        global: {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      }
-    );
-    
-    const { data: { user: requestingUser }, error: authError } = await supabaseUser.auth.getUser();
+    const { data: { user: requestingUser }, error: authError } = await supabaseAdmin.auth.getUser(token);
     
     if (authError || !requestingUser) {
       console.error("Auth error:", authError);
