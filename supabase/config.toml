@@ -32,3 +32,6 @@ verify_jwt = false
 
 [functions.create-client-user-with-credentials]
 verify_jwt = false
+
+[functions.create-partner-user-with-credentials]
+verify_jwt = false

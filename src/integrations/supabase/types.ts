@@ -1864,6 +1864,7 @@ export type Database = {
           date_activation: string | null
           email: string
           id: string
+          must_change_password: boolean | null
           nom_complet: string
           nom_structure: string | null
           notes_internes: string | null
@@ -1872,6 +1873,7 @@ export type Database = {
           statut: Database["public"]["Enums"]["partner_status"]
           taux_commission: number | null
           telephone: string | null
+          temp_password_created_at: string | null
           type_partenaire: Database["public"]["Enums"]["partner_type"]
           updated_at: string
           user_id: string | null
@@ -1882,6 +1884,7 @@ export type Database = {
           date_activation?: string | null
           email: string
           id?: string
+          must_change_password?: boolean | null
           nom_complet: string
           nom_structure?: string | null
           notes_internes?: string | null
@@ -1890,6 +1893,7 @@ export type Database = {
           statut?: Database["public"]["Enums"]["partner_status"]
           taux_commission?: number | null
           telephone?: string | null
+          temp_password_created_at?: string | null
           type_partenaire: Database["public"]["Enums"]["partner_type"]
           updated_at?: string
           user_id?: string | null
@@ -1900,6 +1904,7 @@ export type Database = {
           date_activation?: string | null
           email?: string
           id?: string
+          must_change_password?: boolean | null
           nom_complet?: string
           nom_structure?: string | null
           notes_internes?: string | null
@@ -1908,6 +1913,7 @@ export type Database = {
           statut?: Database["public"]["Enums"]["partner_status"]
           taux_commission?: number | null
           telephone?: string | null
+          temp_password_created_at?: string | null
           type_partenaire?: Database["public"]["Enums"]["partner_type"]
           updated_at?: string
           user_id?: string | null
