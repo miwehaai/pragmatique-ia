@@ -478,6 +478,15 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
 
   // Totals section
   y += 5;
+  
+  // Check for page break before totals section (minimum space needed)
+  const totalsNeededSpace = data.documentType === "deposit_invoice" ? 80 : 50;
+  if (y + totalsNeededSpace > pageHeight - DESIGN.footerHeight - 20) {
+    doc.addPage();
+    addHeader();
+    y = DESIGN.headerHeight + 20;
+  }
+  
   doc.setDrawColor(COLORS.grayMedium.r, COLORS.grayMedium.g, COLORS.grayMedium.b);
   doc.line(margin + colWidths[0] + colWidths[1] + colWidths[2], y, pageWidth - margin, y);
   y += 8;
@@ -677,8 +686,21 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
   
   y += 20;
 
+  // Helper function for page break
+  const checkPageBreak = (neededSpace: number) => {
+    if (y + neededSpace > pageHeight - DESIGN.footerHeight - 20) {
+      doc.addPage();
+      addHeader();
+      y = DESIGN.headerHeight + 20;
+    }
+  };
+
   // Payment terms
   if (data.paymentTerms) {
+    const paymentLines = doc.splitTextToSize(data.paymentTerms, contentWidth);
+    const paymentHeight = 16 + paymentLines.length * 4;
+    checkPageBreak(paymentHeight);
+    
     doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(COLORS.primaryDark.r, COLORS.primaryDark.g, COLORS.primaryDark.b);
@@ -686,12 +708,16 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     y += 6;
     doc.setFont("helvetica", "normal");
     doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-    doc.text(data.paymentTerms, margin, y);
-    y += 10;
+    doc.text(paymentLines, margin, y);
+    y += paymentLines.length * 4 + 10;
   }
 
   // Notes
   if (data.notes) {
+    const noteLines = doc.splitTextToSize(data.notes, contentWidth);
+    const notesHeight = 16 + noteLines.length * 4;
+    checkPageBreak(notesHeight);
+    
     doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(COLORS.primaryDark.r, COLORS.primaryDark.g, COLORS.primaryDark.b);
@@ -699,12 +725,12 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     y += 6;
     doc.setFont("helvetica", "normal");
     doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-    const noteLines = doc.splitTextToSize(data.notes, contentWidth);
     doc.text(noteLines, margin, y);
     y += noteLines.length * 4 + 5;
   }
 
   // Legal mentions
+  checkPageBreak(25);
   y += 10;
   doc.setFontSize(7);
   doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);

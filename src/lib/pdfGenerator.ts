@@ -225,8 +225,13 @@ export function generatePDF(data: DocumentData): void {
     }
     
     const lines = doc.splitTextToSize(text, contentWidth - indent);
+    const textHeight = lines.length * 4.5 + 2;
+    
+    // Check for page break before adding text
+    checkPageBreak(textHeight);
+    
     doc.text(lines, textX, y);
-    y += lines.length * 4.5 + 2;
+    y += textHeight;
   };
 
   // Draw bold text
@@ -235,8 +240,13 @@ export function generatePDF(data: DocumentData): void {
     doc.setFont("helvetica", "bold");
     doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
     const lines = doc.splitTextToSize(text, contentWidth - indent);
+    const textHeight = lines.length * 4.5 + 2;
+    
+    // Check for page break before adding text
+    checkPageBreak(textHeight);
+    
     doc.text(lines, margin + indent, y);
-    y += lines.length * 4.5 + 2;
+    y += textHeight;
   };
 
   // Draw separator line
@@ -285,44 +295,75 @@ export function generatePDF(data: DocumentData): void {
 
   // Draw styled table (for quotes/invoices)
   const addTable = (headers: string[], rows: string[][], totals?: { label: string; value: string; isTotal?: boolean }[]) => {
-    checkPageBreak(40 + rows.length * DESIGN.tableRowHeight);
+    // Calculate required height for table
+    const headerHeight = DESIGN.tableHeaderHeight;
+    const rowsHeight = rows.length * DESIGN.tableRowHeight + (rows.length * 2);
+    const totalsHeight = totals ? (totals.length * 10 + 20) : 0;
+    const totalTableHeight = headerHeight + rowsHeight + totalsHeight;
+    
+    // Check if we need a page break - if table is very long, just check for header
+    checkPageBreak(Math.min(totalTableHeight, 60));
     
     const colWidths = [contentWidth * 0.7, contentWidth * 0.3];
     
-    // Table header
-    doc.setFillColor(COLORS.dark.r, COLORS.dark.g, COLORS.dark.b);
-    doc.rect(margin, y, contentWidth, DESIGN.tableHeaderHeight, "F");
+    // Helper to draw table header
+    const drawTableHeader = () => {
+      doc.setFillColor(COLORS.dark.r, COLORS.dark.g, COLORS.dark.b);
+      doc.rect(margin, y, contentWidth, DESIGN.tableHeaderHeight, "F");
+      
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
+      doc.text(headers[0], margin + 5, y + 8);
+      doc.text(headers[1], pageWidth - margin - 5, y + 8, { align: "right" });
+      
+      y += DESIGN.tableHeaderHeight + 2;
+    };
     
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
-    doc.text(headers[0], margin + 5, y + 8);
-    doc.text(headers[1], pageWidth - margin - 5, y + 8, { align: "right" });
-    
-    y += DESIGN.tableHeaderHeight + 2;
+    // Draw initial table header
+    drawTableHeader();
     
     // Table rows with alternating colors
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const isEven = i % 2 === 0;
       
+      // Calculate row height
+      const descLines = doc.splitTextToSize(row[0], colWidths[0] - 10);
+      const rowHeight = Math.max(DESIGN.tableRowHeight, descLines.length * 5) + 2;
+      
+      // Check for page break before each row
+      if (y + rowHeight > pageHeight - bottomMargin - 10) {
+        doc.addPage();
+        addHeader();
+        y = DESIGN.headerHeight + 20;
+        drawTableHeader();
+      }
+      
       if (isEven) {
         doc.setFillColor(COLORS.grayLight.r, COLORS.grayLight.g, COLORS.grayLight.b);
-        doc.rect(margin, y - 4, contentWidth, DESIGN.tableRowHeight, "F");
+        doc.rect(margin, y - 4, contentWidth, rowHeight, "F");
       }
       
       doc.setFont("helvetica", "normal");
       doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
       
-      const descLines = doc.splitTextToSize(row[0], colWidths[0] - 10);
       doc.text(descLines, margin + 5, y + 2);
       doc.text(row[1], pageWidth - margin - 5, y + 2, { align: "right" });
       
-      y += Math.max(DESIGN.tableRowHeight, descLines.length * 5) + 2;
+      y += rowHeight;
     }
     
     // Totals section
     if (totals && totals.length > 0) {
+      // Check for page break before totals
+      const totalsHeight = totals.length * 12 + 10;
+      if (y + totalsHeight > pageHeight - bottomMargin - 10) {
+        doc.addPage();
+        addHeader();
+        y = DESIGN.headerHeight + 20;
+      }
+      
       y += 3;
       doc.setDrawColor(COLORS.grayMedium.r, COLORS.grayMedium.g, COLORS.grayMedium.b);
       doc.line(margin + colWidths[0] - 20, y, pageWidth - margin, y);
