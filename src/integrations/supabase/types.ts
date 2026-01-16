@@ -538,6 +538,7 @@ export type Database = {
         Row: {
           adresse: string | null
           apporteur_id: string | null
+          code_postal: string | null
           created_at: string
           email_contact: string
           id: string
@@ -547,10 +548,12 @@ export type Database = {
           siret: string | null
           telephone_contact: string | null
           updated_at: string
+          ville: string | null
         }
         Insert: {
           adresse?: string | null
           apporteur_id?: string | null
+          code_postal?: string | null
           created_at?: string
           email_contact: string
           id?: string
@@ -560,10 +563,12 @@ export type Database = {
           siret?: string | null
           telephone_contact?: string | null
           updated_at?: string
+          ville?: string | null
         }
         Update: {
           adresse?: string | null
           apporteur_id?: string | null
+          code_postal?: string | null
           created_at?: string
           email_contact?: string
           id?: string
@@ -573,6 +578,7 @@ export type Database = {
           siret?: string | null
           telephone_contact?: string | null
           updated_at?: string
+          ville?: string | null
         }
         Relationships: [
           {
