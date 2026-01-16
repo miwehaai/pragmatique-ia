@@ -36,17 +36,28 @@ interface PDFTemplatePreviewProps {
   documentType: string;
 }
 
-// Default content templates with variables
+// Default content templates with variables - comprehensive content for all blocks
 const defaultBlockContent: Record<string, string> = {
-  payment_terms: "Conditions de paiement :\n- Acompte de {pourcentage_acompte} à la commande\n- Solde à réception de la facture",
-  payment_info: "Règlement par virement bancaire :\nIBAN: {entreprise_iban}\nBIC: XXXXXXXX",
-  validity: "Ce devis est valable {duree_validite} à compter de sa date d'émission.",
-  footer: "{entreprise_name} - SIRET : {entreprise_siret}\n{entreprise_email} - {entreprise_phone}",
-  notes: "Merci pour votre confiance. N'hésitez pas à nous contacter pour toute question.",
-  articles: "Article 1 - Objet\nLe présent accord définit les conditions de collaboration entre {entreprise_name} et {client_name}.\n\nArticle 2 - Durée\nCe contrat prend effet à la date de signature.\n\nArticle 3 - Confidentialité\nLes parties s'engagent à maintenir confidentielles toutes les informations échangées.",
-  legal_mentions: "Conformément à la législation en vigueur, le présent document constitue un engagement contractuel entre les parties.",
-  conditions: "Conditions générales de vente :\n1. Acceptation des conditions par le client\n2. Prix : {montant_ttc} toutes taxes comprises\n3. Délai de paiement : 30 jours",
-  confidentiality: "Les parties s'engagent à maintenir confidentielles toutes les informations échangées dans le cadre de cette collaboration.",
+  header: "{entreprise_name}\n{entreprise_address}\nSIRET: {entreprise_siret}\nEmail: {entreprise_email}\nTél: {entreprise_phone}",
+  title: "{document_title}",
+  client_info: "Client: {client_name}\nContact: {client_contact}\nAdresse: {client_address}\nEmail: {client_email}\nTéléphone: {client_phone}\nSIRET: {client_siret}",
+  document_info: "Document N°: {document_number}\nDate d'émission: {date_emission}\nProjet: {project_name}",
+  items_table: "Tableau des prestations",
+  totals: "Total HT: {montant_ht}\nTVA ({taux_tva}): {montant_tva}\nTotal TTC: {montant_ttc}",
+  payment_terms: "Conditions de paiement :\n• Acompte de {pourcentage_acompte} à la commande, soit {montant_acompte}\n• Solde de {montant_ttc} à réception de la facture\n• Paiement par virement bancaire sous 30 jours",
+  payment_info: "Coordonnées bancaires pour le règlement :\nBanque: Crédit Mutuel\nIBAN: {entreprise_iban}\nBIC: CMCIFR2A\n\nMerci de mentionner le numéro de document {document_number} lors du virement.",
+  validity: "Ce devis est valable {duree_validite} à compter de sa date d'émission ({date_emission}).\nPassé ce délai, les tarifs pourront être révisés.",
+  due_date: "Date d'échéance: {date_echeance}\n\nEn cas de retard de paiement, des pénalités de retard seront appliquées conformément à la réglementation en vigueur.",
+  notes: "Merci pour votre confiance.\n\nN'hésitez pas à nous contacter pour toute question concernant ce document.\nNotre équipe reste à votre disposition pour vous accompagner dans votre projet.",
+  signature_zone: "Le prestataire:\n{entreprise_name}\n\nLe client:\n{client_name}\n\nSignature précédée de la mention \"Bon pour accord\"",
+  parties: "ENTRE LES SOUSSIGNÉS:\n\n{entreprise_name}\nSIRET: {entreprise_siret}\n{entreprise_address}\nReprésentée par son dirigeant\nCi-après dénommée \"Le Prestataire\"\n\nET\n\n{client_name}\nSIRET: {client_siret}\n{client_address}\nReprésentée par {client_contact}\nCi-après dénommée \"Le Client\"",
+  articles: "ARTICLE 1 - OBJET\nLe présent contrat a pour objet de définir les conditions dans lesquelles {entreprise_name} (ci-après \"le Prestataire\") s'engage à fournir à {client_name} (ci-après \"le Client\") les prestations décrites dans le présent document.\n\nARTICLE 2 - DURÉE\nLe présent contrat prend effet à la date de signature et restera en vigueur jusqu'à l'achèvement complet des prestations, sauf résiliation anticipée conformément aux conditions prévues.\n\nARTICLE 3 - PRESTATIONS\nLe Prestataire s'engage à réaliser les prestations suivantes avec le niveau de qualité attendu par le Client, dans le respect des délais convenus.\n\nARTICLE 4 - PRIX ET MODALITÉS DE PAIEMENT\nLe prix total des prestations s'élève à {montant_ttc} TTC.\nUn acompte de {pourcentage_acompte} sera versé à la signature, soit {montant_acompte}.\nLe solde sera réglé à réception de la facture finale.\n\nARTICLE 5 - PROPRIÉTÉ INTELLECTUELLE\nL'ensemble des livrables produits dans le cadre de cette mission restera la propriété exclusive du Client après paiement intégral.",
+  legal_mentions: "MENTIONS LÉGALES\n\n{entreprise_name} - SAS au capital de 10 000€\nSIRET: {entreprise_siret}\nRCS Lyon - N° TVA: FR12345678901\n\nConformément à la loi n°2004-575 du 21 juin 2004 pour la confiance dans l'économie numérique.\n\nLe Client dispose d'un droit d'accès, de modification, de rectification et de suppression des données le concernant (art. 34 de la loi \"Informatique et Libertés\").",
+  conditions: "CONDITIONS GÉNÉRALES DE VENTE\n\n1. ACCEPTATION DES CONDITIONS\nToute commande implique l'acceptation sans réserve des présentes conditions générales de vente.\n\n2. PRIX\nLes prix sont indiqués en euros et sont soumis à la TVA au taux en vigueur ({taux_tva}).\nPrix total: {montant_ttc}\n\n3. PAIEMENT\nLe paiement s'effectue par virement bancaire dans les 30 jours suivant la facturation.\nTout retard de paiement entraînera l'application de pénalités de retard.\n\n4. LIVRAISON\nLes délais de livraison sont donnés à titre indicatif.\n\n5. RESPONSABILITÉ\nLa responsabilité du Prestataire est limitée au montant du contrat.\n\n6. LITIGES\nEn cas de litige, les tribunaux de Lyon seront seuls compétents.",
+  confidentiality: "CLAUSE DE CONFIDENTIALITÉ\n\nLes parties s'engagent mutuellement à :\n\n• Maintenir strictement confidentielles toutes les informations échangées dans le cadre de cette collaboration\n• Ne pas divulguer ces informations à des tiers sans accord préalable écrit\n• Utiliser ces informations uniquement aux fins du présent contrat\n• Prendre toutes les mesures nécessaires pour protéger ces informations\n\nCette obligation de confidentialité restera en vigueur pendant une durée de 5 ans après la fin du contrat.\n\nSont considérées comme confidentielles: les données techniques, commerciales, financières, stratégiques et tout savoir-faire échangé.",
+  deposit_reference: "FACTURE D'ACOMPTE\n\nRéférence du devis original: {document_number}\nDate du devis: {date_emission}\nProjet: {project_name}\n\nCette facture d'acompte correspond à {pourcentage_acompte} du montant total du devis accepté.",
+  deposit_amounts: "DÉTAIL DE L'ACOMPTE\n\nMontant total du devis HT: {montant_ht}\nTaux TVA: {taux_tva}\nMontant total du devis TTC: {montant_ttc}\n\nPourcentage d'acompte: {pourcentage_acompte}\nMontant de l'acompte TTC: {montant_acompte}\n\nSolde restant dû: calculé après déduction de l'acompte",
+  footer: "{entreprise_name} - SAS au capital de 10 000€\nSIRET: {entreprise_siret} - RCS Lyon\n{entreprise_address}\nEmail: {entreprise_email} - Tél: {entreprise_phone}",
 };
 
 const MOCK_ITEMS = [

@@ -84,17 +84,17 @@ const editableBlockTypes = [
   "confidentiality",
 ];
 
-// Placeholder text for different block types
+// Comprehensive placeholder text for different block types with all variables
 const placeholderContent: Record<string, string> = {
-  notes: "Notes additionnelles pour le document...",
-  payment_terms: "Conditions de paiement : \n- Acompte de {pourcentage_acompte}% à la commande\n- Solde à réception de la facture",
-  payment_info: "Règlement par virement bancaire :\nIBAN: {entreprise_iban}\nBIC: XXXXXXXX",
-  validity: "Ce devis est valable {duree_validite} jours à compter de sa date d'émission.",
-  footer: "{entreprise_name} - Capital : 10 000€ - SIRET : {entreprise_siret}\n{entreprise_email}",
-  articles: "Article 1 - Objet\nLe présent accord définit les conditions entre {entreprise_name} et {client_name}...",
-  legal_mentions: "Mentions légales obligatoires...\nConformément à la loi...",
-  conditions: "Conditions générales de vente...\n1. Acceptation des conditions\n2. Prix : {montant_ttc} TTC",
-  confidentiality: "Les parties s'engagent à maintenir confidentielles toutes les informations échangées...",
+  notes: "Merci pour votre confiance.\n\nN'hésitez pas à nous contacter pour toute question concernant ce document.\nNotre équipe reste à votre disposition pour vous accompagner dans votre projet.",
+  payment_terms: "Conditions de paiement :\n• Acompte de {pourcentage_acompte} à la commande, soit {montant_acompte}\n• Solde de {montant_ttc} à réception de la facture\n• Paiement par virement bancaire sous 30 jours",
+  payment_info: "Coordonnées bancaires pour le règlement :\nBanque: Crédit Mutuel\nIBAN: {entreprise_iban}\nBIC: CMCIFR2A\n\nMerci de mentionner le numéro de document {document_number} lors du virement.",
+  validity: "Ce devis est valable {duree_validite} à compter de sa date d'émission ({date_emission}).\nPassé ce délai, les tarifs pourront être révisés.",
+  footer: "{entreprise_name} - SAS au capital de 10 000€\nSIRET: {entreprise_siret} - RCS Lyon\n{entreprise_address}\nEmail: {entreprise_email} - Tél: {entreprise_phone}",
+  articles: "ARTICLE 1 - OBJET\nLe présent contrat a pour objet de définir les conditions dans lesquelles {entreprise_name} s'engage à fournir à {client_name} les prestations décrites.\n\nARTICLE 2 - DURÉE\nLe présent contrat prend effet à la date de signature.\n\nARTICLE 3 - PRIX ET PAIEMENT\nLe prix total s'élève à {montant_ttc} TTC.\nUn acompte de {pourcentage_acompte} sera versé à la signature.\n\nARTICLE 4 - PROPRIÉTÉ INTELLECTUELLE\nL'ensemble des livrables restera la propriété exclusive du Client après paiement intégral.",
+  legal_mentions: "MENTIONS LÉGALES\n\n{entreprise_name} - SAS au capital de 10 000€\nSIRET: {entreprise_siret}\nRCS Lyon - N° TVA: FR12345678901\n\nConformément à la loi n°2004-575 du 21 juin 2004.",
+  conditions: "CONDITIONS GÉNÉRALES DE VENTE\n\n1. ACCEPTATION\nToute commande implique l'acceptation des présentes conditions.\n\n2. PRIX\nPrix total: {montant_ttc} (TVA: {taux_tva})\n\n3. PAIEMENT\nPaiement par virement sous 30 jours.\n\n4. LITIGES\nTribunaux de Lyon compétents.",
+  confidentiality: "CLAUSE DE CONFIDENTIALITÉ\n\nLes parties s'engagent à :\n• Maintenir confidentielles toutes les informations échangées\n• Ne pas divulguer à des tiers sans accord préalable\n• Utiliser ces informations uniquement aux fins du contrat\n\nDurée: 5 ans après la fin du contrat.",
 };
 
 export default function SortableBlock({
