@@ -69,8 +69,8 @@ const stepConfig: Record<string, {
     icon: Users,
     color: "text-purple-500",
     description: "Invitez vos collaborateurs pour travailler ensemble sur vos projets IA.",
-    action: "Gérer l'équipe",
-    path: "/portail/profil",
+    action: "Inviter mon équipe",
+    path: "/portail/equipe",
   },
   formation_intro: {
     icon: GraduationCap,
