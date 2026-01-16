@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -20,7 +20,11 @@ import {
   Receipt,
   Percent,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  Mail,
+  MessageSquare,
+  Send,
+  MoreHorizontal
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { 
@@ -42,6 +46,26 @@ import {
   CartesianGrid,
   Legend
 } from "recharts";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { toast } from "sonner";
+import { useState } from "react";
 
 const formatCurrency = (amount: number | null) => {
   if (amount === null || amount === undefined) return "0 €";
@@ -54,6 +78,41 @@ const formatCurrency = (amount: number | null) => {
 };
 
 export default function AdminFinances() {
+  const queryClient = useQueryClient();
+  const [reminderDialog, setReminderDialog] = useState<{
+    open: boolean;
+    documentId: string;
+    documentNumber: string;
+    clientName: string;
+    amount: number;
+  } | null>(null);
+  const [reminderMethod, setReminderMethod] = useState<"email" | "sms" | "both">("email");
+  const [customMessage, setCustomMessage] = useState("");
+
+  // Mutation for sending reminder
+  const sendReminderMutation = useMutation({
+    mutationFn: async ({ documentId, method, customMessage }: { 
+      documentId: string; 
+      method: "email" | "sms" | "both"; 
+      customMessage?: string 
+    }) => {
+      const { data, error } = await supabase.functions.invoke("send-invoice-reminder", {
+        body: { documentId, method, customMessage },
+      });
+      if (error) throw error;
+      if (!data.success) throw new Error(data.message || "Erreur lors de l'envoi");
+      return data;
+    },
+    onSuccess: (data) => {
+      toast.success(data.message || "Relance envoyée avec succès");
+      setReminderDialog(null);
+      setCustomMessage("");
+      queryClient.invalidateQueries({ queryKey: ["recent-financial-documents"] });
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Erreur lors de l'envoi de la relance");
+    },
+  });
   // Fetch financial summary
   const { data: summary, isLoading: summaryLoading, refetch } = useQuery({
     queryKey: ["financial-summary"],
@@ -512,36 +571,67 @@ export default function AdminFinances() {
                 <TableHead>Date</TableHead>
                 <TableHead className="text-right">Montant TTC</TableHead>
                 <TableHead>Statut</TableHead>
+                <TableHead className="w-10">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {recentDocuments?.map((doc) => (
-                <TableRow key={doc.id}>
-                  <TableCell className="font-mono text-sm">
-                    {doc.numero_document || "-"}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
-                      {getTypeLabel(doc.type_document || "")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {(doc.clients as any)?.nom_entreprise || "-"}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {format(new Date(doc.created_at), "dd MMM yyyy", { locale: fr })}
-                  </TableCell>
-                  <TableCell className="text-right font-medium">
-                    {formatCurrency(doc.montant_ttc)}
-                  </TableCell>
-                  <TableCell>
-                    {getStatusBadge(doc.statut, doc.type_document || "")}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {recentDocuments?.map((doc) => {
+                const isInvoice = doc.type_document === "invoice" || doc.type_document === "deposit_invoice";
+                const canSendReminder = isInvoice && doc.statut === "valide";
+                
+                return (
+                  <TableRow key={doc.id}>
+                    <TableCell className="font-mono text-sm">
+                      {doc.numero_document || "-"}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">
+                        {getTypeLabel(doc.type_document || "")}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {(doc.clients as any)?.nom_entreprise || "-"}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {format(new Date(doc.created_at), "dd MMM yyyy", { locale: fr })}
+                    </TableCell>
+                    <TableCell className="text-right font-medium">
+                      {formatCurrency(doc.montant_ttc)}
+                    </TableCell>
+                    <TableCell>
+                      {getStatusBadge(doc.statut, doc.type_document || "")}
+                    </TableCell>
+                    <TableCell>
+                      {canSendReminder && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={() => setReminderDialog({
+                                open: true,
+                                documentId: doc.id,
+                                documentNumber: doc.numero_document || doc.id.slice(0, 8),
+                                clientName: (doc.clients as any)?.nom_entreprise || "Client",
+                                amount: doc.montant_ttc || 0,
+                              })}
+                            >
+                              <Send className="w-4 h-4 mr-2" />
+                              Envoyer une relance
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {(!recentDocuments || recentDocuments.length === 0) && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                     Aucun document financier
                   </TableCell>
                 </TableRow>
@@ -550,6 +640,99 @@ export default function AdminFinances() {
           </Table>
         </CardContent>
       </Card>
+
+      {/* Reminder Dialog */}
+      <Dialog 
+        open={reminderDialog?.open || false} 
+        onOpenChange={(open) => !open && setReminderDialog(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Send className="h-5 w-5 text-primary" />
+              Envoyer une relance
+            </DialogTitle>
+            <DialogDescription>
+              Relancer le paiement de la facture n°{reminderDialog?.documentNumber} 
+              pour {reminderDialog?.clientName} ({formatCurrency(reminderDialog?.amount || 0)})
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Mode d'envoi</Label>
+              <RadioGroup
+                value={reminderMethod}
+                onValueChange={(v) => setReminderMethod(v as "email" | "sms" | "both")}
+                className="grid grid-cols-3 gap-4"
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="email" id="email" />
+                  <Label htmlFor="email" className="flex items-center gap-1 cursor-pointer">
+                    <Mail className="h-4 w-4" />
+                    Email
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="sms" id="sms" />
+                  <Label htmlFor="sms" className="flex items-center gap-1 cursor-pointer">
+                    <MessageSquare className="h-4 w-4" />
+                    SMS
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="both" id="both" />
+                  <Label htmlFor="both" className="cursor-pointer">Les deux</Label>
+                </div>
+              </RadioGroup>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="customMessage">Message personnalisé (optionnel)</Label>
+              <Textarea
+                id="customMessage"
+                placeholder="Ajoutez un message personnalisé à la relance..."
+                value={customMessage}
+                onChange={(e) => setCustomMessage(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setReminderDialog(null)}
+            >
+              Annuler
+            </Button>
+            <Button
+              onClick={() => {
+                if (reminderDialog?.documentId) {
+                  sendReminderMutation.mutate({
+                    documentId: reminderDialog.documentId,
+                    method: reminderMethod,
+                    customMessage: customMessage || undefined,
+                  });
+                }
+              }}
+              disabled={sendReminderMutation.isPending}
+            >
+              {sendReminderMutation.isPending ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  Envoi en cours...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4 mr-2" />
+                  Envoyer la relance
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
