@@ -29,3 +29,6 @@ verify_jwt = false
 
 [functions.verify-sms-otp]
 verify_jwt = false
+
+[functions.create-client-user-with-credentials]
+verify_jwt = false

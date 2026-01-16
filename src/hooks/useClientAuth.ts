@@ -11,6 +11,7 @@ interface ClientUser {
   email: string;
   role_client: "admin_client" | "utilisateur" | "referent_ia" | "finance";
   telephone: string | null;
+  must_change_password: boolean;
 }
 
 interface ClientAuthState {
@@ -96,7 +97,7 @@ export const useClientAuth = () => {
     try {
       const { data, error } = await supabase
         .from("utilisateurs_client")
-        .select("id, user_id, client_id, nom_complet, email, role_client, telephone")
+        .select("id, user_id, client_id, nom_complet, email, role_client, telephone, must_change_password")
         .eq("user_id", userId)
         .single();
 

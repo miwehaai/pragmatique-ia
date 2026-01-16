@@ -2356,9 +2356,11 @@ export type Database = {
           google_id: string | null
           id: string
           mode_auth: Database["public"]["Enums"]["auth_mode"]
+          must_change_password: boolean | null
           nom_complet: string
           role_client: Database["public"]["Enums"]["client_user_role"]
           telephone: string | null
+          temp_password_created_at: string | null
           updated_at: string
           user_id: string
         }
@@ -2371,9 +2373,11 @@ export type Database = {
           google_id?: string | null
           id?: string
           mode_auth?: Database["public"]["Enums"]["auth_mode"]
+          must_change_password?: boolean | null
           nom_complet: string
           role_client?: Database["public"]["Enums"]["client_user_role"]
           telephone?: string | null
+          temp_password_created_at?: string | null
           updated_at?: string
           user_id: string
         }
@@ -2386,9 +2390,11 @@ export type Database = {
           google_id?: string | null
           id?: string
           mode_auth?: Database["public"]["Enums"]["auth_mode"]
+          must_change_password?: boolean | null
           nom_complet?: string
           role_client?: Database["public"]["Enums"]["client_user_role"]
           telephone?: string | null
+          temp_password_created_at?: string | null
           updated_at?: string
           user_id?: string
         }

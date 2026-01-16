@@ -168,14 +168,46 @@ export function LeadToClientDialog({
 
       if (leadError) throw leadError;
 
-      return { client: clientData, projet: projetData };
+      // 5. Create user account with credentials and send email
+      const { data: session } = await supabase.auth.getSession();
+      const contactName = `${lead.first_name} ${lead.last_name}`;
+      
+      const { data: userResult, error: userError } = await supabase.functions.invoke(
+        "create-client-user-with-credentials",
+        {
+          body: {
+            email: formData.email_contact,
+            nom_complet: contactName,
+            client_id: clientData.id,
+            nom_entreprise: formData.nom_entreprise,
+            telephone: formData.telephone_contact || null,
+          },
+        }
+      );
+
+      if (userError) {
+        console.error("Error creating user:", userError);
+        // Don't fail the whole operation - client is created, user can be added later
+        toast({
+          title: "Client créé",
+          description: "Le client a été créé mais l'envoi des identifiants a échoué. Vous pouvez renvoyer les identifiants depuis la fiche client.",
+          variant: "default",
+        });
+      }
+
+      return { client: clientData, projet: projetData, userCreated: !userError };
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["clients"] });
+      
+      const message = data.userCreated
+        ? `${data.client.nom_entreprise} a été créé avec le projet "${data.projet.nom_projet}". Les identifiants de connexion ont été envoyés par email.`
+        : `${data.client.nom_entreprise} a été créé avec le projet "${data.projet.nom_projet}".`;
+      
       toast({
         title: "Client créé avec succès",
-        description: `${data.client.nom_entreprise} a été créé avec le projet "${data.projet.nom_projet}"`,
+        description: message,
       });
       onOpenChange(false);
       onSuccess();
