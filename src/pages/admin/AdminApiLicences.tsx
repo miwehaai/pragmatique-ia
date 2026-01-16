@@ -11,19 +11,35 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Key, Award, Trash2, Eye, EyeOff, Copy } from "lucide-react";
-import { format } from "date-fns";
+import { Plus, Key, Award, Trash2, Eye, EyeOff, Copy, MoreVertical, Ban, PlayCircle, RefreshCw, Activity, TrendingUp, Clock } from "lucide-react";
+import { format, formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Tables } from "@/integrations/supabase/types";
 
 type CleApi = Tables<"cles_api">;
 type Licence = Tables<"licences">;
 
+const SCOPES = [
+  { value: "full", label: "Complet", description: "Accès à tous les agents et crews" },
+  { value: "sandbox", label: "Sandbox", description: "Tests uniquement" },
+  { value: "readonly", label: "Lecture seule", description: "Pas d'exécution" },
+  { value: "agent_only", label: "Agent uniquement", description: "Chat avec agents, pas de crews" },
+  { value: "crew_only", label: "Crew uniquement", description: "Exécution de crews, pas de chat" },
+];
+
 export default function AdminApiLicences() {
   const [isApiDialogOpen, setIsApiDialogOpen] = useState(false);
   const [isLicenceDialogOpen, setIsLicenceDialogOpen] = useState(false);
   const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterClient, setFilterClient] = useState<string>("all");
+  const [selectedScope, setSelectedScope] = useState("full");
+  const [selectedAgentId, setSelectedAgentId] = useState<string>("");
+  const [selectedCrewId, setSelectedCrewId] = useState<string>("");
+  const [rateLimit, setRateLimit] = useState(60);
   const queryClient = useQueryClient();
 
   const { data: clesApi, isLoading: loadingApi } = useQuery({
@@ -31,7 +47,7 @@ export default function AdminApiLicences() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("cles_api")
-        .select("*, clients(nom_entreprise), projets(nom_projet)")
+        .select("*, clients(nom_entreprise), projets(nom_projet), agents_ia(nom_agent), crews_crewai(nom_crew)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -71,6 +87,39 @@ export default function AdminApiLicences() {
     },
   });
 
+  const { data: agents } = useQuery({
+    queryKey: ["agents-for-api"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("agents_ia")
+        .select("id, nom_agent, projet_id")
+        .eq("actif", true)
+        .order("nom_agent");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: crews } = useQuery({
+    queryKey: ["crews-for-api"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("crews_crewai")
+        .select("id, nom_crew, client_id")
+        .eq("actif", true)
+        .order("nom_crew");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Stats
+  const stats = {
+    totalActive: clesApi?.filter(k => k.statut === "active").length || 0,
+    totalRequests: clesApi?.reduce((acc, k) => acc + (k.total_requests || 0), 0) || 0,
+    recentlyUsed: clesApi?.filter(k => k.last_used_at && new Date(k.last_used_at) > new Date(Date.now() - 86400000)).length || 0,
+  };
+
   const generateApiKey = () => {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     let result = "aip_";
@@ -86,6 +135,7 @@ export default function AdminApiLicences() {
         ...data,
         cle: generateApiKey(),
         date_generation: new Date().toISOString(),
+        statut: "active",
       } as any]);
       if (error) throw error;
     },
@@ -93,6 +143,7 @@ export default function AdminApiLicences() {
       queryClient.invalidateQueries({ queryKey: ["admin-cles-api"] });
       toast.success("Clé API créée");
       setIsApiDialogOpen(false);
+      resetForm();
     },
     onError: () => toast.error("Erreur lors de la création"),
   });
@@ -110,14 +161,32 @@ export default function AdminApiLicences() {
     onError: () => toast.error("Erreur lors de la création"),
   });
 
-  const toggleApiKey = useMutation({
-    mutationFn: async ({ id, active }: { id: string; active: boolean }) => {
-      const { error } = await supabase.from("cles_api").update({ active }).eq("id", id);
+  const updateKeyStatus = useMutation({
+    mutationFn: async ({ id, statut, active }: { id: string; statut?: string; active?: boolean }) => {
+      const updateData: any = {};
+      if (statut !== undefined) updateData.statut = statut;
+      if (active !== undefined) updateData.active = active;
+      
+      const { error } = await supabase.from("cles_api").update(updateData).eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-cles-api"] });
       toast.success("Statut mis à jour");
+    },
+  });
+
+  const regenerateKey = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("cles_api")
+        .update({ cle: generateApiKey(), date_generation: new Date().toISOString() })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-cles-api"] });
+      toast.success("Clé régénérée");
     },
   });
 
@@ -143,6 +212,13 @@ export default function AdminApiLicences() {
     },
   });
 
+  const resetForm = () => {
+    setSelectedScope("full");
+    setSelectedAgentId("");
+    setSelectedCrewId("");
+    setRateLimit(60);
+  };
+
   const handleApiSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
@@ -151,6 +227,10 @@ export default function AdminApiLicences() {
       projet_id: (formData.get("projet_id") as string) || null,
       date_expiration: formData.get("date_expiration") as string,
       commentaire: formData.get("commentaire") as string,
+      scope: selectedScope,
+      agent_id: selectedAgentId || null,
+      crew_id: selectedCrewId || null,
+      rate_limit_rpm: rateLimit,
     });
   };
 
@@ -173,6 +253,26 @@ export default function AdminApiLicences() {
     toast.success("Clé copiée");
   };
 
+  const getStatusBadge = (statut: string | null) => {
+    switch (statut) {
+      case "active":
+        return <Badge className="bg-green-600">Active</Badge>;
+      case "suspendue":
+        return <Badge variant="secondary">Suspendue</Badge>;
+      case "resiliee":
+        return <Badge variant="destructive">Résiliée</Badge>;
+      case "expiree":
+        return <Badge variant="outline">Expirée</Badge>;
+      default:
+        return <Badge variant="outline">{statut}</Badge>;
+    }
+  };
+
+  const getScopeBadge = (scope: string | null) => {
+    const s = SCOPES.find(sc => sc.value === scope);
+    return <Badge variant="outline">{s?.label || scope}</Badge>;
+  };
+
   const getPlanBadge = (plan: string) => {
     const variants: Record<string, "secondary" | "default" | "destructive" | "outline"> = {
       essentiel: "secondary",
@@ -183,11 +283,61 @@ export default function AdminApiLicences() {
     return <Badge variant={variants[plan] || "secondary"}>{plan}</Badge>;
   };
 
+  // Filter keys
+  const filteredKeys = clesApi?.filter(key => {
+    if (filterStatus !== "all" && key.statut !== filterStatus) return false;
+    if (filterClient !== "all" && key.client_id !== filterClient) return false;
+    return true;
+  });
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-display font-bold">Clés API & Licences</h1>
         <p className="text-muted-foreground">Gérez les accès API et les licences clients</p>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-full">
+                <Key className="w-6 h-6 text-green-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{stats.totalActive}</p>
+                <p className="text-sm text-muted-foreground">Clés actives</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
+                <TrendingUp className="w-6 h-6 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{stats.totalRequests.toLocaleString()}</p>
+                <p className="text-sm text-muted-foreground">Requêtes totales</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-full">
+                <Activity className="w-6 h-6 text-purple-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{stats.recentlyUsed}</p>
+                <p className="text-sm text-muted-foreground">Actives (24h)</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <Tabs defaultValue="api">
@@ -207,74 +357,171 @@ export default function AdminApiLicences() {
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle>Clés API</CardTitle>
-                <CardDescription>Gérez les clés d'accès à l'API</CardDescription>
+                <CardDescription>Gérez les clés d'accès à l'API CrewAI</CardDescription>
               </div>
-              <Dialog open={isApiDialogOpen} onOpenChange={setIsApiDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Nouvelle clé
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Nouvelle clé API</DialogTitle>
-                  </DialogHeader>
-                  <form onSubmit={handleApiSubmit} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="client_id">Client *</Label>
-                      <Select name="client_id" required>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Sélectionner un client" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {clients?.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.nom_entreprise}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="projet_id">Projet (optionnel)</Label>
-                      <Select name="projet_id">
-                        <SelectTrigger>
-                          <SelectValue placeholder="Tous les projets" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {projets?.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.nom_projet}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="date_expiration">Date d'expiration *</Label>
-                      <Input id="date_expiration" name="date_expiration" type="date" required />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="commentaire">Commentaire</Label>
-                      <Input id="commentaire" name="commentaire" />
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" variant="outline" onClick={() => setIsApiDialogOpen(false)}>
-                        Annuler
-                      </Button>
-                      <Button type="submit" disabled={createApiMutation.isPending}>
-                        Générer la clé
-                      </Button>
-                    </div>
-                  </form>
-                </DialogContent>
-              </Dialog>
+              <div className="flex items-center gap-2">
+                {/* Filters */}
+                <Select value={filterStatus} onValueChange={setFilterStatus}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Statut" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tous</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="suspendue">Suspendue</SelectItem>
+                    <SelectItem value="resiliee">Résiliée</SelectItem>
+                    <SelectItem value="expiree">Expirée</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={filterClient} onValueChange={setFilterClient}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Client" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tous les clients</SelectItem>
+                    {clients?.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nom_entreprise}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Dialog open={isApiDialogOpen} onOpenChange={setIsApiDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button>
+                      <Plus className="w-4 h-4 mr-2" />
+                      Nouvelle clé
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Nouvelle clé API</DialogTitle>
+                    </DialogHeader>
+                    <form onSubmit={handleApiSubmit} className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="client_id">Client *</Label>
+                        <Select name="client_id" required>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sélectionner un client" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {clients?.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.nom_entreprise}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="projet_id">Projet (optionnel)</Label>
+                        <Select name="projet_id">
+                          <SelectTrigger>
+                            <SelectValue placeholder="Tous les projets" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {projets?.map((p) => (
+                              <SelectItem key={p.id} value={p.id}>
+                                {p.nom_projet}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Scope</Label>
+                        <Select value={selectedScope} onValueChange={setSelectedScope}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SCOPES.map((s) => (
+                              <SelectItem key={s.value} value={s.value}>
+                                <div>
+                                  <span className="font-medium">{s.label}</span>
+                                  <span className="text-muted-foreground ml-2 text-xs">{s.description}</span>
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label>Agent spécifique</Label>
+                          <Select value={selectedAgentId} onValueChange={setSelectedAgentId}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Tous" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="">Tous les agents</SelectItem>
+                              {agents?.map((a) => (
+                                <SelectItem key={a.id} value={a.id}>
+                                  {a.nom_agent}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Crew spécifique</Label>
+                          <Select value={selectedCrewId} onValueChange={setSelectedCrewId}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Tous" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="">Tous les crews</SelectItem>
+                              {crews?.map((c) => (
+                                <SelectItem key={c.id} value={c.id}>
+                                  {c.nom_crew}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Rate limit: {rateLimit} req/min</Label>
+                        <Slider
+                          value={[rateLimit]}
+                          onValueChange={([v]) => setRateLimit(v)}
+                          min={10}
+                          max={300}
+                          step={10}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="date_expiration">Date d'expiration *</Label>
+                        <Input id="date_expiration" name="date_expiration" type="date" required />
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="commentaire">Commentaire</Label>
+                        <Input id="commentaire" name="commentaire" placeholder="Usage prévu..." />
+                      </div>
+                      
+                      <div className="flex justify-end gap-2 pt-4">
+                        <Button type="button" variant="outline" onClick={() => setIsApiDialogOpen(false)}>
+                          Annuler
+                        </Button>
+                        <Button type="submit" disabled={createApiMutation.isPending}>
+                          Générer la clé
+                        </Button>
+                      </div>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </div>
             </CardHeader>
             <CardContent>
               {loadingApi ? (
                 <p className="text-center py-8 text-muted-foreground">Chargement...</p>
-              ) : !clesApi?.length ? (
+              ) : !filteredKeys?.length ? (
                 <div className="text-center py-12">
                   <Key className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
                   <p className="text-muted-foreground">Aucune clé API</p>
@@ -285,51 +532,112 @@ export default function AdminApiLicences() {
                     <TableRow>
                       <TableHead>Client</TableHead>
                       <TableHead>Clé</TableHead>
+                      <TableHead>Statut</TableHead>
+                      <TableHead>Scope</TableHead>
+                      <TableHead>Agent/Crew</TableHead>
+                      <TableHead>Limite</TableHead>
+                      <TableHead>Requêtes</TableHead>
                       <TableHead>Expiration</TableHead>
-                      <TableHead>Active</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {clesApi.map((cle) => (
-                      <TableRow key={cle.id}>
+                    {filteredKeys.map((cle) => (
+                      <TableRow key={cle.id} className={cle.statut !== "active" ? "opacity-60" : ""}>
                         <TableCell className="font-medium">{(cle as any).clients?.nom_entreprise}</TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            <code className="text-xs bg-muted px-2 py-1 rounded">
-                              {showKeys[cle.id] ? cle.cle : "••••••••••••••••"}
+                          <div className="flex items-center gap-1">
+                            <code className="text-xs bg-muted px-2 py-1 rounded max-w-[120px] truncate">
+                              {showKeys[cle.id] ? cle.cle : "aip_••••••••"}
                             </code>
                             <Button
                               variant="ghost"
                               size="icon"
+                              className="h-7 w-7"
                               onClick={() => setShowKeys((prev) => ({ ...prev, [cle.id]: !prev[cle.id] }))}
                             >
-                              {showKeys[cle.id] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                              {showKeys[cle.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                             </Button>
-                            <Button variant="ghost" size="icon" onClick={() => copyToClipboard(cle.cle)}>
-                              <Copy className="w-4 h-4" />
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => copyToClipboard(cle.cle)}>
+                              <Copy className="w-3 h-3" />
                             </Button>
                           </div>
                         </TableCell>
-                        <TableCell>
-                          {format(new Date(cle.date_expiration), "dd MMM yyyy", { locale: fr })}
+                        <TableCell>{getStatusBadge(cle.statut)}</TableCell>
+                        <TableCell>{getScopeBadge(cle.scope)}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {(cle as any).agents_ia?.nom_agent || (cle as any).crews_crewai?.nom_crew || "-"}
                         </TableCell>
+                        <TableCell className="text-xs">{cle.rate_limit_rpm || 60}/min</TableCell>
                         <TableCell>
-                          <Switch
-                            checked={cle.active}
-                            onCheckedChange={(checked) => toggleApiKey.mutate({ id: cle.id, active: checked })}
-                          />
+                          <div className="text-xs">
+                            <span className="font-medium">{(cle.total_requests || 0).toLocaleString()}</span>
+                            {cle.last_used_at && (
+                              <p className="text-muted-foreground flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {formatDistanceToNow(new Date(cle.last_used_at), { addSuffix: true, locale: fr })}
+                              </p>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {format(new Date(cle.date_expiration), "dd/MM/yy", { locale: fr })}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              if (confirm("Supprimer cette clé ?")) deleteApiMutation.mutate(cle.id);
-                            }}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreVertical className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {cle.statut === "active" && (
+                                <DropdownMenuItem onClick={() => updateKeyStatus.mutate({ id: cle.id, statut: "suspendue", active: false })}>
+                                  <Ban className="w-4 h-4 mr-2" />
+                                  Suspendre
+                                </DropdownMenuItem>
+                              )}
+                              {cle.statut === "suspendue" && (
+                                <DropdownMenuItem onClick={() => updateKeyStatus.mutate({ id: cle.id, statut: "active", active: true })}>
+                                  <PlayCircle className="w-4 h-4 mr-2" />
+                                  Réactiver
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem onClick={() => {
+                                if (confirm("Régénérer cette clé ? L'ancienne sera invalidée.")) {
+                                  regenerateKey.mutate(cle.id);
+                                }
+                              }}>
+                                <RefreshCw className="w-4 h-4 mr-2" />
+                                Régénérer
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              {cle.statut !== "resiliee" && (
+                                <DropdownMenuItem 
+                                  className="text-destructive"
+                                  onClick={() => {
+                                    if (confirm("Résilier définitivement cette clé ?")) {
+                                      updateKeyStatus.mutate({ id: cle.id, statut: "resiliee", active: false });
+                                    }
+                                  }}
+                                >
+                                  <Trash2 className="w-4 h-4 mr-2" />
+                                  Résilier
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem 
+                                className="text-destructive"
+                                onClick={() => {
+                                  if (confirm("Supprimer définitivement cette clé ?")) {
+                                    deleteApiMutation.mutate(cle.id);
+                                  }
+                                }}
+                              >
+                                <Trash2 className="w-4 h-4 mr-2" />
+                                Supprimer
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -450,14 +758,9 @@ export default function AdminApiLicences() {
                       <TableRow key={licence.id}>
                         <TableCell className="font-medium">{(licence as any).clients?.nom_entreprise}</TableCell>
                         <TableCell>{getPlanBadge(licence.plan)}</TableCell>
-                        <TableCell>
-                          {format(new Date(licence.date_debut), "dd/MM/yyyy", { locale: fr })}
-                          {licence.date_fin && (
-                            <>
-                              {" → "}
-                              {format(new Date(licence.date_fin), "dd/MM/yyyy", { locale: fr })}
-                            </>
-                          )}
+                        <TableCell className="text-sm">
+                          {format(new Date(licence.date_debut), "dd/MM/yy", { locale: fr })}
+                          {licence.date_fin && ` → ${format(new Date(licence.date_fin), "dd/MM/yy", { locale: fr })}`}
                         </TableCell>
                         <TableCell>{licence.nb_utilisateurs_autorises}</TableCell>
                         <TableCell>{licence.nb_agents_autorises}</TableCell>
