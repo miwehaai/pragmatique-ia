@@ -23,6 +23,7 @@ export interface AideItem {
   verseeA: "client" | "prestataire";
   etapeId?: string;
   etapeLibelle?: string;
+  typeBeneficiaire?: "client" | "prestataire" | "les_deux"; // From catalogue
 }
 
 interface AideSubvention {
@@ -92,11 +93,14 @@ export function AidesEditor({
       }
     }
 
-    // Default verseeA based on aide type
+    // Default verseeA based on aide type from catalogue
     let defaultVerseeA: "client" | "prestataire" = "client";
     if (aide.type_beneficiaire === "prestataire") {
       defaultVerseeA = "prestataire";
+    } else if (aide.type_beneficiaire === "client") {
+      defaultVerseeA = "client";
     }
+    // For "les_deux", default to client but allow user to change
 
     // Find etape for label
     const etape = etapes.find((e) => e.id === selectedEtapeId);
@@ -111,6 +115,7 @@ export function AidesEditor({
         verseeA: defaultVerseeA,
         etapeId: selectedEtapeId || undefined,
         etapeLibelle: etape?.libelle,
+        typeBeneficiaire: aide.type_beneficiaire, // Store for UI logic
       },
     ]);
     setSelectedAideId("");
@@ -266,6 +271,9 @@ export function AidesEditor({
                   
                   {etapeAides.map((item) => {
                     const aide = aides.find((a) => a.id === item.aideId);
+                    const typeBeneficiaire = item.typeBeneficiaire || aide?.type_beneficiaire;
+                    const canChangeBeneficiaire = typeBeneficiaire === "les_deux";
+                    
                     return (
                       <div
                         key={item.id}
@@ -276,6 +284,11 @@ export function AidesEditor({
                           <div className="flex items-center gap-2 mt-0.5">
                             {aide?.organisme && (
                               <span className="text-xs text-muted-foreground">{aide.organisme}</span>
+                            )}
+                            {!canChangeBeneficiaire && (
+                              <Badge variant="outline" className="text-xs">
+                                {typeBeneficiaire === "prestataire" ? "Toujours à nous" : "Toujours au client"}
+                              </Badge>
                             )}
                           </div>
                         </div>
@@ -311,18 +324,25 @@ export function AidesEditor({
                               </Select>
                             )}
                             
-                            <Select
-                              value={item.verseeA}
-                              onValueChange={(v) => updateItem(item.id, { verseeA: v as "client" | "prestataire" })}
-                            >
-                              <SelectTrigger className="w-28">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="client">Au client</SelectItem>
-                                <SelectItem value="prestataire">À nous</SelectItem>
-                              </SelectContent>
-                            </Select>
+                            {/* Beneficiaire selector - only editable if type_beneficiaire is "les_deux" */}
+                            {canChangeBeneficiaire ? (
+                              <Select
+                                value={item.verseeA}
+                                onValueChange={(v) => updateItem(item.id, { verseeA: v as "client" | "prestataire" })}
+                              >
+                                <SelectTrigger className="w-28">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="client">Au client</SelectItem>
+                                  <SelectItem value="prestataire">À nous</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Badge variant={item.verseeA === "prestataire" ? "default" : "secondary"} className="h-9 px-3">
+                                {item.verseeA === "prestataire" ? "À nous" : "Au client"}
+                              </Badge>
+                            )}
 
                             <div className="flex items-center gap-1">
                               <Input
