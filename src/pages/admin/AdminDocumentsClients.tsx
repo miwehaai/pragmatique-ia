@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { getSignedUrl } from "@/hooks/useSignedUrl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +42,7 @@ import {
   Filter,
 } from "lucide-react";
 import { DocumentPreview } from "@/components/ui/document-preview";
+import { ClientDocumentPreviewModal } from "@/components/admin/ClientDocumentPreviewModal";
 
 interface DocumentClient {
   id: string;
@@ -65,6 +65,7 @@ export default function AdminDocumentsClients() {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [selectedDocument, setSelectedDocument] = useState<DocumentClient | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<DocumentClient | null>(null);
   const [commentaire, setCommentaire] = useState("");
 
   const { data: documents, isLoading } = useQuery({
@@ -169,9 +170,8 @@ export default function AdminDocumentsClients() {
     });
   };
 
-  const handleOpenFile = async (fileUrl: string) => {
-    const signedUrl = await getSignedUrl(fileUrl);
-    window.open(signedUrl, "_blank");
+  const handlePreviewFile = (doc: DocumentClient) => {
+    setPreviewDocument(doc);
   };
 
   return (
@@ -309,10 +309,10 @@ export default function AdminDocumentsClients() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleOpenFile(doc.fichier!)}
-                            title="Télécharger"
+                            onClick={() => handlePreviewFile(doc)}
+                            title="Voir le document"
                           >
-                            <Download className="h-4 w-4" />
+                            <Eye className="h-4 w-4" />
                           </Button>
                         )}
                         <Button
@@ -385,10 +385,10 @@ export default function AdminDocumentsClients() {
                 <Button
                   variant="outline"
                   className="w-full"
-                  onClick={() => handleOpenFile(selectedDocument.fichier!)}
+                  onClick={() => handlePreviewFile(selectedDocument)}
                 >
-                  <Download className="h-4 w-4 mr-2" />
-                  Télécharger le fichier
+                  <Eye className="h-4 w-4 mr-2" />
+                  Voir le document
                 </Button>
               )}
 
@@ -428,6 +428,12 @@ export default function AdminDocumentsClients() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Document Preview Modal */}
+      <ClientDocumentPreviewModal
+        document={previewDocument}
+        onClose={() => setPreviewDocument(null)}
+      />
     </div>
   );
 }
