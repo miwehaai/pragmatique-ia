@@ -103,6 +103,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { title: "Tests Emails", href: "/admin/email-tests", icon: TestTube },
       { title: "Services & Outils", href: "/admin/outils", icon: Wrench },
+      { title: "Paramètres légaux", href: "/admin/parametres-legaux", icon: Shield },
     ],
   },
 ];
