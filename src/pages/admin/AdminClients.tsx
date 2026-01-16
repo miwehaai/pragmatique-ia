@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -20,8 +21,15 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -38,6 +46,9 @@ import {
   MapPin,
   Users,
   FolderKanban,
+  CheckSquare,
+  Loader2,
+  User,
 } from "lucide-react";
 
 interface Client {
@@ -58,6 +69,16 @@ interface ClientFormData {
   email_contact: string;
   telephone_contact: string;
   adresse: string;
+  nom_contact: string;
+  nom_projet: string;
+}
+
+interface EtapeAccompagnement {
+  id: string;
+  code: string;
+  libelle: string;
+  description: string | null;
+  ordre: number;
 }
 
 const initialFormData: ClientFormData = {
@@ -67,6 +88,8 @@ const initialFormData: ClientFormData = {
   email_contact: "",
   telephone_contact: "",
   adresse: "",
+  nom_contact: "",
+  nom_projet: "",
 };
 
 export default function AdminClients() {
@@ -75,6 +98,8 @@ export default function AdminClients() {
   const [showForm, setShowForm] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [formData, setFormData] = useState<ClientFormData>(initialFormData);
+  const [selectedEtapes, setSelectedEtapes] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState("client");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -101,6 +126,25 @@ export default function AdminClients() {
       return data as Client[];
     },
   });
+
+  const { data: etapes = [] } = useQuery({
+    queryKey: ["etapes-accompagnement"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("etapes_accompagnement")
+        .select("*")
+        .order("ordre");
+      if (error) throw error;
+      return data as EtapeAccompagnement[];
+    },
+  });
+
+  // Select all etapes by default when they load
+  useEffect(() => {
+    if (etapes.length > 0 && selectedEtapes.length === 0 && showForm && !editingClient) {
+      setSelectedEtapes(etapes.map((e) => e.id));
+    }
+  }, [etapes, showForm, editingClient]);
 
   const { data: clientStats } = useQuery({
     queryKey: ["client-stats"],
@@ -141,8 +185,37 @@ export default function AdminClients() {
       }).select().single();
       
       if (error) throw error;
+
+      // 2. Create etapes_client for selected etapes
+      if (selectedEtapes.length > 0) {
+        const etapesClientData = selectedEtapes.map((etapeId) => ({
+          client_id: clientData.id,
+          etape_id: etapeId,
+          active: true,
+        }));
+
+        const { error: etapesError } = await supabase
+          .from("etapes_client")
+          .insert(etapesClientData);
+
+        if (etapesError) throw etapesError;
+      }
+
+      // 3. Create initial project if name provided
+      if (data.nom_projet.trim()) {
+        const { error: projetError } = await supabase
+          .from("projets")
+          .insert({
+            client_id: clientData.id,
+            nom_projet: data.nom_projet,
+            statut: "en_preparation",
+            date_debut: new Date().toISOString().split("T")[0],
+          });
+
+        if (projetError) throw projetError;
+      }
       
-      // 2. Create user account with credentials and send email
+      // 4. Create user account with credentials and send email
       const { data: session } = await supabase.auth.getSession();
       const accessToken = session?.session?.access_token;
       
@@ -156,7 +229,7 @@ export default function AdminClients() {
         {
           body: {
             email: data.email_contact,
-            nom_complet: data.nom_entreprise, // Use company name as default contact name
+            nom_complet: data.nom_contact || data.nom_entreprise,
             client_id: clientData.id,
             nom_entreprise: data.nom_entreprise,
             telephone: data.telephone_contact || null,
@@ -169,7 +242,6 @@ export default function AdminClients() {
 
       if (userError) {
         console.error("Error creating user:", userError);
-        // Don't fail - client is created, we'll notify admin
         return { client: clientData, userCreated: false };
       }
 
@@ -179,6 +251,8 @@ export default function AdminClients() {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
       setShowForm(false);
       setFormData(initialFormData);
+      setSelectedEtapes([]);
+      setActiveTab("client");
       
       if (result.userCreated) {
         toast({ 
@@ -260,6 +334,8 @@ export default function AdminClients() {
       email_contact: client.email_contact,
       telephone_contact: client.telephone_contact || "",
       adresse: client.adresse || "",
+      nom_contact: "",
+      nom_projet: "",
     });
   };
 
@@ -267,9 +343,33 @@ export default function AdminClients() {
     setShowForm(false);
     setEditingClient(null);
     setFormData(initialFormData);
+    setSelectedEtapes([]);
+    setActiveTab("client");
   };
 
-  const clientFormContent = (
+  const openNewClientForm = () => {
+    setFormData({
+      ...initialFormData,
+      nom_projet: "Projet IA",
+    });
+    setSelectedEtapes(etapes.map((e) => e.id));
+    setActiveTab("client");
+    setShowForm(true);
+  };
+
+  const toggleEtape = (etapeId: string) => {
+    setSelectedEtapes((prev) =>
+      prev.includes(etapeId)
+        ? prev.filter((id) => id !== etapeId)
+        : [...prev, etapeId]
+    );
+  };
+
+  const selectAllEtapes = () => setSelectedEtapes(etapes.map((e) => e.id));
+  const deselectAllEtapes = () => setSelectedEtapes([]);
+
+  // Form for editing (simple version)
+  const editFormContent = (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid md:grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -331,11 +431,206 @@ export default function AdminClients() {
         <Button type="button" variant="outline" onClick={closeForm}>
           Annuler
         </Button>
-        <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-          {editingClient ? "Mettre à jour" : "Créer le client"}
+        <Button type="submit" disabled={updateMutation.isPending}>
+          Mettre à jour
         </Button>
       </div>
     </form>
+  );
+
+  // Form for new client (full version with tabs)
+  const newClientFormContent = (
+    <div className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="client" className="gap-2">
+            <Building className="w-4 h-4" />
+            Informations client
+          </TabsTrigger>
+          <TabsTrigger value="accompagnement" className="gap-2">
+            <CheckSquare className="w-4 h-4" />
+            Accompagnement ({selectedEtapes.length}/{etapes.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="client" className="space-y-4 mt-4">
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="nom_entreprise">Nom de l'entreprise *</Label>
+              <Input
+                id="nom_entreprise"
+                value={formData.nom_entreprise}
+                onChange={(e) => {
+                  const newName = e.target.value;
+                  setFormData({ 
+                    ...formData, 
+                    nom_entreprise: newName,
+                    nom_projet: formData.nom_projet === "Projet IA" || formData.nom_projet === `Projet ${formData.nom_entreprise}` 
+                      ? `Projet ${newName}` 
+                      : formData.nom_projet
+                  });
+                }}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="siret">SIRET</Label>
+              <Input
+                id="siret"
+                value={formData.siret}
+                onChange={(e) => setFormData({ ...formData, siret: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="nom_contact">Nom du contact *</Label>
+              <Input
+                id="nom_contact"
+                value={formData.nom_contact}
+                onChange={(e) => setFormData({ ...formData, nom_contact: e.target.value })}
+                placeholder="Prénom Nom"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email_contact">Email de contact *</Label>
+              <Input
+                id="email_contact"
+                type="email"
+                value={formData.email_contact}
+                onChange={(e) => setFormData({ ...formData, email_contact: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="telephone_contact">Téléphone</Label>
+              <Input
+                id="telephone_contact"
+                value={formData.telephone_contact}
+                onChange={(e) => setFormData({ ...formData, telephone_contact: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="secteur_activite">Secteur d'activité</Label>
+              <Input
+                id="secteur_activite"
+                value={formData.secteur_activite}
+                onChange={(e) => setFormData({ ...formData, secteur_activite: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="adresse">Adresse</Label>
+            <Textarea
+              id="adresse"
+              value={formData.adresse}
+              onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
+              rows={2}
+            />
+          </div>
+
+          <div className="space-y-2 pt-4 border-t">
+            <Label htmlFor="nom_projet">Nom du premier projet</Label>
+            <Input
+              id="nom_projet"
+              value={formData.nom_projet}
+              onChange={(e) => setFormData({ ...formData, nom_projet: e.target.value })}
+              placeholder="Ex: Projet IA Commercial"
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="accompagnement" className="space-y-4 mt-4">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">
+              Sélectionnez les étapes d'accompagnement pour ce client
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={selectAllEtapes}
+              >
+                Tout sélectionner
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={deselectAllEtapes}
+              >
+                Tout désélectionner
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-3 max-h-[300px] overflow-y-auto">
+            {etapes.map((etape) => (
+              <div
+                key={etape.id}
+                className={`flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer ${
+                  selectedEtapes.includes(etape.id)
+                    ? "bg-primary/5 border-primary/30"
+                    : "hover:bg-muted/50"
+                }`}
+                onClick={() => toggleEtape(etape.id)}
+              >
+                <Checkbox
+                  checked={selectedEtapes.includes(etape.id)}
+                  onCheckedChange={() => toggleEtape(etape.id)}
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs flex items-center justify-center font-medium">
+                      {etape.ordre}
+                    </span>
+                    <span className="font-medium">{etape.libelle}</span>
+                  </div>
+                  {etape.description && (
+                    <p className="text-sm text-muted-foreground mt-1 ml-8">
+                      {etape.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {selectedEtapes.length === 0 && (
+            <p className="text-sm text-amber-600 bg-amber-50 p-3 rounded-lg">
+              ⚠️ Aucune étape sélectionnée. Le client n'aura pas d'étapes d'accompagnement configurées.
+            </p>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <div className="flex gap-2 justify-end pt-4 border-t">
+        <Button type="button" variant="outline" onClick={closeForm}>
+          Annuler
+        </Button>
+        <Button
+          onClick={handleSubmit}
+          disabled={
+            createMutation.isPending ||
+            !formData.nom_entreprise ||
+            !formData.email_contact ||
+            !formData.nom_contact
+          }
+        >
+          {createMutation.isPending && (
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          )}
+          Créer le client
+        </Button>
+      </div>
+    </div>
   );
 
   return (
@@ -352,18 +647,24 @@ export default function AdminClients() {
           </Button>
           <Dialog open={showForm || !!editingClient} onOpenChange={(open) => !open && closeForm()}>
             <DialogTrigger asChild>
-              <Button onClick={() => setShowForm(true)}>
+              <Button onClick={openNewClientForm}>
                 <Plus className="w-4 h-4 mr-2" />
                 Nouveau client
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>
+                <DialogTitle className="flex items-center gap-2">
+                  <Building className="w-5 h-5 text-primary" />
                   {editingClient ? "Modifier le client" : "Nouveau client"}
                 </DialogTitle>
+                {!editingClient && (
+                  <DialogDescription>
+                    Créez un nouveau client, son projet et envoyez-lui ses identifiants de connexion
+                  </DialogDescription>
+                )}
               </DialogHeader>
-              {clientFormContent}
+              {editingClient ? editFormContent : newClientFormContent}
             </DialogContent>
           </Dialog>
         </div>
