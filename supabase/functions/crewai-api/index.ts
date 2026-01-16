@@ -17,6 +17,52 @@ interface CrewExecuteRequest {
   inputs: Record<string, any>;
 }
 
+interface OllamaMetrics {
+  inference_time_ms?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+}
+
+// Helper function to log Ollama metrics
+async function logOllamaMetrics(
+  supabase: any,
+  params: {
+    clientId: string;
+    agentId?: string;
+    crewId?: string;
+    modelName: string;
+    source: string;
+    metrics?: OllamaMetrics;
+    totalLatencyMs: number;
+    status: "success" | "error" | "timeout";
+    errorType?: string;
+    errorMessage?: string;
+    endpoint: string;
+  }
+) {
+  try {
+    await supabase.from("ollama_metrics").insert({
+      client_id: params.clientId,
+      agent_id: params.agentId || null,
+      crew_id: params.crewId || null,
+      model_name: params.modelName,
+      source: params.source,
+      prompt_tokens: params.metrics?.prompt_tokens || null,
+      completion_tokens: params.metrics?.completion_tokens || null,
+      total_tokens: params.metrics?.total_tokens || null,
+      inference_time_ms: params.metrics?.inference_time_ms || null,
+      total_latency_ms: params.totalLatencyMs,
+      status: params.status,
+      error_type: params.errorType || null,
+      error_message: params.errorMessage || null,
+      endpoint: params.endpoint,
+    });
+  } catch (e) {
+    console.error("Failed to log Ollama metrics:", e);
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -111,6 +157,9 @@ serve(async (req) => {
     let result: any;
     let endpoint: string = "";
     let method: string = req.method;
+    let modelName = client.ollama_model || "mistral";
+    let ollamaMetrics: OllamaMetrics = {};
+    let source = "api";
 
     // Route based on path
     if (path === "/status" || path === "" || path === "/") {
@@ -237,7 +286,27 @@ serve(async (req) => {
               source: "crewai",
               model: crewaiData.model || client.ollama_model,
             };
+            source = "api";
+            
+            // Extract metrics from response
+            ollamaMetrics = crewaiData.metrics || crewaiData.ollama_metrics || {};
           } else {
+            const errorText = await crewaiResponse.text();
+            
+            // Log error metrics
+            const latencyMs = Date.now() - startTime;
+            await logOllamaMetrics(supabase, {
+              clientId: keyData.client_id,
+              agentId,
+              modelName,
+              source: "api",
+              totalLatencyMs: latencyMs,
+              status: "error",
+              errorType: "http_error",
+              errorMessage: errorText.substring(0, 500),
+              endpoint: "/chat",
+            });
+            
             throw new Error("CrewAI server error");
           }
         } catch (e) {
@@ -276,12 +345,36 @@ serve(async (req) => {
               source: "lovable-ai",
               model: "gemini-2.5-flash",
             };
+            modelName = "gemini-2.5-flash";
+            source = "lovable_ai";
+            
+            // Extract usage metrics
+            if (aiData.usage) {
+              ollamaMetrics = {
+                prompt_tokens: aiData.usage.prompt_tokens,
+                completion_tokens: aiData.usage.completion_tokens,
+                total_tokens: aiData.usage.total_tokens,
+              };
+            }
           }
         }
       }
 
       if (!result) {
         result = { error: "No AI backend available" };
+      } else {
+        // Log success metrics for chat
+        const latencyMs = Date.now() - startTime;
+        await logOllamaMetrics(supabase, {
+          clientId: keyData.client_id,
+          agentId,
+          modelName,
+          source: "api",
+          metrics: ollamaMetrics,
+          totalLatencyMs: latencyMs,
+          status: "success",
+          endpoint: "/chat",
+        });
       }
 
       endpoint = "/chat";
@@ -350,24 +443,78 @@ serve(async (req) => {
       if (client.crewai_cert_ca) headers["X-CA-Cert"] = btoa(client.crewai_cert_ca);
       if (client.crewai_key_client_secret) headers["X-Client-Key"] = btoa(client.crewai_key_client_secret);
 
-      const crewaiResponse = await fetch(`${client.crewai_endpoint}/api/crew/execute`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          crew_id: crewId,
-          inputs: body.inputs || {},
-          ollama_model: client.ollama_model,
-        }),
-      });
+      try {
+        const crewaiResponse = await fetch(`${client.crewai_endpoint}/api/crew/execute`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            crew_id: crewId,
+            inputs: body.inputs || {},
+            ollama_model: client.ollama_model,
+          }),
+        });
 
-      if (crewaiResponse.ok) {
-        result = await crewaiResponse.json();
-        result.crew = crew.nom_crew;
-        result.source = "crewai";
-      } else {
-        const errorText = await crewaiResponse.text();
+        const latencyMs = Date.now() - startTime;
+
+        if (crewaiResponse.ok) {
+          result = await crewaiResponse.json();
+          result.crew = crew.nom_crew;
+          result.source = "crewai";
+          
+          // Extract metrics
+          ollamaMetrics = result.metrics || result.ollama_metrics || {};
+          
+          // Log success metrics
+          await logOllamaMetrics(supabase, {
+            clientId: keyData.client_id,
+            crewId,
+            modelName,
+            source: "api",
+            metrics: ollamaMetrics,
+            totalLatencyMs: latencyMs,
+            status: "success",
+            endpoint: "/crew/execute",
+          });
+        } else {
+          const errorText = await crewaiResponse.text();
+          
+          // Log error metrics
+          await logOllamaMetrics(supabase, {
+            clientId: keyData.client_id,
+            crewId,
+            modelName,
+            source: "api",
+            totalLatencyMs: latencyMs,
+            status: "error",
+            errorType: "http_error",
+            errorMessage: errorText.substring(0, 500),
+            endpoint: "/crew/execute",
+          });
+          
+          return new Response(
+            JSON.stringify({ error: "Crew execution failed", details: errorText }),
+            { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      } catch (fetchError: any) {
+        const latencyMs = Date.now() - startTime;
+        const errorMessage = String(fetchError);
+        
+        // Log connection error
+        await logOllamaMetrics(supabase, {
+          clientId: keyData.client_id,
+          crewId,
+          modelName,
+          source: "api",
+          totalLatencyMs: latencyMs,
+          status: errorMessage.includes("timeout") ? "timeout" : "error",
+          errorType: "connection",
+          errorMessage: errorMessage.substring(0, 500),
+          endpoint: "/crew/execute",
+        });
+        
         return new Response(
-          JSON.stringify({ error: "Crew execution failed", details: errorText }),
+          JSON.stringify({ error: "Failed to connect to CrewAI server", details: errorMessage }),
           { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

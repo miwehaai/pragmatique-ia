@@ -79,6 +79,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { title: "Crews IA", href: "/admin/crews", icon: Users },
       { title: "Agents IA", href: "/admin/agents", icon: Bot },
       { title: "Monitoring IA", href: "/admin/monitoring", icon: Activity },
+      { title: "Performances Ollama", href: "/admin/monitoring-ollama", icon: Cpu },
       { title: "Impact IA", href: "/admin/impact", icon: TrendingUp },
     ],
   },

@@ -53,6 +53,52 @@ interface ClientConfig {
   ollama_model: string;
 }
 
+interface OllamaMetrics {
+  inference_time_ms?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+}
+
+// Helper function to log Ollama metrics
+async function logOllamaMetrics(
+  supabase: any,
+  params: {
+    clientId: string;
+    crewId?: string;
+    executionId?: string;
+    modelName: string;
+    source: string;
+    metrics?: OllamaMetrics;
+    totalLatencyMs: number;
+    status: "success" | "error" | "timeout";
+    errorType?: string;
+    errorMessage?: string;
+    endpoint: string;
+  }
+) {
+  try {
+    await supabase.from("ollama_metrics").insert({
+      client_id: params.clientId,
+      crew_id: params.crewId || null,
+      execution_id: params.executionId || null,
+      model_name: params.modelName,
+      source: params.source,
+      prompt_tokens: params.metrics?.prompt_tokens || null,
+      completion_tokens: params.metrics?.completion_tokens || null,
+      total_tokens: params.metrics?.total_tokens || null,
+      inference_time_ms: params.metrics?.inference_time_ms || null,
+      total_latency_ms: params.totalLatencyMs,
+      status: params.status,
+      error_type: params.errorType || null,
+      error_message: params.errorMessage || null,
+      endpoint: params.endpoint,
+    });
+  } catch (e) {
+    console.error("Failed to log Ollama metrics:", e);
+  }
+}
+
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -126,6 +172,7 @@ serve(async (req) => {
     }
 
     const clientConfig: ClientConfig = client;
+    const modelName = clientConfig.ollama_model || "mistral";
 
     if (!clientConfig.crewai_endpoint) {
       return new Response(
@@ -234,7 +281,7 @@ serve(async (req) => {
         };
       }),
       inputs,
-      ollama_model: clientConfig.ollama_model || "mistral",
+      ollama_model: modelName,
     };
 
     console.log("Sending request to CrewAI server:", clientConfig.crewai_endpoint);
@@ -290,6 +337,20 @@ serve(async (req) => {
             .eq("id", execution.id);
         }
 
+        // Log Ollama metrics for error
+        await logOllamaMetrics(supabase, {
+          clientId: crew.client_id,
+          crewId,
+          executionId: execution?.id,
+          modelName,
+          source: "crewai",
+          totalLatencyMs: durationMs,
+          status: "error",
+          errorType: "http_error",
+          errorMessage: errorText.substring(0, 500),
+          endpoint: "/api/crew/execute",
+        });
+
         return new Response(
           JSON.stringify({ error: `CrewAI server error: ${errorText}` }),
           { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -297,6 +358,9 @@ serve(async (req) => {
       }
 
       const result = await response.json();
+
+      // Extract Ollama metrics from response if available
+      const ollamaMetrics: OllamaMetrics = result.metrics || result.ollama_metrics || {};
 
       // Update execution with success
       if (execution) {
@@ -311,6 +375,19 @@ serve(async (req) => {
           })
           .eq("id", execution.id);
       }
+
+      // Log Ollama metrics for success
+      await logOllamaMetrics(supabase, {
+        clientId: crew.client_id,
+        crewId,
+        executionId: execution?.id,
+        modelName,
+        source: "crewai",
+        metrics: ollamaMetrics,
+        totalLatencyMs: durationMs,
+        status: "success",
+        endpoint: "/api/crew/execute",
+      });
 
       return new Response(
         JSON.stringify({
@@ -327,18 +404,39 @@ serve(async (req) => {
       const endTime = Date.now();
       const durationMs = endTime - startTime;
       
+      // Determine error type
+      const errorMessage = String(fetchError);
+      let errorType = "connection";
+      if (errorMessage.includes("timeout")) {
+        errorType = "timeout";
+      }
+
       // Update execution with error
       if (execution) {
         await supabase
           .from("executions_crewai")
           .update({
             status: "failed",
-            error_message: String(fetchError),
+            error_message: errorMessage,
             completed_at: new Date().toISOString(),
             duration_ms: durationMs,
           })
           .eq("id", execution.id);
       }
+
+      // Log Ollama metrics for connection error
+      await logOllamaMetrics(supabase, {
+        clientId: crew.client_id,
+        crewId,
+        executionId: execution?.id,
+        modelName,
+        source: "crewai",
+        totalLatencyMs: durationMs,
+        status: errorType === "timeout" ? "timeout" : "error",
+        errorType,
+        errorMessage: errorMessage.substring(0, 500),
+        endpoint: "/api/crew/execute",
+      });
 
       console.error("CrewAI request failed:", fetchError);
       return new Response(
