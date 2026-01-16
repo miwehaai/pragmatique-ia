@@ -61,6 +61,39 @@ interface DocumentRequest {
   sourceQuoteNumber?: string;
 }
 
+interface PDFTemplate {
+  id: string;
+  type_document: string;
+  nom_affiche: string;
+  styles_globaux: {
+    couleur_primaire?: string;
+    couleur_secondaire?: string;
+    couleur_texte?: string;
+    police_titres?: string;
+    police_corps?: string;
+    taille_titres?: number;
+    taille_corps?: number;
+  };
+  configuration: {
+    afficher_logo?: boolean;
+    afficher_footer?: boolean;
+    afficher_header?: boolean;
+    afficher_numero_page?: boolean;
+    marge_haut?: number;
+    marge_bas?: number;
+    marge_gauche?: number;
+    marge_droite?: number;
+  };
+  blocs: {
+    id: string;
+    type: string;
+    label: string;
+    visible: boolean;
+    locked: boolean;
+    customContent?: string;
+  }[];
+}
+
 // Helper functions for formatting
 const formatDate = (date: Date): string => {
   const day = date.getDate().toString().padStart(2, '0');
@@ -76,8 +109,41 @@ const formatNumber = (num: number, decimals: number = 0): string => {
   return decPart ? `${formattedInt},${decPart}` : formattedInt;
 };
 
-// Enhanced Design System Colors
-const COLORS = {
+// Parse HSL string to RGB
+const parseHslToRgb = (hslString: string): { r: number; g: number; b: number } | null => {
+  // Handle both "180 100% 45%" and "hsl(180, 100%, 45%)" formats
+  const match = hslString.match(/(\d+(?:\.\d+)?)\s*,?\s*(\d+(?:\.\d+)?)%?\s*,?\s*(\d+(?:\.\d+)?)%?/);
+  if (!match) return null;
+
+  const h = parseFloat(match[1]) / 360;
+  const s = parseFloat(match[2]) / 100;
+  const l = parseFloat(match[3]) / 100;
+
+  if (s === 0) {
+    return { r: l, g: l, b: l };
+  }
+
+  const hue2rgb = (p: number, q: number, t: number) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1/6) return p + (q - p) * 6 * t;
+    if (t < 1/2) return q;
+    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+    return p;
+  };
+
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+
+  return {
+    r: hue2rgb(p, q, h + 1/3),
+    g: hue2rgb(p, q, h),
+    b: hue2rgb(p, q, h - 1/3),
+  };
+};
+
+// Default Design System Colors
+const getDefaultColors = () => ({
   primary: rgb(0.047, 0.773, 0.867),      // #0cc5dd cyan
   primaryDark: rgb(0.031, 0.549, 0.616),  // cyan fonce
   dark: rgb(0.059, 0.078, 0.098),         // noir profond
@@ -88,10 +154,10 @@ const COLORS = {
   grayMedium: rgb(0.78, 0.78, 0.78),
   accent: rgb(1, 0.757, 0.027),           // jaune
   success: rgb(0.157, 0.655, 0.271),      // vert
-};
+});
 
-// Design constants
-const DESIGN = {
+// Default Design constants
+const getDefaultDesign = () => ({
   headerHeight: 55,
   footerHeight: 35,
   margin: 50,
@@ -99,6 +165,139 @@ const DESIGN = {
   articleNumberSize: 16,
   tableHeaderHeight: 18,
   tableRowHeight: 14,
+});
+
+// Build colors from template
+const buildColorsFromTemplate = (template: PDFTemplate | null) => {
+  const defaultColors = getDefaultColors();
+  
+  if (!template?.styles_globaux) return defaultColors;
+  
+  const styles = template.styles_globaux;
+  
+  // Parse primary color
+  if (styles.couleur_primaire) {
+    const parsed = parseHslToRgb(styles.couleur_primaire);
+    if (parsed) {
+      defaultColors.primary = rgb(parsed.r, parsed.g, parsed.b);
+      // Derive darker version
+      const darkerL = Math.max(0, parsed.g - 0.2);
+      defaultColors.primaryDark = rgb(parsed.r * 0.7, darkerL, parsed.b * 0.7);
+    }
+  }
+  
+  // Parse secondary color for accent
+  if (styles.couleur_secondaire) {
+    const parsed = parseHslToRgb(styles.couleur_secondaire);
+    if (parsed) {
+      defaultColors.accent = rgb(parsed.r, parsed.g, parsed.b);
+    }
+  }
+  
+  // Parse text color
+  if (styles.couleur_texte) {
+    const parsed = parseHslToRgb(styles.couleur_texte);
+    if (parsed) {
+      defaultColors.black = rgb(parsed.r, parsed.g, parsed.b);
+    }
+  }
+  
+  return defaultColors;
+};
+
+// Build design from template
+const buildDesignFromTemplate = (template: PDFTemplate | null) => {
+  const defaultDesign = getDefaultDesign();
+  
+  if (!template?.configuration) return defaultDesign;
+  
+  const config = template.configuration;
+  
+  if (config.marge_haut) defaultDesign.headerHeight = config.marge_haut;
+  if (config.marge_bas) defaultDesign.footerHeight = config.marge_bas;
+  if (config.marge_gauche || config.marge_droite) {
+    defaultDesign.margin = config.marge_gauche || config.marge_droite || 50;
+  }
+  
+  return defaultDesign;
+};
+
+// Replace variables in text content
+const replaceVariables = (text: string, context: Record<string, string>): string => {
+  let result = text;
+  for (const [key, value] of Object.entries(context)) {
+    const regex = new RegExp(`\\{${key}\\}`, 'g');
+    result = result.replace(regex, value || '');
+  }
+  return result;
+};
+
+// Build variable context from document data
+const buildVariableContext = (data: DocumentRequest): Record<string, string> => {
+  const subtotalHT = data.subtotalHT ? parseFloat(data.subtotalHT) : parseFloat(data.amount || "0");
+  const vatRate = data.vatRate ? parseFloat(data.vatRate) : 20;
+  const vatAmount = data.vatAmount ? parseFloat(data.vatAmount) : subtotalHT * (vatRate / 100);
+  const totalTTC = subtotalHT + vatAmount;
+  
+  return {
+    // Client
+    client_name: data.recipientName || '',
+    client_company: data.recipientCompany || '',
+    client_email: data.recipientEmail || '',
+    client_address: data.recipientAddress || '',
+    client_representative: data.recipientRepresentative || '',
+    client_function: data.recipientFunction || '',
+    client_legal_form: data.recipientLegalForm || '',
+    
+    // Document
+    document_number: data.documentNumber || '',
+    document_type: documentTypeLabels[data.documentType] || data.documentType,
+    
+    // Dates
+    date_emission: formatDate(new Date()),
+    date_jour: formatDate(new Date()),
+    date_echeance: '',
+    date_debut: data.startDate || '',
+    date_fin: data.endDate || '',
+    
+    // Montants
+    montant_ht: `${formatNumber(subtotalHT, 2)} EUR`,
+    montant_tva: `${formatNumber(vatAmount, 2)} EUR`,
+    montant_ttc: `${formatNumber(totalTTC, 2)} EUR`,
+    taux_tva: `${vatRate}%`,
+    
+    // Entreprise
+    entreprise_name: 'IA-Partners',
+    entreprise_address: '50 avenue des Champs-Elysees, 75008 Paris',
+    entreprise_siret: 'En cours d\'obtention',
+    entreprise_tva: 'FR00000000000',
+    entreprise_email: 'contact@i-a.partners',
+    entreprise_phone: '',
+    
+    // Autres
+    validite_jours: data.validityDays || '30',
+    conditions_paiement: data.paymentTerms || '',
+    description: data.description || '',
+    annee: new Date().getFullYear().toString(),
+  };
+};
+
+// Get custom content for a block type from template
+const getBlockContent = (template: PDFTemplate | null, blockType: string, context: Record<string, string>): string | null => {
+  if (!template?.blocs) return null;
+  
+  const block = template.blocs.find(b => b.type === blockType && b.visible !== false);
+  if (!block?.customContent) return null;
+  
+  return replaceVariables(block.customContent, context);
+};
+
+// Check if a block is visible in template
+const isBlockVisible = (template: PDFTemplate | null, blockType: string): boolean => {
+  if (!template?.blocs) return true;
+  
+  const block = template.blocs.find(b => b.type === blockType);
+  return block?.visible !== false;
 };
 
 // Fonction pour récupérer le logo depuis Supabase Storage
@@ -122,19 +321,55 @@ async function fetchLogoFromStorage(supabase: any): Promise<Uint8Array | null> {
   }
 }
 
+// Fetch PDF template from database
+async function fetchPDFTemplate(supabase: any, documentType: string): Promise<PDFTemplate | null> {
+  try {
+    const { data, error } = await supabase
+      .from('modeles_pdf')
+      .select('*')
+      .eq('type_document', documentType)
+      .eq('actif', true)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .single();
+    
+    if (error) {
+      console.log('No template found for document type:', documentType, error?.message);
+      return null;
+    }
+    
+    console.log('Template found:', data?.nom_affiche);
+    return data as PDFTemplate;
+  } catch (e) {
+    console.log('Error fetching PDF template:', e);
+    return null;
+  }
+}
+
 // Generate document reference number
 const generateDocRef = (docType: string): string => {
   return `${docType.toUpperCase()}-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
 };
 
-async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null): Promise<Uint8Array> {
+async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, template: PDFTemplate | null): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   
+  // Build colors and design from template
+  const COLORS = buildColorsFromTemplate(template);
+  const DESIGN = buildDesignFromTemplate(template);
+  const variableContext = buildVariableContext(data);
+  
+  // Check template configuration
+  const showLogo = template?.configuration?.afficher_logo !== false;
+  const showHeader = template?.configuration?.afficher_header !== false;
+  const showFooter = template?.configuration?.afficher_footer !== false;
+  const showPageNumbers = template?.configuration?.afficher_numero_page !== false;
+  
   // Essayer d'intégrer le logo depuis les bytes fournis
   let logoImage = null;
-  if (logoBytes) {
+  if (logoBytes && showLogo) {
     try {
       logoImage = await pdfDoc.embedPng(logoBytes);
       console.log('Logo embedded successfully in PDF');
@@ -156,6 +391,8 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
   
   // ==================== ENHANCED HEADER ====================
   const addHeader = (page: typeof currentPage) => {
+    if (!showHeader) return;
+    
     // Top accent bar (cyan)
     page.drawRectangle({
       x: 0,
@@ -179,14 +416,14 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
     const logoY = pageHeight - DESIGN.headerHeight - 2;
     const logoSize = 42;
     
-    if (logoImage) {
+    if (logoImage && showLogo) {
       page.drawImage(logoImage, {
         x: logoX,
         y: logoY,
         width: logoSize,
         height: logoSize,
       });
-    } else {
+    } else if (showLogo) {
       // Fallback: draw simple logo
       page.drawRectangle({
         x: logoX,
@@ -262,6 +499,8 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
   
   // ==================== ENHANCED FOOTER ====================
   const addFooter = (page: typeof currentPage, pageNum: number, totalPages: number) => {
+    if (!showFooter) return;
+    
     const footerY = DESIGN.footerHeight;
     
     // Footer separator line
@@ -273,22 +512,24 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
     });
     
     // Pagination with style
-    const paginationText = `${pageNum} / ${totalPages}`;
-    const paginationWidth = helveticaBold.widthOfTextAtSize(paginationText, 10);
-    page.drawText(paginationText, {
-      x: (pageWidth - paginationWidth) / 2,
-      y: footerY + 5,
-      size: 10,
-      font: helveticaBold,
-      color: COLORS.primary,
-    });
+    if (showPageNumbers) {
+      const paginationText = `${pageNum} / ${totalPages}`;
+      const paginationWidth = helveticaBold.widthOfTextAtSize(paginationText, 10);
+      page.drawText(paginationText, {
+        x: (pageWidth - paginationWidth) / 2,
+        y: footerY + 5,
+        size: 10,
+        font: helveticaBold,
+        color: COLORS.primary,
+      });
+    }
     
     // Generation date
     const genText = `Document genere le ${formatDate(new Date())} | Ref: ${docRef}`;
     const genWidth = helvetica.widthOfTextAtSize(genText, 7);
     page.drawText(genText, {
       x: (pageWidth - genWidth) / 2,
-      y: footerY - 8,
+      y: footerY + 5 - (showPageNumbers ? 13 : 0),
       size: 7,
       font: helvetica,
       color: COLORS.gray,
@@ -299,7 +540,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
     const confWidth = helvetica.widthOfTextAtSize(confText, 6);
     page.drawText(confText, {
       x: (pageWidth - confWidth) / 2,
-      y: footerY - 20,
+      y: footerY - 8 - (showPageNumbers ? 0 : 13),
       size: 6,
       font: helvetica,
       color: COLORS.gray,
@@ -368,7 +609,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
     // Article title in cyan
     currentPage.drawText(title, {
       x: margin + boxSize + 8,
-      y: y,
+      y,
       size: 11,
       font: helveticaBold,
       color: COLORS.primary,
@@ -638,6 +879,8 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
   
   // Draw signature block with two columns
   const addSignatureBlock = () => {
+    if (!isBlockVisible(template, 'signature')) return;
+    
     checkPageBreak(100);
     addSeparator();
     
@@ -791,6 +1034,23 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
     y = signY - 130;
   };
   
+  // Add custom block content if available
+  const addCustomBlockContent = (blockType: string, defaultContent?: () => void) => {
+    const customContent = getBlockContent(template, blockType, variableContext);
+    
+    if (customContent) {
+      // Split by newlines and add each line
+      const lines = customContent.split('\n');
+      for (const line of lines) {
+        if (line.trim()) {
+          addText(line.trim());
+        }
+      }
+    } else if (defaultContent) {
+      defaultContent();
+    }
+  };
+  
   // ==================== ADD FIRST HEADER ====================
   addHeader(currentPage);
   
@@ -829,6 +1089,15 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
   
   // Add signature block
   addSignatureBlock();
+  
+  // Add legal mentions if visible
+  if (isBlockVisible(template, 'legal_mentions')) {
+    const legalContent = getBlockContent(template, 'legal_mentions', variableContext);
+    if (legalContent) {
+      addSeparator();
+      addText(legalContent, 0);
+    }
+  }
   
   // Add footers to all pages
   const pages = pdfDoc.getPages();
@@ -1157,14 +1426,43 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null):
       );
     }
     
-    if (data.paymentTerms) {
+    // Payment terms - check for custom content
+    if (isBlockVisible(template, 'payment_terms')) {
+      const customPaymentTerms = getBlockContent(template, 'payment_terms', variableContext);
+      if (customPaymentTerms) {
+        addArticle("Conditions de paiement");
+        addText(customPaymentTerms);
+      } else if (data.paymentTerms) {
+        addArticle("Conditions de paiement");
+        addText(data.paymentTerms);
+      }
+    } else if (data.paymentTerms) {
       addArticle("Conditions de paiement");
       addText(data.paymentTerms);
     }
     
-    if (!isInvoice && data.validityDays) {
+    // Validity - check for custom content
+    if (!isInvoice && isBlockVisible(template, 'validity')) {
+      const customValidity = getBlockContent(template, 'validity', variableContext);
+      if (customValidity) {
+        addArticle("Validite");
+        addText(customValidity);
+      } else if (data.validityDays) {
+        addArticle("Validite");
+        addText(`Ce devis est valable ${data.validityDays} jours a compter de sa date d'emission.`);
+      }
+    } else if (!isInvoice && data.validityDays) {
       addArticle("Validite");
       addText(`Ce devis est valable ${data.validityDays} jours a compter de sa date d'emission.`);
+    }
+    
+    // Notes - check for custom content
+    if (isBlockVisible(template, 'notes')) {
+      const customNotes = getBlockContent(template, 'notes', variableContext);
+      if (customNotes) {
+        addArticle("Notes");
+        addText(customNotes);
+      }
     }
   }
   
@@ -1276,9 +1574,17 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Récupérer le logo depuis Storage
     const logoBytes = await fetchLogoFromStorage(supabase);
+    
+    // Récupérer le template PDF personnalisé
+    const template = await fetchPDFTemplate(supabase, documentData.documentType);
+    if (template) {
+      console.log("Using custom template:", template.nom_affiche);
+    } else {
+      console.log("No custom template found, using default styling");
+    }
 
-    // Generate PDF with logo
-    const pdfBytes = await generatePDF(documentData, logoBytes);
+    // Generate PDF with logo and template
+    const pdfBytes = await generatePDF(documentData, logoBytes, template);
     const pdfBase64 = btoa(String.fromCharCode(...pdfBytes));
     
     const documentLabel = documentTypeLabels[documentData.documentType] || documentData.documentType;
