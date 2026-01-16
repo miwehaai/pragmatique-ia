@@ -38,6 +38,7 @@ import AdminEmailTests from "./pages/admin/AdminEmailTests";
 import AdminOutils from "./pages/admin/AdminOutils";
 import AdminLegalSettings from "./pages/admin/AdminLegalSettings";
 import AdminPartenaires from "./pages/admin/AdminPartenaires";
+import AdminAidesSubventions from "./pages/admin/AdminAidesSubventions";
 
 // Client imports
 import { ClientLayout } from "./components/client/ClientLayout";
@@ -108,6 +109,7 @@ const App = () => (
             <Route path="outils" element={<AdminOutils />} />
             <Route path="parametres-legaux" element={<AdminLegalSettings />} />
             <Route path="partenaires" element={<AdminPartenaires />} />
+            <Route path="aides-subventions" element={<AdminAidesSubventions />} />
           </Route>
           
           {/* Client Portal Routes */}
