@@ -251,7 +251,7 @@ export default function AdminProjets() {
     termine: projets.filter((p) => p.statut === "termine").length,
   };
 
-  const ProjetForm = () => (
+  const projetFormContent = (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="client_id">Client *</Label>
@@ -363,7 +363,7 @@ export default function AdminProjets() {
                   {editingProjet ? "Modifier le projet" : "Nouveau projet"}
                 </DialogTitle>
               </DialogHeader>
-              <ProjetForm />
+              {projetFormContent}
             </DialogContent>
           </Dialog>
         </div>
