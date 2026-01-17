@@ -249,77 +249,127 @@ serve(async (req) => {
 
     const startTime = Date.now();
 
-    const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
-      },
-      body: JSON.stringify({
-        model: ollamaConfig.model,
-        messages: ollamaMessages,
-        stream: false,
-        options: {
-          temperature: 0.7,
-          num_predict: 2000, // More tokens for complex agent configs
+    // Create AbortController for timeout
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
+
+    try {
+      const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
+        },
+        body: JSON.stringify({
+          model: ollamaConfig.model,
+          messages: ollamaMessages,
+          stream: false,
+          options: {
+            temperature: 0.7,
+            num_predict: 2000, // More tokens for complex agent configs
+          }
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+      const latencyMs = Date.now() - startTime;
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`Ollama error: ${response.status}`, errorText);
+        
+        if (response.status === 401 || response.status === 403) {
+          return new Response(
+            JSON.stringify({ 
+              error: "Authentification Ollama échouée",
+              reply: "Le serveur IA refuse la connexion." 
+            }),
+            { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
         }
-      }),
-    });
-
-    const latencyMs = Date.now() - startTime;
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error(`Ollama error: ${response.status}`, errorText);
-      
-      if (response.status === 401 || response.status === 403) {
+        
         return new Response(
           JSON.stringify({ 
-            error: "Authentification Ollama échouée",
-            reply: "Le serveur IA refuse la connexion." 
+            error: "Serveur Ollama indisponible",
+            reply: "Le serveur IA est temporairement indisponible." 
           }),
           { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
+
+      const data = await response.json();
+      const reply = data.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
+
+      console.log(`AI Agent Designer: Response in ${latencyMs}ms`);
+
+      // Try to extract agent config from the response
+      let agentConfig: AgentDesign | null = null;
+      const configMatch = reply.match(/```agent_config\s*([\s\S]*?)\s*```/);
       
-      return new Response(
-        JSON.stringify({ 
-          error: "Serveur Ollama indisponible",
-          reply: "Le serveur IA est temporairement indisponible." 
-        }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const data = await response.json();
-    const reply = data.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
-
-    console.log(`AI Agent Designer: Response in ${latencyMs}ms`);
-
-    // Try to extract agent config from the response
-    let agentConfig: AgentDesign | null = null;
-    const configMatch = reply.match(/```agent_config\s*([\s\S]*?)\s*```/);
-    
-    if (configMatch) {
-      try {
-        agentConfig = JSON.parse(configMatch[1]);
-        console.log("Extracted agent config:", agentConfig);
-      } catch (e) {
-        console.error("Failed to parse agent config:", e);
+      if (configMatch) {
+        try {
+          agentConfig = JSON.parse(configMatch[1]);
+          console.log("Extracted agent config:", agentConfig);
+        } catch (e) {
+          console.error("Failed to parse agent config:", e);
+        }
       }
-    }
 
-    return new Response(JSON.stringify({ 
-      reply,
-      agentConfig,
-      _meta: {
-        source: "ollama",
-        model: ollamaConfig.model,
-        latencyMs,
+      // Update activity to keep server alive
+      fetch(`${supabaseUrl}/functions/v1/ovh-server-control/update-activity`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${supabaseServiceKey}`,
+          'Content-Type': 'application/json',
+        },
+      }).catch(e => console.error('Failed to update activity:', e));
+
+      return new Response(JSON.stringify({ 
+        reply,
+        agentConfig,
+        _meta: {
+          source: "ollama",
+          model: ollamaConfig.model,
+          latencyMs,
+        }
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+
+    } catch (fetchError: unknown) {
+      clearTimeout(timeoutId);
+      const errorMessage = fetchError instanceof Error ? fetchError.message : "Unknown error";
+      
+      // Check if it's a connection timeout or abort
+      if (errorMessage.includes('timed out') || errorMessage.includes('abort') || errorMessage.includes('Connection')) {
+        console.log('Ollama connection failed, server may need to start:', errorMessage);
+        
+        // Try to start the server
+        try {
+          await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${supabaseServiceKey}`,
+              'Content-Type': 'application/json',
+            },
+          });
+        } catch (e) {
+          console.error('Failed to start server:', e);
+        }
+
+        // Tell frontend to retry
+        return new Response(JSON.stringify({ 
+          serverStarting: true,
+          message: 'Le serveur IA démarre, veuillez patienter (~2-5 min)...',
+          reply: null
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
       }
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+
+      throw fetchError;
+    }
 
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
