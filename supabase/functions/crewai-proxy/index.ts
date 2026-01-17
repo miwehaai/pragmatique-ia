@@ -53,6 +53,16 @@ interface ClientConfig {
   ollama_model: string;
 }
 
+interface ToolConfig {
+  id: string;
+  nom: string;
+  categorie: string;
+  endpoint_url: string | null;
+  config_public: Record<string, unknown> | null;
+  template_code: string | null;
+  secrets: Record<string, string>;
+}
+
 interface OllamaMetrics {
   inference_time_ms?: number;
   prompt_tokens?: number;
@@ -97,6 +107,115 @@ async function logOllamaMetrics(
   } catch (e) {
     console.error("Failed to log Ollama metrics:", e);
   }
+}
+
+// Securely retrieve and decrypt tool secrets for a client
+async function getToolsWithSecrets(
+  supabase: any,
+  clientId: string,
+  toolIds: string[]
+): Promise<ToolConfig[]> {
+  if (!toolIds || toolIds.length === 0) {
+    return [];
+  }
+
+  // Get tools with their templates
+  const { data: tools, error: toolsError } = await supabase
+    .from("client_tools")
+    .select(`
+      id, nom, categorie, endpoint_url, config_public, actif, is_configured,
+      template:tool_templates(code)
+    `)
+    .eq("client_id", clientId)
+    .in("id", toolIds)
+    .eq("actif", true)
+    .eq("is_configured", true);
+
+  if (toolsError || !tools) {
+    console.error("Failed to fetch client tools:", toolsError);
+    return [];
+  }
+
+  // Get secrets for these tools (using service role - bypasses RLS)
+  const { data: secrets, error: secretsError } = await supabase
+    .from("client_tool_secrets")
+    .select("tool_id, secret_name, encrypted_value")
+    .eq("client_id", clientId)
+    .in("tool_id", toolIds);
+
+  if (secretsError) {
+    console.error("Failed to fetch tool secrets:", secretsError);
+    // Continue without secrets - some tools might not need them
+  }
+
+  // Build tool configurations with decrypted secrets
+  const toolConfigs: ToolConfig[] = tools.map((tool: any) => {
+    const toolSecrets: Record<string, string> = {};
+    
+    if (secrets) {
+      // Find secrets for this tool and decode them
+      const toolSecretsData = secrets.filter((s: any) => s.tool_id === tool.id);
+      for (const secret of toolSecretsData) {
+        try {
+          // Decode base64 (in production, use proper decryption)
+          toolSecrets[secret.secret_name] = atob(secret.encrypted_value);
+        } catch (e) {
+          console.error(`Failed to decode secret ${secret.secret_name}:`, e);
+        }
+      }
+    }
+
+    return {
+      id: tool.id,
+      nom: tool.nom,
+      categorie: tool.categorie,
+      endpoint_url: tool.endpoint_url,
+      config_public: tool.config_public,
+      template_code: tool.template?.code || null,
+      secrets: toolSecrets,
+    };
+  });
+
+  // Log tool usage (without secrets)
+  console.log(`Loaded ${toolConfigs.length} tools for client ${clientId}:`, 
+    toolConfigs.map(t => ({ id: t.id, nom: t.nom, categorie: t.categorie }))
+  );
+
+  return toolConfigs;
+}
+
+// Get deployed agents with their assigned tools
+async function getDeployedAgentsWithTools(
+  supabase: any,
+  clientId: string,
+  agentIds: string[]
+): Promise<Map<string, string[]>> {
+  const agentToolsMap = new Map<string, string[]>();
+
+  if (!agentIds || agentIds.length === 0) {
+    return agentToolsMap;
+  }
+
+  // Check if agents are deployed for this client with tool assignments
+  const { data: deployedAgents, error } = await supabase
+    .from("client_deployed_agents")
+    .select("library_agent_id, tools_assignes")
+    .eq("client_id", clientId)
+    .eq("actif", true);
+
+  if (error) {
+    console.error("Failed to fetch deployed agents:", error);
+    return agentToolsMap;
+  }
+
+  // Map library agent IDs to their assigned tools
+  for (const deployed of deployedAgents || []) {
+    if (deployed.tools_assignes && deployed.tools_assignes.length > 0) {
+      agentToolsMap.set(deployed.library_agent_id, deployed.tools_assignes);
+    }
+  }
+
+  return agentToolsMap;
 }
 
 serve(async (req) => {
@@ -205,6 +324,29 @@ serve(async (req) => {
       .filter((ca: any) => ca.agent !== null)
       .map((ca: any) => ca.agent as AgentConfig);
 
+    // Get deployed agents with their assigned tools
+    const agentIds = agents.map(a => a.id);
+    const agentToolsMap = await getDeployedAgentsWithTools(supabase, crew.client_id, agentIds);
+
+    // Collect all tool IDs needed by agents
+    const allToolIds = new Set<string>();
+    for (const toolIds of agentToolsMap.values()) {
+      toolIds.forEach(id => allToolIds.add(id));
+    }
+
+    // Get tools with their secrets (securely)
+    const toolsWithSecrets = await getToolsWithSecrets(
+      supabase,
+      crew.client_id,
+      Array.from(allToolIds)
+    );
+
+    // Create a map for quick lookup
+    const toolsMap = new Map<string, ToolConfig>();
+    for (const tool of toolsWithSecrets) {
+      toolsMap.set(tool.id, tool);
+    }
+
     // Get tasks
     const { data: tasks, error: tasksError } = await supabase
       .from("tasks_crewai")
@@ -246,7 +388,7 @@ serve(async (req) => {
       console.error("Failed to create execution record:", execError);
     }
 
-    // Build CrewAI payload
+    // Build CrewAI payload with tools and secrets
     const crewaiPayload = {
       crew: {
         name: crewConfig.nom_crew,
@@ -255,19 +397,47 @@ serve(async (req) => {
         memory: crewConfig.use_memory,
         config: crewConfig.config,
       },
-      agents: agents.map((agent, index) => ({
-        index,
-        id: agent.id,
-        name: agent.nom_agent,
-        role: agent.role_crewai || agent.nom_agent,
-        goal: agent.goal_crewai || "",
-        backstory: agent.backstory_crewai || "",
-        tools: agent.tools_crewai || [],
-        allow_delegation: agent.allow_delegation,
-        max_iter: agent.max_iter,
-        max_rpm: agent.max_rpm,
-        instructions: agent.instructions,
-      })),
+      agents: agents.map((agent, index) => {
+        // Get assigned tools for this agent
+        const assignedToolIds = agentToolsMap.get(agent.id) || [];
+        const agentTools: Array<{
+          code: string;
+          name: string;
+          category: string;
+          endpoint: string | null;
+          config: Record<string, unknown> | null;
+          credentials: Record<string, string>;
+        }> = [];
+
+        for (const toolId of assignedToolIds) {
+          const tool = toolsMap.get(toolId);
+          if (tool) {
+            agentTools.push({
+              code: tool.template_code || tool.nom.toLowerCase().replace(/\s+/g, '_'),
+              name: tool.nom,
+              category: tool.categorie,
+              endpoint: tool.endpoint_url,
+              config: tool.config_public,
+              credentials: tool.secrets, // Decrypted secrets
+            });
+          }
+        }
+
+        return {
+          index,
+          id: agent.id,
+          name: agent.nom_agent,
+          role: agent.role_crewai || agent.nom_agent,
+          goal: agent.goal_crewai || "",
+          backstory: agent.backstory_crewai || "",
+          tools: agent.tools_crewai || [],
+          business_tools: agentTools, // Client's business tools with credentials
+          allow_delegation: agent.allow_delegation,
+          max_iter: agent.max_iter,
+          max_rpm: agent.max_rpm,
+          instructions: agent.instructions,
+        };
+      }),
       tasks: taskConfigs.map((task) => {
         const agentIndex = agents.findIndex((a) => a.id === task.agent_id);
         return {
@@ -284,7 +454,9 @@ serve(async (req) => {
       ollama_model: modelName,
     };
 
+    // Log execution start (without secrets)
     console.log("Sending request to CrewAI server:", clientConfig.crewai_endpoint);
+    console.log("Crew:", crewConfig.nom_crew, "| Agents:", agents.length, "| Tools loaded:", toolsWithSecrets.length);
 
     // Prepare fetch options
     const fetchOptions: RequestInit = {
