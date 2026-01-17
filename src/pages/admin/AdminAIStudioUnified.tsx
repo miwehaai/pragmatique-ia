@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
@@ -44,6 +45,9 @@ import {
   XCircle,
   Clock,
   ArrowRight,
+  MessageSquare,
+  Timer,
+  RotateCcw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -226,6 +230,13 @@ export default function AdminAIStudioUnified() {
     auth_type: "basic" as "basic" | "client_integration" | "oauth",
     endpoint_url: "",
   });
+
+  // Sandbox states
+  const [sandboxAgentId, setSandboxAgentId] = useState<string>("");
+  const [sandboxPrompt, setSandboxPrompt] = useState("");
+  const [sandboxResponse, setSandboxResponse] = useState<string | null>(null);
+  const [sandboxResponseTime, setSandboxResponseTime] = useState<number | null>(null);
+  const [sandboxLoading, setSandboxLoading] = useState(false);
 
   // ==================== QUERIES ====================
   const { data: agents = [], isLoading: agentsLoading } = useQuery({
@@ -700,7 +711,7 @@ export default function AdminAIStudioUnified() {
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="agents" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
             Agents ({filteredAgents.length})
@@ -708,6 +719,10 @@ export default function AdminAIStudioUnified() {
           <TabsTrigger value="crews" className="flex items-center gap-2">
             <Users className="w-4 h-4" />
             Équipes ({filteredCrews.length})
+          </TabsTrigger>
+          <TabsTrigger value="sandbox" className="flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" />
+            Sandbox
           </TabsTrigger>
           <TabsTrigger value="executions" className="flex items-center gap-2">
             <Play className="w-4 h-4" />
@@ -719,7 +734,7 @@ export default function AdminAIStudioUnified() {
           </TabsTrigger>
           <TabsTrigger value="stats" className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4" />
-            Statistiques
+            Stats
           </TabsTrigger>
         </TabsList>
 
@@ -871,6 +886,194 @@ export default function AdminAIStudioUnified() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        {/* ==================== SANDBOX TAB ==================== */}
+        <TabsContent value="sandbox" className="space-y-4">
+          <div className="grid gap-6 lg:grid-cols-2">
+            {/* Test Panel */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Bot className="w-5 h-5 text-primary" />
+                  Tester un Agent
+                </CardTitle>
+                <CardDescription>
+                  Envoyez un prompt à un agent pour tester son comportement
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Agent à tester</Label>
+                  <Select value={sandboxAgentId} onValueChange={setSandboxAgentId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Sélectionner un agent..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {agents.filter(a => a.actif).map((agent) => (
+                        <SelectItem key={agent.id} value={agent.id}>
+                          <div className="flex items-center gap-2">
+                            <Bot className="w-4 h-4" />
+                            {agent.prenom && <span className="text-muted-foreground">{agent.prenom}</span>}
+                            {agent.nom}
+                            {getUsageBadge(agent.usage_type)}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {sandboxAgentId && (() => {
+                  const selectedAgent = agents.find(a => a.id === sandboxAgentId);
+                  return selectedAgent ? (
+                    <div className="p-3 rounded-lg bg-muted/50 space-y-2 text-sm">
+                      <div><span className="font-medium">Rôle:</span> {selectedAgent.role_crewai || "Non défini"}</div>
+                      <div><span className="font-medium">Objectif:</span> {selectedAgent.goal_crewai || "Non défini"}</div>
+                      {selectedAgent.backstory_crewai && (
+                        <div><span className="font-medium">Backstory:</span> {selectedAgent.backstory_crewai.slice(0, 100)}...</div>
+                      )}
+                    </div>
+                  ) : null;
+                })()}
+
+                <div className="space-y-2">
+                  <Label>Prompt de test</Label>
+                  <Textarea
+                    value={sandboxPrompt}
+                    onChange={(e) => setSandboxPrompt(e.target.value)}
+                    placeholder="Entrez votre message de test..."
+                    rows={4}
+                    className="resize-none"
+                  />
+                  <p className="text-xs text-muted-foreground text-right">{sandboxPrompt.length}/2000</p>
+                </div>
+
+                <div className="flex gap-2">
+                  <Button
+                    onClick={async () => {
+                      if (!sandboxAgentId || !sandboxPrompt.trim()) {
+                        toast.error("Sélectionnez un agent et saisissez un prompt");
+                        return;
+                      }
+
+                      const agent = agents.find(a => a.id === sandboxAgentId);
+                      if (!agent) return;
+
+                      setSandboxLoading(true);
+                      setSandboxResponse(null);
+                      setSandboxResponseTime(null);
+
+                      const startTime = Date.now();
+
+                      try {
+                        const systemPrompt = `Tu es ${agent.prenom || ""} ${agent.nom}, un agent IA.
+Rôle: ${agent.role_crewai || "Assistant"}
+Objectif: ${agent.goal_crewai || "Aider l'utilisateur"}
+${agent.backstory_crewai ? `Backstory: ${agent.backstory_crewai}` : ""}
+${agent.instructions ? `Instructions: ${agent.instructions}` : ""}
+
+Réponds de manière professionnelle et utile.`;
+
+                        const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sandbox-test`, {
+                          method: "POST",
+                          headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+                          },
+                          body: JSON.stringify({
+                            prompt: sandboxPrompt,
+                            systemPrompt,
+                            agentName: agent.nom,
+                          }),
+                        });
+
+                        if (!response.ok) {
+                          const errorData = await response.json().catch(() => ({}));
+                          throw new Error(errorData.error || "Erreur lors de l'appel IA");
+                        }
+
+                        const data = await response.json();
+                        setSandboxResponse(data.reply);
+                        setSandboxResponseTime(Date.now() - startTime);
+                        toast.success("Test exécuté avec succès");
+                      } catch (error) {
+                        console.error(error);
+                        toast.error(error instanceof Error ? error.message : "Erreur lors du test");
+                      } finally {
+                        setSandboxLoading(false);
+                      }
+                    }}
+                    disabled={!sandboxAgentId || !sandboxPrompt.trim() || sandboxLoading}
+                    className="flex-1"
+                  >
+                    {sandboxLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Test en cours...
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4 mr-2" />
+                        Exécuter le test
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSandboxPrompt("");
+                      setSandboxResponse(null);
+                      setSandboxResponseTime(null);
+                    }}
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Response Panel */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-primary" />
+                    Réponse de l'agent
+                  </CardTitle>
+                  {sandboxResponseTime !== null && (
+                    <Badge variant="outline" className="gap-1">
+                      <Timer className="w-3 h-3" />
+                      {(sandboxResponseTime / 1000).toFixed(2)}s
+                    </Badge>
+                  )}
+                </div>
+                <CardDescription>
+                  Résultat du test de l'agent IA
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {sandboxLoading ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                    <Loader2 className="w-8 h-8 animate-spin mb-4" />
+                    <p>Génération de la réponse...</p>
+                  </div>
+                ) : sandboxResponse ? (
+                  <ScrollArea className="h-[400px] pr-4">
+                    <div className="prose prose-sm max-w-none dark:prose-invert whitespace-pre-wrap">
+                      {sandboxResponse}
+                    </div>
+                  </ScrollArea>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                    <MessageSquare className="w-12 h-12 mb-4 opacity-20" />
+                    <p>La réponse de l'agent s'affichera ici</p>
+                    <p className="text-sm mt-1">Sélectionnez un agent et envoyez un prompt</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         {/* ==================== EXECUTIONS TAB ==================== */}
