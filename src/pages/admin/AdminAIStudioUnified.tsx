@@ -660,28 +660,42 @@ export default function AdminAIStudioUnified() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Rechercher..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9"
-          />
+      {/* Filters + AI Creation Buttons */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="flex gap-4 flex-1">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Rechercher..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Select value={usageFilter} onValueChange={setUsageFilter}>
+            <SelectTrigger className="w-48">
+              <SelectValue placeholder="Filtrer par usage" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les usages</SelectItem>
+              {USAGE_TYPES.map((type) => (
+                <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={usageFilter} onValueChange={setUsageFilter}>
-          <SelectTrigger className="w-48">
-            <SelectValue placeholder="Filtrer par usage" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tous les usages</SelectItem>
-            {USAGE_TYPES.map((type) => (
-              <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        
+        {/* AI Creation Buttons */}
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setShowAIAgentDesigner(true)} className="border-primary/50 hover:bg-primary/10">
+            <Sparkles className="w-4 h-4 mr-2 text-primary" />
+            Créer un Agent IA
+          </Button>
+          <Button variant="outline" onClick={() => setShowAITeamDesigner(true)} className="border-primary/50 hover:bg-primary/10">
+            <Sparkles className="w-4 h-4 mr-2 text-primary" />
+            Créer une Équipe IA
+          </Button>
+        </div>
       </div>
 
       {/* Main Tabs */}
@@ -711,11 +725,7 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== AGENTS TAB ==================== */}
         <TabsContent value="agents" className="space-y-4">
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowAIAgentDesigner(true)}>
-              <Sparkles className="w-4 h-4 mr-2" />
-              Créer avec l'IA
-            </Button>
+          <div className="flex justify-end">
             <Button onClick={() => { resetAgentForm(); setShowAgentDialog(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvel Agent
@@ -800,11 +810,7 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== CREWS TAB ==================== */}
         <TabsContent value="crews" className="space-y-4">
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowAITeamDesigner(true)}>
-              <Sparkles className="w-4 h-4 mr-2" />
-              Créer avec l'IA
-            </Button>
+          <div className="flex justify-end">
             <Button onClick={() => { resetCrewForm(); setShowCrewDialog(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvelle Équipe
