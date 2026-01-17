@@ -2499,6 +2499,343 @@ export type Database = {
         }
         Relationships: []
       }
+      internal_agent_kpi: {
+        Row: {
+          agent_id: string | null
+          avg_execution_time_ms: number | null
+          created_at: string | null
+          date: string
+          executions_count: number | null
+          executions_failed: number | null
+          executions_success: number | null
+          human_approvals_given: number | null
+          human_rejections_given: number | null
+          id: string
+          tasks_completed: number | null
+          tasks_requiring_human: number | null
+          team_id: string | null
+          total_tokens_used: number | null
+        }
+        Insert: {
+          agent_id?: string | null
+          avg_execution_time_ms?: number | null
+          created_at?: string | null
+          date?: string
+          executions_count?: number | null
+          executions_failed?: number | null
+          executions_success?: number | null
+          human_approvals_given?: number | null
+          human_rejections_given?: number | null
+          id?: string
+          tasks_completed?: number | null
+          tasks_requiring_human?: number | null
+          team_id?: string | null
+          total_tokens_used?: number | null
+        }
+        Update: {
+          agent_id?: string | null
+          avg_execution_time_ms?: number | null
+          created_at?: string | null
+          date?: string
+          executions_count?: number | null
+          executions_failed?: number | null
+          executions_success?: number | null
+          human_approvals_given?: number | null
+          human_rejections_given?: number | null
+          id?: string
+          tasks_completed?: number | null
+          tasks_requiring_human?: number | null
+          team_id?: string | null
+          total_tokens_used?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "internal_agent_kpi_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "internal_agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_agent_kpi_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "internal_agent_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      internal_agent_teams: {
+        Row: {
+          actif: boolean | null
+          config: Json | null
+          created_at: string | null
+          description: string | null
+          id: string
+          is_verbose: boolean | null
+          nom: string
+          objectif: string | null
+          ollama_endpoint: string | null
+          ollama_model: string | null
+          process: string | null
+          updated_at: string | null
+          use_memory: boolean | null
+        }
+        Insert: {
+          actif?: boolean | null
+          config?: Json | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_verbose?: boolean | null
+          nom: string
+          objectif?: string | null
+          ollama_endpoint?: string | null
+          ollama_model?: string | null
+          process?: string | null
+          updated_at?: string | null
+          use_memory?: boolean | null
+        }
+        Update: {
+          actif?: boolean | null
+          config?: Json | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_verbose?: boolean | null
+          nom?: string
+          objectif?: string | null
+          ollama_endpoint?: string | null
+          ollama_model?: string | null
+          process?: string | null
+          updated_at?: string | null
+          use_memory?: boolean | null
+        }
+        Relationships: []
+      }
+      internal_agents: {
+        Row: {
+          actif: boolean | null
+          allow_delegation: boolean | null
+          backstory_crewai: string | null
+          config_crewai: Json | null
+          created_at: string | null
+          goal_crewai: string | null
+          id: string
+          instructions: string | null
+          library_agent_id: string | null
+          max_iter: number | null
+          max_rpm: number | null
+          nom_agent: string
+          ordre: number | null
+          role_crewai: string | null
+          team_id: string | null
+          tools_crewai: Json | null
+          updated_at: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          allow_delegation?: boolean | null
+          backstory_crewai?: string | null
+          config_crewai?: Json | null
+          created_at?: string | null
+          goal_crewai?: string | null
+          id?: string
+          instructions?: string | null
+          library_agent_id?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
+          nom_agent: string
+          ordre?: number | null
+          role_crewai?: string | null
+          team_id?: string | null
+          tools_crewai?: Json | null
+          updated_at?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          allow_delegation?: boolean | null
+          backstory_crewai?: string | null
+          config_crewai?: Json | null
+          created_at?: string | null
+          goal_crewai?: string | null
+          id?: string
+          instructions?: string | null
+          library_agent_id?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
+          nom_agent?: string
+          ordre?: number | null
+          role_crewai?: string | null
+          team_id?: string | null
+          tools_crewai?: Json | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "internal_agents_library_agent_id_fkey"
+            columns: ["library_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_library"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_agents_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "internal_agent_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      internal_executions: {
+        Row: {
+          completed_at: string | null
+          created_at: string | null
+          current_task_id: string | null
+          error_message: string | null
+          execution_time_ms: number | null
+          human_input_required: boolean | null
+          human_input_responded_at: string | null
+          human_input_response: string | null
+          human_input_task_id: string | null
+          id: string
+          inputs: Json | null
+          outputs: Json | null
+          started_at: string | null
+          status: string | null
+          tasks_completed: number | null
+          tasks_total: number | null
+          team_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string | null
+          current_task_id?: string | null
+          error_message?: string | null
+          execution_time_ms?: number | null
+          human_input_required?: boolean | null
+          human_input_responded_at?: string | null
+          human_input_response?: string | null
+          human_input_task_id?: string | null
+          id?: string
+          inputs?: Json | null
+          outputs?: Json | null
+          started_at?: string | null
+          status?: string | null
+          tasks_completed?: number | null
+          tasks_total?: number | null
+          team_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string | null
+          current_task_id?: string | null
+          error_message?: string | null
+          execution_time_ms?: number | null
+          human_input_required?: boolean | null
+          human_input_responded_at?: string | null
+          human_input_response?: string | null
+          human_input_task_id?: string | null
+          id?: string
+          inputs?: Json | null
+          outputs?: Json | null
+          started_at?: string | null
+          status?: string | null
+          tasks_completed?: number | null
+          tasks_total?: number | null
+          team_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "internal_executions_current_task_id_fkey"
+            columns: ["current_task_id"]
+            isOneToOne: false
+            referencedRelation: "internal_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_executions_human_input_task_id_fkey"
+            columns: ["human_input_task_id"]
+            isOneToOne: false
+            referencedRelation: "internal_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_executions_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "internal_agent_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      internal_tasks: {
+        Row: {
+          actif: boolean | null
+          agent_id: string | null
+          async_execution: boolean | null
+          context_task_ids: string[] | null
+          created_at: string | null
+          description: string
+          expected_output: string | null
+          human_input: boolean | null
+          id: string
+          nom_task: string
+          ordre: number | null
+          team_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          agent_id?: string | null
+          async_execution?: boolean | null
+          context_task_ids?: string[] | null
+          created_at?: string | null
+          description: string
+          expected_output?: string | null
+          human_input?: boolean | null
+          id?: string
+          nom_task: string
+          ordre?: number | null
+          team_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          agent_id?: string | null
+          async_execution?: boolean | null
+          context_task_ids?: string[] | null
+          created_at?: string | null
+          description?: string
+          expected_output?: string | null
+          human_input?: boolean | null
+          id?: string
+          nom_task?: string
+          ordre?: number | null
+          team_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "internal_tasks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "internal_agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_tasks_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "internal_agent_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       journal_activite: {
         Row: {
           action: string
