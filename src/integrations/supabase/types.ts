@@ -1678,12 +1678,15 @@ export type Database = {
           modele_id: string | null
           montant_acompte: number | null
           montant_ht: number | null
+          montant_remise: number | null
           montant_ttc: number | null
           montant_tva: number | null
           notes: string | null
           numero_document: string | null
           pourcentage_acompte: number | null
           projet_id: string | null
+          remise_type: string | null
+          remise_valeur: number | null
           statut: Database["public"]["Enums"]["document_statut"]
           taux_tva: number | null
           titre_affiche: string
@@ -1706,12 +1709,15 @@ export type Database = {
           modele_id?: string | null
           montant_acompte?: number | null
           montant_ht?: number | null
+          montant_remise?: number | null
           montant_ttc?: number | null
           montant_tva?: number | null
           notes?: string | null
           numero_document?: string | null
           pourcentage_acompte?: number | null
           projet_id?: string | null
+          remise_type?: string | null
+          remise_valeur?: number | null
           statut?: Database["public"]["Enums"]["document_statut"]
           taux_tva?: number | null
           titre_affiche: string
@@ -1734,12 +1740,15 @@ export type Database = {
           modele_id?: string | null
           montant_acompte?: number | null
           montant_ht?: number | null
+          montant_remise?: number | null
           montant_ttc?: number | null
           montant_tva?: number | null
           notes?: string | null
           numero_document?: string | null
           pourcentage_acompte?: number | null
           projet_id?: string | null
+          remise_type?: string | null
+          remise_valeur?: number | null
           statut?: Database["public"]["Enums"]["document_statut"]
           taux_tva?: number | null
           titre_affiche?: string

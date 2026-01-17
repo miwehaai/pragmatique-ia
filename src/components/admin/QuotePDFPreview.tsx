@@ -30,6 +30,11 @@ interface QuotePDFPreviewProps {
   aides?: AideItem[];
   // Line items with etapes (for grouping in PDF)
   lineItemsWithEtapes?: QuoteLineItem[];
+  // Discount fields
+  discountType?: "percentage" | "amount";
+  discountValue?: number;
+  discountAmount?: number;
+  subtotalAfterDiscount?: number;
 }
 
 export function QuotePDFPreview({
@@ -53,6 +58,10 @@ export function QuotePDFPreview({
   sourceQuoteNumber,
   aides,
   lineItemsWithEtapes,
+  discountType,
+  discountValue,
+  discountAmount,
+  subtotalAfterDiscount,
 }: QuotePDFPreviewProps) {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -83,6 +92,10 @@ export function QuotePDFPreview({
     sourceQuoteNumber,
     aides,
     template, // Include template in preview data
+    discountType,
+    discountValue,
+    discountAmount,
+    subtotalAfterDiscount,
   }), [
     documentType,
     recipientName,
@@ -105,6 +118,10 @@ export function QuotePDFPreview({
     sourceQuoteNumber,
     aides,
     template,
+    discountType,
+    discountValue,
+    discountAmount,
+    subtotalAfterDiscount,
   ]);
 
   // Filter items that are selected (treat undefined as true for backwards compatibility)
