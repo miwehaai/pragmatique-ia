@@ -28,7 +28,6 @@ const AdminDocuments = lazy(() => import("./pages/admin/AdminDocuments"));
 const AdminFinances = lazy(() => import("./pages/admin/AdminFinances"));
 const AdminPlaceholder = lazy(() => import("./pages/admin/AdminPlaceholder"));
 const AdminWorkflows = lazy(() => import("./pages/admin/AdminWorkflows"));
-const AdminAgents = lazy(() => import("./pages/admin/AdminAgents"));
 const AdminAgentsLibrary = lazy(() => import("./pages/admin/AdminAgentsLibrary"));
 const AdminMonitoring = lazy(() => import("./pages/admin/AdminMonitoring"));
 const AdminImpact = lazy(() => import("./pages/admin/AdminImpact"));
@@ -45,12 +44,10 @@ const AdminOutils = lazy(() => import("./pages/admin/AdminOutils"));
 const AdminLegalSettings = lazy(() => import("./pages/admin/AdminLegalSettings"));
 const AdminPartenaires = lazy(() => import("./pages/admin/AdminPartenaires"));
 const AdminAidesSubventions = lazy(() => import("./pages/admin/AdminAidesSubventions"));
-const AdminCrews = lazy(() => import("./pages/admin/AdminCrews"));
 const AdminOllamaMonitoring = lazy(() => import("./pages/admin/AdminOllamaMonitoring"));
 const AdminOllamaConfig = lazy(() => import("./pages/admin/AdminOllamaConfig"));
-const AdminInternalAgents = lazy(() => import("./pages/admin/AdminInternalAgents"));
 const AdminCharges = lazy(() => import("./pages/admin/AdminCharges"));
-const AdminAIStudio = lazy(() => import("./pages/admin/AdminAIStudio"));
+const AdminAIStudioUnified = lazy(() => import("./pages/admin/AdminAIStudioUnified"));
 
 // Client imports - lazy loaded
 const ClientLayout = lazy(() => import("./components/client/ClientLayout").then(m => ({ default: m.ClientLayout })));
@@ -120,7 +117,7 @@ const App = () => (
               <Route path="documents" element={<AdminDocuments />} />
               <Route path="documents-clients" element={<AdminDocumentsClients />} />
               <Route path="workflows" element={<AdminWorkflows />} />
-              <Route path="agents" element={<AdminAgents />} />
+              <Route path="ai-studio" element={<AdminAIStudioUnified />} />
               <Route path="agents-library" element={<AdminAgentsLibrary />} />
               <Route path="monitoring" element={<AdminMonitoring />} />
               <Route path="impact" element={<AdminImpact />} />
@@ -135,12 +132,9 @@ const App = () => (
               <Route path="parametres-legaux" element={<AdminLegalSettings />} />
               <Route path="partenaires" element={<AdminPartenaires />} />
               <Route path="aides-subventions" element={<AdminAidesSubventions />} />
-              <Route path="crews" element={<AdminCrews />} />
               <Route path="monitoring-ollama" element={<AdminOllamaMonitoring />} />
               <Route path="ollama-config" element={<AdminOllamaConfig />} />
-              <Route path="internal-agents" element={<AdminInternalAgents />} />
               <Route path="charges" element={<AdminCharges />} />
-              <Route path="ai-studio" element={<AdminAIStudio />} />
             </Route>
             
             {/* Client Portal Routes */}
