@@ -73,11 +73,13 @@ serve(async (req) => {
       );
     }
 
-    // Get Ollama password for Bearer authentication
+    // Get Ollama credentials for Basic authentication
+    const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
     const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
+    const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
     
     console.log(`Sandbox test for agent: ${agentName}, prompt length: ${prompt.length}`);
-    console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${OLLAMA_PASSWORD ? 'bearer' : 'none'}`);
+    console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${basicAuth ? 'basic' : 'none'}`);
 
     const messages = [
       {
@@ -93,7 +95,7 @@ serve(async (req) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(OLLAMA_PASSWORD && { "Authorization": `Bearer ${OLLAMA_PASSWORD}` }),
+        ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
       },
       body: JSON.stringify({
         model: ollamaConfig.model,
