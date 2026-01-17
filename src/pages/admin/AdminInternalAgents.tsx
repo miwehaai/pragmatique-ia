@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
+import { AITeamDesignerDialog } from "@/components/admin/AITeamDesignerDialog";
 import {
   Bot,
   Plus,
@@ -163,6 +164,7 @@ export default function AdminInternalAgents() {
   const [showAgentDialog, setShowAgentDialog] = useState(false);
   const [showTaskDialog, setShowTaskDialog] = useState(false);
   const [showAIDesignerDialog, setShowAIDesignerDialog] = useState(false);
+  const [showAITeamDesignerDialog, setShowAITeamDesignerDialog] = useState(false);
   
   // Editing states
   const [editingTeam, setEditingTeam] = useState<InternalTeam | null>(null);
@@ -669,7 +671,15 @@ export default function AdminInternalAgents() {
 
         {/* Teams Tab */}
         <TabsContent value="teams" className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => setShowAITeamDesignerDialog(true)}
+              className="gap-2"
+            >
+              <Sparkles className="w-4 h-4" />
+              Créer avec l'IA
+            </Button>
             <Button onClick={() => { resetTeamForm(); setShowTeamDialog(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvelle équipe
