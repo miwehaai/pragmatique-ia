@@ -93,6 +93,7 @@ const navGroups: { titleKey: string; items: NavItem[] }[] = [
     items: [
       { titleKey: "portal.nav.apiKeys", href: "/portail/api", icon: Key, roles: ["admin_client", "referent_ia"] },
       { titleKey: "portal.nav.integrations", href: "/portail/integrations", icon: Puzzle, roles: ["admin_client", "referent_ia"] },
+      { titleKey: "portal.nav.toolsSecrets", href: "/portail/outils-secrets", icon: Shield, roles: ["admin_client"] },
     ],
   },
   {
