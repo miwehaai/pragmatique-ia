@@ -456,6 +456,18 @@ serve(async (req) => {
         );
       }
 
+      // Check if server is currently starting - don't stop it!
+      if (config.starting) {
+        const startingUntil = config.starting_until ? new Date(config.starting_until) : null;
+        if (startingUntil && new Date() < startingUntil) {
+          console.log("Server is currently starting, skipping idle check");
+          return new Response(
+            JSON.stringify({ action: "none", reason: "Server is starting up" }),
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+      }
+
       // Check current status
       const ovhStatus = await getInstanceStatus();
       
