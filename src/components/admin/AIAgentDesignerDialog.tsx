@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { 
   Bot, 
@@ -20,7 +21,9 @@ import {
   Hand,
   ListChecks,
   RefreshCw,
-  Save
+  Save,
+  Server,
+  Zap
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +56,9 @@ interface AIAgentDesignerDialogProps {
   teams: { id: string; nom: string }[];
 }
 
+const MAX_RETRY_TIME = 5 * 60 * 1000; // 5 minutes
+const RETRY_INTERVAL = 10 * 1000; // 10 seconds
+
 export function AIAgentDesignerDialog({ 
   open, 
   onOpenChange, 
@@ -65,7 +71,12 @@ export function AIAgentDesignerDialog({
   const [agentConfig, setAgentConfig] = useState<AgentDesign | null>(null);
   const [editedTasks, setEditedTasks] = useState<AgentTask[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<string>("");
+  const [serverStarting, setServerStarting] = useState(false);
+  const [startupProgress, setStartupProgress] = useState(0);
+  const [startupMessage, setStartupMessage] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const startTimeRef = useRef<number>(0);
 
   // Initial welcome message
   useEffect(() => {
@@ -91,46 +102,123 @@ export function AIAgentDesignerDialog({
     }
   }, [agentConfig]);
 
-  const sendMessage = async () => {
-    if (!input.trim() || isLoading) return;
+  // Cleanup retry timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (retryTimeoutRef.current) {
+        clearTimeout(retryTimeoutRef.current);
+      }
+    };
+  }, []);
 
-    const userMessage = input.trim();
-    setInput("");
-    setMessages(prev => [...prev, { role: "user", content: userMessage }]);
-    setIsLoading(true);
+  // Update progress during server startup
+  useEffect(() => {
+    if (!serverStarting) {
+      setStartupProgress(0);
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const elapsed = Date.now() - startTimeRef.current;
+      const progress = Math.min((elapsed / MAX_RETRY_TIME) * 100, 95);
+      setStartupProgress(progress);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [serverStarting]);
+
+  const sendMessageWithRetry = useCallback(async (
+    userMessage: string, 
+    currentHistory: Message[],
+    isRetry: boolean = false
+  ): Promise<void> => {
+    if (!isRetry) {
+      setInput("");
+      setMessages(prev => [...prev, { role: "user", content: userMessage }]);
+      setIsLoading(true);
+      startTimeRef.current = Date.now();
+    }
 
     try {
       const { data, error } = await supabase.functions.invoke("ai-agent-designer", {
         body: {
           message: userMessage,
-          history: messages
+          history: currentHistory
         }
       });
 
       if (error) throw error;
 
-      const assistantMessage: Message = {
-        role: "assistant",
-        content: data.reply
-      };
-      setMessages(prev => [...prev, assistantMessage]);
+      // Check if server is starting
+      if (data.serverStarting) {
+        const elapsed = Date.now() - startTimeRef.current;
+        
+        if (elapsed >= MAX_RETRY_TIME) {
+          // Timeout reached
+          setServerStarting(false);
+          setIsLoading(false);
+          toast.error("Le serveur IA n'a pas pu démarrer dans le temps imparti");
+          setMessages(prev => [...prev, {
+            role: "assistant",
+            content: "⚠️ Le serveur IA n'a pas pu démarrer. Veuillez réessayer plus tard ou contacter le support."
+          }]);
+          return;
+        }
 
-      // If agent config was extracted, save it
-      if (data.agentConfig) {
-        setAgentConfig(data.agentConfig);
-        toast.success("Configuration d'agent détectée !");
+        // Server is starting, show progress and retry
+        setServerStarting(true);
+        setStartupMessage(data.message || "Démarrage du serveur IA...");
+        
+        retryTimeoutRef.current = setTimeout(() => {
+          sendMessageWithRetry(userMessage, currentHistory, true);
+        }, RETRY_INTERVAL);
+        return;
+      }
+
+      // Server is ready, process response
+      setServerStarting(false);
+      setIsLoading(false);
+
+      if (data.reply) {
+        const assistantMessage: Message = {
+          role: "assistant",
+          content: data.reply
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+
+        // If agent config was extracted, save it
+        if (data.agentConfig) {
+          setAgentConfig(data.agentConfig);
+          toast.success("Configuration d'agent détectée !");
+        }
       }
 
     } catch (error) {
       console.error("Error calling AI:", error);
+      setServerStarting(false);
+      setIsLoading(false);
       toast.error("Erreur lors de la communication avec l'IA");
       setMessages(prev => [...prev, {
         role: "assistant",
         content: "Désolé, une erreur s'est produite. Veuillez réessayer."
       }]);
-    } finally {
-      setIsLoading(false);
     }
+  }, []);
+
+  const sendMessage = async () => {
+    if (!input.trim() || isLoading) return;
+    const userMessage = input.trim();
+    await sendMessageWithRetry(userMessage, messages, false);
+  };
+
+  const cancelStartup = () => {
+    if (retryTimeoutRef.current) {
+      clearTimeout(retryTimeoutRef.current);
+    }
+    setServerStarting(false);
+    setIsLoading(false);
+    setStartupProgress(0);
+    toast.info("Démarrage annulé");
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -240,13 +328,47 @@ export function AIAgentDesignerDialog({
                     )}
                   </div>
                 ))}
-                {isLoading && (
+                {isLoading && !serverStarting && (
                   <div className="flex gap-3">
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
                       <Bot className="w-4 h-4 text-primary" />
                     </div>
                     <div className="bg-muted rounded-lg px-4 py-2">
                       <Loader2 className="w-4 h-4 animate-spin" />
+                    </div>
+                  </div>
+                )}
+                
+                {/* Server Starting Progress */}
+                {serverStarting && (
+                  <div className="flex gap-3">
+                    <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
+                      <Server className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3 flex-1 max-w-[90%]">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400 animate-pulse" />
+                        <span className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                          Démarrage du serveur IA
+                        </span>
+                      </div>
+                      <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">
+                        {startupMessage || "Le serveur IA démarre, cela peut prendre 2 à 5 minutes..."}
+                      </p>
+                      <Progress value={startupProgress} className="h-2 mb-2" />
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground">
+                          {Math.round(startupProgress)}% - Veuillez patienter
+                        </span>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={cancelStartup}
+                          className="h-6 text-xs text-amber-700 dark:text-amber-300 hover:text-amber-800"
+                        >
+                          Annuler
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -260,11 +382,11 @@ export function AIAgentDesignerDialog({
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyPress={handleKeyPress}
-                  placeholder="Décrivez votre agent..."
-                  disabled={isLoading}
+                  placeholder={serverStarting ? "Serveur en cours de démarrage..." : "Décrivez votre agent..."}
+                  disabled={isLoading || serverStarting}
                   className="flex-1"
                 />
-                <Button onClick={sendMessage} disabled={isLoading || !input.trim()}>
+                <Button onClick={sendMessage} disabled={isLoading || serverStarting || !input.trim()}>
                   {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>
               </div>
