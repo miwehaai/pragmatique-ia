@@ -232,7 +232,9 @@ export default function AdminAIStudioUnified() {
   });
 
   // Sandbox states
+  const [sandboxMode, setSandboxMode] = useState<"agent" | "crew">("agent");
   const [sandboxAgentId, setSandboxAgentId] = useState<string>("");
+  const [sandboxCrewId, setSandboxCrewId] = useState<string>("");
   const [sandboxPrompt, setSandboxPrompt] = useState("");
   const [sandboxResponse, setSandboxResponse] = useState<string | null>(null);
   const [sandboxResponseTime, setSandboxResponseTime] = useState<number | null>(null);
@@ -890,52 +892,127 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== SANDBOX TAB ==================== */}
         <TabsContent value="sandbox" className="space-y-4">
+          {/* Mode Toggle */}
+          <div className="flex items-center gap-2 p-1 bg-muted rounded-lg w-fit">
+            <Button
+              variant={sandboxMode === "agent" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setSandboxMode("agent")}
+              className="gap-2"
+            >
+              <Bot className="w-4 h-4" />
+              Agent
+            </Button>
+            <Button
+              variant={sandboxMode === "crew" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setSandboxMode("crew")}
+              className="gap-2"
+            >
+              <Users className="w-4 h-4" />
+              Équipe
+            </Button>
+          </div>
+
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Test Panel */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Bot className="w-5 h-5 text-primary" />
-                  Tester un Agent
+                  {sandboxMode === "agent" ? (
+                    <Bot className="w-5 h-5 text-primary" />
+                  ) : (
+                    <Users className="w-5 h-5 text-primary" />
+                  )}
+                  Tester {sandboxMode === "agent" ? "un Agent" : "une Équipe"}
                 </CardTitle>
                 <CardDescription>
-                  Envoyez un prompt à un agent pour tester son comportement
+                  {sandboxMode === "agent" 
+                    ? "Envoyez un prompt à un agent pour tester son comportement"
+                    : "Envoyez un prompt à une équipe pour tester son workflow"
+                  }
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Agent à tester</Label>
-                  <Select value={sandboxAgentId} onValueChange={setSandboxAgentId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionner un agent..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {agents.filter(a => a.actif).map((agent) => (
-                        <SelectItem key={agent.id} value={agent.id}>
-                          <div className="flex items-center gap-2">
-                            <Bot className="w-4 h-4" />
-                            {agent.prenom && <span className="text-muted-foreground">{agent.prenom}</span>}
-                            {agent.nom}
-                            {getUsageBadge(agent.usage_type)}
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {sandboxAgentId && (() => {
-                  const selectedAgent = agents.find(a => a.id === sandboxAgentId);
-                  return selectedAgent ? (
-                    <div className="p-3 rounded-lg bg-muted/50 space-y-2 text-sm">
-                      <div><span className="font-medium">Rôle:</span> {selectedAgent.role_crewai || "Non défini"}</div>
-                      <div><span className="font-medium">Objectif:</span> {selectedAgent.goal_crewai || "Non défini"}</div>
-                      {selectedAgent.backstory_crewai && (
-                        <div><span className="font-medium">Backstory:</span> {selectedAgent.backstory_crewai.slice(0, 100)}...</div>
-                      )}
+                {sandboxMode === "agent" ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Agent à tester</Label>
+                      <Select value={sandboxAgentId} onValueChange={setSandboxAgentId}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner un agent..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {agents.filter(a => a.actif).map((agent) => (
+                            <SelectItem key={agent.id} value={agent.id}>
+                              <div className="flex items-center gap-2">
+                                <Bot className="w-4 h-4" />
+                                {agent.prenom && <span className="text-muted-foreground">{agent.prenom}</span>}
+                                {agent.nom}
+                                {getUsageBadge(agent.usage_type)}
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                  ) : null;
-                })()}
+
+                    {sandboxAgentId && (() => {
+                      const selectedAgent = agents.find(a => a.id === sandboxAgentId);
+                      return selectedAgent ? (
+                        <div className="p-3 rounded-lg bg-muted/50 space-y-2 text-sm">
+                          <div><span className="font-medium">Rôle:</span> {selectedAgent.role_crewai || "Non défini"}</div>
+                          <div><span className="font-medium">Objectif:</span> {selectedAgent.goal_crewai || "Non défini"}</div>
+                          {selectedAgent.backstory_crewai && (
+                            <div><span className="font-medium">Backstory:</span> {selectedAgent.backstory_crewai.slice(0, 100)}...</div>
+                          )}
+                        </div>
+                      ) : null;
+                    })()}
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Équipe à tester</Label>
+                      <Select value={sandboxCrewId} onValueChange={setSandboxCrewId}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner une équipe..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {crews.filter(c => c.actif).map((crew) => (
+                            <SelectItem key={crew.id} value={crew.id}>
+                              <div className="flex items-center gap-2">
+                                <Users className="w-4 h-4" />
+                                {crew.nom}
+                                {getUsageBadge(crew.usage_type)}
+                                <Badge variant="outline" className="ml-2 text-xs">
+                                  {crew.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
+                                </Badge>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {sandboxCrewId && (() => {
+                      const selectedCrew = crews.find(c => c.id === sandboxCrewId);
+                      return selectedCrew ? (
+                        <div className="p-3 rounded-lg bg-muted/50 space-y-2 text-sm">
+                          <div><span className="font-medium">Objectif:</span> {selectedCrew.objectif || "Non défini"}</div>
+                          <div><span className="font-medium">Process:</span> {selectedCrew.process === "sequential" ? "Séquentiel" : "Hiérarchique"}</div>
+                          <div className="flex gap-2">
+                            {selectedCrew.use_memory && <Badge variant="secondary">Mémoire</Badge>}
+                            {selectedCrew.is_verbose && <Badge variant="secondary">Verbose</Badge>}
+                          </div>
+                          {selectedCrew.description && (
+                            <div><span className="font-medium">Description:</span> {selectedCrew.description.slice(0, 100)}...</div>
+                          )}
+                        </div>
+                      ) : null;
+                    })()}
+                  </>
+                )}
 
                 <div className="space-y-2">
                   <Label>Prompt de test</Label>
@@ -952,13 +1029,13 @@ export default function AdminAIStudioUnified() {
                 <div className="flex gap-2">
                   <Button
                     onClick={async () => {
-                      if (!sandboxAgentId || !sandboxPrompt.trim()) {
-                        toast.error("Sélectionnez un agent et saisissez un prompt");
+                      const isAgent = sandboxMode === "agent";
+                      const selectedId = isAgent ? sandboxAgentId : sandboxCrewId;
+                      
+                      if (!selectedId || !sandboxPrompt.trim()) {
+                        toast.error(`Sélectionnez ${isAgent ? "un agent" : "une équipe"} et saisissez un prompt`);
                         return;
                       }
-
-                      const agent = agents.find(a => a.id === sandboxAgentId);
-                      if (!agent) return;
 
                       setSandboxLoading(true);
                       setSandboxResponse(null);
@@ -967,13 +1044,63 @@ export default function AdminAIStudioUnified() {
                       const startTime = Date.now();
 
                       try {
-                        const systemPrompt = `Tu es ${agent.prenom || ""} ${agent.nom}, un agent IA.
+                        let systemPrompt: string;
+                        let name: string;
+
+                        if (isAgent) {
+                          const agent = agents.find(a => a.id === sandboxAgentId);
+                          if (!agent) throw new Error("Agent non trouvé");
+                          
+                          name = agent.nom;
+                          systemPrompt = `Tu es ${agent.prenom || ""} ${agent.nom}, un agent IA.
 Rôle: ${agent.role_crewai || "Assistant"}
 Objectif: ${agent.goal_crewai || "Aider l'utilisateur"}
 ${agent.backstory_crewai ? `Backstory: ${agent.backstory_crewai}` : ""}
 ${agent.instructions ? `Instructions: ${agent.instructions}` : ""}
 
 Réponds de manière professionnelle et utile.`;
+                        } else {
+                          const crew = crews.find(c => c.id === sandboxCrewId);
+                          if (!crew) throw new Error("Équipe non trouvée");
+                          
+                          // Get crew members for system prompt
+                          const { data: members } = await supabase
+                            .from("crew_members")
+                            .select("*, agents(nom, prenom, role_crewai, goal_crewai)")
+                            .eq("crew_id", crew.id)
+                            .order("ordre");
+                          
+                          const { data: crewTasks } = await supabase
+                            .from("tasks")
+                            .select("*, agents(nom)")
+                            .eq("crew_id", crew.id)
+                            .order("ordre");
+
+                          name = crew.nom;
+                          const membersList = members?.map(m => 
+                            `- ${m.agents?.prenom || ""} ${m.agents?.nom}: ${m.agents?.role_crewai || "Agent"} (Objectif: ${m.agents?.goal_crewai || "Non défini"})`
+                          ).join("\n") || "Aucun membre";
+                          
+                          const tasksList = crewTasks?.map((t, i) => 
+                            `${i + 1}. ${t.nom}: ${t.description} ${t.agents?.nom ? `(Assigné à: ${t.agents.nom})` : ""}`
+                          ).join("\n") || "Aucune tâche";
+
+                          systemPrompt = `Tu simules l'équipe "${crew.nom}" composée de plusieurs agents IA travaillant ensemble.
+
+Objectif de l'équipe: ${crew.objectif || "Non défini"}
+Mode de fonctionnement: ${crew.process === "sequential" ? "Séquentiel (les agents travaillent l'un après l'autre)" : "Hiérarchique (un manager coordonne les agents)"}
+${crew.use_memory ? "L'équipe utilise une mémoire partagée." : ""}
+
+Membres de l'équipe:
+${membersList}
+
+Tâches de l'équipe:
+${tasksList}
+
+Simule comment cette équipe travaillerait ensemble pour répondre à la demande. 
+Montre les interactions entre les agents si pertinent.
+Réponds de manière professionnelle et structurée.`;
+                        }
 
                         const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sandbox-test`, {
                           method: "POST",
@@ -984,7 +1111,7 @@ Réponds de manière professionnelle et utile.`;
                           body: JSON.stringify({
                             prompt: sandboxPrompt,
                             systemPrompt,
-                            agentName: agent.nom,
+                            agentName: name,
                           }),
                         });
 
@@ -1004,7 +1131,7 @@ Réponds de manière professionnelle et utile.`;
                         setSandboxLoading(false);
                       }
                     }}
-                    disabled={!sandboxAgentId || !sandboxPrompt.trim() || sandboxLoading}
+                    disabled={(sandboxMode === "agent" ? !sandboxAgentId : !sandboxCrewId) || !sandboxPrompt.trim() || sandboxLoading}
                     className="flex-1"
                   >
                     {sandboxLoading ? (
@@ -1039,7 +1166,7 @@ Réponds de manière professionnelle et utile.`;
                 <div className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-primary" />
-                    Réponse de l'agent
+                    Réponse {sandboxMode === "agent" ? "de l'agent" : "de l'équipe"}
                   </CardTitle>
                   {sandboxResponseTime !== null && (
                     <Badge variant="outline" className="gap-1">
@@ -1049,7 +1176,7 @@ Réponds de manière professionnelle et utile.`;
                   )}
                 </div>
                 <CardDescription>
-                  Résultat du test de l'agent IA
+                  Résultat du test {sandboxMode === "agent" ? "de l'agent" : "de l'équipe"} IA
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -1067,8 +1194,8 @@ Réponds de manière professionnelle et utile.`;
                 ) : (
                   <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                     <MessageSquare className="w-12 h-12 mb-4 opacity-20" />
-                    <p>La réponse de l'agent s'affichera ici</p>
-                    <p className="text-sm mt-1">Sélectionnez un agent et envoyez un prompt</p>
+                    <p>La réponse s'affichera ici</p>
+                    <p className="text-sm mt-1">Sélectionnez {sandboxMode === "agent" ? "un agent" : "une équipe"} et envoyez un prompt</p>
                   </div>
                 )}
               </CardContent>
