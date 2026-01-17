@@ -16,6 +16,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
 import {
   Bot,
   Plus,
@@ -37,6 +38,7 @@ import {
   RefreshCw,
   TrendingUp,
   Search,
+  Sparkles,
 } from "lucide-react";
 
 // Types
@@ -160,6 +162,7 @@ export default function AdminInternalAgents() {
   const [showTeamDialog, setShowTeamDialog] = useState(false);
   const [showAgentDialog, setShowAgentDialog] = useState(false);
   const [showTaskDialog, setShowTaskDialog] = useState(false);
+  const [showAIDesignerDialog, setShowAIDesignerDialog] = useState(false);
   
   // Editing states
   const [editingTeam, setEditingTeam] = useState<InternalTeam | null>(null);
@@ -766,7 +769,15 @@ export default function AdminInternalAgents() {
 
         {/* Agents Tab */}
         <TabsContent value="agents" className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => setShowAIDesignerDialog(true)}
+              className="gap-2"
+            >
+              <Sparkles className="w-4 h-4" />
+              Créer avec l'IA
+            </Button>
             <Button onClick={() => { resetAgentForm(); setShowAgentDialog(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvel agent
@@ -1560,6 +1571,69 @@ export default function AdminInternalAgents() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* AI Agent Designer Dialog */}
+      <AIAgentDesignerDialog
+        open={showAIDesignerDialog}
+        onOpenChange={setShowAIDesignerDialog}
+        teams={teams.map(t => ({ id: t.id, nom: t.nom }))}
+        onAgentCreated={async (agentDesign) => {
+          try {
+            // Create the agent
+            const { data: newAgent, error: agentError } = await supabase
+              .from("internal_agents")
+              .insert({
+                nom_agent: agentDesign.nom_agent,
+                role_crewai: agentDesign.role_crewai,
+                goal_crewai: agentDesign.goal_crewai,
+                backstory_crewai: agentDesign.backstory_crewai,
+                instructions: agentDesign.instructions,
+                allow_delegation: agentDesign.allow_delegation,
+                actif: true,
+                ordre: agents.length,
+              })
+              .select()
+              .single();
+
+            if (agentError) throw agentError;
+
+            // Create tasks if any (need a team first)
+            if (agentDesign.tasks.length > 0 && teams.length > 0) {
+              const defaultTeamId = teams[0].id;
+              const tasksToInsert = agentDesign.tasks.map((task, index) => ({
+                team_id: defaultTeamId,
+                agent_id: newAgent.id,
+                nom_task: task.nom_task,
+                description: task.description,
+                expected_output: task.expected_output,
+                human_input: task.human_input,
+                async_execution: false,
+                actif: true,
+                ordre: index,
+              }));
+
+              const { error: tasksError } = await supabase
+                .from("internal_tasks")
+                .insert(tasksToInsert);
+
+              if (tasksError) {
+                console.error("Error creating tasks:", tasksError);
+                toast.error("Agent créé mais erreur lors de la création des tâches");
+              } else {
+                toast.success(`Agent "${agentDesign.nom_agent}" créé avec ${agentDesign.tasks.length} tâche(s)`);
+              }
+            } else {
+              toast.success(`Agent "${agentDesign.nom_agent}" créé`);
+            }
+
+            queryClient.invalidateQueries({ queryKey: ["internal-agents"] });
+            queryClient.invalidateQueries({ queryKey: ["internal-tasks"] });
+          } catch (error) {
+            console.error("Error creating agent:", error);
+            toast.error("Erreur lors de la création de l'agent");
+          }
+        }}
+      />
     </div>
   );
 }
