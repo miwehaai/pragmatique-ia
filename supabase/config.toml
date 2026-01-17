@@ -80,3 +80,9 @@ verify_jwt = false
 
 [functions.ovh-server-control]
 verify_jwt = false
+
+[functions.ai-agent-designer]
+verify_jwt = false
+
+[functions.ai-team-designer]
+verify_jwt = false

@@ -11,6 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
+import { VoiceInputButton } from "@/components/ui/voice-input-button";
+import { useVoiceToText } from "@/hooks/useVoiceToText";
 import { 
   Bot, 
   Send, 
@@ -78,6 +80,13 @@ export function AIAgentDesignerDialog({
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
 
+  // Voice to text hook
+  const { isListening, isSupported, toggleListening, resetTranscript } = useVoiceToText({
+    onResult: (text) => {
+      setInput(prev => prev + (prev ? ' ' : '') + text);
+    }
+  });
+
   // Initial welcome message
   useEffect(() => {
     if (open && messages.length === 0) {
@@ -134,6 +143,7 @@ export function AIAgentDesignerDialog({
   ): Promise<void> => {
     if (!isRetry) {
       setInput("");
+      resetTranscript();
       setMessages(prev => [...prev, { role: "user", content: userMessage }]);
       setIsLoading(true);
       startTimeRef.current = Date.now();
@@ -203,7 +213,7 @@ export function AIAgentDesignerDialog({
         content: "Désolé, une erreur s'est produite. Veuillez réessayer."
       }]);
     }
-  }, []);
+  }, [resetTranscript]);
 
   const sendMessage = async () => {
     if (!input.trim() || isLoading) return;
@@ -253,6 +263,7 @@ export function AIAgentDesignerDialog({
     setEditedTasks([]);
     setInput("");
     setSelectedTeamId("");
+    resetTranscript();
   };
 
   const quickPrompts = [
@@ -375,21 +386,38 @@ export function AIAgentDesignerDialog({
               </div>
             </ScrollArea>
 
-            {/* Input */}
+            {/* Input with Voice */}
             <div className="p-4 border-t">
               <div className="flex gap-2">
+                <VoiceInputButton
+                  isListening={isListening}
+                  isSupported={isSupported}
+                  onToggle={toggleListening}
+                  disabled={isLoading || serverStarting}
+                />
                 <Input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyPress={handleKeyPress}
-                  placeholder={serverStarting ? "Serveur en cours de démarrage..." : "Décrivez votre agent..."}
+                  placeholder={
+                    isListening 
+                      ? "🎤 Parlez maintenant..." 
+                      : serverStarting 
+                        ? "Serveur en cours de démarrage..." 
+                        : "Décrivez votre agent..."
+                  }
                   disabled={isLoading || serverStarting}
-                  className="flex-1"
+                  className={cn("flex-1", isListening && "border-red-500 ring-1 ring-red-500")}
                 />
                 <Button onClick={sendMessage} disabled={isLoading || serverStarting || !input.trim()}>
                   {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>
               </div>
+              {isListening && (
+                <p className="text-xs text-red-500 mt-1 animate-pulse">
+                  🎤 Écoute en cours... Cliquez sur le micro pour arrêter
+                </p>
+              )}
             </div>
           </div>
 
