@@ -15,6 +15,9 @@ import {
   Clock,
   CheckCircle,
   AlertTriangle,
+  Workflow,
+  Play,
+  Pause,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
@@ -25,6 +28,11 @@ import {
   Cell,
   ResponsiveContainer,
   Tooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
 } from "recharts";
 
 export function DashboardIA() {
@@ -42,7 +50,7 @@ export function DashboardIA() {
         supabase.from("agents_ia").select("id, actif"),
         supabase.from("agents_library").select("id, usage_type"),
         supabase.from("crews_crewai").select("id, actif"),
-        supabase.from("executions_crewai").select("id, status, duration_ms").limit(100),
+        supabase.from("executions_crewai").select("id, status, duration_ms, created_at").limit(100),
         supabase.from("client_agent_teams").select("id, actif"),
         supabase.from("internal_agent_teams").select("id, actif"),
       ]);
@@ -53,11 +61,32 @@ export function DashboardIA() {
       const executions = executionsRes.data || [];
       const teams = teamsRes.data || [];
       const internalTeams = internalTeamsRes.data || [];
+      const workflows = workflowsRes.data || [];
 
       const successfulExec = executions.filter(e => e.status === "completed");
       const avgDuration = successfulExec.length > 0
         ? successfulExec.reduce((sum, e) => sum + (e.duration_ms || 0), 0) / successfulExec.length
         : 0;
+
+      // Group executions by day for the last 7 days
+      const last7Days = Array.from({ length: 7 }, (_, i) => {
+        const date = new Date();
+        date.setDate(date.getDate() - (6 - i));
+        return format(date, "dd/MM");
+      });
+
+      const executionsByDay = last7Days.map(day => {
+        const dayExecs = executions.filter(e => {
+          const execDate = format(new Date(e.created_at || ""), "dd/MM");
+          return execDate === day;
+        });
+        return {
+          day,
+          total: dayExecs.length,
+          success: dayExecs.filter(e => e.status === "completed").length,
+          failed: dayExecs.filter(e => e.status === "failed").length,
+        };
+      });
 
       return {
         agents: {
@@ -86,6 +115,16 @@ export function DashboardIA() {
           internal: internalTeams.length,
           internalActifs: internalTeams.filter(t => t.actif).length,
         },
+        workflows: {
+          total: workflows.length,
+          actifs: workflows.filter(w => w.actif).length,
+          byType: {
+            automation: workflows.filter(w => w.type === "automation").length,
+            integration: workflows.filter(w => w.type === "integration").length,
+            notification: workflows.filter(w => w.type === "notification").length,
+          },
+        },
+        executionsByDay,
       };
     },
   });
@@ -104,7 +143,19 @@ export function DashboardIA() {
           clients(nom_entreprise)
         `)
         .order("created_at", { ascending: false })
-        .limit(8);
+        .limit(6);
+      return data || [];
+    },
+  });
+
+  const { data: recentWorkflows } = useQuery({
+    queryKey: ["dashboard-ia-recent-workflows"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("workflows")
+        .select("id, nom, type, actif, derniere_execution, created_at")
+        .order("created_at", { ascending: false })
+        .limit(6);
       return data || [];
     },
   });
@@ -116,7 +167,7 @@ export function DashboardIA() {
         .from("agents_library")
         .select("id, nom_agent, usage_type, categorie, created_at")
         .order("created_at", { ascending: false })
-        .limit(6);
+        .limit(5);
       return data || [];
     },
   });
@@ -153,10 +204,23 @@ export function DashboardIA() {
     }
   };
 
+  const getWorkflowTypeBadge = (type: string) => {
+    switch (type) {
+      case "automation":
+        return <Badge variant="outline" className="bg-blue-50 dark:bg-blue-950/20">Automation</Badge>;
+      case "integration":
+        return <Badge variant="outline" className="bg-purple-50 dark:bg-purple-950/20">Intégration</Badge>;
+      case "notification":
+        return <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/20">Notification</Badge>;
+      default:
+        return <Badge variant="secondary">{type}</Badge>;
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
@@ -214,6 +278,22 @@ export function DashboardIA() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
+              Workflows
+              <Workflow className="w-4 h-4 text-purple-500" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats?.workflows.total || 0}</div>
+            <div className="flex gap-2 mt-2">
+              <Badge className="bg-green-500/10 text-green-600 text-xs">
+                {stats?.workflows.actifs || 0} actifs
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
               Exécutions
               <Activity className="w-4 h-4 text-green-500" />
             </CardTitle>
@@ -235,25 +315,55 @@ export function DashboardIA() {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
+        {/* Executions Chart */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Activity className="w-4 h-4" />
+              Exécutions (7 derniers jours)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[200px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats?.executionsByDay || []}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis dataKey="day" className="text-xs" />
+                  <YAxis className="text-xs" />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--background))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px'
+                    }}
+                  />
+                  <Bar dataKey="success" name="Succès" fill="hsl(142 76% 36%)" stackId="a" radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="failed" name="Échecs" fill="hsl(0 84% 60%)" stackId="a" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Usage Distribution */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Bot className="w-4 h-4" />
-              Répartition des agents
+              Répartition agents
             </CardTitle>
           </CardHeader>
           <CardContent>
             {usageData.length > 0 ? (
-              <div className="h-[200px]">
+              <div className="h-[160px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={usageData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={40}
-                      outerRadius={80}
+                      innerRadius={35}
+                      outerRadius={65}
                       paddingAngle={2}
                       dataKey="value"
                     >
@@ -268,12 +378,12 @@ export function DashboardIA() {
             ) : (
               <p className="text-center py-8 text-muted-foreground text-sm">Aucune donnée</p>
             )}
-            <div className="mt-4 space-y-1">
+            <div className="mt-2 space-y-1">
               {usageData.map((item) => (
                 <div key={item.name} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span>{item.name}</span>
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
+                    <span className="text-muted-foreground">{item.name}</span>
                   </div>
                   <span className="font-medium">{item.value}</span>
                 </div>
@@ -281,9 +391,61 @@ export function DashboardIA() {
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-6">
+        {/* Recent Workflows */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-base">Workflows récents</CardTitle>
+            <Link to="/admin/workflows">
+              <Button variant="ghost" size="sm">
+                Tous les workflows
+                <ArrowUpRight className="w-4 h-4 ml-1" />
+              </Button>
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nom</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Statut</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentWorkflows?.map((workflow) => (
+                  <TableRow key={workflow.id}>
+                    <TableCell className="font-medium">{workflow.nom}</TableCell>
+                    <TableCell>{getWorkflowTypeBadge(workflow.type || "automation")}</TableCell>
+                    <TableCell>
+                      {workflow.actif ? (
+                        <Badge className="bg-green-500/10 text-green-600">
+                          <Play className="w-3 h-3 mr-1" />Actif
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">
+                          <Pause className="w-3 h-3 mr-1" />Inactif
+                        </Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {recentWorkflows?.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center py-6 text-muted-foreground">
+                      Aucun workflow
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
 
         {/* Recent Agents */}
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">Agents récents</CardTitle>
             <Link to="/admin/agents-library">
@@ -300,7 +462,6 @@ export function DashboardIA() {
                   <TableHead>Agent</TableHead>
                   <TableHead>Catégorie</TableHead>
                   <TableHead>Usage</TableHead>
-                  <TableHead>Date</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -309,11 +470,15 @@ export function DashboardIA() {
                     <TableCell className="font-medium">{agent.nom_agent}</TableCell>
                     <TableCell className="text-muted-foreground">{agent.categorie || "-"}</TableCell>
                     <TableCell>{getUsageBadge(agent.usage_type || "both")}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {format(new Date(agent.created_at), "dd/MM/yy", { locale: fr })}
-                    </TableCell>
                   </TableRow>
                 ))}
+                {recentAgents?.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center py-6 text-muted-foreground">
+                      Aucun agent
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>

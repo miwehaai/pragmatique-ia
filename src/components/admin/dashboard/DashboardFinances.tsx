@@ -7,11 +7,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   Euro,
   TrendingUp,
+  TrendingDown,
   Clock,
   FileText,
   Receipt,
   ArrowUpRight,
   Percent,
+  Repeat,
+  PiggyBank,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
@@ -24,6 +27,10 @@ import {
   ResponsiveContainer,
   Tooltip,
   CartesianGrid,
+  Legend,
+  PieChart,
+  Pie,
+  Cell,
 } from "recharts";
 
 const formatCurrency = (amount: number | null) => {
@@ -37,6 +44,7 @@ const formatCurrency = (amount: number | null) => {
 };
 
 export function DashboardFinances() {
+  // Revenue stats
   const { data: stats } = useQuery({
     queryKey: ["dashboard-finances-stats"],
     queryFn: async () => {
@@ -82,6 +90,57 @@ export function DashboardFinances() {
     },
   });
 
+  // Charges stats
+  const { data: chargesStats } = useQuery({
+    queryKey: ["dashboard-charges-stats"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("charges_societe")
+        .select("*")
+        .eq("actif", true);
+
+      if (error) throw error;
+
+      const charges = data || [];
+      const recurrentes = charges.filter(c => c.type_charge === "recurrente");
+      const variables = charges.filter(c => c.type_charge === "variable");
+
+      // Calculate monthly recurring charges
+      const monthlyCost = recurrentes.reduce((sum, c) => {
+        const montant = Number(c.montant) || 0;
+        if (c.frequence === "annuel") return sum + montant / 12;
+        if (c.frequence === "trimestriel") return sum + montant / 3;
+        return sum + montant;
+      }, 0);
+
+      const variableTotal = variables.reduce((sum, c) => sum + (Number(c.montant) || 0), 0);
+
+      // Group by category
+      const byCategory = charges.reduce((acc, c) => {
+        const cat = c.categorie || "autre";
+        if (!acc[cat]) acc[cat] = 0;
+        const montant = Number(c.montant) || 0;
+        if (c.type_charge === "recurrente") {
+          if (c.frequence === "annuel") acc[cat] += montant / 12;
+          else if (c.frequence === "trimestriel") acc[cat] += montant / 3;
+          else acc[cat] += montant;
+        } else {
+          acc[cat] += montant;
+        }
+        return acc;
+      }, {} as Record<string, number>);
+
+      return {
+        monthlyCost,
+        variableTotal,
+        totalCharges: charges.length,
+        recurrentesCount: recurrentes.length,
+        variablesCount: variables.length,
+        byCategory,
+      };
+    },
+  });
+
   const { data: monthlyData } = useQuery({
     queryKey: ["dashboard-finances-monthly"],
     queryFn: async () => {
@@ -96,7 +155,7 @@ export function DashboardFinances() {
       const months = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
       const monthlyStats = months.map((month) => ({
         month,
-        factures: 0,
+        revenus: 0,
         devis: 0,
       }));
 
@@ -104,8 +163,8 @@ export function DashboardFinances() {
         const monthIndex = new Date(doc.created_at).getMonth();
         const amount = doc.montant_ttc || 0;
         
-        if (doc.type_document === "invoice" && doc.statut === "signe") {
-          monthlyStats[monthIndex].factures += amount;
+        if ((doc.type_document === "invoice" || doc.type_document === "deposit_invoice") && doc.statut === "signe") {
+          monthlyStats[monthIndex].revenus += amount;
         } else if (doc.type_document === "quote") {
           monthlyStats[monthIndex].devis += amount;
         }
@@ -132,7 +191,7 @@ export function DashboardFinances() {
         `)
         .in("type_document", ["quote", "invoice", "deposit_invoice"])
         .order("created_at", { ascending: false })
-        .limit(8);
+        .limit(6);
       return data || [];
     },
   });
@@ -172,9 +231,48 @@ export function DashboardFinances() {
     }
   };
 
+  // Rentability calculation
+  const monthlyRevenue = (stats?.totalRevenue || 0) / Math.max(new Date().getMonth() + 1, 1);
+  const monthlyCharges = chargesStats?.monthlyCost || 0;
+  const rentability = monthlyRevenue - monthlyCharges;
+  const rentabilityPercent = monthlyRevenue > 0 ? (rentability / monthlyRevenue) * 100 : 0;
+
+  // Charges by category for pie chart
+  const categoryColors: Record<string, string> = {
+    hebergement: "hsl(var(--chart-1))",
+    saas: "hsl(var(--chart-2))",
+    telecom: "hsl(var(--chart-3))",
+    comptabilite: "hsl(var(--chart-4))",
+    assurance: "hsl(var(--chart-5))",
+    prestataires: "hsl(var(--primary))",
+    marketing: "hsl(221 83% 53%)",
+    bancaire: "hsl(280 65% 60%)",
+    autre: "hsl(var(--muted-foreground))",
+  };
+
+  const categoryLabels: Record<string, string> = {
+    hebergement: "Hébergement",
+    saas: "SaaS",
+    telecom: "Télécom",
+    comptabilite: "Compta/Juridique",
+    assurance: "Assurances",
+    prestataires: "Prestataires",
+    marketing: "Marketing",
+    bancaire: "Bancaire",
+    autre: "Autres",
+  };
+
+  const chargesPieData = Object.entries(chargesStats?.byCategory || {})
+    .map(([key, value]) => ({
+      name: categoryLabels[key] || key,
+      value: Math.round(value),
+      color: categoryColors[key] || "hsl(var(--muted))",
+    }))
+    .filter(d => d.value > 0);
+
   return (
     <div className="space-y-6">
-      {/* KPI Cards */}
+      {/* KPI Cards - Row 1: Revenues */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
@@ -188,7 +286,7 @@ export function DashboardFinances() {
               {formatCurrency(stats?.totalRevenue || 0)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Factures et acomptes encaissés
+              {formatCurrency(monthlyRevenue)} / mois en moyenne
             </p>
           </CardContent>
         </Card>
@@ -208,6 +306,42 @@ export function DashboardFinances() {
             </p>
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
+              Charges mensuelles
+              <TrendingDown className="w-4 h-4 text-red-500" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-600">
+              {formatCurrency(monthlyCharges)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {chargesStats?.recurrentesCount || 0} abonnement(s)
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
+              Rentabilité
+              <PiggyBank className="w-4 h-4 text-primary" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className={`text-2xl font-bold ${rentability >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              {formatCurrency(rentability)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {rentabilityPercent.toFixed(0)}% de marge
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Row 2: Secondary KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
@@ -235,6 +369,36 @@ export function DashboardFinances() {
             </div>
             <p className="text-xs text-muted-foreground mt-1">
               Devis validés / Total
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
+              Charges variables
+              <Receipt className="w-4 h-4 text-amber-500" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-amber-600">
+              {formatCurrency(chargesStats?.variableTotal || 0)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {chargesStats?.variablesCount || 0} prestataire(s)
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
+              Factures payées
+              <Percent className="w-4 h-4 text-green-500" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats?.invoices.paid || 0}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              sur {stats?.invoices.total || 0} factures
             </p>
           </CardContent>
         </Card>
@@ -271,9 +435,10 @@ export function DashboardFinances() {
                       borderRadius: '8px'
                     }}
                   />
+                  <Legend />
                   <Bar 
-                    dataKey="factures" 
-                    name="Factures payées" 
+                    dataKey="revenus" 
+                    name="Revenus encaissés" 
                     fill="hsl(var(--primary))" 
                     radius={[4, 4, 0, 0]}
                   />
@@ -289,42 +454,63 @@ export function DashboardFinances() {
           </CardContent>
         </Card>
 
-        {/* Stats Summary */}
+        {/* Charges Pie Chart */}
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Résumé</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-base">Répartition des charges</CardTitle>
+            <Link to="/admin/charges">
+              <Button variant="ghost" size="sm">
+                Gérer
+                <ArrowUpRight className="w-4 h-4 ml-1" />
+              </Button>
+            </Link>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <FileText className="w-5 h-5 text-blue-500" />
-                <div>
-                  <p className="font-medium">Devis</p>
-                  <p className="text-sm text-muted-foreground">{stats?.quotes.total || 0} au total</p>
+          <CardContent>
+            {chargesPieData.length > 0 ? (
+              <>
+                <div className="h-[160px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={chargesPieData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={35}
+                        outerRadius={70}
+                        paddingAngle={2}
+                        dataKey="value"
+                      >
+                        {chargesPieData.map((entry, index) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip 
+                        formatter={(value: number) => formatCurrency(value)}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
                 </div>
-              </div>
-              <Badge>{stats?.quotes.validated || 0} validés</Badge>
-            </div>
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <Receipt className="w-5 h-5 text-green-500" />
-                <div>
-                  <p className="font-medium">Factures</p>
-                  <p className="text-sm text-muted-foreground">{stats?.invoices.total || 0} au total</p>
+                <div className="mt-2 space-y-1">
+                  {chargesPieData.slice(0, 4).map((item) => (
+                    <div key={item.name} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
+                        <span className="text-muted-foreground">{item.name}</span>
+                      </div>
+                      <span className="font-medium">{formatCurrency(item.value)}</span>
+                    </div>
+                  ))}
                 </div>
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-[200px] text-muted-foreground">
+                <Receipt className="w-8 h-8 mb-2 opacity-50" />
+                <p className="text-sm">Aucune charge</p>
+                <Link to="/admin/charges">
+                  <Button variant="link" size="sm">Ajouter des charges</Button>
+                </Link>
               </div>
-              <Badge className="bg-green-500/10 text-green-600">{stats?.invoices.paid || 0} payées</Badge>
-            </div>
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center gap-3">
-                <Percent className="w-5 h-5 text-primary" />
-                <div>
-                  <p className="font-medium">Conversion</p>
-                  <p className="text-sm text-muted-foreground">Devis → Client</p>
-                </div>
-              </div>
-              <Badge variant="outline">{(stats?.conversionRate || 0).toFixed(0)}%</Badge>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>
