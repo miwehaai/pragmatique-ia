@@ -33,9 +33,8 @@ export function VoiceInputButton({
     unsupported = "Reconnaissance vocale non supportée",
   } = tooltipText;
 
-  if (!isSupported) {
-    return null;
-  }
+  // Always show for ElevenLabs (works on all browsers)
+  // Keep the check for backward compatibility but don't return null
 
   return (
     <TooltipProvider>
