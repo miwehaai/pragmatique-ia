@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Key, Award, Trash2, Eye, EyeOff, Copy, MoreVertical, Ban, PlayCircle, RefreshCw, Activity, TrendingUp, Clock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Plus, Key, Award, Trash2, Eye, EyeOff, Copy, MoreVertical, Ban, PlayCircle, RefreshCw, Activity, TrendingUp, Clock, ShieldAlert, ShieldCheck, CheckCircle, XCircle, History } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { format, formatDistanceToNow } from "date-fns";
@@ -42,6 +42,11 @@ export default function AdminApiLicences() {
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [selectedCrewId, setSelectedCrewId] = useState<string>("");
   const [rateLimit, setRateLimit] = useState(60);
+  
+  // Auto-renewal options
+  const [autoRenew, setAutoRenew] = useState(true);
+  const [autoRenewDays, setAutoRenewDays] = useState("30");
+  const [requiresAdminApproval, setRequiresAdminApproval] = useState(false);
   
   // Admin block state
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
@@ -121,12 +126,40 @@ export default function AdminApiLicences() {
     },
   });
 
-  // Stats
+  // Pending renewals query
+  const { data: pendingRenewals } = useQuery({
+    queryKey: ["pending-renewals"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("cles_api")
+        .select("*, clients(nom_entreprise)")
+        .eq("renewal_pending", true)
+        .order("renewal_requested_at", { ascending: true });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Renewal history query
+  const { data: renewalHistory } = useQuery({
+    queryKey: ["renewal-history"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("historique_renouvellements_api")
+        .select("*, cles_api(cle, clients(nom_entreprise))")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data;
+    },
+  });
+
   const stats = {
     totalActive: clesApi?.filter(k => k.statut === "active" && !k.bloque_admin).length || 0,
     totalRequests: clesApi?.reduce((acc, k) => acc + (k.total_requests || 0), 0) || 0,
     recentlyUsed: clesApi?.filter(k => k.last_used_at && new Date(k.last_used_at) > new Date(Date.now() - 86400000)).length || 0,
     blockedByAdmin: clesApi?.filter(k => k.bloque_admin).length || 0,
+    pendingRenewals: pendingRenewals?.length || 0,
   };
 
   const generateApiKey = () => {
@@ -260,11 +293,54 @@ export default function AdminApiLicences() {
     onError: () => toast.error("Erreur lors du blocage/déblocage"),
   });
 
+  // Approve renewal mutation
+  const approveRenewalMutation = useMutation({
+    mutationFn: async (keyId: string) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase.rpc("renew_api_key", {
+        p_key_id: keyId,
+        p_renewal_type: "admin_approuve",
+        p_approved_by: user?.id,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-cles-api"] });
+      queryClient.invalidateQueries({ queryKey: ["pending-renewals"] });
+      queryClient.invalidateQueries({ queryKey: ["renewal-history"] });
+      toast.success("Clé renouvelée avec succès");
+    },
+    onError: () => toast.error("Erreur lors du renouvellement"),
+  });
+
+  // Reject renewal mutation
+  const rejectRenewalMutation = useMutation({
+    mutationFn: async (keyId: string) => {
+      const { error } = await supabase
+        .from("cles_api")
+        .update({
+          renewal_pending: false,
+          renewal_requested_at: null,
+        })
+        .eq("id", keyId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-cles-api"] });
+      queryClient.invalidateQueries({ queryKey: ["pending-renewals"] });
+      toast.success("Renouvellement refusé");
+    },
+    onError: () => toast.error("Erreur lors du refus"),
+  });
+
   const resetForm = () => {
     setSelectedScope("full");
     setSelectedAgentId("");
     setSelectedCrewId("");
     setRateLimit(60);
+    setAutoRenew(true);
+    setAutoRenewDays("30");
+    setRequiresAdminApproval(false);
   };
 
   const handleApiSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -279,6 +355,9 @@ export default function AdminApiLicences() {
       agent_id: selectedAgentId || null,
       crew_id: selectedCrewId || null,
       rate_limit_rpm: rateLimit,
+      auto_renew: autoRenew,
+      auto_renew_days: parseInt(autoRenewDays),
+      requires_admin_approval: requiresAdminApproval,
     });
   };
 
@@ -406,6 +485,15 @@ export default function AdminApiLicences() {
           <TabsTrigger value="api">
             <Key className="w-4 h-4 mr-2" />
             Clés API
+          </TabsTrigger>
+          <TabsTrigger value="renewals" className="relative">
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Renouvellements
+            {stats.pendingRenewals > 0 && (
+              <Badge variant="destructive" className="ml-2 h-5 min-w-5 px-1">
+                {stats.pendingRenewals}
+              </Badge>
+            )}
           </TabsTrigger>
           <TabsTrigger value="licences">
             <Award className="w-4 h-4 mr-2" />
@@ -564,6 +652,44 @@ export default function AdminApiLicences() {
                       <div className="space-y-2">
                         <Label htmlFor="commentaire">Commentaire</Label>
                         <Input id="commentaire" name="commentaire" placeholder="Usage prévu..." />
+                      </div>
+
+                      {/* Auto-renewal options */}
+                      <div className="space-y-4 border-t pt-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <Label>Renouvellement automatique</Label>
+                            <p className="text-xs text-muted-foreground">La clé sera renouvelée avant expiration</p>
+                          </div>
+                          <Switch checked={autoRenew} onCheckedChange={setAutoRenew} />
+                        </div>
+                        
+                        {autoRenew && (
+                          <>
+                            <div className="space-y-2">
+                              <Label>Renouveler X jours avant expiration</Label>
+                              <Select value={autoRenewDays} onValueChange={setAutoRenewDays}>
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="7">7 jours</SelectItem>
+                                  <SelectItem value="14">14 jours</SelectItem>
+                                  <SelectItem value="30">30 jours (recommandé)</SelectItem>
+                                  <SelectItem value="60">60 jours</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <Label>Nécessite validation admin</Label>
+                                <p className="text-xs text-muted-foreground">Le renouvellement devra être approuvé</p>
+                              </div>
+                              <Switch checked={requiresAdminApproval} onCheckedChange={setRequiresAdminApproval} />
+                            </div>
+                          </>
+                        )}
                       </div>
                       
                       <div className="flex justify-end gap-2 pt-4">
