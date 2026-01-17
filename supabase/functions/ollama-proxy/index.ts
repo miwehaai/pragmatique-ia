@@ -16,17 +16,22 @@ serve(async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/ollama-proxy/, '');
 
+  const ollamaUser = Deno.env.get('OLLAMA_USER');
   const ollamaPassword = Deno.env.get('OLLAMA_PASSWORD');
-  if (!ollamaPassword) {
-    console.error("OLLAMA_PASSWORD secret is not configured");
+  
+  if (!ollamaUser || !ollamaPassword) {
+    console.error("OLLAMA_USER or OLLAMA_PASSWORD secret is not configured");
     return new Response(
-      JSON.stringify({ error: "Server configuration error: OLLAMA_PASSWORD not set" }),
+      JSON.stringify({ error: "Server configuration error: OLLAMA_USER or OLLAMA_PASSWORD not set" }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
 
+  // Basic Auth: encode "user:password" in base64
+  const basicAuth = btoa(`${ollamaUser}:${ollamaPassword}`);
+  
   const authHeaders = {
-    'Authorization': `Bearer ${ollamaPassword}`,
+    'Authorization': `Basic ${basicAuth}`,
     'Content-Type': 'application/json',
   };
 
