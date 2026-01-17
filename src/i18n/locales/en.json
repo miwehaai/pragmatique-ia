@@ -129,6 +129,7 @@
       "technical": "Technical",
       "apiKeys": "API Keys",
       "integrations": "Integrations",
+      "toolsSecrets": "Tools Secrets",
       "organization": "Organization",
       "team": "My Team",
       "resources": "Resources",
