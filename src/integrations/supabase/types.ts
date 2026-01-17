@@ -2295,6 +2295,44 @@ export type Database = {
           },
         ]
       }
+      historique_licences: {
+        Row: {
+          action: string
+          created_at: string | null
+          effectue_par: string | null
+          id: string
+          licence_id: string
+          metadata: Json | null
+          motif: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string | null
+          effectue_par?: string | null
+          id?: string
+          licence_id: string
+          metadata?: Json | null
+          motif?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string | null
+          effectue_par?: string | null
+          id?: string
+          licence_id?: string
+          metadata?: Json | null
+          motif?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historique_licences_licence_id_fkey"
+            columns: ["licence_id"]
+            isOneToOne: false
+            referencedRelation: "licences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       impacts_ia: {
         Row: {
           commentaire: string | null
@@ -2502,41 +2540,59 @@ export type Database = {
       licences: {
         Row: {
           actif: boolean
+          avertissement_envoye: boolean | null
+          bloque_admin: boolean | null
           client_id: string
           created_at: string
           date_debut: string
           date_fin: string | null
+          date_suspension: string | null
+          grace_period_fin: string | null
           id: string
+          motif_suspension: string | null
           nb_agents_autorises: number
           nb_utilisateurs_autorises: number
           plan: Database["public"]["Enums"]["plan_type"]
           projet_id: string | null
+          suspendu_par: string | null
           updated_at: string
         }
         Insert: {
           actif?: boolean
+          avertissement_envoye?: boolean | null
+          bloque_admin?: boolean | null
           client_id: string
           created_at?: string
           date_debut: string
           date_fin?: string | null
+          date_suspension?: string | null
+          grace_period_fin?: string | null
           id?: string
+          motif_suspension?: string | null
           nb_agents_autorises?: number
           nb_utilisateurs_autorises?: number
           plan?: Database["public"]["Enums"]["plan_type"]
           projet_id?: string | null
+          suspendu_par?: string | null
           updated_at?: string
         }
         Update: {
           actif?: boolean
+          avertissement_envoye?: boolean | null
+          bloque_admin?: boolean | null
           client_id?: string
           created_at?: string
           date_debut?: string
           date_fin?: string | null
+          date_suspension?: string | null
+          grace_period_fin?: string | null
           id?: string
+          motif_suspension?: string | null
           nb_agents_autorises?: number
           nb_utilisateurs_autorises?: number
           plan?: Database["public"]["Enums"]["plan_type"]
           projet_id?: string | null
+          suspendu_par?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -3363,6 +3419,76 @@ export type Database = {
         }
         Relationships: []
       }
+      session_tokens: {
+        Row: {
+          api_key_id: string | null
+          client_id: string
+          created_at: string | null
+          expires_at: string
+          id: string
+          ip_address: string | null
+          last_activity_at: string | null
+          revoked: boolean | null
+          revoked_reason: string | null
+          scope: string | null
+          token: string
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          api_key_id?: string | null
+          client_id: string
+          created_at?: string | null
+          expires_at: string
+          id?: string
+          ip_address?: string | null
+          last_activity_at?: string | null
+          revoked?: boolean | null
+          revoked_reason?: string | null
+          scope?: string | null
+          token: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          api_key_id?: string | null
+          client_id?: string
+          created_at?: string | null
+          expires_at?: string
+          id?: string
+          ip_address?: string | null
+          last_activity_at?: string | null
+          revoked?: boolean | null
+          revoked_reason?: string | null
+          scope?: string | null
+          token?: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_tokens_api_key_id_fkey"
+            columns: ["api_key_id"]
+            isOneToOne: false
+            referencedRelation: "cles_api"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_tokens_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_tokens_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suggestions_ia_ops: {
         Row: {
           agent_id: string
@@ -4005,6 +4131,16 @@ export type Database = {
         Args: { p_api_key_id: string; p_rate_limit: number }
         Returns: boolean
       }
+      check_client_licence: {
+        Args: { p_client_id: string }
+        Returns: {
+          error_code: string
+          error_message: string
+          grace_period_ends: string
+          licence_expires_at: string
+          valid: boolean
+        }[]
+      }
       check_rate_limit: {
         Args: {
           check_function: string
@@ -4014,6 +4150,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      cleanup_expired_session_tokens: { Args: never; Returns: number }
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
       cleanup_old_rate_limits: { Args: never; Returns: undefined }
       create_client_notification: {
@@ -4087,6 +4224,16 @@ export type Database = {
       preview_next_document_number: {
         Args: { doc_type: string }
         Returns: string
+      }
+      validate_session_token: {
+        Args: { p_token: string }
+        Returns: {
+          client_id: string
+          error_code: string
+          scope: string
+          user_id: string
+          valid: boolean
+        }[]
       }
       verify_api_key: {
         Args: { api_key: string }
