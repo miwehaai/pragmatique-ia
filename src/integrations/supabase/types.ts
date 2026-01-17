@@ -1479,6 +1479,7 @@ export type Database = {
           nom_crew: string
           process: string | null
           updated_at: string | null
+          usage_type: string | null
           use_memory: boolean | null
         }
         Insert: {
@@ -1492,6 +1493,7 @@ export type Database = {
           nom_crew: string
           process?: string | null
           updated_at?: string | null
+          usage_type?: string | null
           use_memory?: boolean | null
         }
         Update: {
@@ -1505,6 +1507,7 @@ export type Database = {
           nom_crew?: string
           process?: string | null
           updated_at?: string | null
+          usage_type?: string | null
           use_memory?: boolean | null
         }
         Relationships: [

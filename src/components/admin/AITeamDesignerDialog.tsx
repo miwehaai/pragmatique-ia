@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -26,7 +27,10 @@ import {
   Save,
   Server,
   Zap,
-  Users
+  Users,
+  Building2,
+  Globe,
+  Shuffle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +62,7 @@ interface TeamDesign {
   objectif: string;
   process: "sequential" | "hierarchical";
   use_memory: boolean;
+  usage_type: "interne" | "externe" | "mixte";
   agents: TeamAgent[];
 }
 
@@ -80,6 +85,7 @@ export function AITeamDesignerDialog({
   const [isLoading, setIsLoading] = useState(false);
   const [teamConfig, setTeamConfig] = useState<TeamDesign | null>(null);
   const [editedAgents, setEditedAgents] = useState<TeamAgent[]>([]);
+  const [usageType, setUsageType] = useState<"interne" | "externe" | "mixte">("interne");
   const [serverStarting, setServerStarting] = useState(false);
   const [startupProgress, setStartupProgress] = useState(0);
   const [startupMessage, setStartupMessage] = useState("");
@@ -258,7 +264,8 @@ export function AITeamDesignerDialog({
     
     const finalConfig: TeamDesign = {
       ...teamConfig,
-      agents: editedAgents
+      agents: editedAgents,
+      usage_type: usageType
     };
 
     onTeamCreated(finalConfig);
@@ -270,6 +277,7 @@ export function AITeamDesignerDialog({
     setMessages([]);
     setTeamConfig(null);
     setEditedAgents([]);
+    setUsageType("interne");
     setInput("");
     resetTranscript();
   };
@@ -474,6 +482,36 @@ export function AITeamDesignerDialog({
                         <Badge variant="outline">
                           {teamConfig.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
                         </Badge>
+                      </div>
+                      
+                      {/* Usage Type Selector */}
+                      <div className="pt-2 border-t">
+                        <Label className="text-xs text-muted-foreground mb-2 block">Type d'usage :</Label>
+                        <Select value={usageType} onValueChange={(value: "interne" | "externe" | "mixte") => setUsageType(value)}>
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="interne">
+                              <div className="flex items-center gap-2">
+                                <Building2 className="w-4 h-4" />
+                                <span>Interne</span>
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="externe">
+                              <div className="flex items-center gap-2">
+                                <Globe className="w-4 h-4" />
+                                <span>Externe</span>
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="mixte">
+                              <div className="flex items-center gap-2">
+                                <Shuffle className="w-4 h-4" />
+                                <span>Mixte (les deux)</span>
+                              </div>
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                     </CardContent>
                   </Card>
