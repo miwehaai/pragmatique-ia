@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Bot, Search, ExternalLink, Cpu } from "lucide-react";
+import { Plus, Pencil, Trash2, Bot, Search, ExternalLink, Cpu, Users } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Agent = Tables<"agents_ia">;
@@ -62,6 +62,27 @@ export default function AdminAgents() {
       return data;
     },
   });
+
+  // Fetch crew_agents to know which agents are in crews
+  const { data: crewAgents = [] } = useQuery({
+    queryKey: ["all-crew-agents"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("crew_agents")
+        .select("agent_id, crews_crewai(id, nom_crew)");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Create a map of agent_id to crew names
+  const agentCrewsMap = crewAgents.reduce((acc, ca) => {
+    if (ca.agent_id && ca.crews_crewai) {
+      if (!acc[ca.agent_id]) acc[ca.agent_id] = [];
+      acc[ca.agent_id].push((ca.crews_crewai as any).nom_crew);
+    }
+    return acc;
+  }, {} as Record<string, string[]>);
 
   const { data: projets } = useQuery({
     queryKey: ["projets-for-agents"],
@@ -478,6 +499,7 @@ export default function AdminAgents() {
                   <TableHead>Nom</TableHead>
                   <TableHead>Projet</TableHead>
                   <TableHead>Mission</TableHead>
+                  <TableHead>Équipes</TableHead>
                   <TableHead>CrewAI</TableHead>
                   <TableHead>Version</TableHead>
                   <TableHead>Actif</TableHead>
@@ -485,7 +507,9 @@ export default function AdminAgents() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredAgents.map((agent) => (
+                {filteredAgents.map((agent) => {
+                  const crewNames = agentCrewsMap[agent.id] || [];
+                  return (
                   <TableRow key={agent.id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
@@ -505,6 +529,20 @@ export default function AdminAgents() {
                       </span>
                     </TableCell>
                     <TableCell className="max-w-xs truncate">{agent.mission}</TableCell>
+                    <TableCell>
+                      {crewNames.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {crewNames.map((name, idx) => (
+                            <Badge key={idx} variant="secondary" className="gap-1 text-xs">
+                              <Users className="w-3 h-3" />
+                              {name}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">—</span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {agent.role_crewai ? (
                         <Badge variant="secondary" className="gap-1">
@@ -548,7 +586,8 @@ export default function AdminAgents() {
                       </Button>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}
