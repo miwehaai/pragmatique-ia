@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,11 @@ import {
   Zap,
   Clock,
   AlertTriangle,
-  Info
+  Info,
+  Power,
+  PowerOff,
+  Leaf,
+  Activity
 } from "lucide-react";
 
 interface OllamaConfig {
@@ -36,6 +40,17 @@ interface OllamaModel {
   modified_at: string;
 }
 
+interface ServerControlStatus {
+  ovh_status: string;
+  ollama_ready: boolean;
+  auto_enabled: boolean;
+  idle_minutes: number;
+  last_activity_at: string;
+  starting: boolean;
+  starting_until: string | null;
+  error?: string;
+}
+
 export default function AdminOllamaConfig() {
   const queryClient = useQueryClient();
   const [isTestingConnection, setIsTestingConnection] = useState(false);
@@ -43,6 +58,11 @@ export default function AdminOllamaConfig() {
   const [connectionMessage, setConnectionMessage] = useState("");
   const [availableModels, setAvailableModels] = useState<OllamaModel[]>([]);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  
+  // Server control state
+  const [isStarting, setIsStarting] = useState(false);
+  const [isStopping, setIsStopping] = useState(false);
+  const [idleMinutesInput, setIdleMinutesInput] = useState(15);
 
   // Fetch current configuration
   const { data: config, isLoading } = useQuery({
@@ -59,11 +79,31 @@ export default function AdminOllamaConfig() {
     },
   });
 
+  // Fetch server control status
+  const { data: serverStatus, isLoading: isLoadingStatus, refetch: refetchStatus } = useQuery({
+    queryKey: ["server-control-status"],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("ovh-server-control/status", {
+        method: "GET",
+      });
+      if (error) throw error;
+      return data as ServerControlStatus;
+    },
+    refetchInterval: 10000, // Refresh every 10 seconds
+  });
+
   const [formData, setFormData] = useState<OllamaConfig>({
     ollama_central_endpoint: "https://ollama.i-a.partners",
     ollama_central_model: "mistral",
     ollama_central_enabled: true,
   });
+
+  // Update idle minutes from server status
+  useEffect(() => {
+    if (serverStatus?.idle_minutes) {
+      setIdleMinutesInput(serverStatus.idle_minutes);
+    }
+  }, [serverStatus?.idle_minutes]);
 
   // Update form when config loads
   useState(() => {
@@ -99,6 +139,78 @@ export default function AdminOllamaConfig() {
       toast.error("Erreur lors de la sauvegarde", { description: String(error) });
     },
   });
+
+  // Toggle auto mode
+  const toggleAutoMode = async (enabled: boolean) => {
+    try {
+      const { error } = await supabase.functions.invoke("ovh-server-control/config", {
+        method: "POST",
+        body: { auto_enabled: enabled },
+      });
+      if (error) throw error;
+      toast.success(enabled ? "Mode économique activé" : "Mode économique désactivé");
+      refetchStatus();
+    } catch (error) {
+      toast.error("Erreur lors du changement de mode", { description: String(error) });
+    }
+  };
+
+  // Update idle minutes
+  const updateIdleMinutes = async () => {
+    try {
+      const { error } = await supabase.functions.invoke("ovh-server-control/config", {
+        method: "POST",
+        body: { idle_minutes: idleMinutesInput },
+      });
+      if (error) throw error;
+      toast.success(`Délai d'inactivité mis à jour : ${idleMinutesInput} minutes`);
+      refetchStatus();
+    } catch (error) {
+      toast.error("Erreur lors de la mise à jour", { description: String(error) });
+    }
+  };
+
+  // Start server
+  const startServer = async () => {
+    setIsStarting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("ovh-server-control/start", {
+        method: "POST",
+      });
+      if (error) throw error;
+      if (data?.success) {
+        toast.success("Démarrage du serveur en cours...");
+        refetchStatus();
+      } else {
+        throw new Error(data?.error || "Erreur inconnue");
+      }
+    } catch (error) {
+      toast.error("Erreur lors du démarrage", { description: String(error) });
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  // Stop server
+  const stopServer = async () => {
+    setIsStopping(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("ovh-server-control/stop", {
+        method: "POST",
+      });
+      if (error) throw error;
+      if (data?.success) {
+        toast.success("Arrêt du serveur en cours...");
+        refetchStatus();
+      } else {
+        throw new Error(data?.error || "Erreur inconnue");
+      }
+    } catch (error) {
+      toast.error("Erreur lors de l'arrêt", { description: String(error) });
+    } finally {
+      setIsStopping(false);
+    }
+  };
 
   // Test connection via edge function proxy
   const testConnection = async () => {
@@ -168,6 +280,41 @@ export default function AdminOllamaConfig() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
   };
 
+  const getStatusBadge = (status: string, ollamaReady: boolean) => {
+    if (status === "ACTIVE" && ollamaReady) {
+      return <Badge className="bg-green-500 hover:bg-green-600"><Power className="w-3 h-3 mr-1" />En ligne</Badge>;
+    }
+    if (status === "ACTIVE" && !ollamaReady) {
+      return <Badge className="bg-yellow-500 hover:bg-yellow-600"><Loader2 className="w-3 h-3 mr-1 animate-spin" />Démarrage Ollama...</Badge>;
+    }
+    if (status === "STARTING" || status === "BUILD" || status === "BUILDING") {
+      return <Badge className="bg-yellow-500 hover:bg-yellow-600"><Loader2 className="w-3 h-3 mr-1 animate-spin" />Démarrage...</Badge>;
+    }
+    if (status === "STOPPING") {
+      return <Badge className="bg-orange-500 hover:bg-orange-600"><Loader2 className="w-3 h-3 mr-1 animate-spin" />Arrêt...</Badge>;
+    }
+    if (status === "STOPPED" || status === "SHUTOFF") {
+      return <Badge variant="secondary"><PowerOff className="w-3 h-3 mr-1" />Arrêté</Badge>;
+    }
+    if (status === "error") {
+      return <Badge variant="destructive"><XCircle className="w-3 h-3 mr-1" />Erreur</Badge>;
+    }
+    return <Badge variant="outline">{status}</Badge>;
+  };
+
+  const formatLastActivity = (isoDate: string) => {
+    const date = new Date(isoDate);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    
+    if (diffMins < 1) return "À l'instant";
+    if (diffMins < 60) return `Il y a ${diffMins} min`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `Il y a ${diffHours}h`;
+    return date.toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -194,6 +341,124 @@ export default function AdminOllamaConfig() {
           Aucun fallback vers des services tiers n'est effectué.
         </AlertDescription>
       </Alert>
+
+      {/* Economic Mode Card */}
+      <Card className="border-green-200 dark:border-green-900">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-green-700 dark:text-green-400">
+            <Leaf className="w-5 h-5" />
+            Mode Économique (Auto ON/OFF)
+          </CardTitle>
+          <CardDescription>
+            Le serveur OVH démarre automatiquement à la demande et s'arrête après une période d'inactivité pour réduire les coûts
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid gap-6 md:grid-cols-2">
+            {/* Status Section */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Label className="text-base font-medium">Statut du serveur</Label>
+                <Button variant="ghost" size="sm" onClick={() => refetchStatus()} disabled={isLoadingStatus}>
+                  <RefreshCw className={`w-4 h-4 ${isLoadingStatus ? 'animate-spin' : ''}`} />
+                </Button>
+              </div>
+              
+              {serverStatus ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    {getStatusBadge(serverStatus.ovh_status, serverStatus.ollama_ready)}
+                    {serverStatus.starting && (
+                      <span className="text-xs text-muted-foreground">
+                        (Démarrage demandé par une requête)
+                      </span>
+                    )}
+                  </div>
+                  
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Activity className="w-4 h-4" />
+                    <span>Dernière activité : {formatLastActivity(serverStatus.last_activity_at)}</span>
+                  </div>
+
+                  <div className="flex gap-2 pt-2">
+                    <Button 
+                      size="sm" 
+                      onClick={startServer}
+                      disabled={isStarting || serverStatus.ovh_status === "ACTIVE" || serverStatus.starting}
+                    >
+                      {isStarting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Power className="w-4 h-4 mr-1" />}
+                      Démarrer
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={stopServer}
+                      disabled={isStopping || serverStatus.ovh_status === "STOPPED" || serverStatus.ovh_status === "SHUTOFF"}
+                    >
+                      {isStopping ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <PowerOff className="w-4 h-4 mr-1" />}
+                      Arrêter
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">
+                  {isLoadingStatus ? "Chargement..." : "Statut non disponible"}
+                </div>
+              )}
+            </div>
+
+            {/* Configuration Section */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label htmlFor="auto-mode" className="text-base font-medium">Mode automatique</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Démarre/arrête le serveur automatiquement
+                  </p>
+                </div>
+                <Switch
+                  id="auto-mode"
+                  checked={serverStatus?.auto_enabled ?? true}
+                  onCheckedChange={toggleAutoMode}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="idle-minutes">Délai d'inactivité (minutes)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="idle-minutes"
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={idleMinutesInput}
+                    onChange={(e) => setIdleMinutesInput(parseInt(e.target.value) || 15)}
+                    className="w-24"
+                  />
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={updateIdleMinutes}
+                    disabled={idleMinutesInput === serverStatus?.idle_minutes}
+                  >
+                    <Save className="w-4 h-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Le serveur s'arrêtera automatiquement après {idleMinutesInput} minutes sans requête
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {serverStatus?.error && (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>{serverStatus.error}</AlertDescription>
+            </Alert>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Configuration Card */}
@@ -353,14 +618,8 @@ export default function AdminOllamaConfig() {
                   <AlertDescription>{connectionMessage}</AlertDescription>
                 </Alert>
                 <p className="text-sm text-muted-foreground">
-                  Vérifiez que :
+                  Le serveur est peut-être arrêté. Utilisez le mode économique pour le démarrer.
                 </p>
-                <ul className="text-sm text-muted-foreground list-disc list-inside space-y-1">
-                  <li>Le serveur Ollama est démarré</li>
-                  <li>L'URL est correcte</li>
-                  <li>CORS est configuré pour autoriser les requêtes</li>
-                  <li>Le port 11434 est accessible</li>
-                </ul>
               </div>
             )}
           </CardContent>
@@ -390,7 +649,7 @@ export default function AdminOllamaConfig() {
                   <span className="font-medium">Serveur Central</span>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  En cas d'échec ou si le client n'a pas de serveur, ce serveur Ollama central est utilisé.
+                  En cas d'échec ou si le client n'a pas de serveur, ce serveur Ollama central est utilisé (avec auto-démarrage si activé).
                 </p>
               </div>
               <div className="p-4 border rounded-lg border-destructive/50">

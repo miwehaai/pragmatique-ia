@@ -3970,6 +3970,42 @@ export type Database = {
         }
         Relationships: []
       }
+      server_control: {
+        Row: {
+          auto_enabled: boolean
+          created_at: string
+          id: string
+          idle_minutes: number
+          last_activity_at: string
+          last_known_status: string
+          starting: boolean
+          starting_until: string | null
+          updated_at: string
+        }
+        Insert: {
+          auto_enabled?: boolean
+          created_at?: string
+          id?: string
+          idle_minutes?: number
+          last_activity_at?: string
+          last_known_status?: string
+          starting?: boolean
+          starting_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          auto_enabled?: boolean
+          created_at?: string
+          id?: string
+          idle_minutes?: number
+          last_activity_at?: string
+          last_known_status?: string
+          starting?: boolean
+          starting_until?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       session_tokens: {
         Row: {
           api_key_id: string | null
