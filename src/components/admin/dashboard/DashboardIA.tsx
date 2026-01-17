@@ -61,7 +61,7 @@ export function DashboardIA() {
       const executions = executionsRes.data || [];
       const teams = teamsRes.data || [];
       const internalTeams = internalTeamsRes.data || [];
-      const workflows = workflowsRes.data || [];
+      
 
       const successfulExec = executions.filter(e => e.status === "completed");
       const avgDuration = successfulExec.length > 0
@@ -116,12 +116,12 @@ export function DashboardIA() {
           internalActifs: internalTeams.filter(t => t.actif).length,
         },
         workflows: {
-          total: workflows.length,
-          actifs: workflows.filter(w => w.actif).length,
+          total: 0,
+          actifs: 0,
           byType: {
-            automation: workflows.filter(w => w.type === "automation").length,
-            integration: workflows.filter(w => w.type === "integration").length,
-            notification: workflows.filter(w => w.type === "notification").length,
+            automation: 0,
+            integration: 0,
+            notification: 0,
           },
         },
         executionsByDay,
@@ -148,17 +148,8 @@ export function DashboardIA() {
     },
   });
 
-  const { data: recentWorkflows } = useQuery({
-    queryKey: ["dashboard-ia-recent-workflows"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("workflows")
-        .select("id, nom, type, actif, derniere_execution, created_at")
-        .order("created_at", { ascending: false })
-        .limit(6);
-      return data || [];
-    },
-  });
+  // Workflows query - placeholder until table exists
+  const recentWorkflows: any[] = [];
 
   const { data: recentAgents } = useQuery({
     queryKey: ["dashboard-ia-recent-agents"],
