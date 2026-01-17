@@ -681,6 +681,8 @@ export type Database = {
         Row: {
           active: boolean
           agent_id: string | null
+          auto_renew: boolean | null
+          auto_renew_days: number | null
           bloque_admin: boolean | null
           bloque_par: string | null
           cle: string
@@ -694,8 +696,15 @@ export type Database = {
           id: string
           last_used_at: string | null
           motif_blocage: string | null
+          notification_sent_at: string | null
+          original_key_id: string | null
           projet_id: string | null
           rate_limit_rpm: number | null
+          renewal_pending: boolean | null
+          renewal_requested_at: string | null
+          renewed_at: string | null
+          renewed_by: string | null
+          requires_admin_approval: boolean | null
           scope: string | null
           statut: string | null
           total_requests: number | null
@@ -703,6 +712,8 @@ export type Database = {
         Insert: {
           active?: boolean
           agent_id?: string | null
+          auto_renew?: boolean | null
+          auto_renew_days?: number | null
           bloque_admin?: boolean | null
           bloque_par?: string | null
           cle: string
@@ -716,8 +727,15 @@ export type Database = {
           id?: string
           last_used_at?: string | null
           motif_blocage?: string | null
+          notification_sent_at?: string | null
+          original_key_id?: string | null
           projet_id?: string | null
           rate_limit_rpm?: number | null
+          renewal_pending?: boolean | null
+          renewal_requested_at?: string | null
+          renewed_at?: string | null
+          renewed_by?: string | null
+          requires_admin_approval?: boolean | null
           scope?: string | null
           statut?: string | null
           total_requests?: number | null
@@ -725,6 +743,8 @@ export type Database = {
         Update: {
           active?: boolean
           agent_id?: string | null
+          auto_renew?: boolean | null
+          auto_renew_days?: number | null
           bloque_admin?: boolean | null
           bloque_par?: string | null
           cle?: string
@@ -738,8 +758,15 @@ export type Database = {
           id?: string
           last_used_at?: string | null
           motif_blocage?: string | null
+          notification_sent_at?: string | null
+          original_key_id?: string | null
           projet_id?: string | null
           rate_limit_rpm?: number | null
+          renewal_pending?: boolean | null
+          renewal_requested_at?: string | null
+          renewed_at?: string | null
+          renewed_by?: string | null
+          requires_admin_approval?: boolean | null
           scope?: string | null
           statut?: string | null
           total_requests?: number | null
@@ -771,6 +798,13 @@ export type Database = {
             columns: ["crew_id"]
             isOneToOne: false
             referencedRelation: "crews_crewai"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cles_api_original_key_id_fkey"
+            columns: ["original_key_id"]
+            isOneToOne: false
+            referencedRelation: "cles_api"
             referencedColumns: ["id"]
           },
           {
@@ -2329,6 +2363,64 @@ export type Database = {
             columns: ["licence_id"]
             isOneToOne: false
             referencedRelation: "licences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      historique_renouvellements_api: {
+        Row: {
+          ancienne_expiration: string
+          approuve_par: string | null
+          cle_api_id: string
+          client_id: string
+          created_at: string | null
+          id: string
+          notification_envoyee: boolean | null
+          nouvelle_expiration: string
+          type_renouvellement: string
+        }
+        Insert: {
+          ancienne_expiration: string
+          approuve_par?: string | null
+          cle_api_id: string
+          client_id: string
+          created_at?: string | null
+          id?: string
+          notification_envoyee?: boolean | null
+          nouvelle_expiration: string
+          type_renouvellement: string
+        }
+        Update: {
+          ancienne_expiration?: string
+          approuve_par?: string | null
+          cle_api_id?: string
+          client_id?: string
+          created_at?: string | null
+          id?: string
+          notification_envoyee?: boolean | null
+          nouvelle_expiration?: string
+          type_renouvellement?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historique_renouvellements_api_cle_api_id_fkey"
+            columns: ["cle_api_id"]
+            isOneToOne: false
+            referencedRelation: "cles_api"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historique_renouvellements_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historique_renouvellements_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
         ]
@@ -4221,9 +4313,22 @@ export type Database = {
       is_finance: { Args: never; Returns: boolean }
       is_login_blocked: { Args: { check_email: string }; Returns: boolean }
       is_referent_ia: { Args: never; Returns: boolean }
+      mark_key_pending_renewal: { Args: { p_key_id: string }; Returns: boolean }
       preview_next_document_number: {
         Args: { doc_type: string }
         Returns: string
+      }
+      renew_api_key: {
+        Args: {
+          p_approved_by?: string
+          p_key_id: string
+          p_renewal_type: string
+        }
+        Returns: {
+          new_expiration: string
+          new_key: string
+          success: boolean
+        }[]
       }
       validate_session_token: {
         Args: { p_token: string }

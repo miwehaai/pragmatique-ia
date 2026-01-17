@@ -71,3 +71,6 @@ verify_jwt = false
 
 [functions.create-session-token]
 verify_jwt = false
+
+[functions.renew-api-keys]
+verify_jwt = false

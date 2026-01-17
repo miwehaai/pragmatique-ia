@@ -13,7 +13,9 @@ export type EmailTemplateType =
   | "client_credentials"
   | "signature_request"
   | "document_send"
-  | "invoice_reminder";
+  | "invoice_reminder"
+  | "api_key_expiring"
+  | "api_key_renewed";
 
 export interface EmailTemplate {
   id: EmailTemplateType;
@@ -89,6 +91,22 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
     subject: "Relance - Facture n°{docNumber} - {amount}",
     variables: ["clientName", "docNumber", "amount", "dueDate"],
     category: "document"
+  },
+  {
+    id: "api_key_expiring",
+    name: "Clé API expirante",
+    description: "Notification d'expiration prochaine de clé API",
+    subject: "⚠️ Votre clé API expire dans {daysRemaining} jours",
+    variables: ["companyName", "expirationDate", "daysRemaining", "requiresApproval"],
+    category: "notification"
+  },
+  {
+    id: "api_key_renewed",
+    name: "Clé API renouvelée",
+    description: "Confirmation de renouvellement de clé API",
+    subject: "✅ Votre clé API a été renouvelée",
+    variables: ["companyName", "newExpirationDate", "renewalType"],
+    category: "notification"
   }
 ];
 
