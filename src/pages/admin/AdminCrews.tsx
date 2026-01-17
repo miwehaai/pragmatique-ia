@@ -12,8 +12,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Pencil, Trash2, Users, ListChecks, Play, Search, GripVertical, Building2, Globe, Shuffle } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, ListChecks, Play, Search, GripVertical, Building2, Globe, Shuffle, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { CrewDetailDialog } from "@/components/admin/CrewDetailDialog";
 
 interface Crew {
   id: string;
@@ -60,6 +61,8 @@ export default function AdminCrews() {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [selectedCrewId, setSelectedCrewId] = useState<string | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
+  const [crewDetailOpen, setCrewDetailOpen] = useState(false);
+  const [viewingCrew, setViewingCrew] = useState<Crew | null>(null);
 
   // Form state for crew
   const [crewForm, setCrewForm] = useState({
@@ -619,6 +622,18 @@ export default function AdminCrews() {
                     </div>
                     <div className="mt-2 flex gap-2">
                       <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setViewingCrew(crew);
+                          setCrewDetailOpen(true);
+                        }}
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                        Équipe
+                      </Button>
+                      <Button
                         variant="ghost"
                         size="sm"
                         onClick={(e) => {
@@ -910,6 +925,13 @@ export default function AdminCrews() {
           )}
         </Card>
       </div>
+
+      {/* Crew Detail Dialog */}
+      <CrewDetailDialog
+        open={crewDetailOpen}
+        onOpenChange={setCrewDetailOpen}
+        crew={viewingCrew}
+      />
     </div>
   );
 }

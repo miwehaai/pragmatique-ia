@@ -170,6 +170,7 @@ export default function AdminAgents() {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     saveMutation.mutate({
+      prenom: formData.get("prenom") as string || null,
       nom_agent: formData.get("nom_agent") as string,
       projet_id: formData.get("projet_id") as string,
       mission: formData.get("mission") as string,
@@ -250,7 +251,16 @@ export default function AdminAgents() {
 
                 {/* General Tab */}
                 <TabsContent value="general" className="space-y-4 mt-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="prenom">Prénom de l'agent</Label>
+                      <Input 
+                        id="prenom" 
+                        name="prenom" 
+                        defaultValue={editingAgent?.prenom || ""} 
+                        placeholder="Ex: Sophie, Max, Alex..."
+                      />
+                    </div>
                     <div className="space-y-2">
                       <Label htmlFor="nom_agent">Nom de l'agent *</Label>
                       <Input id="nom_agent" name="nom_agent" defaultValue={editingAgent?.nom_agent} required />
@@ -513,7 +523,12 @@ export default function AdminAgents() {
                   <TableRow key={agent.id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
-                        {agent.nom_agent}
+                        {agent.prenom && (
+                          <span className="text-primary font-bold">{agent.prenom}</span>
+                        )}
+                        <span className={agent.prenom ? "text-muted-foreground" : ""}>
+                          {agent.nom_agent}
+                        </span>
                         {agent.est_assistant_portail && (
                           <Badge variant="outline" className="text-xs">
                             Portail

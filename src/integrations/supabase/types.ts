@@ -209,6 +209,7 @@ export type Database = {
           max_rpm: number | null
           mission: string | null
           nom_agent: string
+          prenom: string | null
           projet_id: string
           role_crewai: string | null
           sources_donnees: string | null
@@ -235,6 +236,7 @@ export type Database = {
           max_rpm?: number | null
           mission?: string | null
           nom_agent: string
+          prenom?: string | null
           projet_id: string
           role_crewai?: string | null
           sources_donnees?: string | null
@@ -261,6 +263,7 @@ export type Database = {
           max_rpm?: number | null
           mission?: string | null
           nom_agent?: string
+          prenom?: string | null
           projet_id?: string
           role_crewai?: string | null
           sources_donnees?: string | null
@@ -299,6 +302,7 @@ export type Database = {
           max_rpm: number | null
           mission: string | null
           nom_agent: string
+          prenom: string | null
           role_crewai: string | null
           sources_donnees: string | null
           tools_crewai: Json | null
@@ -324,6 +328,7 @@ export type Database = {
           max_rpm?: number | null
           mission?: string | null
           nom_agent: string
+          prenom?: string | null
           role_crewai?: string | null
           sources_donnees?: string | null
           tools_crewai?: Json | null
@@ -349,6 +354,7 @@ export type Database = {
           max_rpm?: number | null
           mission?: string | null
           nom_agent?: string
+          prenom?: string | null
           role_crewai?: string | null
           sources_donnees?: string | null
           tools_crewai?: Json | null
