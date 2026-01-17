@@ -12,6 +12,15 @@ interface SandboxRequest {
   context?: Record<string, any>;
 }
 
+interface ToolConfig {
+  code: string;
+  name: string;
+  category: string;
+  endpoint: string | null;
+  config: Record<string, unknown> | null;
+  credentials: Record<string, string>;
+}
+
 interface OllamaMetrics {
   inference_time_ms?: number;
   prompt_tokens?: number;
@@ -83,6 +92,85 @@ async function getOllamaCentralConfig(supabase: any): Promise<{
     console.error('Error fetching Ollama config:', e);
     return null;
   }
+}
+
+// Get tools with secrets for an agent
+async function getAgentTools(
+  supabase: any,
+  clientId: string,
+  agentId: string
+): Promise<ToolConfig[]> {
+  // Check if agent is deployed with tool assignments
+  const { data: deployedAgent, error: deployedError } = await supabase
+    .from("client_deployed_agents")
+    .select("tools_assignes")
+    .eq("client_id", clientId)
+    .eq("library_agent_id", agentId)
+    .eq("actif", true)
+    .maybeSingle();
+
+  if (deployedError || !deployedAgent || !deployedAgent.tools_assignes) {
+    return [];
+  }
+
+  const toolIds = deployedAgent.tools_assignes;
+  if (toolIds.length === 0) {
+    return [];
+  }
+
+  // Get tools with their templates
+  const { data: tools, error: toolsError } = await supabase
+    .from("client_tools")
+    .select(`
+      id, nom, categorie, endpoint_url, config_public,
+      template:tool_templates(code)
+    `)
+    .eq("client_id", clientId)
+    .in("id", toolIds)
+    .eq("actif", true)
+    .eq("is_configured", true);
+
+  if (toolsError || !tools) {
+    console.error("Failed to fetch client tools:", toolsError);
+    return [];
+  }
+
+  // Get secrets for these tools (using service role - bypasses RLS)
+  const { data: secrets, error: secretsError } = await supabase
+    .from("client_tool_secrets")
+    .select("tool_id, secret_name, encrypted_value")
+    .eq("client_id", clientId)
+    .in("tool_id", toolIds);
+
+  if (secretsError) {
+    console.error("Failed to fetch tool secrets:", secretsError);
+  }
+
+  // Build tool configurations with decrypted secrets
+  return tools.map((tool: any) => {
+    const toolSecrets: Record<string, string> = {};
+    
+    if (secrets) {
+      const toolSecretsData = secrets.filter((s: any) => s.tool_id === tool.id);
+      for (const secret of toolSecretsData) {
+        try {
+          // Decode base64 (in production, use proper decryption)
+          toolSecrets[secret.secret_name] = atob(secret.encrypted_value);
+        } catch (e) {
+          console.error(`Failed to decode secret ${secret.secret_name}:`, e);
+        }
+      }
+    }
+
+    return {
+      code: tool.template?.code || tool.nom.toLowerCase().replace(/\s+/g, '_'),
+      name: tool.nom,
+      category: tool.categorie,
+      endpoint: tool.endpoint_url,
+      config: tool.config_public,
+      credentials: toolSecrets,
+    };
+  });
 }
 
 serve(async (req) => {
@@ -184,6 +272,10 @@ serve(async (req) => {
       .eq("id", clientUser.client_id)
       .single();
 
+    // Get tools assigned to this agent with their secrets
+    const agentTools = await getAgentTools(supabase, clientUser.client_id, agentId);
+    console.log(`Agent ${agent.nom_agent} has ${agentTools.length} configured tools`);
+
     const startTime = Date.now();
     let response: any;
     let source: "crewai" | "ollama_central" = "ollama_central";
@@ -217,6 +309,7 @@ serve(async (req) => {
             prompt,
             context,
             ollama_model: client.ollama_model,
+            business_tools: agentTools, // Inject tools with credentials
           }),
         });
 
@@ -284,7 +377,14 @@ serve(async (req) => {
       modelName = ollamaConfig.model;
 
       try {
-        // Build system prompt from agent config
+        // Build system prompt from agent config, including tools information
+        let toolsDescription = "";
+        if (agentTools.length > 0) {
+          toolsDescription = `\n\nOutils disponibles:\n${agentTools.map(t => 
+            `- ${t.name} (${t.category}): ${t.endpoint || 'API interne'}`
+          ).join('\n')}`;
+        }
+
         const systemPrompt = `Tu es ${agent.nom_agent}, un agent IA avec les caractéristiques suivantes:
 
 Rôle: ${agent.role_crewai || "Assistant IA"}
@@ -293,7 +393,7 @@ Background: ${agent.backstory_crewai || ""}
 
 Instructions: ${agent.instructions || "Réponds de manière professionnelle et utile."}
 
-Limites: ${agent.limites || "Aucune limite spécifique."}`;
+Limites: ${agent.limites || "Aucune limite spécifique."}${toolsDescription}`;
 
         const ollamaResponse = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
           method: "POST",
@@ -420,6 +520,7 @@ Limites: ${agent.limites || "Aucune limite spécifique."}`;
           latencyMs,
           model: response.model || modelName,
           simulated: false,
+          toolsAvailable: agentTools.length,
         },
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
