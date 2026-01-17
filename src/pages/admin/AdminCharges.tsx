@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import ChargesAutomation from "@/components/admin/ChargesAutomation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,12 @@ import {
   Store,
   Mail,
   Phone,
+  RefreshCw,
+  Zap,
+  Settings,
+  CheckCircle,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -549,7 +556,15 @@ export default function AdminCharges() {
             <Store className="w-4 h-4 mr-2" />
             Fournisseurs
           </TabsTrigger>
+          <TabsTrigger value="automation">
+            <Zap className="w-4 h-4 mr-2" />
+            Automatisation
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="automation" className="mt-4">
+          <ChargesAutomation />
+        </TabsContent>
 
         <TabsContent value="charges" className="mt-4">
           <Card>

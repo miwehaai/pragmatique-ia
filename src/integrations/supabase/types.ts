@@ -680,15 +680,65 @@ export type Database = {
           },
         ]
       }
+      charges_auto_sources: {
+        Row: {
+          charge_id: string | null
+          config: Json | null
+          created_at: string
+          id: string
+          last_amount: number | null
+          last_sync_at: string | null
+          source_id: string | null
+          source_type: string
+          sync_enabled: boolean | null
+          updated_at: string
+        }
+        Insert: {
+          charge_id?: string | null
+          config?: Json | null
+          created_at?: string
+          id?: string
+          last_amount?: number | null
+          last_sync_at?: string | null
+          source_id?: string | null
+          source_type: string
+          sync_enabled?: boolean | null
+          updated_at?: string
+        }
+        Update: {
+          charge_id?: string | null
+          config?: Json | null
+          created_at?: string
+          id?: string
+          last_amount?: number | null
+          last_sync_at?: string | null
+          source_id?: string | null
+          source_type?: string
+          sync_enabled?: boolean | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "charges_auto_sources_charge_id_fkey"
+            columns: ["charge_id"]
+            isOneToOne: false
+            referencedRelation: "charges_societe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       charges_societe: {
         Row: {
           actif: boolean | null
+          auto_sync: boolean | null
           categorie: string
           created_at: string
           date_debut: string | null
           date_echeance: string | null
           date_fin: string | null
           description: string | null
+          external_id: string | null
+          external_source: string | null
           fournisseur: string | null
           fournisseur_id: string | null
           frequence: string | null
@@ -702,12 +752,15 @@ export type Database = {
         }
         Insert: {
           actif?: boolean | null
+          auto_sync?: boolean | null
           categorie: string
           created_at?: string
           date_debut?: string | null
           date_echeance?: string | null
           date_fin?: string | null
           description?: string | null
+          external_id?: string | null
+          external_source?: string | null
           fournisseur?: string | null
           fournisseur_id?: string | null
           frequence?: string | null
@@ -721,12 +774,15 @@ export type Database = {
         }
         Update: {
           actif?: boolean | null
+          auto_sync?: boolean | null
           categorie?: string
           created_at?: string
           date_debut?: string | null
           date_echeance?: string | null
           date_fin?: string | null
           description?: string | null
+          external_id?: string | null
+          external_source?: string | null
           fournisseur?: string | null
           fournisseur_id?: string | null
           frequence?: string | null
