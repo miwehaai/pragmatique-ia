@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Pencil, Trash2, Users, ListChecks, Play, Search, GripVertical } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, ListChecks, Play, Search, GripVertical, Building2, Globe, Shuffle } from "lucide-react";
 import { toast } from "sonner";
 
 interface Crew {
@@ -23,6 +23,7 @@ interface Crew {
   process: "sequential" | "hierarchical";
   is_verbose: boolean;
   use_memory: boolean;
+  usage_type: "interne" | "externe" | "mixte" | null;
   config: Record<string, unknown>;
   actif: boolean;
   created_at: string;
@@ -67,6 +68,7 @@ export default function AdminCrews() {
     process: "sequential" as "sequential" | "hierarchical",
     is_verbose: false,
     use_memory: false,
+    usage_type: "interne" as "interne" | "externe" | "mixte",
     client_id: "",
     actif: true,
   });
@@ -167,6 +169,7 @@ export default function AdminCrews() {
             process: data.process,
             is_verbose: data.is_verbose,
             use_memory: data.use_memory,
+            usage_type: data.usage_type,
             actif: data.actif,
           })
           .eq("id", data.id);
@@ -178,6 +181,7 @@ export default function AdminCrews() {
           process: data.process,
           is_verbose: data.is_verbose,
           use_memory: data.use_memory,
+          usage_type: data.usage_type,
           client_id: data.client_id,
           actif: data.actif,
         });
@@ -303,6 +307,7 @@ export default function AdminCrews() {
       process: "sequential",
       is_verbose: false,
       use_memory: false,
+      usage_type: "interne",
       client_id: "",
       actif: true,
     });
@@ -330,6 +335,7 @@ export default function AdminCrews() {
       process: crew.process,
       is_verbose: crew.is_verbose,
       use_memory: crew.use_memory,
+      usage_type: crew.usage_type || "interne",
       client_id: crew.client_id,
       actif: crew.actif,
     });
@@ -488,6 +494,43 @@ export default function AdminCrews() {
                 />
               </div>
 
+              <div className="grid gap-2">
+                <Label>Type d'usage</Label>
+                <Select
+                  value={crewForm.usage_type}
+                  onValueChange={(value: "interne" | "externe" | "mixte") =>
+                    setCrewForm({ ...crewForm, usage_type: value })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="interne">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4" />
+                        <span>Interne</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="externe">
+                      <div className="flex items-center gap-2">
+                        <Globe className="w-4 h-4" />
+                        <span>Externe</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="mixte">
+                      <div className="flex items-center gap-2">
+                        <Shuffle className="w-4 h-4" />
+                        <span>Mixte (les deux)</span>
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Interne: usage IA Partners. Externe: usage client. Mixte: les deux.
+                </p>
+              </div>
+
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
                   <Label>Actif</Label>
@@ -552,11 +595,26 @@ export default function AdminCrews() {
                         <p className="font-medium">{crew.nom_crew}</p>
                         <p className="text-sm text-muted-foreground">{crew.clients?.nom_entreprise}</p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant={crew.actif ? "default" : "secondary"}>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge variant={crew.actif ? "default" : "secondary"} className="text-xs">
                           {crew.actif ? "Actif" : "Inactif"}
                         </Badge>
-                        <Badge variant="outline">{crew.process}</Badge>
+                        <Badge variant="outline" className="text-xs">{crew.process}</Badge>
+                        {crew.usage_type && (
+                          <Badge 
+                            variant="outline" 
+                            className={`text-xs ${
+                              crew.usage_type === 'interne' ? 'border-blue-500 text-blue-600' :
+                              crew.usage_type === 'externe' ? 'border-green-500 text-green-600' :
+                              'border-purple-500 text-purple-600'
+                            }`}
+                          >
+                            {crew.usage_type === 'interne' && <Building2 className="w-3 h-3 mr-1" />}
+                            {crew.usage_type === 'externe' && <Globe className="w-3 h-3 mr-1" />}
+                            {crew.usage_type === 'mixte' && <Shuffle className="w-3 h-3 mr-1" />}
+                            {crew.usage_type}
+                          </Badge>
+                        )}
                       </div>
                     </div>
                     <div className="mt-2 flex gap-2">
