@@ -3733,6 +3733,7 @@ export type Database = {
           crew_id: string
           description: string
           expected_output: string | null
+          human_input: boolean | null
           id: string
           nom_task: string
           ordre: number | null
@@ -3746,6 +3747,7 @@ export type Database = {
           crew_id: string
           description: string
           expected_output?: string | null
+          human_input?: boolean | null
           id?: string
           nom_task: string
           ordre?: number | null
@@ -3759,6 +3761,7 @@ export type Database = {
           crew_id?: string
           description?: string
           expected_output?: string | null
+          human_input?: boolean | null
           id?: string
           nom_task?: string
           ordre?: number | null
