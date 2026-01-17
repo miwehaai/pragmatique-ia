@@ -25,7 +25,8 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle, Save, Receipt, Percent } from "lucide-react";
+import { Loader2, ArrowLeft, Send, FileText, Hash, AlertTriangle, Save, Receipt, Percent, Tag } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { LineItemsEditor, LineItem } from "./LineItemsEditor";
 import { QuotePDFPreview } from "./QuotePDFPreview";
 import { AidesEditor, AideItem } from "./AidesEditor";
@@ -61,6 +62,10 @@ const formSchema = z.object({
   invoiceMode: z.enum(["global", "deposit"]).optional(),
   depositType: z.enum(["percentage", "amount"]).optional(),
   depositValue: z.number().min(0).optional(),
+  // Discount fields
+  discountEnabled: z.boolean().optional(),
+  discountType: z.enum(["percentage", "amount"]).optional(),
+  discountValue: z.number().min(0).optional(),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -138,6 +143,9 @@ export function QuoteInvoiceGenerator({
       invoiceMode: "global",
       depositType: "percentage",
       depositValue: 30,
+      discountEnabled: false,
+      discountType: "percentage",
+      discountValue: 0,
     },
   });
 
@@ -149,6 +157,9 @@ export function QuoteInvoiceGenerator({
   const watchedDepositValue = form.watch("depositValue");
   const watchedInvoiceDate = form.watch("invoiceDate");
   const watchedPaymentTerms = form.watch("paymentTerms");
+  const watchedDiscountEnabled = form.watch("discountEnabled");
+  const watchedDiscountType = form.watch("discountType");
+  const watchedDiscountValue = form.watch("discountValue");
 
   // Fetch clients
   const { data: clients = [] } = useQuery({
@@ -373,16 +384,28 @@ export function QuoteInvoiceGenerator({
     }
   }, [watchedInvoiceDate, watchedPaymentTerms, watchedType]);
 
-  // Calculate totals based on invoice mode
+  // Calculate totals based on invoice mode and discounts
   const totals = useMemo(() => {
     const selectedItems = lineItems.filter((item) => item.selected);
     const subtotalHT = selectedItems.reduce(
       (sum, item) => sum + item.quantity * item.unitPrice,
       0
     );
+    
+    // Calculate discount
+    let discountAmount = 0;
+    if (watchedDiscountEnabled && watchedDiscountValue && watchedDiscountValue > 0) {
+      if (watchedDiscountType === "percentage") {
+        discountAmount = subtotalHT * (watchedDiscountValue / 100);
+      } else {
+        discountAmount = Math.min(watchedDiscountValue, subtotalHT); // Don't exceed subtotal
+      }
+    }
+    
+    const subtotalAfterDiscount = subtotalHT - discountAmount;
     const vatRate = form.getValues("vatRate") || 20;
-    const vatAmount = subtotalHT * (vatRate / 100);
-    const totalTTC = subtotalHT + vatAmount;
+    const vatAmount = subtotalAfterDiscount * (vatRate / 100);
+    const totalTTC = subtotalAfterDiscount + vatAmount;
     
     // For deposit invoices, calculate deposit amount
     let depositAmount = 0;
@@ -405,6 +428,8 @@ export function QuoteInvoiceGenerator({
 
     return { 
       subtotalHT, 
+      discountAmount,
+      subtotalAfterDiscount,
       vatAmount, 
       totalTTC, 
       remainingToPay,
@@ -413,7 +438,7 @@ export function QuoteInvoiceGenerator({
       depositTVA,
       remainingAfterDeposit,
     };
-  }, [lineItems, form.watch("vatRate"), existingDeposits, watchedInvoiceMode, watchedDepositType, watchedDepositValue, sourceQuoteTotalTTC, watchedSourceQuoteId]);
+  }, [lineItems, form.watch("vatRate"), existingDeposits, watchedInvoiceMode, watchedDepositType, watchedDepositValue, sourceQuoteTotalTTC, watchedSourceQuoteId, watchedDiscountEnabled, watchedDiscountType, watchedDiscountValue]);
 
   const formatPrice = (value: number) => {
     return new Intl.NumberFormat("fr-FR", {
@@ -476,6 +501,10 @@ export function QuoteInvoiceGenerator({
             notes: data.notes,
             statut: shouldSend ? "valide" : (editingDocument.statut as "brouillon" | "valide" | "signe" | "archive"),
             visible_client: shouldSend || editingDocument.statut !== "brouillon",
+            // Discount fields
+            remise_type: data.discountEnabled ? data.discountType : null,
+            remise_valeur: data.discountEnabled && data.discountValue ? data.discountValue : 0,
+            montant_remise: data.discountEnabled ? Math.round(totals.discountAmount * 100) / 100 : 0,
           })
           .eq("id", editingDocument.id);
 
@@ -525,6 +554,10 @@ export function QuoteInvoiceGenerator({
             statut: shouldSend ? "valide" : "brouillon",
             visible_client: shouldSend,
             cree_par: "admin",
+            // Discount fields
+            remise_type: data.discountEnabled ? data.discountType : null,
+            remise_valeur: data.discountEnabled && data.discountValue ? data.discountValue : 0,
+            montant_remise: data.discountEnabled ? Math.round(totals.discountAmount * 100) / 100 : 0,
           })
           .select()
           .single();
@@ -585,6 +618,13 @@ export function QuoteInvoiceGenerator({
               depositTTC: totals.depositAmount.toFixed(2),
               depositPercentage: data.depositType === "percentage" ? String(data.depositValue) : undefined,
               sourceQuoteNumber: sourceQuote?.numero_document || undefined,
+            }),
+            // Discount fields
+            ...(data.discountEnabled && totals.discountAmount > 0 && {
+              discountType: data.discountType,
+              discountValue: String(data.discountValue),
+              discountAmount: totals.discountAmount.toFixed(2),
+              subtotalAfterDiscount: totals.subtotalAfterDiscount.toFixed(2),
             }),
           },
         });
@@ -1029,6 +1069,103 @@ export function QuoteInvoiceGenerator({
               />
             )}
 
+            {/* Discount Section */}
+            {watchedClientId && (
+              <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-primary" />
+                    <span className="font-medium">Remise client</span>
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="discountEnabled"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center gap-2 space-y-0">
+                        <FormLabel className="text-sm text-muted-foreground">
+                          Appliquer une remise
+                        </FormLabel>
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                {watchedDiscountEnabled && (
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="discountType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Type de remise</FormLabel>
+                          <Select 
+                            value={field.value || "percentage"} 
+                            onValueChange={(val) => field.onChange(val as "percentage" | "amount")}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="percentage">Pourcentage (%)</SelectItem>
+                              <SelectItem value="amount">Montant fixe (€)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="discountValue"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            {watchedDiscountType === "percentage" ? "Pourcentage" : "Montant"} de la remise
+                          </FormLabel>
+                          <FormControl>
+                            <div className="relative">
+                              <Input
+                                type="number"
+                                min={0}
+                                max={watchedDiscountType === "percentage" ? 100 : totals.subtotalHT}
+                                step={watchedDiscountType === "percentage" ? 1 : 0.01}
+                                value={field.value || ""}
+                                onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                                className="pr-8"
+                              />
+                              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                                {watchedDiscountType === "percentage" ? "%" : "€"}
+                              </span>
+                            </div>
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                )}
+
+                {watchedDiscountEnabled && totals.discountAmount > 0 && (
+                  <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950/30 rounded-lg border border-green-200 dark:border-green-800">
+                    <span className="text-sm font-medium text-green-800 dark:text-green-200">
+                      Remise appliquée
+                      {watchedDiscountType === "percentage" && ` (${watchedDiscountValue}%)`}
+                    </span>
+                    <span className="text-sm font-bold text-green-600 dark:text-green-400">
+                      -{formatPrice(totals.discountAmount)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Financial Details */}
             <div className="grid md:grid-cols-3 gap-4">
               <FormField
@@ -1139,6 +1276,21 @@ export function QuoteInvoiceGenerator({
                   <span>Sous-total HT</span>
                   <span>{formatPrice(totals.subtotalHT)}</span>
                 </div>
+                {totals.discountAmount > 0 && (
+                  <>
+                    <div className="flex justify-between text-sm text-green-600">
+                      <span>
+                        Remise
+                        {watchedDiscountType === "percentage" && ` (${watchedDiscountValue}%)`}
+                      </span>
+                      <span>-{formatPrice(totals.discountAmount)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-medium border-t pt-1">
+                      <span>Sous-total après remise</span>
+                      <span>{formatPrice(totals.subtotalAfterDiscount)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between text-sm">
                   <span>TVA ({form.getValues("vatRate")}%)</span>
                   <span>{formatPrice(totals.vatAmount)}</span>
@@ -1266,6 +1418,10 @@ export function QuoteInvoiceGenerator({
             etapeId: item.etapeId,
             etapeLibelle: item.etapeLibelle,
           })) : undefined}
+          discountType={watchedDiscountEnabled ? watchedDiscountType : undefined}
+          discountValue={watchedDiscountEnabled ? watchedDiscountValue : undefined}
+          discountAmount={watchedDiscountEnabled ? totals.discountAmount : undefined}
+          subtotalAfterDiscount={watchedDiscountEnabled ? totals.subtotalAfterDiscount : undefined}
         />
       </div>
     </div>

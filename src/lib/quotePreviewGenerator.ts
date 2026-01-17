@@ -55,6 +55,11 @@ export interface QuotePreviewData {
   aides?: AideItem[];
   // Template integration
   template?: PDFTemplate | null;
+  // Discount fields
+  discountType?: "percentage" | "amount";
+  discountValue?: number;
+  discountAmount?: number;
+  subtotalAfterDiscount?: number;
 }
 
 // Logo base64 encodé
@@ -558,11 +563,31 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
-    doc.text("Total HT", totalsX, y);
+    doc.text("Sous-total HT", totalsX, y);
     doc.text(formatCurrency(data.subtotalHT), pageWidth - margin - 3, y, { align: "right" });
     y += 8;
 
+    // Discount line (if applicable)
+    if (data.discountAmount && data.discountAmount > 0) {
+      doc.setTextColor(40, 167, 69); // Green color for discount
+      const discountLabel = data.discountType === "percentage" && data.discountValue 
+        ? `Remise (${data.discountValue}%)`
+        : "Remise";
+      doc.text(discountLabel, totalsX, y);
+      doc.text(`- ${formatCurrency(data.discountAmount)}`, pageWidth - margin - 3, y, { align: "right" });
+      y += 8;
+      
+      // Subtotal after discount
+      doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
+      doc.setFont("helvetica", "bold");
+      doc.text("Sous-total après remise", totalsX, y);
+      doc.text(formatCurrency(data.subtotalAfterDiscount || (data.subtotalHT - data.discountAmount)), pageWidth - margin - 3, y, { align: "right" });
+      doc.setFont("helvetica", "normal");
+      y += 8;
+    }
+
     // TVA
+    doc.setTextColor(COLORS.black.r, COLORS.black.g, COLORS.black.b);
     doc.text(`TVA (${data.vatRate}%)`, totalsX, y);
     doc.text(formatCurrency(data.vatAmount), pageWidth - margin - 3, y, { align: "right" });
     y += 8;
