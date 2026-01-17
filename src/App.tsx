@@ -24,6 +24,7 @@ import AdminFinances from "./pages/admin/AdminFinances";
 import AdminPlaceholder from "./pages/admin/AdminPlaceholder";
 import AdminWorkflows from "./pages/admin/AdminWorkflows";
 import AdminAgents from "./pages/admin/AdminAgents";
+import AdminAgentsLibrary from "./pages/admin/AdminAgentsLibrary";
 import AdminMonitoring from "./pages/admin/AdminMonitoring";
 import AdminImpact from "./pages/admin/AdminImpact";
 import AdminApiLicences from "./pages/admin/AdminApiLicences";
@@ -104,6 +105,7 @@ const App = () => (
             <Route path="documents-clients" element={<AdminDocumentsClients />} />
             <Route path="workflows" element={<AdminWorkflows />} />
             <Route path="agents" element={<AdminAgents />} />
+            <Route path="agents-library" element={<AdminAgentsLibrary />} />
             <Route path="monitoring" element={<AdminMonitoring />} />
             <Route path="impact" element={<AdminImpact />} />
             <Route path="api-licences" element={<AdminApiLicences />} />

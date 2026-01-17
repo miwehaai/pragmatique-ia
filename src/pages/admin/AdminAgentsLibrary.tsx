@@ -1,0 +1,671 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import {
+  Bot,
+  Plus,
+  Loader2,
+  Pencil,
+  Trash2,
+  Copy,
+  Eye,
+  Library,
+  Sparkles,
+  Users,
+  BarChart,
+  MessageSquare,
+  Search,
+} from "lucide-react";
+
+interface LibraryAgent {
+  id: string;
+  nom_agent: string;
+  description: string | null;
+  categorie: string | null;
+  mission: string | null;
+  instructions: string | null;
+  limites: string | null;
+  sources_donnees: string | null;
+  role_crewai: string | null;
+  goal_crewai: string | null;
+  backstory_crewai: string | null;
+  tools_crewai: any;
+  allow_delegation: boolean;
+  max_iter: number;
+  max_rpm: number | null;
+  config_crewai: any;
+  version: string;
+  est_public: boolean;
+  icon_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+const AGENT_CATEGORIES = [
+  { value: "assistant", label: "Assistant", icon: MessageSquare },
+  { value: "analyste", label: "Analyste", icon: BarChart },
+  { value: "commercial", label: "Commercial", icon: Users },
+  { value: "support", label: "Support Client", icon: MessageSquare },
+  { value: "rh", label: "Ressources Humaines", icon: Users },
+  { value: "finance", label: "Finance", icon: BarChart },
+  { value: "marketing", label: "Marketing", icon: Sparkles },
+  { value: "technique", label: "Technique", icon: Bot },
+  { value: "autre", label: "Autre", icon: Bot },
+];
+
+const DEFAULT_FORM = {
+  nom_agent: "",
+  description: "",
+  categorie: "assistant",
+  mission: "",
+  instructions: "",
+  limites: "",
+  sources_donnees: "",
+  role_crewai: "",
+  goal_crewai: "",
+  backstory_crewai: "",
+  tools_crewai: [],
+  allow_delegation: false,
+  max_iter: 15,
+  max_rpm: null as number | null,
+  config_crewai: {},
+  version: "1.0",
+  est_public: true,
+  icon_name: "Bot",
+};
+
+export default function AdminAgentsLibrary() {
+  const queryClient = useQueryClient();
+  const [showEditor, setShowEditor] = useState(false);
+  const [editingAgent, setEditingAgent] = useState<LibraryAgent | null>(null);
+  const [form, setForm] = useState(DEFAULT_FORM);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+
+  // Fetch library agents
+  const { data: agents = [], isLoading } = useQuery({
+    queryKey: ["agents-library"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("agents_library")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as LibraryAgent[];
+    },
+  });
+
+  // Create/Update mutation
+  const saveMutation = useMutation({
+    mutationFn: async (data: typeof form) => {
+      if (editingAgent) {
+        const { error } = await supabase
+          .from("agents_library")
+          .update({
+            ...data,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", editingAgent.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("agents_library").insert(data);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["agents-library"] });
+      toast.success(editingAgent ? "Agent mis à jour" : "Agent créé dans la bibliothèque");
+      handleCloseEditor();
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Erreur lors de la sauvegarde");
+    },
+  });
+
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("agents_library").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["agents-library"] });
+      toast.success("Agent supprimé de la bibliothèque");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Erreur lors de la suppression");
+    },
+  });
+
+  // Duplicate mutation
+  const duplicateMutation = useMutation({
+    mutationFn: async (agent: LibraryAgent) => {
+      const { id, created_at, updated_at, ...rest } = agent;
+      const { error } = await supabase.from("agents_library").insert({
+        ...rest,
+        nom_agent: `${agent.nom_agent} (copie)`,
+        version: "1.0",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["agents-library"] });
+      toast.success("Agent dupliqué");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Erreur lors de la duplication");
+    },
+  });
+
+  const handleOpenEditor = (agent?: LibraryAgent) => {
+    if (agent) {
+      setEditingAgent(agent);
+      setForm({
+        nom_agent: agent.nom_agent,
+        description: agent.description || "",
+        categorie: agent.categorie || "assistant",
+        mission: agent.mission || "",
+        instructions: agent.instructions || "",
+        limites: agent.limites || "",
+        sources_donnees: agent.sources_donnees || "",
+        role_crewai: agent.role_crewai || "",
+        goal_crewai: agent.goal_crewai || "",
+        backstory_crewai: agent.backstory_crewai || "",
+        tools_crewai: agent.tools_crewai || [],
+        allow_delegation: agent.allow_delegation,
+        max_iter: agent.max_iter,
+        max_rpm: agent.max_rpm,
+        config_crewai: agent.config_crewai || {},
+        version: agent.version,
+        est_public: agent.est_public,
+        icon_name: agent.icon_name,
+      });
+    } else {
+      setEditingAgent(null);
+      setForm(DEFAULT_FORM);
+    }
+    setShowEditor(true);
+  };
+
+  const handleCloseEditor = () => {
+    setShowEditor(false);
+    setEditingAgent(null);
+    setForm(DEFAULT_FORM);
+  };
+
+  const handleSubmit = () => {
+    if (!form.nom_agent.trim()) {
+      toast.error("Le nom de l'agent est requis");
+      return;
+    }
+    saveMutation.mutate(form);
+  };
+
+  // Filtered agents
+  const filteredAgents = agents.filter((agent) => {
+    const matchesSearch =
+      agent.nom_agent.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      agent.description?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = categoryFilter === "all" || agent.categorie === categoryFilter;
+    return matchesSearch && matchesCategory;
+  });
+
+  const getCategoryBadge = (categorie: string | null) => {
+    const cat = AGENT_CATEGORIES.find((c) => c.value === categorie);
+    return (
+      <Badge variant="outline" className="gap-1">
+        {cat?.icon && <cat.icon className="w-3 h-3" />}
+        {cat?.label || categorie || "Non défini"}
+      </Badge>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold flex items-center gap-2">
+            <Library className="w-6 h-6" />
+            Bibliothèque d'Agents IA
+          </h1>
+          <p className="text-muted-foreground">
+            Créez et gérez vos modèles d'agents réutilisables
+          </p>
+        </div>
+        <Button onClick={() => handleOpenEditor()}>
+          <Plus className="w-4 h-4 mr-2" />
+          Nouvel agent
+        </Button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-2">
+              <Bot className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Total agents</span>
+            </div>
+            <p className="text-2xl font-bold">{agents.length}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-2">
+              <Eye className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Publics</span>
+            </div>
+            <p className="text-2xl font-bold">{agents.filter((a) => a.est_public).length}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Assistants</span>
+            </div>
+            <p className="text-2xl font-bold">
+              {agents.filter((a) => a.categorie === "assistant").length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-2">
+              <BarChart className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Analystes</span>
+            </div>
+            <p className="text-2xl font-bold">
+              {agents.filter((a) => a.categorie === "analyste").length}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters */}
+      <Card>
+        <CardContent className="pt-4">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="Rechercher un agent..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-full sm:w-48">
+                <SelectValue placeholder="Catégorie" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Toutes les catégories</SelectItem>
+                {AGENT_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Agents List */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Agents disponibles ({filteredAgents.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : filteredAgents.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Library className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <p>Aucun agent dans la bibliothèque</p>
+              <Button variant="outline" className="mt-4" onClick={() => handleOpenEditor()}>
+                <Plus className="w-4 h-4 mr-2" />
+                Créer le premier agent
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Agent</TableHead>
+                  <TableHead>Catégorie</TableHead>
+                  <TableHead>Version</TableHead>
+                  <TableHead>Visibilité</TableHead>
+                  <TableHead>Créé le</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredAgents.map((agent) => (
+                  <TableRow key={agent.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                          <Bot className="w-5 h-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-medium">{agent.nom_agent}</p>
+                          <p className="text-sm text-muted-foreground line-clamp-1">
+                            {agent.description || agent.mission || "Pas de description"}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>{getCategoryBadge(agent.categorie)}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">v{agent.version}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={agent.est_public ? "default" : "outline"}>
+                        {agent.est_public ? "Public" : "Privé"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {format(new Date(agent.created_at), "dd/MM/yyyy", { locale: fr })}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleOpenEditor(agent)}
+                          title="Modifier"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => duplicateMutation.mutate(agent)}
+                          title="Dupliquer"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            if (confirm("Supprimer cet agent de la bibliothèque ?")) {
+                              deleteMutation.mutate(agent.id);
+                            }
+                          }}
+                          title="Supprimer"
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Editor Dialog */}
+      <Dialog open={showEditor} onOpenChange={setShowEditor}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {editingAgent ? "Modifier l'agent" : "Créer un agent dans la bibliothèque"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <Tabs defaultValue="general" className="mt-4">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="general">Général</TabsTrigger>
+              <TabsTrigger value="crewai">Configuration CrewAI</TabsTrigger>
+              <TabsTrigger value="advanced">Avancé</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="general" className="space-y-4 mt-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Nom de l'agent *</Label>
+                  <Input
+                    value={form.nom_agent}
+                    onChange={(e) => setForm({ ...form, nom_agent: e.target.value })}
+                    placeholder="Ex: Assistant Commercial"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Catégorie</Label>
+                  <Select
+                    value={form.categorie}
+                    onValueChange={(value) => setForm({ ...form, categorie: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {AGENT_CATEGORIES.map((cat) => (
+                        <SelectItem key={cat.value} value={cat.value}>
+                          {cat.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Description</Label>
+                <Textarea
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Description courte de l'agent..."
+                  rows={2}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Mission</Label>
+                <Textarea
+                  value={form.mission}
+                  onChange={(e) => setForm({ ...form, mission: e.target.value })}
+                  placeholder="Quelle est la mission principale de cet agent ?"
+                  rows={3}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Instructions</Label>
+                <Textarea
+                  value={form.instructions}
+                  onChange={(e) => setForm({ ...form, instructions: e.target.value })}
+                  placeholder="Instructions détaillées pour l'agent..."
+                  rows={4}
+                />
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Limites</Label>
+                  <Textarea
+                    value={form.limites}
+                    onChange={(e) => setForm({ ...form, limites: e.target.value })}
+                    placeholder="Ce que l'agent ne doit PAS faire..."
+                    rows={3}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Sources de données</Label>
+                  <Textarea
+                    value={form.sources_donnees}
+                    onChange={(e) => setForm({ ...form, sources_donnees: e.target.value })}
+                    placeholder="Données auxquelles l'agent a accès..."
+                    rows={3}
+                  />
+                </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="crewai" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label>Rôle (CrewAI)</Label>
+                <Input
+                  value={form.role_crewai}
+                  onChange={(e) => setForm({ ...form, role_crewai: e.target.value })}
+                  placeholder="Ex: Senior Research Analyst"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Objectif / Goal (CrewAI)</Label>
+                <Textarea
+                  value={form.goal_crewai}
+                  onChange={(e) => setForm({ ...form, goal_crewai: e.target.value })}
+                  placeholder="Ex: Uncover cutting-edge developments in AI and data science"
+                  rows={2}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Backstory (CrewAI)</Label>
+                <Textarea
+                  value={form.backstory_crewai}
+                  onChange={(e) => setForm({ ...form, backstory_crewai: e.target.value })}
+                  placeholder="L'histoire et le contexte de l'agent..."
+                  rows={4}
+                />
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label>Max Iterations</Label>
+                  <Input
+                    type="number"
+                    value={form.max_iter}
+                    onChange={(e) => setForm({ ...form, max_iter: parseInt(e.target.value) || 15 })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Max RPM (optionnel)</Label>
+                  <Input
+                    type="number"
+                    value={form.max_rpm || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, max_rpm: e.target.value ? parseInt(e.target.value) : null })
+                    }
+                    placeholder="Requêtes par minute"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Délégation</Label>
+                  <div className="flex items-center gap-2 h-10">
+                    <Switch
+                      checked={form.allow_delegation}
+                      onCheckedChange={(checked) => setForm({ ...form, allow_delegation: checked })}
+                    />
+                    <span className="text-sm text-muted-foreground">
+                      {form.allow_delegation ? "Activée" : "Désactivée"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="advanced" className="space-y-4 mt-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Version</Label>
+                  <Input
+                    value={form.version}
+                    onChange={(e) => setForm({ ...form, version: e.target.value })}
+                    placeholder="1.0"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Visibilité</Label>
+                  <div className="flex items-center gap-2 h-10">
+                    <Switch
+                      checked={form.est_public}
+                      onCheckedChange={(checked) => setForm({ ...form, est_public: checked })}
+                    />
+                    <span className="text-sm text-muted-foreground">
+                      {form.est_public ? "Public (visible par tous les clients)" : "Privé (admin uniquement)"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-muted/50 p-4 rounded-lg">
+                <h4 className="font-medium mb-2">Configuration JSON (avancé)</h4>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Configuration personnalisée pour CrewAI. Laissez vide pour utiliser les valeurs par défaut.
+                </p>
+                <Textarea
+                  value={JSON.stringify(form.config_crewai, null, 2)}
+                  onChange={(e) => {
+                    try {
+                      setForm({ ...form, config_crewai: JSON.parse(e.target.value) });
+                    } catch {
+                      // Invalid JSON, ignore
+                    }
+                  }}
+                  rows={6}
+                  className="font-mono text-sm"
+                  placeholder="{}"
+                />
+              </div>
+            </TabsContent>
+          </Tabs>
+
+          <DialogFooter className="mt-6">
+            <Button variant="outline" onClick={handleCloseEditor}>
+              Annuler
+            </Button>
+            <Button onClick={handleSubmit} disabled={saveMutation.isPending}>
+              {saveMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {editingAgent ? "Enregistrer" : "Créer l'agent"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
