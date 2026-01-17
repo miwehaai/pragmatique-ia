@@ -14,7 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { Plus, Key, Award, Trash2, Eye, EyeOff, Copy, MoreVertical, Ban, PlayCircle, RefreshCw, Activity, TrendingUp, Clock } from "lucide-react";
+import { Plus, Key, Award, Trash2, Eye, EyeOff, Copy, MoreVertical, Ban, PlayCircle, RefreshCw, Activity, TrendingUp, Clock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { format, formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import type { Tables } from "@/integrations/supabase/types";
@@ -40,6 +42,11 @@ export default function AdminApiLicences() {
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
   const [selectedCrewId, setSelectedCrewId] = useState<string>("");
   const [rateLimit, setRateLimit] = useState(60);
+  
+  // Admin block state
+  const [blockDialogOpen, setBlockDialogOpen] = useState(false);
+  const [blockingKeyId, setBlockingKeyId] = useState<string | null>(null);
+  const [blockReason, setBlockReason] = useState("");
   const queryClient = useQueryClient();
 
   const { data: clesApi, isLoading: loadingApi } = useQuery({
@@ -48,6 +55,7 @@ export default function AdminApiLicences() {
       const { data, error } = await supabase
         .from("cles_api")
         .select("*, clients(nom_entreprise), projets(nom_projet), agents_ia(nom_agent), crews_crewai(nom_crew)")
+        .order("bloque_admin", { ascending: false }) // Blocked first
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -115,9 +123,10 @@ export default function AdminApiLicences() {
 
   // Stats
   const stats = {
-    totalActive: clesApi?.filter(k => k.statut === "active").length || 0,
+    totalActive: clesApi?.filter(k => k.statut === "active" && !k.bloque_admin).length || 0,
     totalRequests: clesApi?.reduce((acc, k) => acc + (k.total_requests || 0), 0) || 0,
     recentlyUsed: clesApi?.filter(k => k.last_used_at && new Date(k.last_used_at) > new Date(Date.now() - 86400000)).length || 0,
+    blockedByAdmin: clesApi?.filter(k => k.bloque_admin).length || 0,
   };
 
   const generateApiKey = () => {
@@ -212,6 +221,45 @@ export default function AdminApiLicences() {
     },
   });
 
+  // Admin block mutation
+  const adminBlockMutation = useMutation({
+    mutationFn: async ({ keyId, block, reason }: { keyId: string; block: boolean; reason?: string }) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      // Update the key
+      const { error: keyError } = await supabase
+        .from("cles_api")
+        .update({
+          bloque_admin: block,
+          motif_blocage: block ? reason : null,
+          date_blocage: block ? new Date().toISOString() : null,
+          bloque_par: block ? user?.id : null,
+        })
+        .eq("id", keyId);
+      if (keyError) throw keyError;
+      
+      // Log the action for audit
+      const keyData = clesApi?.find(k => k.id === keyId);
+      if (keyData) {
+        await supabase.from("historique_blocages_api").insert({
+          cle_api_id: keyId,
+          client_id: keyData.client_id,
+          action: block ? "blocage" : "deblocage",
+          motif: reason || null,
+          effectue_par: user?.id,
+        });
+      }
+    },
+    onSuccess: (_, { block }) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-cles-api"] });
+      toast.success(block ? "Clé bloquée - L'IA du client est désactivée" : "Clé débloquée - L'IA du client est réactivée");
+      setBlockDialogOpen(false);
+      setBlockingKeyId(null);
+      setBlockReason("");
+    },
+    onError: () => toast.error("Erreur lors du blocage/déblocage"),
+  });
+
   const resetForm = () => {
     setSelectedScope("full");
     setSelectedAgentId("");
@@ -298,7 +346,7 @@ export default function AdminApiLicences() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-4">
@@ -334,6 +382,19 @@ export default function AdminApiLicences() {
               <div>
                 <p className="text-2xl font-bold">{stats.recentlyUsed}</p>
                 <p className="text-sm text-muted-foreground">Actives (24h)</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className={stats.blockedByAdmin > 0 ? "border-destructive" : ""}>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-4">
+              <div className={`p-3 rounded-full ${stats.blockedByAdmin > 0 ? "bg-destructive/20" : "bg-muted"}`}>
+                <ShieldAlert className={`w-6 h-6 ${stats.blockedByAdmin > 0 ? "text-destructive" : "text-muted-foreground"}`} />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{stats.blockedByAdmin}</p>
+                <p className="text-sm text-muted-foreground">Bloquées admin</p>
               </div>
             </div>
           </CardContent>
@@ -543,8 +604,18 @@ export default function AdminApiLicences() {
                   </TableHeader>
                   <TableBody>
                     {filteredKeys.map((cle) => (
-                      <TableRow key={cle.id} className={cle.statut !== "active" ? "opacity-60" : ""}>
-                        <TableCell className="font-medium">{(cle as any).clients?.nom_entreprise}</TableCell>
+                      <TableRow 
+                        key={cle.id} 
+                        className={`${cle.statut !== "active" ? "opacity-60" : ""} ${cle.bloque_admin ? "bg-destructive/10 border-destructive/30" : ""}`}
+                      >
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-2">
+                            {cle.bloque_admin && (
+                              <ShieldAlert className="w-4 h-4 text-destructive" />
+                            )}
+                            {(cle as any).clients?.nom_entreprise}
+                          </div>
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
                             <code className="text-xs bg-muted px-2 py-1 rounded max-w-[120px] truncate">
@@ -563,7 +634,21 @@ export default function AdminApiLicences() {
                             </Button>
                           </div>
                         </TableCell>
-                        <TableCell>{getStatusBadge(cle.statut)}</TableCell>
+                        <TableCell>
+                          {cle.bloque_admin ? (
+                            <Badge variant="destructive" className="flex items-center gap-1 w-fit">
+                              <ShieldAlert className="w-3 h-3" />
+                              Bloquée
+                            </Badge>
+                          ) : (
+                            getStatusBadge(cle.statut)
+                          )}
+                          {cle.bloque_admin && cle.motif_blocage && (
+                            <p className="text-xs text-destructive mt-1 max-w-[150px] truncate" title={cle.motif_blocage}>
+                              {cle.motif_blocage}
+                            </p>
+                          )}
+                        </TableCell>
                         <TableCell>{getScopeBadge(cle.scope)}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {(cle as any).agents_ia?.nom_agent || (cle as any).crews_crewai?.nom_crew || "-"}
@@ -591,13 +676,36 @@ export default function AdminApiLicences() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              {cle.statut === "active" && (
+                              {/* Admin Block/Unblock - Priority action */}
+                              {cle.bloque_admin ? (
+                                <DropdownMenuItem 
+                                  className="text-green-600"
+                                  onClick={() => adminBlockMutation.mutate({ keyId: cle.id, block: false })}
+                                >
+                                  <ShieldCheck className="w-4 h-4 mr-2" />
+                                  Débloquer (admin)
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem 
+                                  className="text-destructive font-medium"
+                                  onClick={() => {
+                                    setBlockingKeyId(cle.id);
+                                    setBlockDialogOpen(true);
+                                  }}
+                                >
+                                  <ShieldAlert className="w-4 h-4 mr-2" />
+                                  Bloquer (défaut paiement)
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuSeparator />
+                              
+                              {cle.statut === "active" && !cle.bloque_admin && (
                                 <DropdownMenuItem onClick={() => updateKeyStatus.mutate({ id: cle.id, statut: "suspendue", active: false })}>
                                   <Ban className="w-4 h-4 mr-2" />
                                   Suspendre
                                 </DropdownMenuItem>
                               )}
-                              {cle.statut === "suspendue" && (
+                              {cle.statut === "suspendue" && !cle.bloque_admin && (
                                 <DropdownMenuItem onClick={() => updateKeyStatus.mutate({ id: cle.id, statut: "active", active: true })}>
                                   <PlayCircle className="w-4 h-4 mr-2" />
                                   Réactiver
@@ -779,6 +887,66 @@ export default function AdminApiLicences() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Admin Block Dialog */}
+      <AlertDialog open={blockDialogOpen} onOpenChange={setBlockDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <ShieldAlert className="w-5 h-5" />
+              Bloquer la clé API
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Cette action va immédiatement bloquer l'accès à l'API pour ce client.
+              Son équipe IA ne pourra plus fonctionner jusqu'au déblocage.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="block-reason">Motif du blocage *</Label>
+              <Textarea
+                id="block-reason"
+                placeholder="Ex: Défaut de paiement facture F-2025-001, Non-respect des CGV..."
+                value={blockReason}
+                onChange={(e) => setBlockReason(e.target.value)}
+                className="min-h-[80px]"
+              />
+            </div>
+            <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3 text-sm">
+              <p className="font-medium text-destructive">⚠️ Conséquences immédiates :</p>
+              <ul className="list-disc list-inside mt-2 text-muted-foreground space-y-1">
+                <li>L'IA du client sera immédiatement arrêtée</li>
+                <li>Toutes les requêtes API seront rejetées</li>
+                <li>L'action sera enregistrée dans l'historique d'audit</li>
+              </ul>
+            </div>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => {
+              setBlockingKeyId(null);
+              setBlockReason("");
+            }}>
+              Annuler
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={!blockReason.trim() || adminBlockMutation.isPending}
+              onClick={() => {
+                if (blockingKeyId && blockReason.trim()) {
+                  adminBlockMutation.mutate({ 
+                    keyId: blockingKeyId, 
+                    block: true, 
+                    reason: blockReason.trim() 
+                  });
+                }
+              }}
+            >
+              <ShieldAlert className="w-4 h-4 mr-2" />
+              Bloquer la clé
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

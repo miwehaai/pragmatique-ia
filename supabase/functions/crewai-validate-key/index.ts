@@ -38,14 +38,14 @@ serve(async (req) => {
       );
     }
 
-    // Look up the API key
+    // Look up the API key with admin block info
     const { data: keyData, error: keyError } = await supabase
       .from("cles_api")
       .select(`
         id, client_id, projet_id, cle, active, statut,
         date_expiration, date_generation,
         agent_id, crew_id, scope, rate_limit_rpm, total_requests, last_used_at,
-        commentaire
+        commentaire, bloque_admin, motif_blocage, date_blocage
       `)
       .eq("cle", apiKey)
       .single();
@@ -57,6 +57,21 @@ serve(async (req) => {
           error: "Invalid API key" 
         }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // PRIORITY CHECK: Admin block (payment default, etc.)
+    if (keyData.bloque_admin) {
+      console.log(`API key ${keyData.id} blocked by admin: ${keyData.motif_blocage}`);
+      return new Response(
+        JSON.stringify({ 
+          valid: false, 
+          error: "API key blocked by administrator",
+          reason: keyData.motif_blocage || "Account suspended",
+          blockedAt: keyData.date_blocage,
+          code: "ADMIN_BLOCKED"
+        }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 

@@ -681,15 +681,19 @@ export type Database = {
         Row: {
           active: boolean
           agent_id: string | null
+          bloque_admin: boolean | null
+          bloque_par: string | null
           cle: string
           client_id: string
           commentaire: string | null
           created_at: string
           crew_id: string | null
+          date_blocage: string | null
           date_expiration: string
           date_generation: string
           id: string
           last_used_at: string | null
+          motif_blocage: string | null
           projet_id: string | null
           rate_limit_rpm: number | null
           scope: string | null
@@ -699,15 +703,19 @@ export type Database = {
         Insert: {
           active?: boolean
           agent_id?: string | null
+          bloque_admin?: boolean | null
+          bloque_par?: string | null
           cle: string
           client_id: string
           commentaire?: string | null
           created_at?: string
           crew_id?: string | null
+          date_blocage?: string | null
           date_expiration: string
           date_generation?: string
           id?: string
           last_used_at?: string | null
+          motif_blocage?: string | null
           projet_id?: string | null
           rate_limit_rpm?: number | null
           scope?: string | null
@@ -717,15 +725,19 @@ export type Database = {
         Update: {
           active?: boolean
           agent_id?: string | null
+          bloque_admin?: boolean | null
+          bloque_par?: string | null
           cle?: string
           client_id?: string
           commentaire?: string | null
           created_at?: string
           crew_id?: string | null
+          date_blocage?: string | null
           date_expiration?: string
           date_generation?: string
           id?: string
           last_used_at?: string | null
+          motif_blocage?: string | null
           projet_id?: string | null
           rate_limit_rpm?: number | null
           scope?: string | null
@@ -2230,6 +2242,58 @@ export type Database = {
           sent_at?: string
         }
         Relationships: []
+      }
+      historique_blocages_api: {
+        Row: {
+          action: string
+          cle_api_id: string
+          client_id: string
+          created_at: string | null
+          effectue_par: string | null
+          id: string
+          motif: string | null
+        }
+        Insert: {
+          action: string
+          cle_api_id: string
+          client_id: string
+          created_at?: string | null
+          effectue_par?: string | null
+          id?: string
+          motif?: string | null
+        }
+        Update: {
+          action?: string
+          cle_api_id?: string
+          client_id?: string
+          created_at?: string | null
+          effectue_par?: string | null
+          id?: string
+          motif?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historique_blocages_api_cle_api_id_fkey"
+            columns: ["cle_api_id"]
+            isOneToOne: false
+            referencedRelation: "cles_api"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historique_blocages_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historique_blocages_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       impacts_ia: {
         Row: {
