@@ -40,6 +40,8 @@ import AdminLegalSettings from "./pages/admin/AdminLegalSettings";
 import AdminPartenaires from "./pages/admin/AdminPartenaires";
 import AdminAidesSubventions from "./pages/admin/AdminAidesSubventions";
 import AdminCrews from "./pages/admin/AdminCrews";
+import AdminOllamaMonitoring from "./pages/admin/AdminOllamaMonitoring";
+import AdminOllamaConfig from "./pages/admin/AdminOllamaConfig";
 
 // Client imports
 import { ClientLayout } from "./components/client/ClientLayout";
@@ -116,6 +118,8 @@ const App = () => (
             <Route path="partenaires" element={<AdminPartenaires />} />
             <Route path="aides-subventions" element={<AdminAidesSubventions />} />
             <Route path="crews" element={<AdminCrews />} />
+            <Route path="monitoring-ollama" element={<AdminOllamaMonitoring />} />
+            <Route path="ollama-config" element={<AdminOllamaConfig />} />
           </Route>
           
           {/* Client Portal Routes */}

@@ -862,6 +862,9 @@ export type Database = {
           mention_mediateur: string | null
           mention_penalites: string | null
           numero_tva: string | null
+          ollama_central_enabled: boolean | null
+          ollama_central_endpoint: string | null
+          ollama_central_model: string | null
           pays: string | null
           raison_sociale: string
           rcs_ville: string | null
@@ -889,6 +892,9 @@ export type Database = {
           mention_mediateur?: string | null
           mention_penalites?: string | null
           numero_tva?: string | null
+          ollama_central_enabled?: boolean | null
+          ollama_central_endpoint?: string | null
+          ollama_central_model?: string | null
           pays?: string | null
           raison_sociale?: string
           rcs_ville?: string | null
@@ -916,6 +922,9 @@ export type Database = {
           mention_mediateur?: string | null
           mention_penalites?: string | null
           numero_tva?: string | null
+          ollama_central_enabled?: boolean | null
+          ollama_central_endpoint?: string | null
+          ollama_central_model?: string | null
           pays?: string | null
           raison_sociale?: string
           rcs_ville?: string | null

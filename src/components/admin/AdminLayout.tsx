@@ -32,6 +32,7 @@ import {
   Wrench,
   Euro,
   FileCheck,
+  Server,
   Cpu,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -81,6 +82,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { title: "Agents IA", href: "/admin/agents", icon: Bot },
       { title: "Monitoring IA", href: "/admin/monitoring", icon: Activity },
       { title: "Performances Ollama", href: "/admin/monitoring-ollama", icon: Cpu },
+      { title: "Config Ollama Central", href: "/admin/ollama-config", icon: Server },
       { title: "Impact IA", href: "/admin/impact", icon: TrendingUp },
     ],
   },
