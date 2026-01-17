@@ -119,13 +119,16 @@ interface Execution {
 
 interface Deployment {
   id: string;
-  agent_id: string | null;
+  source_agent_id: string;
   client_id: string;
-  deployment_target: "serveur_client" | "serveur_aipartners";
-  auth_type: "basic" | "client_integration" | "oauth";
+  deployment_target: string | null;
+  auth_type: string | null;
   status: string | null;
   endpoint_url: string | null;
   deployed_at: string | null;
+  actif: boolean;
+  killswitch_activated: boolean;
+  nom: string;
   clients?: { nom_entreprise: string };
   agents?: { nom: string };
 }

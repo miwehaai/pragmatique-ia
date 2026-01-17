@@ -129,68 +129,131 @@ export type Database = {
       }
       agent_deployments: {
         Row: {
-          agent_id: string
+          actif: boolean | null
+          allow_delegation: boolean | null
+          api_key_id: string | null
           auth_config: Json | null
           auth_type: string | null
+          backstory_crewai: string | null
           client_id: string
+          config_crewai: Json | null
           config_hash: string | null
           created_at: string | null
           deployed_at: string | null
           deployment_target: string | null
+          description: string | null
           endpoint_url: string | null
+          goal_crewai: string | null
           id: string
+          instructions: string | null
+          killswitch_activated: boolean | null
+          killswitch_activated_at: string | null
+          killswitch_reason: string | null
           last_sync_at: string | null
+          limites: string | null
+          max_iter: number | null
+          max_rpm: number | null
+          mission: string | null
+          nom: string
           notes: string | null
-          source_agent_id: string | null
+          prenom: string | null
+          projet_id: string | null
+          role_crewai: string | null
+          source_agent_id: string
+          source_version: string | null
+          sources_donnees: string | null
           status: string | null
           sync_error: string | null
+          sync_status: string | null
+          tools_crewai: Json | null
           updated_at: string | null
-          version_deployed: string | null
         }
         Insert: {
-          agent_id: string
+          actif?: boolean | null
+          allow_delegation?: boolean | null
+          api_key_id?: string | null
           auth_config?: Json | null
           auth_type?: string | null
+          backstory_crewai?: string | null
           client_id: string
+          config_crewai?: Json | null
           config_hash?: string | null
           created_at?: string | null
           deployed_at?: string | null
           deployment_target?: string | null
+          description?: string | null
           endpoint_url?: string | null
+          goal_crewai?: string | null
           id?: string
+          instructions?: string | null
+          killswitch_activated?: boolean | null
+          killswitch_activated_at?: string | null
+          killswitch_reason?: string | null
           last_sync_at?: string | null
+          limites?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
+          mission?: string | null
+          nom: string
           notes?: string | null
-          source_agent_id?: string | null
+          prenom?: string | null
+          projet_id?: string | null
+          role_crewai?: string | null
+          source_agent_id: string
+          source_version?: string | null
+          sources_donnees?: string | null
           status?: string | null
           sync_error?: string | null
+          sync_status?: string | null
+          tools_crewai?: Json | null
           updated_at?: string | null
-          version_deployed?: string | null
         }
         Update: {
-          agent_id?: string
+          actif?: boolean | null
+          allow_delegation?: boolean | null
+          api_key_id?: string | null
           auth_config?: Json | null
           auth_type?: string | null
+          backstory_crewai?: string | null
           client_id?: string
+          config_crewai?: Json | null
           config_hash?: string | null
           created_at?: string | null
           deployed_at?: string | null
           deployment_target?: string | null
+          description?: string | null
           endpoint_url?: string | null
+          goal_crewai?: string | null
           id?: string
+          instructions?: string | null
+          killswitch_activated?: boolean | null
+          killswitch_activated_at?: string | null
+          killswitch_reason?: string | null
           last_sync_at?: string | null
+          limites?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
+          mission?: string | null
+          nom?: string
           notes?: string | null
-          source_agent_id?: string | null
+          prenom?: string | null
+          projet_id?: string | null
+          role_crewai?: string | null
+          source_agent_id?: string
+          source_version?: string | null
+          sources_donnees?: string | null
           status?: string | null
           sync_error?: string | null
+          sync_status?: string | null
+          tools_crewai?: Json | null
           updated_at?: string | null
-          version_deployed?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "agent_deployments_agent_id_fkey"
-            columns: ["agent_id"]
+            foreignKeyName: "agent_deployments_api_key_id_fkey"
+            columns: ["api_key_id"]
             isOneToOne: false
-            referencedRelation: "agents_ia"
+            referencedRelation: "cles_api"
             referencedColumns: ["id"]
           },
           {
@@ -205,6 +268,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deployments_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
             referencedColumns: ["id"]
           },
           {
@@ -5150,6 +5220,10 @@ export type Database = {
       }
     }
     Functions: {
+      activate_deployment_killswitch: {
+        Args: { p_deployment_id: string; p_reason?: string }
+        Returns: boolean
+      }
       check_api_rate_limit: {
         Args: { p_api_key_id: string; p_rate_limit: number }
         Returns: boolean
@@ -5185,6 +5259,20 @@ export type Database = {
           p_type: string
         }
         Returns: undefined
+      }
+      deactivate_deployment_killswitch: {
+        Args: { p_deployment_id: string }
+        Returns: boolean
+      }
+      deploy_agent_to_client: {
+        Args: {
+          p_agent_id: string
+          p_auto_renew_days?: number
+          p_client_id: string
+          p_endpoint_url?: string
+          p_projet_id?: string
+        }
+        Returns: string
       }
       get_client_api_keys: {
         Args: never
@@ -5259,6 +5347,16 @@ export type Database = {
           new_expiration: string
           new_key: string
           success: boolean
+        }[]
+      }
+      validate_agent_deployment: {
+        Args: { p_api_key: string }
+        Returns: {
+          agent_config: Json
+          deployment_id: string
+          error_code: string
+          expires_at: string
+          valid: boolean
         }[]
       }
       validate_session_token: {
