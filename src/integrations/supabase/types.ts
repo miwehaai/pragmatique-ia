@@ -130,12 +130,18 @@ export type Database = {
       agent_deployments: {
         Row: {
           agent_id: string
+          auth_config: Json | null
+          auth_type: string | null
           client_id: string
           config_hash: string | null
           created_at: string | null
           deployed_at: string | null
+          deployment_target: string | null
+          endpoint_url: string | null
           id: string
           last_sync_at: string | null
+          notes: string | null
+          source_agent_id: string | null
           status: string | null
           sync_error: string | null
           updated_at: string | null
@@ -143,12 +149,18 @@ export type Database = {
         }
         Insert: {
           agent_id: string
+          auth_config?: Json | null
+          auth_type?: string | null
           client_id: string
           config_hash?: string | null
           created_at?: string | null
           deployed_at?: string | null
+          deployment_target?: string | null
+          endpoint_url?: string | null
           id?: string
           last_sync_at?: string | null
+          notes?: string | null
+          source_agent_id?: string | null
           status?: string | null
           sync_error?: string | null
           updated_at?: string | null
@@ -156,12 +168,18 @@ export type Database = {
         }
         Update: {
           agent_id?: string
+          auth_config?: Json | null
+          auth_type?: string | null
           client_id?: string
           config_hash?: string | null
           created_at?: string | null
           deployed_at?: string | null
+          deployment_target?: string | null
+          endpoint_url?: string | null
           id?: string
           last_sync_at?: string | null
+          notes?: string | null
+          source_agent_id?: string | null
           status?: string | null
           sync_error?: string | null
           updated_at?: string | null
@@ -189,7 +207,101 @@ export type Database = {
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "agent_deployments_source_agent_id_fkey"
+            columns: ["source_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
         ]
+      }
+      agents: {
+        Row: {
+          actif: boolean | null
+          allow_delegation: boolean | null
+          backstory_crewai: string | null
+          categorie: string | null
+          config_crewai: Json | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          est_public: boolean | null
+          est_template: boolean | null
+          goal_crewai: string | null
+          icon_name: string | null
+          id: string
+          instructions: string | null
+          limites: string | null
+          max_iter: number | null
+          max_rpm: number | null
+          mission: string | null
+          nom: string
+          prenom: string | null
+          role_crewai: string | null
+          sources_donnees: string | null
+          tools_crewai: Json | null
+          updated_at: string
+          usage_type: string
+          version: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          allow_delegation?: boolean | null
+          backstory_crewai?: string | null
+          categorie?: string | null
+          config_crewai?: Json | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          est_public?: boolean | null
+          est_template?: boolean | null
+          goal_crewai?: string | null
+          icon_name?: string | null
+          id?: string
+          instructions?: string | null
+          limites?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
+          mission?: string | null
+          nom: string
+          prenom?: string | null
+          role_crewai?: string | null
+          sources_donnees?: string | null
+          tools_crewai?: Json | null
+          updated_at?: string
+          usage_type?: string
+          version?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          allow_delegation?: boolean | null
+          backstory_crewai?: string | null
+          categorie?: string | null
+          config_crewai?: Json | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          est_public?: boolean | null
+          est_template?: boolean | null
+          goal_crewai?: string | null
+          icon_name?: string | null
+          id?: string
+          instructions?: string | null
+          limites?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
+          mission?: string | null
+          nom?: string
+          prenom?: string | null
+          role_crewai?: string | null
+          sources_donnees?: string | null
+          tools_crewai?: Json | null
+          updated_at?: string
+          usage_type?: string
+          version?: string | null
+        }
+        Relationships: []
       }
       agents_ia: {
         Row: {
@@ -1483,6 +1595,114 @@ export type Database = {
           },
         ]
       }
+      crew_members: {
+        Row: {
+          agent_id: string
+          created_at: string | null
+          crew_id: string
+          id: string
+          ordre: number | null
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string | null
+          crew_id: string
+          id?: string
+          ordre?: number | null
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string | null
+          crew_id?: string
+          id?: string
+          ordre?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crew_members_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crew_members_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crews: {
+        Row: {
+          actif: boolean | null
+          client_id: string | null
+          config: Json | null
+          created_at: string
+          description: string | null
+          id: string
+          is_verbose: boolean | null
+          nom: string
+          objectif: string | null
+          ollama_endpoint: string | null
+          ollama_model: string | null
+          process: string | null
+          updated_at: string
+          usage_type: string
+          use_memory: boolean | null
+        }
+        Insert: {
+          actif?: boolean | null
+          client_id?: string | null
+          config?: Json | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_verbose?: boolean | null
+          nom: string
+          objectif?: string | null
+          ollama_endpoint?: string | null
+          ollama_model?: string | null
+          process?: string | null
+          updated_at?: string
+          usage_type?: string
+          use_memory?: boolean | null
+        }
+        Update: {
+          actif?: boolean | null
+          client_id?: string | null
+          config?: Json | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_verbose?: boolean | null
+          nom?: string
+          objectif?: string | null
+          ollama_endpoint?: string | null
+          ollama_model?: string | null
+          process?: string | null
+          updated_at?: string
+          usage_type?: string
+          use_memory?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crews_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crews_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crews_crewai: {
         Row: {
           actif: boolean | null
@@ -2217,6 +2437,74 @@ export type Database = {
             columns: ["utilisateur_id"]
             isOneToOne: false
             referencedRelation: "utilisateurs_client"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      executions: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          crew_id: string
+          error_message: string | null
+          execution_time_ms: number | null
+          human_input_required: boolean | null
+          human_input_responded_at: string | null
+          human_input_response: string | null
+          id: string
+          inputs: Json | null
+          logs: Json | null
+          outputs: Json | null
+          started_at: string | null
+          status: string
+          tasks_completed: number | null
+          tasks_total: number | null
+          triggered_by: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          crew_id: string
+          error_message?: string | null
+          execution_time_ms?: number | null
+          human_input_required?: boolean | null
+          human_input_responded_at?: string | null
+          human_input_response?: string | null
+          id?: string
+          inputs?: Json | null
+          logs?: Json | null
+          outputs?: Json | null
+          started_at?: string | null
+          status?: string
+          tasks_completed?: number | null
+          tasks_total?: number | null
+          triggered_by?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          crew_id?: string
+          error_message?: string | null
+          execution_time_ms?: number | null
+          human_input_required?: boolean | null
+          human_input_responded_at?: string | null
+          human_input_response?: string | null
+          id?: string
+          inputs?: Json | null
+          logs?: Json | null
+          outputs?: Json | null
+          started_at?: string | null
+          status?: string
+          tasks_completed?: number | null
+          tasks_total?: number | null
+          triggered_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "executions_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
             referencedColumns: ["id"]
           },
         ]
@@ -4299,6 +4587,66 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tasks: {
+        Row: {
+          actif: boolean | null
+          agent_id: string | null
+          async_execution: boolean | null
+          created_at: string
+          crew_id: string
+          description: string
+          expected_output: string | null
+          human_input: boolean | null
+          id: string
+          nom: string
+          ordre: number | null
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean | null
+          agent_id?: string | null
+          async_execution?: boolean | null
+          created_at?: string
+          crew_id: string
+          description: string
+          expected_output?: string | null
+          human_input?: boolean | null
+          id?: string
+          nom: string
+          ordre?: number | null
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean | null
+          agent_id?: string | null
+          async_execution?: boolean | null
+          created_at?: string
+          crew_id?: string
+          description?: string
+          expected_output?: string | null
+          human_input?: boolean | null
+          id?: string
+          nom?: string
+          ordre?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
             referencedColumns: ["id"]
           },
         ]
