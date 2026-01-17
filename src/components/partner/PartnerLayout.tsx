@@ -38,6 +38,7 @@ import {
   FileText,
   CreditCard,
   Receipt,
+  ArrowLeft,
 } from "lucide-react";
 import { useEffect } from "react";
 
@@ -177,6 +178,10 @@ export const PartnerLayout = () => {
         <SidebarInset className="flex flex-col flex-1">
           <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-6">
             <SidebarTrigger />
+            <Button variant="ghost" size="sm" className="gap-2" onClick={() => navigate(-1)}>
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Retour</span>
+            </Button>
             <div className="flex-1" />
             <PartnerNotificationsDropdown />
             <DropdownMenu>

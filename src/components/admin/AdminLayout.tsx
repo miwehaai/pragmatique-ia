@@ -323,12 +323,10 @@ export function AdminLayout() {
             >
               <Menu className="w-5 h-5" />
             </Button>
-            <Link to="/">
-              <Button variant="ghost" size="sm" className="gap-2">
-                <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Retour au site</span>
-              </Button>
-            </Link>
+            <Button variant="ghost" size="sm" className="gap-2" onClick={() => navigate(-1)}>
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Retour</span>
+            </Button>
           </div>
           <div className="flex items-center gap-2">
             <AdminNotificationsDropdown />
