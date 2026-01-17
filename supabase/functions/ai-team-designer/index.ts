@@ -179,13 +179,19 @@ Bonnes pratiques pour les équipes:
 - Répartir équitablement le travail entre agents (2-5 tâches par agent)
 - Nommer les agents de manière descriptive (ex: "Analyste Données", "Rédacteur")`;
 
-    const messagesForOllama = [
-      { role: "system", content: systemPrompt },
-      ...history.map((m: Message) => ({ role: m.role, content: m.content })),
-      { role: "user", content: message }
-    ];
+    // Build prompt from history for /api/generate (not /api/chat)
+    let fullPrompt = `${systemPrompt}\n\n`;
+    
+    for (const m of history) {
+      if (m.role === "user") {
+        fullPrompt += `Utilisateur: ${m.content}\n\n`;
+      } else {
+        fullPrompt += `Assistant: ${m.content}\n\n`;
+      }
+    }
+    fullPrompt += `Utilisateur: ${message}\n\nAssistant:`;
 
-    console.log("Calling Ollama /api/chat with", messagesForOllama.length, "messages, model:", ollamaModel);
+    console.log("Calling Ollama /api/generate, model:", ollamaModel, "prompt length:", fullPrompt.length);
 
     // Add timeout for Ollama call
     const controller = new AbortController();
@@ -195,8 +201,8 @@ Bonnes pratiques pour les équipes:
     let response;
     
     try {
-      // Call Ollama directly with Basic Auth through nginx
-      response = await fetch(`${OLLAMA_ENDPOINT}/api/chat`, {
+      // Call Ollama /api/generate with Basic Auth through nginx
+      response = await fetch(`${OLLAMA_ENDPOINT}/api/generate`, {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -204,7 +210,7 @@ Bonnes pratiques pour les équipes:
         },
         body: JSON.stringify({
           model: ollamaModel,
-          messages: messagesForOllama,
+          prompt: fullPrompt,
           stream: false,
           options: {
             temperature: 0.7,
@@ -244,7 +250,7 @@ Bonnes pratiques pour les équipes:
     }
 
     const data = await response.json();
-    const aiResponse = data.message?.content || "Désolé, je n'ai pas pu générer de réponse.";
+    const aiResponse = data.response || "Désolé, je n'ai pas pu générer de réponse.";
 
     console.log("AI response length:", aiResponse.length, "latencyMs:", latencyMs);
 
