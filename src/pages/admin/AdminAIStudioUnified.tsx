@@ -366,11 +366,22 @@ export default function AdminAIStudioUnified() {
 
   const duplicateAgentMutation = useMutation({
     mutationFn: async (agent: Agent) => {
-      const { id, created_at, ...rest } = agent;
-      const { error } = await supabase.from("agents").insert({
-        ...rest,
+      const { error } = await supabase.from("agents").insert([{
         nom: `${agent.nom} (copie)`,
-      });
+        prenom: agent.prenom,
+        description: agent.description,
+        categorie: agent.categorie,
+        role_crewai: agent.role_crewai,
+        goal_crewai: agent.goal_crewai,
+        backstory_crewai: agent.backstory_crewai,
+        instructions: agent.instructions,
+        tools_crewai: agent.tools_crewai as any,
+        allow_delegation: agent.allow_delegation,
+        max_iter: agent.max_iter,
+        usage_type: agent.usage_type,
+        actif: agent.actif,
+        est_template: agent.est_template,
+      }]);
       if (error) throw error;
     },
     onSuccess: () => {
