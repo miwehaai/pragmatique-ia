@@ -1644,6 +1644,111 @@ export default function AdminInternalAgents() {
           }
         }}
       />
+
+      {/* AI Team Designer Dialog */}
+      <AITeamDesignerDialog
+        open={showAITeamDesignerDialog}
+        onOpenChange={setShowAITeamDesignerDialog}
+        onTeamCreated={async (teamDesign) => {
+          try {
+            // Create the team
+            const { data: newTeam, error: teamError } = await supabase
+              .from("internal_agent_teams")
+              .insert({
+                nom: teamDesign.nom,
+                description: teamDesign.description,
+                objectif: teamDesign.objectif,
+                process: teamDesign.process,
+                is_verbose: false,
+                use_memory: teamDesign.use_memory,
+                actif: true,
+              })
+              .select()
+              .single();
+
+            if (teamError) throw teamError;
+
+            // Create agents for this team
+            const agentsToInsert = teamDesign.agents.map((agent, index) => ({
+              team_id: newTeam.id,
+              nom_agent: agent.nom_agent,
+              role_crewai: agent.role_crewai,
+              goal_crewai: agent.goal_crewai,
+              backstory_crewai: agent.backstory_crewai,
+              allow_delegation: agent.allow_delegation,
+              actif: true,
+              ordre: index,
+            }));
+
+            const { data: createdAgents, error: agentsError } = await supabase
+              .from("internal_agents")
+              .insert(agentsToInsert)
+              .select();
+
+            if (agentsError) {
+              console.error("Error creating agents:", agentsError);
+              toast.error("Équipe créée mais erreur lors de la création des agents");
+            } else if (createdAgents) {
+              // Create tasks for each agent
+              const allTasks: Array<{
+                team_id: string;
+                agent_id: string;
+                nom_task: string;
+                description: string;
+                expected_output: string;
+                human_input: boolean;
+                async_execution: boolean;
+                actif: boolean;
+                ordre: number;
+              }> = [];
+
+              teamDesign.agents.forEach((agentDesign, agentIndex) => {
+                const createdAgent = createdAgents[agentIndex];
+                if (createdAgent && agentDesign.tasks) {
+                  agentDesign.tasks.forEach((task, taskIndex) => {
+                    allTasks.push({
+                      team_id: newTeam.id,
+                      agent_id: createdAgent.id,
+                      nom_task: task.nom_task,
+                      description: task.description,
+                      expected_output: task.expected_output || "",
+                      human_input: task.human_input,
+                      async_execution: false,
+                      actif: true,
+                      ordre: taskIndex,
+                    });
+                  });
+                }
+              });
+
+              if (allTasks.length > 0) {
+                const { error: tasksError } = await supabase
+                  .from("internal_tasks")
+                  .insert(allTasks);
+
+                if (tasksError) {
+                  console.error("Error creating tasks:", tasksError);
+                  toast.error("Équipe et agents créés mais erreur lors de la création des tâches");
+                } else {
+                  const humanTasks = allTasks.filter(t => t.human_input).length;
+                  toast.success(
+                    `Équipe "${teamDesign.nom}" créée avec ${createdAgents.length} agent(s) et ${allTasks.length} tâche(s)${humanTasks > 0 ? ` (${humanTasks} avec validation humaine)` : ""}`
+                  );
+                }
+              } else {
+                toast.success(`Équipe "${teamDesign.nom}" créée avec ${createdAgents.length} agent(s)`);
+              }
+            }
+
+            queryClient.invalidateQueries({ queryKey: ["internal-teams"] });
+            queryClient.invalidateQueries({ queryKey: ["internal-agents"] });
+            queryClient.invalidateQueries({ queryKey: ["internal-tasks"] });
+          } catch (error) {
+            console.error("Error creating team:", error);
+            toast.error("Erreur lors de la création de l'équipe");
+          }
+        }}
+      />
     </div>
   );
 }

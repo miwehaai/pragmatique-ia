@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "re
 import { MessageCircle, X, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { useVoiceToText } from "@/hooks/useVoiceToText";
+import { VoiceInputButton } from "@/components/ui/voice-input-button";
 
 interface Message {
   role: "user" | "assistant";
@@ -37,6 +39,16 @@ const ChatBot = forwardRef<ChatBotRef, ChatBotProps>(({ defaultOpen = false }, r
   const [isLoading, setIsLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Voice-to-text
+  const { isListening, isSupported, transcript, startListening, stopListening, resetTranscript } = useVoiceToText();
+
+  // Update input when transcript changes
+  useEffect(() => {
+    if (transcript) {
+      setInput(prev => prev ? `${prev} ${transcript}` : transcript);
+    }
+  }, [transcript]);
 
   useImperativeHandle(ref, () => ({
     open: () => setIsOpen(true),
@@ -171,7 +183,7 @@ const ChatBot = forwardRef<ChatBotRef, ChatBotProps>(({ defaultOpen = false }, r
           </div>
 
           {/* Input */}
-          <form onSubmit={sendMessage} className="p-4 border-t border-border bg-secondary/30">
+          <form onSubmit={(e) => { sendMessage(e); resetTranscript(); }} className="p-4 border-t border-border bg-secondary/30">
             <div className="flex gap-2">
               <input
                 type="text"
@@ -180,6 +192,17 @@ const ChatBot = forwardRef<ChatBotRef, ChatBotProps>(({ defaultOpen = false }, r
                 placeholder="Posez votre question..."
                 className="flex-1 bg-background border border-border rounded-lg px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                 disabled={isLoading}
+              />
+              <VoiceInputButton
+                isListening={isListening}
+                isSupported={isSupported}
+                onToggle={isListening ? stopListening : startListening}
+                disabled={isLoading}
+                tooltipText={{
+                  start: "Dicter votre message",
+                  stop: "Arrêter la dictée",
+                }}
+                className="shrink-0"
               />
               <Button
                 type="submit"

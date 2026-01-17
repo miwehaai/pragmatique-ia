@@ -57,6 +57,7 @@ interface TeamDesign {
   description: string;
   objectif: string;
   process: "sequential" | "hierarchical";
+  use_memory: boolean;
   agents: TeamAgent[];
 }
 
