@@ -3,164 +3,177 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
 
+// Critical path - loaded immediately
 import Index from "./pages/Index";
-import OsezIA from "./pages/OsezIA";
-import Auth from "./pages/Auth";
-import CGV from "./pages/CGV";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import FAQ from "./pages/FAQ";
-import BecomePartner from "./pages/BecomePartner";
-import NotFound from "./pages/NotFound";
 
-// Admin imports
-import { AdminLayout } from "./components/admin/AdminLayout";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminDemandes from "./pages/admin/AdminDemandes";
-import AdminClients from "./pages/admin/AdminClients";
-import AdminProjets from "./pages/admin/AdminProjets";
-import AdminDocuments from "./pages/admin/AdminDocuments";
-import AdminFinances from "./pages/admin/AdminFinances";
-import AdminPlaceholder from "./pages/admin/AdminPlaceholder";
-import AdminWorkflows from "./pages/admin/AdminWorkflows";
-import AdminAgents from "./pages/admin/AdminAgents";
-import AdminAgentsLibrary from "./pages/admin/AdminAgentsLibrary";
-import AdminMonitoring from "./pages/admin/AdminMonitoring";
-import AdminImpact from "./pages/admin/AdminImpact";
-import AdminApiLicences from "./pages/admin/AdminApiLicences";
-import AdminIntegrations from "./pages/admin/AdminIntegrations";
-import AdminFormation from "./pages/admin/AdminFormation";
-import AdminSupport from "./pages/admin/AdminSupport";
-import AdminJournal from "./pages/admin/AdminJournal";
-import AdminDocumentsClients from "./pages/admin/AdminDocumentsClients";
-import AdminClientDetail from "./pages/admin/AdminClientDetail";
-import AdminSignatures from "./pages/admin/AdminSignatures";
-import AdminEmailTests from "./pages/admin/AdminEmailTests";
-import AdminOutils from "./pages/admin/AdminOutils";
-import AdminLegalSettings from "./pages/admin/AdminLegalSettings";
-import AdminPartenaires from "./pages/admin/AdminPartenaires";
-import AdminAidesSubventions from "./pages/admin/AdminAidesSubventions";
-import AdminCrews from "./pages/admin/AdminCrews";
-import AdminOllamaMonitoring from "./pages/admin/AdminOllamaMonitoring";
-import AdminOllamaConfig from "./pages/admin/AdminOllamaConfig";
-import AdminInternalAgents from "./pages/admin/AdminInternalAgents";
+// Lazy loaded pages for better code splitting
+const OsezIA = lazy(() => import("./pages/OsezIA"));
+const Auth = lazy(() => import("./pages/Auth"));
+const CGV = lazy(() => import("./pages/CGV"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const FAQ = lazy(() => import("./pages/FAQ"));
+const BecomePartner = lazy(() => import("./pages/BecomePartner"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const SignaturePage = lazy(() => import("./pages/SignaturePage"));
 
-// Client imports
-import { ClientLayout } from "./components/client/ClientLayout";
-import ClientDashboard from "./pages/client/ClientDashboard";
-import ClientProjets from "./pages/client/ClientProjets";
-import ClientDocuments from "./pages/client/ClientDocuments";
-import ClientFormation from "./pages/client/ClientFormation";
-import ClientSupport from "./pages/client/ClientSupport";
-import ClientProfil from "./pages/client/ClientProfil";
-import ClientAgents from "./pages/client/ClientAgents";
-import ClientWorkflows from "./pages/client/ClientWorkflows";
-import ClientApiKeys from "./pages/client/ClientApiKeys";
-import ClientMonitoring from "./pages/client/ClientMonitoring";
-import ClientImpact from "./pages/client/ClientImpact";
-import ClientIntegrations from "./pages/client/ClientIntegrations";
-import ClientSandbox from "./pages/client/ClientSandbox";
-import ClientAccomplissements from "./pages/client/ClientAccomplissements";
-import ClientEquipe from "./pages/client/ClientEquipe";
-import ClientCrews from "./pages/client/ClientCrews";
-import ClientToolsSecrets from "./pages/client/ClientToolsSecrets";
-import SignaturePage from "./pages/SignaturePage";
+// Admin imports - lazy loaded
+const AdminLayout = lazy(() => import("./components/admin/AdminLayout").then(m => ({ default: m.AdminLayout })));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminDemandes = lazy(() => import("./pages/admin/AdminDemandes"));
+const AdminClients = lazy(() => import("./pages/admin/AdminClients"));
+const AdminProjets = lazy(() => import("./pages/admin/AdminProjets"));
+const AdminDocuments = lazy(() => import("./pages/admin/AdminDocuments"));
+const AdminFinances = lazy(() => import("./pages/admin/AdminFinances"));
+const AdminPlaceholder = lazy(() => import("./pages/admin/AdminPlaceholder"));
+const AdminWorkflows = lazy(() => import("./pages/admin/AdminWorkflows"));
+const AdminAgents = lazy(() => import("./pages/admin/AdminAgents"));
+const AdminAgentsLibrary = lazy(() => import("./pages/admin/AdminAgentsLibrary"));
+const AdminMonitoring = lazy(() => import("./pages/admin/AdminMonitoring"));
+const AdminImpact = lazy(() => import("./pages/admin/AdminImpact"));
+const AdminApiLicences = lazy(() => import("./pages/admin/AdminApiLicences"));
+const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
+const AdminFormation = lazy(() => import("./pages/admin/AdminFormation"));
+const AdminSupport = lazy(() => import("./pages/admin/AdminSupport"));
+const AdminJournal = lazy(() => import("./pages/admin/AdminJournal"));
+const AdminDocumentsClients = lazy(() => import("./pages/admin/AdminDocumentsClients"));
+const AdminClientDetail = lazy(() => import("./pages/admin/AdminClientDetail"));
+const AdminSignatures = lazy(() => import("./pages/admin/AdminSignatures"));
+const AdminEmailTests = lazy(() => import("./pages/admin/AdminEmailTests"));
+const AdminOutils = lazy(() => import("./pages/admin/AdminOutils"));
+const AdminLegalSettings = lazy(() => import("./pages/admin/AdminLegalSettings"));
+const AdminPartenaires = lazy(() => import("./pages/admin/AdminPartenaires"));
+const AdminAidesSubventions = lazy(() => import("./pages/admin/AdminAidesSubventions"));
+const AdminCrews = lazy(() => import("./pages/admin/AdminCrews"));
+const AdminOllamaMonitoring = lazy(() => import("./pages/admin/AdminOllamaMonitoring"));
+const AdminOllamaConfig = lazy(() => import("./pages/admin/AdminOllamaConfig"));
+const AdminInternalAgents = lazy(() => import("./pages/admin/AdminInternalAgents"));
 
-// Partner imports
-import { PartnerLayout } from "./components/partner/PartnerLayout";
-import PartnerDashboard from "./pages/partner/PartnerDashboard";
-import PartnerPaymentRequests from "./pages/partner/PartnerPaymentRequests";
-import PartnerInvoices from "./pages/partner/PartnerInvoices";
-import PartnerProfil from "./pages/partner/PartnerProfil";
+// Client imports - lazy loaded
+const ClientLayout = lazy(() => import("./components/client/ClientLayout").then(m => ({ default: m.ClientLayout })));
+const ClientDashboard = lazy(() => import("./pages/client/ClientDashboard"));
+const ClientProjets = lazy(() => import("./pages/client/ClientProjets"));
+const ClientDocuments = lazy(() => import("./pages/client/ClientDocuments"));
+const ClientFormation = lazy(() => import("./pages/client/ClientFormation"));
+const ClientSupport = lazy(() => import("./pages/client/ClientSupport"));
+const ClientProfil = lazy(() => import("./pages/client/ClientProfil"));
+const ClientAgents = lazy(() => import("./pages/client/ClientAgents"));
+const ClientWorkflows = lazy(() => import("./pages/client/ClientWorkflows"));
+const ClientApiKeys = lazy(() => import("./pages/client/ClientApiKeys"));
+const ClientMonitoring = lazy(() => import("./pages/client/ClientMonitoring"));
+const ClientImpact = lazy(() => import("./pages/client/ClientImpact"));
+const ClientIntegrations = lazy(() => import("./pages/client/ClientIntegrations"));
+const ClientSandbox = lazy(() => import("./pages/client/ClientSandbox"));
+const ClientAccomplissements = lazy(() => import("./pages/client/ClientAccomplissements"));
+const ClientEquipe = lazy(() => import("./pages/client/ClientEquipe"));
+const ClientCrews = lazy(() => import("./pages/client/ClientCrews"));
+const ClientToolsSecrets = lazy(() => import("./pages/client/ClientToolsSecrets"));
+
+// Partner imports - lazy loaded
+const PartnerLayout = lazy(() => import("./components/partner/PartnerLayout").then(m => ({ default: m.PartnerLayout })));
+const PartnerDashboard = lazy(() => import("./pages/partner/PartnerDashboard"));
+const PartnerPaymentRequests = lazy(() => import("./pages/partner/PartnerPaymentRequests"));
+const PartnerInvoices = lazy(() => import("./pages/partner/PartnerInvoices"));
+const PartnerProfil = lazy(() => import("./pages/partner/PartnerProfil"));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1 } }
 });
 
+// Minimal loading fallback
+const PageLoader = () => (
+  <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+  </div>
+);
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider delayDuration={0}>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/osez-ia" element={<OsezIA />} />
-          <Route path="/auth" element={<Auth />} />
-          <Route path="/cgv" element={<CGV />} />
-          <Route path="/politique-de-confidentialite" element={<PrivacyPolicy />} />
-          <Route path="/faq" element={<FAQ />} />
-          <Route path="/devenir-partenaire" element={<BecomePartner />} />
-          
-          {/* Signature Route (public) */}
-          <Route path="/signature/:token" element={<SignaturePage />} />
-          
-          {/* Admin Routes */}
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<AdminDashboard />} />
-            <Route path="demandes" element={<AdminDemandes />} />
-            <Route path="clients" element={<AdminClients />} />
-            <Route path="clients/:clientId" element={<AdminClientDetail />} />
-            <Route path="projets" element={<AdminProjets />} />
-            <Route path="finances" element={<AdminFinances />} />
-            <Route path="documents" element={<AdminDocuments />} />
-            <Route path="documents-clients" element={<AdminDocumentsClients />} />
-            <Route path="workflows" element={<AdminWorkflows />} />
-            <Route path="agents" element={<AdminAgents />} />
-            <Route path="agents-library" element={<AdminAgentsLibrary />} />
-            <Route path="monitoring" element={<AdminMonitoring />} />
-            <Route path="impact" element={<AdminImpact />} />
-            <Route path="api-licences" element={<AdminApiLicences />} />
-            <Route path="integrations" element={<AdminIntegrations />} />
-            <Route path="formation" element={<AdminFormation />} />
-            <Route path="support" element={<AdminSupport />} />
-            <Route path="journal" element={<AdminJournal />} />
-            <Route path="signatures" element={<AdminSignatures />} />
-            <Route path="email-tests" element={<AdminEmailTests />} />
-            <Route path="outils" element={<AdminOutils />} />
-            <Route path="parametres-legaux" element={<AdminLegalSettings />} />
-            <Route path="partenaires" element={<AdminPartenaires />} />
-            <Route path="aides-subventions" element={<AdminAidesSubventions />} />
-            <Route path="crews" element={<AdminCrews />} />
-            <Route path="monitoring-ollama" element={<AdminOllamaMonitoring />} />
-            <Route path="ollama-config" element={<AdminOllamaConfig />} />
-            <Route path="internal-agents" element={<AdminInternalAgents />} />
-          </Route>
-          
-          {/* Client Portal Routes */}
-          <Route path="/portail" element={<ClientLayout />}>
-            <Route index element={<ClientDashboard />} />
-            <Route path="projets" element={<ClientProjets />} />
-            <Route path="documents" element={<ClientDocuments />} />
-            <Route path="agents" element={<ClientAgents />} />
-            <Route path="workflows" element={<ClientWorkflows />} />
-            <Route path="api" element={<ClientApiKeys />} />
-            <Route path="monitoring" element={<ClientMonitoring />} />
-            <Route path="impact" element={<ClientImpact />} />
-            <Route path="formation" element={<ClientFormation />} />
-            <Route path="integrations" element={<ClientIntegrations />} />
-            <Route path="sandbox" element={<ClientSandbox />} />
-            <Route path="accomplissements" element={<ClientAccomplissements />} />
-            <Route path="equipe" element={<ClientEquipe />} />
-            <Route path="crews" element={<ClientCrews />} />
-            <Route path="outils-secrets" element={<ClientToolsSecrets />} />
-            <Route path="support" element={<ClientSupport />} />
-            <Route path="profil" element={<ClientProfil />} />
-          </Route>
-          
-          {/* Partner Portal Routes */}
-          <Route path="/partenaire" element={<PartnerLayout />}>
-            <Route index element={<PartnerDashboard />} />
-            <Route path="paiements" element={<PartnerPaymentRequests />} />
-            <Route path="factures" element={<PartnerInvoices />} />
-            <Route path="profil" element={<PartnerProfil />} />
-          </Route>
-          
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-        </BrowserRouter>
-      </TooltipProvider>
+      <Toaster />
+      <Sonner />
+      <BrowserRouter>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            <Route path="/osez-ia" element={<OsezIA />} />
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/cgv" element={<CGV />} />
+            <Route path="/politique-de-confidentialite" element={<PrivacyPolicy />} />
+            <Route path="/faq" element={<FAQ />} />
+            <Route path="/devenir-partenaire" element={<BecomePartner />} />
+            
+            {/* Signature Route (public) */}
+            <Route path="/signature/:token" element={<SignaturePage />} />
+            
+            {/* Admin Routes */}
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<AdminDashboard />} />
+              <Route path="demandes" element={<AdminDemandes />} />
+              <Route path="clients" element={<AdminClients />} />
+              <Route path="clients/:clientId" element={<AdminClientDetail />} />
+              <Route path="projets" element={<AdminProjets />} />
+              <Route path="finances" element={<AdminFinances />} />
+              <Route path="documents" element={<AdminDocuments />} />
+              <Route path="documents-clients" element={<AdminDocumentsClients />} />
+              <Route path="workflows" element={<AdminWorkflows />} />
+              <Route path="agents" element={<AdminAgents />} />
+              <Route path="agents-library" element={<AdminAgentsLibrary />} />
+              <Route path="monitoring" element={<AdminMonitoring />} />
+              <Route path="impact" element={<AdminImpact />} />
+              <Route path="api-licences" element={<AdminApiLicences />} />
+              <Route path="integrations" element={<AdminIntegrations />} />
+              <Route path="formation" element={<AdminFormation />} />
+              <Route path="support" element={<AdminSupport />} />
+              <Route path="journal" element={<AdminJournal />} />
+              <Route path="signatures" element={<AdminSignatures />} />
+              <Route path="email-tests" element={<AdminEmailTests />} />
+              <Route path="outils" element={<AdminOutils />} />
+              <Route path="parametres-legaux" element={<AdminLegalSettings />} />
+              <Route path="partenaires" element={<AdminPartenaires />} />
+              <Route path="aides-subventions" element={<AdminAidesSubventions />} />
+              <Route path="crews" element={<AdminCrews />} />
+              <Route path="monitoring-ollama" element={<AdminOllamaMonitoring />} />
+              <Route path="ollama-config" element={<AdminOllamaConfig />} />
+              <Route path="internal-agents" element={<AdminInternalAgents />} />
+            </Route>
+            
+            {/* Client Portal Routes */}
+            <Route path="/portail" element={<ClientLayout />}>
+              <Route index element={<ClientDashboard />} />
+              <Route path="projets" element={<ClientProjets />} />
+              <Route path="documents" element={<ClientDocuments />} />
+              <Route path="agents" element={<ClientAgents />} />
+              <Route path="workflows" element={<ClientWorkflows />} />
+              <Route path="api" element={<ClientApiKeys />} />
+              <Route path="monitoring" element={<ClientMonitoring />} />
+              <Route path="impact" element={<ClientImpact />} />
+              <Route path="formation" element={<ClientFormation />} />
+              <Route path="integrations" element={<ClientIntegrations />} />
+              <Route path="sandbox" element={<ClientSandbox />} />
+              <Route path="accomplissements" element={<ClientAccomplissements />} />
+              <Route path="equipe" element={<ClientEquipe />} />
+              <Route path="crews" element={<ClientCrews />} />
+              <Route path="outils-secrets" element={<ClientToolsSecrets />} />
+              <Route path="support" element={<ClientSupport />} />
+              <Route path="profil" element={<ClientProfil />} />
+            </Route>
+            
+            {/* Partner Portal Routes */}
+            <Route path="/partenaire" element={<PartnerLayout />}>
+              <Route index element={<PartnerDashboard />} />
+              <Route path="paiements" element={<PartnerPaymentRequests />} />
+              <Route path="factures" element={<PartnerInvoices />} />
+              <Route path="profil" element={<PartnerProfil />} />
+            </Route>
+            
+            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </TooltipProvider>
   </QueryClientProvider>
 );
 

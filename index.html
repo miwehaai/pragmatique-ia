@@ -3,9 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    
+    <!-- DNS Prefetch & Preconnect for performance -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+    
+    <!-- Preload critical font with font-display: swap -->
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,700;1,700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,700;1,700&display=swap" rel="stylesheet"></noscript>
     
     <!-- Primary Meta Tags -->
     <title>ia-partners - Conseil en Intelligence Artificielle pour PME & ETI</title>
@@ -39,10 +46,27 @@
 
     <!-- Canonical -->
     <link rel="canonical" href="https://ia-partners.fr/" />
+    
+    <!-- Inline critical CSS for initial render -->
+    <style>
+      /* Critical CSS for first paint */
+      *,*::before,*::after{box-sizing:border-box}
+      html{-webkit-text-size-adjust:100%;line-height:1.5}
+      body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:#0a0b14;color:#e2e8f0}
+      #root{min-height:100vh}
+      .loading-spinner{display:flex;align-items:center;justify-content:center;min-height:100vh}
+      .spinner{width:2rem;height:2rem;border:2px solid transparent;border-bottom-color:#06b6d4;border-radius:50%;animation:spin 1s linear infinite}
+      @keyframes spin{to{transform:rotate(360deg)}}
+    </style>
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Initial loading state before React hydrates -->
+      <div class="loading-spinner">
+        <div class="spinner"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
