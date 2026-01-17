@@ -303,6 +303,7 @@ export type Database = {
           sources_donnees: string | null
           tools_crewai: Json | null
           updated_at: string
+          usage_type: string | null
           version: string | null
         }
         Insert: {
@@ -327,6 +328,7 @@ export type Database = {
           sources_donnees?: string | null
           tools_crewai?: Json | null
           updated_at?: string
+          usage_type?: string | null
           version?: string | null
         }
         Update: {
@@ -351,6 +353,7 @@ export type Database = {
           sources_donnees?: string | null
           tools_crewai?: Json | null
           updated_at?: string
+          usage_type?: string | null
           version?: string | null
         }
         Relationships: []
