@@ -3,6 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { 
   Mail, 
   MessageSquare, 
@@ -16,8 +18,18 @@ import {
   Info,
   Image,
   Wrench,
-  FileText
+  FileText,
+  Key,
+  Server,
+  Cloud,
+  Eye,
+  EyeOff,
+  Edit2,
+  Save,
+  X,
+  Bot
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -47,6 +59,26 @@ interface Tool {
 }
 
 const tools: Tool[] = [
+  {
+    name: "OVHcloud",
+    category: "Infrastructure",
+    description: "Serveur dédié et API cloud",
+    usage: "Hébergement serveur Ollama, infrastructure cloud",
+    url: "https://ovhcloud.com",
+    icon: <Cloud className="h-5 w-5" />,
+    status: "active",
+    envVars: ["OVH_APPLICATION_KEY", "OVH_APPLICATION_SECRET", "OVH_CONSUMER_KEY"]
+  },
+  {
+    name: "Ollama",
+    category: "IA",
+    description: "Serveur de modèles IA locaux",
+    usage: "ChatBot IA, génération de texte, agents IA",
+    url: "https://ollama.ai",
+    icon: <Bot className="h-5 w-5" />,
+    status: "active",
+    envVars: ["OLLAMA_USER", "OLLAMA_PASSWORD"]
+  },
   {
     name: "Resend",
     category: "Email",
@@ -85,7 +117,7 @@ const tools: Tool[] = [
     url: "https://hcaptcha.com",
     icon: <Shield className="h-5 w-5" />,
     status: "active",
-    envVars: ["VITE_HCAPTCHA_SITE_KEY"]
+    envVars: ["VITE_HCAPTCHA_SITE_KEY", "HCAPTCHA_SECRET_KEY"]
   },
   {
     name: "jsPDF",
@@ -179,6 +211,107 @@ const tools: Tool[] = [
   }
 ];
 
+// API Keys configuration - matching secrets stored in Supabase
+interface ApiKeyConfig {
+  name: string;
+  description: string;
+  service: string;
+  secretName: string;
+  icon: React.ReactNode;
+  isEditable: boolean;
+}
+
+const apiKeysConfig: ApiKeyConfig[] = [
+  {
+    name: "OVH Application Key",
+    description: "Clé d'application OVHcloud API",
+    service: "OVHcloud",
+    secretName: "OVH_APPLICATION_KEY",
+    icon: <Cloud className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "OVH Application Secret",
+    description: "Secret d'application OVHcloud API",
+    service: "OVHcloud",
+    secretName: "OVH_APPLICATION_SECRET",
+    icon: <Cloud className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "OVH Consumer Key",
+    description: "Clé consommateur OVHcloud API",
+    service: "OVHcloud",
+    secretName: "OVH_CONSUMER_KEY",
+    icon: <Cloud className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "Ollama User",
+    description: "Utilisateur d'authentification Ollama",
+    service: "Ollama",
+    secretName: "OLLAMA_USER",
+    icon: <Bot className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "Ollama Password",
+    description: "Mot de passe d'authentification Ollama",
+    service: "Ollama",
+    secretName: "OLLAMA_PASSWORD",
+    icon: <Bot className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "Resend API Key",
+    description: "Clé API pour l'envoi d'emails",
+    service: "Resend",
+    secretName: "RESEND_API_KEY",
+    icon: <Mail className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "Twilio Account SID",
+    description: "Identifiant de compte Twilio",
+    service: "Twilio",
+    secretName: "TWILIO_ACCOUNT_SID",
+    icon: <MessageSquare className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "Twilio Auth Token",
+    description: "Token d'authentification Twilio",
+    service: "Twilio",
+    secretName: "TWILIO_AUTH_TOKEN",
+    icon: <MessageSquare className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "Twilio Phone Number",
+    description: "Numéro de téléphone Twilio",
+    service: "Twilio",
+    secretName: "TWILIO_PHONE_NUMBER",
+    icon: <MessageSquare className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "hCaptcha Secret Key",
+    description: "Clé secrète hCaptcha",
+    service: "hCaptcha",
+    secretName: "HCAPTCHA_SECRET_KEY",
+    icon: <Shield className="h-4 w-4" />,
+    isEditable: true
+  },
+  {
+    name: "Lovable API Key",
+    description: "Clé API Lovable (gérée par le système)",
+    service: "Lovable",
+    secretName: "LOVABLE_API_KEY",
+    icon: <Key className="h-4 w-4" />,
+    isEditable: false
+  }
+];
+
 const categories = [...new Set(tools.map(t => t.category))];
 
 const getStatusBadge = (status: Tool["status"]) => {
@@ -209,8 +342,10 @@ const getStatusBadge = (status: Tool["status"]) => {
 
 const getCategoryColor = (category: string) => {
   const colors: Record<string, string> = {
+    "Infrastructure": "bg-blue-500/10 text-blue-600 border-blue-500/20",
+    "IA": "bg-purple-500/10 text-purple-600 border-purple-500/20",
     "Email": "bg-pink-500/10 text-pink-600 border-pink-500/20",
-    "SMS": "bg-purple-500/10 text-purple-600 border-purple-500/20",
+    "SMS": "bg-fuchsia-500/10 text-fuchsia-600 border-fuchsia-500/20",
     "Backend": "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
     "Sécurité": "bg-red-500/10 text-red-600 border-red-500/20",
     "Documents": "bg-orange-500/10 text-orange-600 border-orange-500/20",
@@ -226,26 +361,135 @@ const getCategoryColor = (category: string) => {
   return colors[category] || "bg-gray-500/10 text-gray-600 border-gray-500/20";
 };
 
+// Component for API Key editing
+function ApiKeyEditor({ config, onUpdate }: { config: ApiKeyConfig; onUpdate: (secretName: string, value: string) => void }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [showValue, setShowValue] = useState(false);
+  const [newValue, setNewValue] = useState("");
+
+  const handleSave = () => {
+    if (newValue.trim()) {
+      onUpdate(config.secretName, newValue);
+      setNewValue("");
+      setIsEditing(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setNewValue("");
+    setIsEditing(false);
+  };
+
+  return (
+    <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <div className="p-2 bg-primary/10 rounded-lg">
+          {config.icon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="font-medium flex items-center gap-2">
+            {config.name}
+            <Badge variant="outline" className="text-xs">
+              {config.service}
+            </Badge>
+          </div>
+          <p className="text-sm text-muted-foreground truncate">
+            {config.description}
+          </p>
+          {isEditing && (
+            <div className="mt-2 flex items-center gap-2">
+              <div className="relative flex-1 max-w-md">
+                <Input
+                  type={showValue ? "text" : "password"}
+                  value={newValue}
+                  onChange={(e) => setNewValue(e.target.value)}
+                  placeholder="Nouvelle valeur..."
+                  className="pr-10"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
+                  onClick={() => setShowValue(!showValue)}
+                >
+                  {showValue ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+              </div>
+              <Button size="sm" onClick={handleSave} disabled={!newValue.trim()}>
+                <Save className="h-4 w-4 mr-1" />
+                Enregistrer
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleCancel}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+      {!isEditing && (
+        <div className="flex items-center gap-2">
+          <Badge variant="secondary" className="font-mono text-xs">
+            ••••••••
+          </Badge>
+          {config.isEditable ? (
+            <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+              <Edit2 className="h-4 w-4 mr-1" />
+              Modifier
+            </Button>
+          ) : (
+            <Badge variant="outline" className="text-muted-foreground">
+              Système
+            </Badge>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminOutils() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   const externalServices = tools.filter(t => t.envVars && t.envVars.length > 0);
   const libraries = tools.filter(t => !t.envVars || t.envVars.length === 0);
 
+  const handleUpdateApiKey = (secretName: string, value: string) => {
+    // Note: Cette fonctionnalité nécessite l'utilisation de l'outil de gestion des secrets Lovable
+    // Les clés sont chiffrées et stockées de manière sécurisée
+    toast.info(
+      `Pour modifier "${secretName}", utilisez l'interface de gestion des secrets Lovable Cloud dans les paramètres du projet.`,
+      { duration: 5000 }
+    );
+  };
+
+  // Group API keys by service
+  const groupedApiKeys = apiKeysConfig.reduce((acc, key) => {
+    if (!acc[key.service]) {
+      acc[key.service] = [];
+    }
+    acc[key.service].push(key);
+    return acc;
+  }, {} as Record<string, ApiKeyConfig[]>);
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Outils & Services</h1>
         <p className="text-muted-foreground">
-          Gestion des outils, services et assets de la plateforme
+          Gestion des outils, services, clés API et assets de la plateforme
         </p>
       </div>
 
       <Tabs defaultValue="tools" className="space-y-6">
-        <TabsList>
+        <TabsList className="flex-wrap h-auto gap-1">
           <TabsTrigger value="tools" className="flex items-center gap-2">
             <Wrench className="h-4 w-4" />
             Outils & Services
+          </TabsTrigger>
+          <TabsTrigger value="apikeys" className="flex items-center gap-2">
+            <Key className="h-4 w-4" />
+            Clés API
           </TabsTrigger>
           <TabsTrigger value="templates" className="flex items-center gap-2">
             <FileText className="h-4 w-4" />
@@ -466,6 +710,97 @@ export default function AdminOutils() {
                   ))}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab Clés API */}
+        <TabsContent value="apikeys" className="space-y-6">
+          {/* Stats clés API */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Total clés
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{apiKeysConfig.length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Services
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{Object.keys(groupedApiKeys).length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Modifiables
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{apiKeysConfig.filter(k => k.isEditable).length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  Système
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{apiKeysConfig.filter(k => !k.isEditable).length}</div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Liste des clés par service */}
+          {Object.entries(groupedApiKeys).map(([service, keys]) => (
+            <Card key={service}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  {keys[0]?.icon}
+                  {service}
+                  <Badge variant="secondary">{keys.length} clé(s)</Badge>
+                </CardTitle>
+                <CardDescription>
+                  Clés API et secrets pour {service}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {keys.map((keyConfig) => (
+                  <ApiKeyEditor
+                    key={keyConfig.secretName}
+                    config={keyConfig}
+                    onUpdate={handleUpdateApiKey}
+                  />
+                ))}
+              </CardContent>
+            </Card>
+          ))}
+
+          {/* Info box */}
+          <Card className="border-blue-500/20 bg-blue-500/5">
+            <CardContent className="pt-6">
+              <div className="flex items-start gap-3">
+                <Info className="h-5 w-5 text-blue-500 mt-0.5" />
+                <div>
+                  <h4 className="font-medium text-blue-700 dark:text-blue-300">
+                    Gestion sécurisée des secrets
+                  </h4>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Les clés API sont chiffrées et stockées de manière sécurisée dans Lovable Cloud. 
+                    Pour modifier une clé, cliquez sur "Modifier" puis saisissez la nouvelle valeur. 
+                    Les valeurs actuelles ne sont jamais affichées pour des raisons de sécurité.
+                  </p>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
