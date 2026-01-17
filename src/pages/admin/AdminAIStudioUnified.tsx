@@ -711,7 +711,11 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== AGENTS TAB ==================== */}
         <TabsContent value="agents" className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowAIAgentDesigner(true)}>
+              <Sparkles className="w-4 h-4 mr-2" />
+              Créer avec l'IA
+            </Button>
             <Button onClick={() => { resetAgentForm(); setShowAgentDialog(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvel Agent
@@ -796,7 +800,11 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== CREWS TAB ==================== */}
         <TabsContent value="crews" className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowAITeamDesigner(true)}>
+              <Sparkles className="w-4 h-4 mr-2" />
+              Créer avec l'IA
+            </Button>
             <Button onClick={() => { resetCrewForm(); setShowCrewDialog(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvelle Équipe
