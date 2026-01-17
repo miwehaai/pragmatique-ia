@@ -23,6 +23,7 @@ import {
   Loader2,
   Zap,
   Clock,
+  Mic,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -57,6 +58,15 @@ const lovablePlans = [
   { value: "scale", label: "Scale", amount: 100 },
   { value: "pro", label: "Pro", amount: 200 },
   { value: "team", label: "Team", amount: 500 },
+];
+
+const elevenLabsPlans = [
+  { value: "free", label: "Free", amount: 0 },
+  { value: "starter", label: "Starter", amount: 5 },
+  { value: "creator", label: "Creator", amount: 22 },
+  { value: "pro", label: "Pro", amount: 99 },
+  { value: "scale", label: "Scale", amount: 330 },
+  { value: "business", label: "Business", amount: 1320 },
 ];
 
 const formatCurrency = (amount: number | null) => {
@@ -130,6 +140,28 @@ export default function ChargesAutomation() {
     onSettled: () => setSyncing(null),
   });
 
+  // Sync ElevenLabs mutation
+  const syncElevenLabsMutation = useMutation({
+    mutationFn: async () => {
+      setSyncing("elevenlabs");
+      const { data, error } = await supabase.functions.invoke("sync-external-charges/sync-elevenlabs", {
+        method: "POST",
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["charges-automation-status"] });
+      queryClient.invalidateQueries({ queryKey: ["charges-societe"] });
+      toast.success(data.message || "Synchronisation ElevenLabs réussie");
+      refetch();
+    },
+    onError: (error: any) => {
+      toast.error(`Erreur sync ElevenLabs: ${error.message}`);
+    },
+    onSettled: () => setSyncing(null),
+  });
+
   const getSourceInfo = (sourceType: string) => {
     const source = autoStatus?.sources?.find((s) => s.source_type === sourceType);
     const charge = autoStatus?.charges?.find((c) => c.external_source === sourceType);
@@ -138,6 +170,7 @@ export default function ChargesAutomation() {
 
   const ovhInfo = getSourceInfo("ovh");
   const lovableInfo = getSourceInfo("lovable");
+  const elevenLabsInfo = getSourceInfo("elevenlabs");
 
   const handleLovableSync = () => {
     const planInfo = lovablePlans.find((p) => p.value === selectedPlan);
@@ -173,7 +206,7 @@ export default function ChargesAutomation() {
         </Button>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className="grid md:grid-cols-3 gap-6">
         {/* OVH Cloud Card */}
         <Card>
           <CardHeader>
@@ -335,6 +368,90 @@ export default function ChargesAutomation() {
             </Button>
           </CardContent>
         </Card>
+
+        {/* ElevenLabs Card */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-emerald-100 rounded-lg">
+                  <Mic className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-base">ElevenLabs</CardTitle>
+                  <CardDescription>API vocale (STT/TTS)</CardDescription>
+                </div>
+              </div>
+              {elevenLabsInfo.charge ? (
+                <Badge variant="default" className="bg-green-100 text-green-700">
+                  <CheckCircle className="w-3 h-3 mr-1" />
+                  Actif
+                </Badge>
+              ) : (
+                <Badge variant="secondary">
+                  Non configuré
+                </Badge>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {elevenLabsInfo.charge && (
+              <div className="p-3 bg-muted/50 rounded-lg space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Charge actuelle</span>
+                  <span className="font-medium">{elevenLabsInfo.charge.libelle}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Montant estimé</span>
+                  <span className="font-bold text-primary">{formatCurrency(elevenLabsInfo.charge.montant)}</span>
+                </div>
+                {elevenLabsInfo.source?.last_sync_at && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Dernière sync</span>
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {format(new Date(elevenLabsInfo.source.last_sync_at), "dd/MM/yyyy HH:mm", { locale: fr })}
+                    </span>
+                  </div>
+                )}
+                {elevenLabsInfo.source?.config && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Tier</span>
+                    <Badge variant="outline" className="text-xs">
+                      {(elevenLabsInfo.source.config as any)?.tier || "N/A"}
+                    </Badge>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!elevenLabsInfo.charge && (
+              <div className="p-3 bg-muted/30 rounded-lg text-center">
+                <p className="text-sm text-muted-foreground">
+                  Synchronisez pour récupérer les informations de votre abonnement ElevenLabs
+                </p>
+              </div>
+            )}
+            
+            <Button
+              onClick={() => syncElevenLabsMutation.mutate()}
+              disabled={syncing === "elevenlabs"}
+              className="w-full"
+              variant="outline"
+            >
+              {syncing === "elevenlabs" ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <RefreshCw className="w-4 h-4 mr-2" />
+              )}
+              Synchroniser ElevenLabs
+            </Button>
+            
+            <p className="text-xs text-muted-foreground text-center">
+              Récupère les infos d'abonnement et l'usage via l'API ElevenLabs
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Auto-synced charges list */}
@@ -353,6 +470,8 @@ export default function ChargesAutomation() {
                   <div className="flex items-center gap-3">
                     {charge.external_source === "ovh" ? (
                       <Server className="w-4 h-4 text-blue-500" />
+                    ) : charge.external_source === "elevenlabs" ? (
+                      <Mic className="w-4 h-4 text-emerald-500" />
                     ) : (
                       <Zap className="w-4 h-4 text-purple-500" />
                     )}

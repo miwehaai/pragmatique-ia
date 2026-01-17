@@ -205,6 +205,170 @@ async function syncOvhCharges(supabaseAdmin: any): Promise<{ success: boolean; m
   }
 }
 
+// ElevenLabs API helpers
+async function getElevenLabsUsage(): Promise<{ 
+  subscription: any; 
+  usage: any; 
+  estimatedCost: number;
+} | null> {
+  const apiKey = Deno.env.get("ELEVENLABS_API_KEY");
+  if (!apiKey) {
+    console.error("ELEVENLABS_API_KEY not configured");
+    return null;
+  }
+
+  try {
+    // Get user subscription info
+    const userResponse = await fetch("https://api.elevenlabs.io/v1/user", {
+      headers: { "xi-api-key": apiKey }
+    });
+
+    if (!userResponse.ok) {
+      console.error("Failed to get ElevenLabs user info:", userResponse.status);
+      return null;
+    }
+
+    const userData = await userResponse.json();
+    
+    // Get usage statistics for current month
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startTimestamp = Math.floor(startOfMonth.getTime() / 1000);
+    const endTimestamp = Math.floor(now.getTime() / 1000);
+
+    const usageResponse = await fetch(
+      `https://api.elevenlabs.io/v1/usage/character-stats?start_unix=${startTimestamp}&end_unix=${endTimestamp}`,
+      { headers: { "xi-api-key": apiKey } }
+    );
+
+    let usageData = null;
+    if (usageResponse.ok) {
+      usageData = await usageResponse.json();
+    }
+
+    // Calculate estimated cost based on subscription tier
+    const subscription = userData.subscription;
+    let estimatedCost = 0;
+    
+    // ElevenLabs pricing tiers (approximate monthly costs)
+    const pricingTiers: Record<string, number> = {
+      "free": 0,
+      "starter": 5,
+      "creator": 22,
+      "pro": 99,
+      "scale": 330,
+      "business": 1320,
+      "enterprise": 0 // Custom pricing
+    };
+
+    const tierName = subscription?.tier?.toLowerCase() || "free";
+    estimatedCost = pricingTiers[tierName] || 0;
+
+    return {
+      subscription: {
+        tier: subscription?.tier,
+        character_count: subscription?.character_count,
+        character_limit: subscription?.character_limit,
+        next_character_count_reset_unix: subscription?.next_character_count_reset_unix,
+      },
+      usage: usageData,
+      estimatedCost
+    };
+  } catch (error: any) {
+    console.error("Error fetching ElevenLabs data:", error);
+    return null;
+  }
+}
+
+async function syncElevenLabsCharges(supabaseAdmin: any): Promise<{ success: boolean; message: string; amount?: number; details?: any }> {
+  const usage = await getElevenLabsUsage();
+  
+  if (!usage) {
+    return { success: false, message: "Impossible de récupérer les données ElevenLabs" };
+  }
+
+  const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+  const chargeLibelle = `ElevenLabs - ${currentMonth}`;
+  
+  // Get fournisseur ID for ElevenLabs
+  const { data: fournisseur } = await supabaseAdmin
+    .from("fournisseurs")
+    .select("id")
+    .eq("nom", "ElevenLabs")
+    .single();
+
+  // Check if charge already exists for this month
+  const { data: existingCharge } = await supabaseAdmin
+    .from("charges_societe")
+    .select("*")
+    .eq("external_source", "elevenlabs")
+    .eq("external_id", currentMonth)
+    .single();
+
+  const charData = {
+    montant: usage.estimatedCost,
+    notes: `Tier: ${usage.subscription?.tier || 'N/A'}
+Caractères utilisés: ${usage.subscription?.character_count?.toLocaleString() || 0}/${usage.subscription?.character_limit?.toLocaleString() || 0}
+Dernière sync: ${new Date().toISOString()}`,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (existingCharge) {
+    // Update existing charge
+    const { error } = await supabaseAdmin
+      .from("charges_societe")
+      .update(charData)
+      .eq("id", existingCharge.id);
+
+    if (error) {
+      return { success: false, message: `Erreur mise à jour: ${error.message}` };
+    }
+  } else {
+    // Create new charge for this month
+    const { error } = await supabaseAdmin
+      .from("charges_societe")
+      .insert({
+        libelle: chargeLibelle,
+        description: "API vocale ElevenLabs (STT/TTS)",
+        type_charge: "variable",
+        categorie: "saas",
+        montant: usage.estimatedCost,
+        fournisseur: "ElevenLabs",
+        fournisseur_id: fournisseur?.id || null,
+        external_source: "elevenlabs",
+        external_id: currentMonth,
+        auto_sync: true,
+        actif: true,
+        notes: charData.notes,
+      });
+
+    if (error) {
+      return { success: false, message: `Erreur création: ${error.message}` };
+    }
+  }
+
+  // Update sync source
+  await supabaseAdmin
+    .from("charges_auto_sources")
+    .update({
+      last_sync_at: new Date().toISOString(),
+      last_amount: usage.estimatedCost,
+      config: { 
+        tier: usage.subscription?.tier,
+        character_count: usage.subscription?.character_count,
+        character_limit: usage.subscription?.character_limit,
+      },
+    })
+    .eq("source_type", "elevenlabs");
+
+  return { 
+    success: true, 
+    message: `Charge ElevenLabs ${existingCharge ? 'mise à jour' : 'créée'}: ${usage.estimatedCost}€`, 
+    amount: usage.estimatedCost,
+    details: usage
+  };
+}
+
 async function syncLovableSubscription(supabaseAdmin: any, planInfo: { plan: string; amount: number }): Promise<{ success: boolean; message: string }> {
   const { plan, amount } = planInfo;
   
@@ -321,6 +485,15 @@ serve(async (req) => {
       });
     }
 
+    // POST /sync-elevenlabs - Sync ElevenLabs usage
+    if (req.method === "POST" && action === "sync-elevenlabs") {
+      const result = await syncElevenLabsCharges(supabaseAdmin);
+      return new Response(JSON.stringify(result), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: result.success ? 200 : 500,
+      });
+    }
+
     // GET /status - Get sync status
     if (req.method === "GET" && action === "status") {
       const { data: sources } = await supabaseAdmin
@@ -346,6 +519,10 @@ serve(async (req) => {
       // Sync OVH
       const ovhResult = await syncOvhCharges(supabaseAdmin);
       results.push({ source: "ovh", ...ovhResult });
+
+      // Sync ElevenLabs
+      const elevenLabsResult = await syncElevenLabsCharges(supabaseAdmin);
+      results.push({ source: "elevenlabs", ...elevenLabsResult });
 
       return new Response(JSON.stringify({ results }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

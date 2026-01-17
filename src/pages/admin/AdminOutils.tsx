@@ -80,6 +80,16 @@ const tools: Tool[] = [
     envVars: ["OLLAMA_USER", "OLLAMA_PASSWORD"]
   },
   {
+    name: "ElevenLabs",
+    category: "IA",
+    description: "Synthèse vocale et reconnaissance vocale IA",
+    usage: "Voice-to-text pour les formulaires, génération de voix pour les agents IA",
+    url: "https://elevenlabs.io",
+    icon: <Bot className="h-5 w-5" />,
+    status: "active",
+    envVars: ["ELEVENLABS_API_KEY"]
+  },
+  {
     name: "Resend",
     category: "Email",
     description: "Service d'envoi d'emails transactionnels",
@@ -308,6 +318,14 @@ const apiKeysConfig: ApiKeyConfig[] = [
     service: "Lovable",
     secretName: "LOVABLE_API_KEY",
     icon: <Key className="h-4 w-4" />,
+    isEditable: false
+  },
+  {
+    name: "ElevenLabs API Key",
+    description: "Clé API pour la synthèse et reconnaissance vocale",
+    service: "ElevenLabs",
+    secretName: "ELEVENLABS_API_KEY",
+    icon: <Bot className="h-4 w-4" />,
     isEditable: false
   }
 ];
