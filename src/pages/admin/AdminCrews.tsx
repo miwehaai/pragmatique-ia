@@ -39,6 +39,7 @@ interface Task {
   context_task_ids: string[];
   ordre: number;
   async_execution: boolean;
+  human_input: boolean;
 }
 
 interface CrewAgent {
@@ -77,6 +78,7 @@ export default function AdminCrews() {
     expected_output: "",
     agent_id: "",
     async_execution: false,
+    human_input: false,
   });
 
   // Fetch crews
@@ -218,6 +220,7 @@ export default function AdminCrews() {
             expected_output: data.expected_output || null,
             agent_id: data.agent_id || null,
             async_execution: data.async_execution,
+            human_input: data.human_input,
           })
           .eq("id", data.id);
         if (error) throw error;
@@ -229,6 +232,7 @@ export default function AdminCrews() {
           expected_output: data.expected_output || null,
           agent_id: data.agent_id || null,
           async_execution: data.async_execution,
+          human_input: data.human_input,
           ordre: data.ordre,
         });
         if (error) throw error;
@@ -313,6 +317,7 @@ export default function AdminCrews() {
       expected_output: "",
       agent_id: "",
       async_execution: false,
+      human_input: false,
     });
     setEditingTask(null);
   };
@@ -340,6 +345,7 @@ export default function AdminCrews() {
       expected_output: task.expected_output || "",
       agent_id: task.agent_id || "",
       async_execution: task.async_execution,
+      human_input: task.human_input ?? false,
     });
     setIsTaskDialogOpen(true);
   };
@@ -737,6 +743,20 @@ export default function AdminCrews() {
                                 }
                               />
                             </div>
+                            <div className="flex items-center justify-between">
+                              <div className="space-y-0.5">
+                                <Label>Validation humaine requise</Label>
+                                <p className="text-xs text-muted-foreground">
+                                  L'exécution attend une validation humaine avant de continuer
+                                </p>
+                              </div>
+                              <Switch
+                                checked={taskForm.human_input}
+                                onCheckedChange={(checked) =>
+                                  setTaskForm({ ...taskForm, human_input: checked })
+                                }
+                              />
+                            </div>
                           </div>
                           <div className="flex justify-end gap-2">
                             <Button variant="outline" onClick={() => setIsTaskDialogOpen(false)}>
@@ -761,7 +781,7 @@ export default function AdminCrews() {
                             <TableHead className="w-[50px]">#</TableHead>
                             <TableHead>Tâche</TableHead>
                             <TableHead>Agent</TableHead>
-                            <TableHead>Async</TableHead>
+                            <TableHead>Mode</TableHead>
                             <TableHead className="w-[100px]">Actions</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -781,11 +801,18 @@ export default function AdminCrews() {
                                 </TableCell>
                                 <TableCell>{agent?.agents_ia?.nom_agent || "-"}</TableCell>
                                 <TableCell>
-                                  {task.async_execution ? (
-                                    <Badge variant="outline">Async</Badge>
-                                  ) : (
-                                    <Badge variant="secondary">Sync</Badge>
-                                  )}
+                                  <div className="flex gap-1 flex-wrap">
+                                    {task.async_execution ? (
+                                      <Badge variant="outline">Async</Badge>
+                                    ) : (
+                                      <Badge variant="secondary">Sync</Badge>
+                                    )}
+                                    {task.human_input && (
+                                      <Badge variant="default" className="bg-amber-500 hover:bg-amber-600">
+                                        Humain
+                                      </Badge>
+                                    )}
+                                  </div>
                                 </TableCell>
                                 <TableCell>
                                   <div className="flex gap-1">
