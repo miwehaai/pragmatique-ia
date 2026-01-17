@@ -5,3 +5,7 @@ export { DashboardFinances } from "./DashboardFinances";
 export { DashboardIA } from "./DashboardIA";
 export { DashboardPartners } from "./DashboardPartners";
 export { DashboardSupport } from "./DashboardSupport";
+export { DraggableWidget } from "./DraggableWidget";
+export { DashboardLayoutControls } from "./DashboardLayoutControls";
+export { DashboardWidgetContainer } from "./DashboardWidgetContainer";
+export { CriticalAlertsIndicator } from "./CriticalAlertsIndicator";
