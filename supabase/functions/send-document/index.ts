@@ -53,6 +53,11 @@ interface DocumentRequest {
   subtotalHT?: string;
   vatAmount?: string;
   vatRate?: string;
+  // Discount fields
+  discountType?: string;
+  discountValue?: number;
+  discountAmount?: number;
+  subtotalAfterDiscount?: number;
   // Deposit invoice specific fields
   depositHT?: string;
   depositTVA?: string;
@@ -1174,8 +1179,15 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     // Use provided values or calculate from amount
     const subtotalHT = data.subtotalHT ? parseFloat(data.subtotalHT) : parseFloat(data.amount || "0");
     const vatRate = data.vatRate ? parseFloat(data.vatRate) : 20;
-    const vatAmount = data.vatAmount ? parseFloat(data.vatAmount) : subtotalHT * (vatRate / 100);
-    const totalTTC = subtotalHT + vatAmount;
+    
+    // Handle discount
+    const hasDiscount = data.discountAmount && data.discountAmount > 0;
+    const discountAmount = data.discountAmount || 0;
+    const subtotalAfterDiscount = data.subtotalAfterDiscount || subtotalHT;
+    
+    // VAT is calculated on subtotal after discount
+    const vatAmount = data.vatAmount ? parseFloat(data.vatAmount) : subtotalAfterDiscount * (vatRate / 100);
+    const totalTTC = subtotalAfterDiscount + vatAmount;
     
     // Recipient info box
     addInfoBox([
@@ -1377,11 +1389,31 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
         currentPage.drawText(depTtcText, { x: pageWidth - margin - 5 - depTtcWidth, y: y + 2, size: 10, font: helveticaBold, color: COLORS.white });
       } else {
         // Standard invoice/quote totals
-        currentPage.drawText("Total HT", { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
+        currentPage.drawText("Sous-total HT", { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
         const htText = `${formatNumber(subtotalHT, 2)} EUR`;
         const htWidth = helvetica.widthOfTextAtSize(htText, 9);
         currentPage.drawText(htText, { x: pageWidth - margin - 5 - htWidth, y, size: 9, font: helvetica, color: COLORS.black });
         y -= 14;
+        
+        // Display discount if applicable
+        if (hasDiscount) {
+          // Discount label with type
+          const discountLabel = data.discountType === "percentage" 
+            ? `Remise (-${data.discountValue}%)`
+            : `Remise`;
+          currentPage.drawText(discountLabel, { x: totalsX, y, size: 9, font: helvetica, color: rgb(0.8, 0.2, 0.2) });
+          const discountText = `-${formatNumber(discountAmount, 2)} EUR`;
+          const discountWidth = helvetica.widthOfTextAtSize(discountText, 9);
+          currentPage.drawText(discountText, { x: pageWidth - margin - 5 - discountWidth, y, size: 9, font: helvetica, color: rgb(0.8, 0.2, 0.2) });
+          y -= 14;
+          
+          // Subtotal after discount
+          currentPage.drawText("Sous-total après remise", { x: totalsX, y, size: 9, font: helveticaBold, color: COLORS.black });
+          const afterDiscountText = `${formatNumber(subtotalAfterDiscount, 2)} EUR`;
+          const afterDiscountWidth = helveticaBold.widthOfTextAtSize(afterDiscountText, 9);
+          currentPage.drawText(afterDiscountText, { x: pageWidth - margin - 5 - afterDiscountWidth, y, size: 9, font: helveticaBold, color: COLORS.black });
+          y -= 14;
+        }
         
         // TVA
         currentPage.drawText(`TVA (${vatRate}%)`, { x: totalsX, y, size: 9, font: helvetica, color: COLORS.black });
