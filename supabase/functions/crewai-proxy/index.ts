@@ -70,6 +70,74 @@ interface OllamaMetrics {
   total_tokens?: number;
 }
 
+interface LicenceCheckResult {
+  valid: boolean;
+  error?: string;
+  code?: string;
+  gracePeriodEnds?: string;
+}
+
+// Helper function to check client licence (kill switch)
+async function checkClientLicence(
+  supabase: any,
+  clientId: string
+): Promise<LicenceCheckResult> {
+  try {
+    const { data: licence, error } = await supabase
+      .from("licences")
+      .select("id, actif, date_fin, bloque_admin, motif_suspension, grace_period_fin")
+      .eq("client_id", clientId)
+      .eq("actif", true)
+      .order("date_fin", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+
+    // No active licence found - allow if no licence system is set up
+    if (!licence) {
+      const { count } = await supabase
+        .from("licences")
+        .select("id", { count: "exact", head: true })
+        .eq("client_id", clientId);
+      
+      if (count === 0) {
+        return { valid: true };
+      }
+      
+      return { valid: false, error: "No active licence", code: "NO_LICENCE" };
+    }
+
+    // Check admin suspension (kill switch)
+    if (licence.bloque_admin) {
+      if (licence.grace_period_fin && new Date(licence.grace_period_fin) > new Date()) {
+        return {
+          valid: true,
+          gracePeriodEnds: licence.grace_period_fin,
+          error: `Service will be suspended on ${licence.grace_period_fin}`
+        };
+      }
+      return {
+        valid: false,
+        error: licence.motif_suspension || "Licence suspended",
+        code: "LICENCE_SUSPENDED"
+      };
+    }
+
+    // Check expiration
+    if (licence.date_fin && new Date(licence.date_fin) < new Date()) {
+      return {
+        valid: false,
+        error: "Licence expired",
+        code: "LICENCE_EXPIRED"
+      };
+    }
+
+    return { valid: true };
+  } catch (e) {
+    console.error("Error checking licence:", e);
+    return { valid: true };
+  }
+}
+
 // Helper function to log Ollama metrics
 async function logOllamaMetrics(
   supabase: any,
@@ -275,6 +343,43 @@ serve(async (req) => {
     }
 
     const crewConfig: CrewConfig = crew;
+
+    // ===== PRIORITY CHECK 1: Licence check (kill switch) =====
+    const licenceCheck = await checkClientLicence(supabase, crew.client_id);
+    if (!licenceCheck.valid) {
+      console.log(`Licence check failed for client ${crew.client_id}: ${licenceCheck.code}`);
+      return new Response(
+        JSON.stringify({ 
+          error: "Service unavailable - licence issue",
+          reason: licenceCheck.error,
+          code: licenceCheck.code,
+          gracePeriodEnds: licenceCheck.gracePeriodEnds
+        }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ===== PRIORITY CHECK 2: Admin block on API keys =====
+    const { data: blockedKey } = await supabase
+      .from("cles_api")
+      .select("id, motif_blocage, date_blocage")
+      .eq("client_id", crew.client_id)
+      .eq("bloque_admin", true)
+      .limit(1)
+      .maybeSingle();
+
+    if (blockedKey) {
+      console.log(`Client ${crew.client_id} has blocked API key: ${blockedKey.id}`);
+      return new Response(
+        JSON.stringify({ 
+          error: "Client account blocked",
+          reason: blockedKey.motif_blocage || "Account suspended by administrator",
+          code: "ADMIN_BLOCKED",
+          blockedAt: blockedKey.date_blocage
+        }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     // Get client configuration
     const { data: client, error: clientError } = await supabase
@@ -502,20 +607,20 @@ serve(async (req) => {
             .from("executions_crewai")
             .update({
               status: "failed",
-              error_message: errorText,
-              completed_at: new Date().toISOString(),
+              error_message: errorText.substring(0, 1000),
+              finished_at: new Date().toISOString(),
               duration_ms: durationMs,
             })
             .eq("id", execution.id);
         }
 
-        // Log Ollama metrics for error
+        // Log error metrics
         await logOllamaMetrics(supabase, {
           clientId: crew.client_id,
           crewId,
           executionId: execution?.id,
           modelName,
-          source: "crewai",
+          source: "proxy",
           totalLatencyMs: durationMs,
           status: "error",
           errorType: "http_error",
@@ -524,15 +629,17 @@ serve(async (req) => {
         });
 
         return new Response(
-          JSON.stringify({ error: `CrewAI server error: ${errorText}` }),
+          JSON.stringify({ 
+            success: false,
+            error: "CrewAI execution failed",
+            details: errorText.substring(0, 500),
+            executionId: execution?.id
+          }),
           { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      const result = await response.json();
-
-      // Extract Ollama metrics from response if available
-      const ollamaMetrics: OllamaMetrics = result.metrics || result.ollama_metrics || {};
+      const crewaiResult = await response.json();
 
       // Update execution with success
       if (execution) {
@@ -540,22 +647,23 @@ serve(async (req) => {
           .from("executions_crewai")
           .update({
             status: "completed",
-            outputs: result,
-            completed_at: new Date().toISOString(),
+            output: crewaiResult.result || crewaiResult.output,
+            logs: crewaiResult.logs,
+            finished_at: new Date().toISOString(),
             duration_ms: durationMs,
-            logs: result.logs || [],
           })
           .eq("id", execution.id);
       }
 
-      // Log Ollama metrics for success
+      // Extract and log metrics
+      const metrics: OllamaMetrics = crewaiResult.metrics || crewaiResult.ollama_metrics || {};
       await logOllamaMetrics(supabase, {
         clientId: crew.client_id,
         crewId,
         executionId: execution?.id,
         modelName,
-        source: "crewai",
-        metrics: ollamaMetrics,
+        source: "proxy",
+        metrics,
         totalLatencyMs: durationMs,
         status: "success",
         endpoint: "/api/crew/execute",
@@ -565,62 +673,58 @@ serve(async (req) => {
         JSON.stringify({
           success: true,
           executionId: execution?.id,
-          result: result.result,
-          logs: result.logs || [],
+          result: crewaiResult.result || crewaiResult.output,
+          logs: crewaiResult.logs,
           durationMs,
         }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
 
-    } catch (fetchError) {
-      const endTime = Date.now();
-      const durationMs = endTime - startTime;
+    } catch (fetchError: any) {
+      const durationMs = Date.now() - startTime;
       
-      // Determine error type
-      const errorMessage = String(fetchError);
-      let errorType = "connection";
-      if (errorMessage.includes("timeout")) {
-        errorType = "timeout";
-      }
-
       // Update execution with error
       if (execution) {
         await supabase
           .from("executions_crewai")
           .update({
             status: "failed",
-            error_message: errorMessage,
-            completed_at: new Date().toISOString(),
+            error_message: fetchError.message || "Connection failed",
+            finished_at: new Date().toISOString(),
             duration_ms: durationMs,
           })
           .eq("id", execution.id);
       }
 
-      // Log Ollama metrics for connection error
+      // Log error metrics
       await logOllamaMetrics(supabase, {
         clientId: crew.client_id,
         crewId,
         executionId: execution?.id,
         modelName,
-        source: "crewai",
+        source: "proxy",
         totalLatencyMs: durationMs,
-        status: errorType === "timeout" ? "timeout" : "error",
-        errorType,
-        errorMessage: errorMessage.substring(0, 500),
+        status: "error",
+        errorType: "connection",
+        errorMessage: fetchError.message?.substring(0, 500) || "Connection failed",
         endpoint: "/api/crew/execute",
       });
 
-      console.error("CrewAI request failed:", fetchError);
       return new Response(
-        JSON.stringify({ error: `Failed to connect to CrewAI server: ${fetchError}` }),
-        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ 
+          success: false,
+          error: "Failed to connect to CrewAI server",
+          details: fetchError.message,
+          executionId: execution?.id
+        }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-  } catch (error) {
-    console.error("Error in crewai-proxy:", error);
+  } catch (error: any) {
+    console.error("CrewAI proxy error:", error);
     return new Response(
-      JSON.stringify({ error: String(error) }),
+      JSON.stringify({ error: "Internal server error", message: error.message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

@@ -24,6 +24,80 @@ interface OllamaMetrics {
   total_tokens?: number;
 }
 
+interface LicenceCheckResult {
+  valid: boolean;
+  error?: string;
+  code?: string;
+  gracePeriodEnds?: string;
+  licenceExpiresAt?: string;
+}
+
+// Helper function to check client licence (kill switch)
+async function checkClientLicence(
+  supabase: any,
+  clientId: string
+): Promise<LicenceCheckResult> {
+  try {
+    const { data: licence, error } = await supabase
+      .from("licences")
+      .select("id, actif, date_fin, bloque_admin, motif_suspension, grace_period_fin")
+      .eq("client_id", clientId)
+      .eq("actif", true)
+      .order("date_fin", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+
+    // No active licence found - allow if no licence system is set up
+    if (!licence) {
+      // Check if any licence exists for this client
+      const { count } = await supabase
+        .from("licences")
+        .select("id", { count: "exact", head: true })
+        .eq("client_id", clientId);
+      
+      // If no licences exist at all, allow (licence system not used for this client)
+      if (count === 0) {
+        return { valid: true };
+      }
+      
+      return { valid: false, error: "No active licence", code: "NO_LICENCE" };
+    }
+
+    // Check admin suspension (kill switch)
+    if (licence.bloque_admin) {
+      // Check grace period
+      if (licence.grace_period_fin && new Date(licence.grace_period_fin) > new Date()) {
+        return {
+          valid: true,
+          gracePeriodEnds: licence.grace_period_fin,
+          error: `Service will be suspended on ${licence.grace_period_fin}`
+        };
+      }
+      return {
+        valid: false,
+        error: licence.motif_suspension || "Licence suspended",
+        code: "LICENCE_SUSPENDED"
+      };
+    }
+
+    // Check expiration
+    if (licence.date_fin && new Date(licence.date_fin) < new Date()) {
+      return {
+        valid: false,
+        error: "Licence expired",
+        code: "LICENCE_EXPIRED",
+        licenceExpiresAt: licence.date_fin
+      };
+    }
+
+    return { valid: true, licenceExpiresAt: licence.date_fin };
+  } catch (e) {
+    console.error("Error checking licence:", e);
+    // On error, allow through (fail open for now)
+    return { valid: true };
+  }
+}
+
 // Helper function to log Ollama metrics
 async function logOllamaMetrics(
   supabase: any,
@@ -118,12 +192,13 @@ serve(async (req) => {
       );
     }
 
-    // Validate API key
+    // Validate API key - include admin block fields
     const { data: keyData, error: keyError } = await supabase
       .from("cles_api")
       .select(`
         id, client_id, projet_id, active, statut,
-        date_expiration, agent_id, crew_id, scope, rate_limit_rpm
+        date_expiration, agent_id, crew_id, scope, rate_limit_rpm,
+        bloque_admin, motif_blocage, date_blocage
       `)
       .eq("cle", apiKey)
       .single();
@@ -132,6 +207,35 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: "Invalid API key" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ===== PRIORITY CHECK 1: Admin block on API key =====
+    if (keyData.bloque_admin) {
+      console.log(`API key ${keyData.id} blocked by admin: ${keyData.motif_blocage}`);
+      return new Response(
+        JSON.stringify({ 
+          error: "API key blocked by administrator",
+          reason: keyData.motif_blocage || "Account suspended",
+          code: "ADMIN_BLOCKED",
+          blockedAt: keyData.date_blocage
+        }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ===== PRIORITY CHECK 2: Licence check (kill switch) =====
+    const licenceCheck = await checkClientLicence(supabase, keyData.client_id);
+    if (!licenceCheck.valid) {
+      console.log(`Licence check failed for client ${keyData.client_id}: ${licenceCheck.code}`);
+      return new Response(
+        JSON.stringify({ 
+          error: "Service unavailable - licence issue",
+          reason: licenceCheck.error,
+          code: licenceCheck.code,
+          gracePeriodEnds: licenceCheck.gracePeriodEnds
+        }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -214,6 +318,11 @@ serve(async (req) => {
         },
         expiresAt: keyData.date_expiration,
         hasCrewAIServer: !!client.crewai_endpoint,
+        licenceStatus: {
+          valid: licenceCheck.valid,
+          gracePeriodEnds: licenceCheck.gracePeriodEnds,
+          expiresAt: licenceCheck.licenceExpiresAt
+        }
       };
       endpoint = "/status";
 
@@ -499,68 +608,29 @@ serve(async (req) => {
           }),
         });
 
-        const latencyMs = Date.now() - startTime;
-
         if (crewaiResponse.ok) {
-          result = await crewaiResponse.json();
-          result.crew = crew.nom_crew;
-          result.source = "crewai";
+          const crewaiData = await crewaiResponse.json();
+          result = {
+            success: true,
+            crew: crew.nom_crew,
+            result: crewaiData.result || crewaiData.output,
+            logs: crewaiData.logs,
+            source: "crewai",
+          };
           
-          // Extract metrics
-          ollamaMetrics = result.metrics || result.ollama_metrics || {};
-          
-          // Log success metrics
-          await logOllamaMetrics(supabase, {
-            clientId: keyData.client_id,
-            crewId,
-            modelName,
-            source: "api",
-            metrics: ollamaMetrics,
-            totalLatencyMs: latencyMs,
-            status: "success",
-            endpoint: "/crew/execute",
-          });
+          // Extract metrics from response
+          ollamaMetrics = crewaiData.metrics || crewaiData.ollama_metrics || {};
         } else {
           const errorText = await crewaiResponse.text();
-          
-          // Log error metrics
-          await logOllamaMetrics(supabase, {
-            clientId: keyData.client_id,
-            crewId,
-            modelName,
-            source: "api",
-            totalLatencyMs: latencyMs,
-            status: "error",
-            errorType: "http_error",
-            errorMessage: errorText.substring(0, 500),
-            endpoint: "/crew/execute",
-          });
-          
           return new Response(
             JSON.stringify({ error: "Crew execution failed", details: errorText }),
-            { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
-      } catch (fetchError: any) {
-        const latencyMs = Date.now() - startTime;
-        const errorMessage = String(fetchError);
-        
-        // Log connection error
-        await logOllamaMetrics(supabase, {
-          clientId: keyData.client_id,
-          crewId,
-          modelName,
-          source: "api",
-          totalLatencyMs: latencyMs,
-          status: errorMessage.includes("timeout") ? "timeout" : "error",
-          errorType: "connection",
-          errorMessage: errorMessage.substring(0, 500),
-          endpoint: "/crew/execute",
-        });
-        
+      } catch (crewError: any) {
         return new Response(
-          JSON.stringify({ error: "Failed to connect to CrewAI server", details: errorMessage }),
-          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          JSON.stringify({ error: "Failed to connect to CrewAI server", details: crewError.message }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -570,19 +640,14 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ 
           error: "Not found",
-          availableEndpoints: [
-            "GET /status",
-            "POST /chat",
-            "POST /crew/execute"
-          ]
+          availableEndpoints: ["GET /status", "POST /chat", "POST /crew/execute"]
         }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
+    // Log API request
     const latencyMs = Date.now() - startTime;
-
-    // Log request
     await supabase.from("api_request_logs").insert({
       api_key_id: keyData.id,
       endpoint,
@@ -600,15 +665,15 @@ serve(async (req) => {
         _meta: {
           latencyMs,
           timestamp: new Date().toISOString(),
-        },
+        }
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
 
   } catch (error: any) {
-    console.error("Error in crewai-api:", error);
+    console.error("CrewAI API error:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Internal server error", message: error.message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

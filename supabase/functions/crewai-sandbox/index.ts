@@ -28,6 +28,74 @@ interface OllamaMetrics {
   total_tokens?: number;
 }
 
+interface LicenceCheckResult {
+  valid: boolean;
+  error?: string;
+  code?: string;
+  gracePeriodEnds?: string;
+}
+
+// Helper function to check client licence (kill switch)
+async function checkClientLicence(
+  supabase: any,
+  clientId: string
+): Promise<LicenceCheckResult> {
+  try {
+    const { data: licence, error } = await supabase
+      .from("licences")
+      .select("id, actif, date_fin, bloque_admin, motif_suspension, grace_period_fin")
+      .eq("client_id", clientId)
+      .eq("actif", true)
+      .order("date_fin", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+
+    // No active licence found - allow if no licence system is set up
+    if (!licence) {
+      const { count } = await supabase
+        .from("licences")
+        .select("id", { count: "exact", head: true })
+        .eq("client_id", clientId);
+      
+      if (count === 0) {
+        return { valid: true };
+      }
+      
+      return { valid: false, error: "Aucune licence active", code: "NO_LICENCE" };
+    }
+
+    // Check admin suspension (kill switch)
+    if (licence.bloque_admin) {
+      if (licence.grace_period_fin && new Date(licence.grace_period_fin) > new Date()) {
+        return {
+          valid: true,
+          gracePeriodEnds: licence.grace_period_fin,
+          error: `Le service sera suspendu le ${new Date(licence.grace_period_fin).toLocaleDateString('fr-FR')}`
+        };
+      }
+      return {
+        valid: false,
+        error: licence.motif_suspension || "Licence suspendue",
+        code: "LICENCE_SUSPENDED"
+      };
+    }
+
+    // Check expiration
+    if (licence.date_fin && new Date(licence.date_fin) < new Date()) {
+      return {
+        valid: false,
+        error: "Licence expirée",
+        code: "LICENCE_EXPIRED"
+      };
+    }
+
+    return { valid: true };
+  } catch (e) {
+    console.error("Error checking licence:", e);
+    return { valid: true };
+  }
+}
+
 // Helper function to log Ollama metrics
 async function logOllamaMetrics(
   supabase: any,
@@ -212,6 +280,43 @@ serve(async (req) => {
     if (!clientUser) {
       return new Response(
         JSON.stringify({ error: "User not associated with a client" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ===== PRIORITY CHECK 1: Licence check (kill switch) =====
+    const licenceCheck = await checkClientLicence(supabase, clientUser.client_id);
+    if (!licenceCheck.valid) {
+      console.log(`Licence check failed for client ${clientUser.client_id}: ${licenceCheck.code}`);
+      return new Response(
+        JSON.stringify({ 
+          error: "Accès IA suspendu",
+          reason: licenceCheck.error,
+          code: licenceCheck.code,
+          gracePeriodEnds: licenceCheck.gracePeriodEnds
+        }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // ===== PRIORITY CHECK 2: Admin block on API keys =====
+    const { data: blockedKey } = await supabase
+      .from("cles_api")
+      .select("id, motif_blocage, date_blocage")
+      .eq("client_id", clientUser.client_id)
+      .eq("bloque_admin", true)
+      .limit(1)
+      .maybeSingle();
+
+    if (blockedKey) {
+      console.log(`Client ${clientUser.client_id} has blocked API key: ${blockedKey.id}`);
+      return new Response(
+        JSON.stringify({ 
+          error: "Votre accès IA est suspendu",
+          reason: blockedKey.motif_blocage || "Compte suspendu par l'administrateur",
+          code: "ADMIN_BLOCKED",
+          blockedAt: blockedKey.date_blocage
+        }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -498,38 +603,34 @@ Limites: ${agent.limites || "Aucune limite spécifique."}${toolsDescription}`;
     });
 
     // Save test to sandbox history
-    await supabase
-      .from("tests_sandbox")
-      .insert({
-        agent_id: agentId,
-        prompt,
-        response: response.output,
-        execution_time_ms: latencyMs,
-      });
+    await supabase.from("tests_sandbox").insert({
+      agent_id: agentId,
+      client_id: clientUser.client_id,
+      prompt,
+      reponse: response.output || response.response || "",
+      duree_ms: latencyMs,
+      source,
+      model: modelName,
+    });
 
     return new Response(
       JSON.stringify({
-        success: true,
-        response: response.output,
-        metadata: {
-          agent: agent.nom_agent,
-          agentId,
-          source,
-          deployed: deployment?.status === "deployed",
-          deployedAt: deployment?.deployed_at,
-          latencyMs,
-          model: response.model || modelName,
-          simulated: false,
-          toolsAvailable: agentTools.length,
-        },
+        output: response.output || response.response,
+        agent: agent.nom_agent,
+        model: modelName,
+        source,
+        durationMs: latencyMs,
+        deployed: deployment?.status === "deployed",
+        toolsUsed: agentTools.length,
+        licenceWarning: licenceCheck.gracePeriodEnds ? licenceCheck.error : undefined,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
 
   } catch (error: any) {
-    console.error("Error in crewai-sandbox:", error);
+    console.error("Sandbox error:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Internal server error", message: error.message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
