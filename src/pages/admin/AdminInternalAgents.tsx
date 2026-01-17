@@ -232,14 +232,14 @@ export default function AdminInternalAgents() {
     },
   });
 
-  // Fetch library agents for selection
+  // Fetch library agents for selection (internal or both)
   const { data: libraryAgents = [] } = useQuery({
-    queryKey: ["library-agents-select"],
+    queryKey: ["library-agents-internal"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("agents_library")
         .select("id, nom_agent, role_crewai, goal_crewai, backstory_crewai")
-        .eq("est_public", true)
+        .or("usage_type.eq.internal,usage_type.eq.both")
         .order("nom_agent");
       if (error) throw error;
       return data as LibraryAgent[];

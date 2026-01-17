@@ -41,13 +41,14 @@ import {
   Pencil,
   Trash2,
   Copy,
-  Eye,
   Library,
   Sparkles,
   Users,
   BarChart,
   MessageSquare,
   Search,
+  Building,
+  Globe,
 } from "lucide-react";
 
 interface LibraryAgent {
@@ -69,6 +70,7 @@ interface LibraryAgent {
   config_crewai: any;
   version: string;
   est_public: boolean;
+  usage_type: "internal" | "client" | "both";
   icon_name: string;
   created_at: string;
   updated_at: string;
@@ -104,6 +106,7 @@ const DEFAULT_FORM = {
   config_crewai: {},
   version: "1.0",
   est_public: true,
+  usage_type: "both" as "internal" | "client" | "both",
   icon_name: "Bot",
 };
 
@@ -114,6 +117,7 @@ export default function AdminAgentsLibrary() {
   const [form, setForm] = useState(DEFAULT_FORM);
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [usageFilter, setUsageFilter] = useState<string>("all");
 
   // Fetch library agents
   const { data: agents = [], isLoading } = useQuery({
@@ -211,6 +215,7 @@ export default function AdminAgentsLibrary() {
         config_crewai: agent.config_crewai || {},
         version: agent.version,
         est_public: agent.est_public,
+        usage_type: agent.usage_type || "both",
         icon_name: agent.icon_name,
       });
     } else {
@@ -240,7 +245,8 @@ export default function AdminAgentsLibrary() {
       agent.nom_agent.toLowerCase().includes(searchTerm.toLowerCase()) ||
       agent.description?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = categoryFilter === "all" || agent.categorie === categoryFilter;
-    return matchesSearch && matchesCategory;
+    const matchesUsage = usageFilter === "all" || agent.usage_type === usageFilter;
+    return matchesSearch && matchesCategory && matchesUsage;
   });
 
   const getCategoryBadge = (categorie: string | null) => {
@@ -251,6 +257,33 @@ export default function AdminAgentsLibrary() {
         {cat?.label || categorie || "Non défini"}
       </Badge>
     );
+  };
+
+  const getUsageBadge = (usage_type: string | null) => {
+    switch (usage_type) {
+      case "internal":
+        return (
+          <Badge variant="outline" className="gap-1 bg-purple-50 text-purple-700 border-purple-200">
+            <Building className="w-3 h-3" />
+            Interne
+          </Badge>
+        );
+      case "client":
+        return (
+          <Badge variant="outline" className="gap-1 bg-blue-50 text-blue-700 border-blue-200">
+            <Users className="w-3 h-3" />
+            Clients
+          </Badge>
+        );
+      case "both":
+      default:
+        return (
+          <Badge variant="default" className="gap-1">
+            <Globe className="w-3 h-3" />
+            Tous
+          </Badge>
+        );
+    }
   };
 
   return (
@@ -286,31 +319,33 @@ export default function AdminAgentsLibrary() {
         <Card>
           <CardContent className="pt-4">
             <div className="flex items-center gap-2">
-              <Eye className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">Publics</span>
-            </div>
-            <p className="text-2xl font-bold">{agents.filter((a) => a.est_public).length}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-4">
-            <div className="flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">Assistants</span>
+              <Building className="w-4 h-4 text-purple-500" />
+              <span className="text-sm text-muted-foreground">Internes</span>
             </div>
             <p className="text-2xl font-bold">
-              {agents.filter((a) => a.categorie === "assistant").length}
+              {agents.filter((a) => a.usage_type === "internal" || a.usage_type === "both").length}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <div className="flex items-center gap-2">
-              <BarChart className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">Analystes</span>
+              <Users className="w-4 h-4 text-blue-500" />
+              <span className="text-sm text-muted-foreground">Clients</span>
             </div>
             <p className="text-2xl font-bold">
-              {agents.filter((a) => a.categorie === "analyste").length}
+              {agents.filter((a) => a.usage_type === "client" || a.usage_type === "both").length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-green-500" />
+              <span className="text-sm text-muted-foreground">Partagés</span>
+            </div>
+            <p className="text-2xl font-bold">
+              {agents.filter((a) => a.usage_type === "both").length}
             </p>
           </CardContent>
         </Card>
@@ -330,16 +365,42 @@ export default function AdminAgentsLibrary() {
               />
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-full sm:w-48">
+              <SelectTrigger className="w-full sm:w-40">
                 <SelectValue placeholder="Catégorie" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Toutes les catégories</SelectItem>
+                <SelectItem value="all">Toutes catégories</SelectItem>
                 {AGENT_CATEGORIES.map((cat) => (
                   <SelectItem key={cat.value} value={cat.value}>
                     {cat.label}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+            <Select value={usageFilter} onValueChange={setUsageFilter}>
+              <SelectTrigger className="w-full sm:w-40">
+                <SelectValue placeholder="Usage" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous usages</SelectItem>
+                <SelectItem value="internal">
+                  <div className="flex items-center gap-2">
+                    <Building className="w-3 h-3" />
+                    Interne
+                  </div>
+                </SelectItem>
+                <SelectItem value="client">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-3 h-3" />
+                    Clients
+                  </div>
+                </SelectItem>
+                <SelectItem value="both">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-3 h-3" />
+                    Interne + Clients
+                  </div>
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -371,8 +432,8 @@ export default function AdminAgentsLibrary() {
                 <TableRow>
                   <TableHead>Agent</TableHead>
                   <TableHead>Catégorie</TableHead>
+                  <TableHead>Usage</TableHead>
                   <TableHead>Version</TableHead>
-                  <TableHead>Visibilité</TableHead>
                   <TableHead>Créé le</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -394,13 +455,9 @@ export default function AdminAgentsLibrary() {
                       </div>
                     </TableCell>
                     <TableCell>{getCategoryBadge(agent.categorie)}</TableCell>
+                    <TableCell>{getUsageBadge(agent.usage_type)}</TableCell>
                     <TableCell>
                       <Badge variant="secondary">v{agent.version}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={agent.est_public ? "default" : "outline"}>
-                        {agent.est_public ? "Public" : "Privé"}
-                      </Badge>
                     </TableCell>
                     <TableCell>
                       {format(new Date(agent.created_at), "dd/MM/yyyy", { locale: fr })}
@@ -620,16 +677,37 @@ export default function AdminAgentsLibrary() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Visibilité</Label>
-                  <div className="flex items-center gap-2 h-10">
-                    <Switch
-                      checked={form.est_public}
-                      onCheckedChange={(checked) => setForm({ ...form, est_public: checked })}
-                    />
-                    <span className="text-sm text-muted-foreground">
-                      {form.est_public ? "Public (visible par tous les clients)" : "Privé (admin uniquement)"}
-                    </span>
-                  </div>
+                  <Label>Usage de l'agent</Label>
+                  <Select
+                    value={form.usage_type}
+                    onValueChange={(value: "internal" | "client" | "both") => 
+                      setForm({ ...form, usage_type: value })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="internal">
+                        <div className="flex items-center gap-2">
+                          <Building className="w-4 h-4" />
+                          Interne uniquement
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="client">
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4" />
+                          Clients uniquement
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="both">
+                        <div className="flex items-center gap-2">
+                          <Globe className="w-4 h-4" />
+                          Interne et Clients
+                        </div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
