@@ -189,17 +189,19 @@ serve(async (req) => {
 
     const startTime = Date.now();
 
-    // Get Ollama password for Bearer authentication
+    // Get Ollama credentials for Basic authentication
+    const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
     const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
-    console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${OLLAMA_PASSWORD ? 'bearer' : 'none'}`);
+    const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
+    console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${basicAuth ? 'basic' : 'none'}`);
 
     try {
-      // Call central Ollama server with Bearer authentication
+      // Call central Ollama server with Basic authentication
       const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(OLLAMA_PASSWORD && { "Authorization": `Bearer ${OLLAMA_PASSWORD}` }),
+          ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
         },
         body: JSON.stringify({
           model: ollamaConfig.model,
