@@ -35,65 +35,6 @@ interface TeamDesign {
   agents: TeamAgent[];
 }
 
-// Check and start Ollama server if needed
-async function ensureOllamaRunning(): Promise<{ ready: boolean; starting: boolean; message: string }> {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-  if (!supabaseUrl || !serviceKey) {
-    console.log("Missing Supabase credentials for server control");
-    return { ready: true, starting: false, message: "" };
-  }
-
-  try {
-    // Check current status
-    const statusResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/status`, {
-      method: "GET",
-      headers: {
-        "Authorization": `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (!statusResponse.ok) {
-      console.log("Could not check server status, assuming ready");
-      return { ready: true, starting: false, message: "" };
-    }
-
-    const statusData = await statusResponse.json();
-    console.log("Server status:", statusData);
-
-    if (statusData.status === "active" || statusData.status === "running") {
-      return { ready: true, starting: false, message: "" };
-    }
-
-    // Server not running, try to start it
-    console.log("Server not running, attempting to start...");
-    const startResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (startResponse.ok) {
-      const startData = await startResponse.json();
-      console.log("Start response:", startData);
-      return { 
-        ready: false, 
-        starting: true, 
-        message: "Le serveur IA démarre, cela peut prendre 2 à 5 minutes..." 
-      };
-    }
-
-    return { ready: true, starting: false, message: "" };
-  } catch (error) {
-    console.error("Error checking/starting server:", error);
-    return { ready: true, starting: false, message: "" };
-  }
-}
-
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -103,21 +44,13 @@ serve(async (req) => {
     const { message, history } = await req.json() as { message: string; history: Message[] };
     console.log("Received team design request:", message?.substring(0, 100));
 
-    // Check if Ollama server is running
-    const serverStatus = await ensureOllamaRunning();
-    if (serverStatus.starting) {
-      return new Response(
-        JSON.stringify({
-          serverStarting: true,
-          message: serverStatus.message,
-          reply: null
-        }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    const ollamaEndpoint = Deno.env.get("OLLAMA_ENDPOINT") || "https://ollama.i-a.partners";
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const ollamaModel = Deno.env.get("OLLAMA_MODEL") || "llama3.2";
+
+    if (!supabaseUrl || !serviceKey) {
+      throw new Error("Missing Supabase credentials");
+    }
 
     const systemPrompt = `Tu es un expert en conception d'équipes d'agents IA CrewAI. Tu aides les utilisateurs à créer des équipes complètes avec plusieurs agents spécialisés.
 
@@ -168,31 +101,29 @@ Bonnes pratiques pour les équipes:
 - Répartir équitablement le travail entre agents (2-5 tâches par agent)
 - Nommer les agents de manière descriptive (ex: "Analyste Données", "Rédacteur")`;
 
-    const messagesForOllama = [
-      { role: "system", content: systemPrompt },
-      ...history.map((m: Message) => ({ role: m.role, content: m.content })),
-      { role: "user", content: message }
-    ];
+    // Build the full prompt with system and chat history
+    const fullPrompt = `${systemPrompt}\n\nHistorique de conversation:\n${history.map((m: Message) => `${m.role === 'user' ? 'Utilisateur' : 'Assistant'}: ${m.content}`).join('\n')}\n\nUtilisateur: ${message}`;
 
-    console.log("Calling Ollama with", messagesForOllama.length, "messages");
+    console.log("Calling ollama-proxy with model:", ollamaModel);
 
-    // Add timeout for Ollama call
+    // Add timeout for proxy call
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 60000);
+    const timeoutId = setTimeout(() => controller.abort(), 90000);
 
     let response;
     try {
-      response = await fetch(`${ollamaEndpoint}/api/chat`, {
+      // Use ollama-proxy instead of direct Ollama call (handles auth automatically)
+      response = await fetch(`${supabaseUrl}/functions/v1/ollama-proxy/generate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${serviceKey}`,
+        },
         body: JSON.stringify({
+          prompt: fullPrompt,
           model: ollamaModel,
-          messages: messagesForOllama,
           stream: false,
-          options: {
-            temperature: 0.7,
-            num_predict: 4000,
-          }
+          autoStart: true, // Auto-start server if needed
         }),
         signal: controller.signal,
       });
@@ -200,22 +131,17 @@ Bonnes pratiques pour les équipes:
       clearTimeout(timeoutId);
       console.error("Fetch error:", fetchError);
       
-      // Connection error - try to start the server
-      const supabaseUrl = Deno.env.get("SUPABASE_URL");
-      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-      
-      if (supabaseUrl && serviceKey) {
-        try {
-          await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${serviceKey}`,
-              "Content-Type": "application/json",
-            },
-          });
-        } catch (e) {
-          console.error("Failed to start server:", e);
-        }
+      // Connection error - try to start the server via proxy
+      try {
+        await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+          },
+        });
+      } catch (e) {
+        console.error("Failed to start server:", e);
       }
 
       return new Response(
@@ -232,14 +158,28 @@ Bonnes pratiques pour les équipes:
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("Ollama error:", response.status, errorText);
-      throw new Error(`Ollama error: ${response.status}`);
+      console.error("Proxy error:", response.status, errorText);
+      
+      // Check if server is starting
+      if (errorText.includes("stopped") || errorText.includes("starting")) {
+        return new Response(
+          JSON.stringify({
+            serverStarting: true,
+            message: "Le serveur IA démarre, veuillez patienter 2-5 minutes...",
+            reply: null
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      throw new Error(`Proxy error: ${response.status}`);
     }
 
     const data = await response.json();
-    const aiResponse = data.message?.content || "Désolé, je n'ai pas pu générer de réponse.";
+    // Response format from ollama-proxy: { response: string, model: string, latencyMs: number }
+    const aiResponse = data.response || "Désolé, je n'ai pas pu générer de réponse.";
 
-    console.log("AI response length:", aiResponse.length);
+    console.log("AI response length:", aiResponse.length, "latencyMs:", data.latencyMs);
 
     // Parse team config from response
     let teamConfig: TeamDesign | null = null;
@@ -256,22 +196,18 @@ Bonnes pratiques pour les équipes:
     }
 
     // Clean the reply
-    let cleanReply = aiResponse
+    const cleanReply = aiResponse
       .replace(/---TEAM_CONFIG_START---[\s\S]*?---TEAM_CONFIG_END---/g, "")
       .trim();
 
-    // Update activity
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (supabaseUrl && serviceKey) {
-      fetch(`${supabaseUrl}/functions/v1/ovh-server-control/update-activity`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${serviceKey}`,
-          "Content-Type": "application/json",
-        },
-      }).catch(e => console.log("Activity update failed:", e));
-    }
+    // Update activity (fire and forget)
+    fetch(`${supabaseUrl}/functions/v1/ovh-server-control/update-activity`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+    }).catch(e => console.log("Activity update failed:", e));
 
     return new Response(
       JSON.stringify({ 
