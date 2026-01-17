@@ -280,6 +280,81 @@ export type Database = {
           },
         ]
       }
+      agents_library: {
+        Row: {
+          allow_delegation: boolean | null
+          backstory_crewai: string | null
+          categorie: string | null
+          config_crewai: Json | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          est_public: boolean | null
+          goal_crewai: string | null
+          icon_name: string | null
+          id: string
+          instructions: string | null
+          limites: string | null
+          max_iter: number | null
+          max_rpm: number | null
+          mission: string | null
+          nom_agent: string
+          role_crewai: string | null
+          sources_donnees: string | null
+          tools_crewai: Json | null
+          updated_at: string
+          version: string | null
+        }
+        Insert: {
+          allow_delegation?: boolean | null
+          backstory_crewai?: string | null
+          categorie?: string | null
+          config_crewai?: Json | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          est_public?: boolean | null
+          goal_crewai?: string | null
+          icon_name?: string | null
+          id?: string
+          instructions?: string | null
+          limites?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
+          mission?: string | null
+          nom_agent: string
+          role_crewai?: string | null
+          sources_donnees?: string | null
+          tools_crewai?: Json | null
+          updated_at?: string
+          version?: string | null
+        }
+        Update: {
+          allow_delegation?: boolean | null
+          backstory_crewai?: string | null
+          categorie?: string | null
+          config_crewai?: Json | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          est_public?: boolean | null
+          goal_crewai?: string | null
+          icon_name?: string | null
+          id?: string
+          instructions?: string | null
+          limites?: string | null
+          max_iter?: number | null
+          max_rpm?: number | null
+          mission?: string | null
+          nom_agent?: string
+          role_crewai?: string | null
+          sources_donnees?: string | null
+          tools_crewai?: Json | null
+          updated_at?: string
+          version?: string | null
+        }
+        Relationships: []
+      }
       aides_documents: {
         Row: {
           aide_id: string
@@ -691,6 +766,247 @@ export type Database = {
             columns: ["projet_id"]
             isOneToOne: false
             referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_agent_teams: {
+        Row: {
+          actif: boolean | null
+          client_id: string
+          created_at: string
+          description: string | null
+          id: string
+          nom: string
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean | null
+          client_id: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          nom: string
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean | null
+          client_id?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          nom?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_agent_teams_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_agent_teams_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_deployed_agents: {
+        Row: {
+          actif: boolean | null
+          client_id: string
+          created_at: string
+          deployed_at: string | null
+          id: string
+          instructions_supplementaires: string | null
+          library_agent_id: string
+          nom_personnalise: string | null
+          ordre: number | null
+          team_id: string
+          tools_assignes: string[] | null
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean | null
+          client_id: string
+          created_at?: string
+          deployed_at?: string | null
+          id?: string
+          instructions_supplementaires?: string | null
+          library_agent_id: string
+          nom_personnalise?: string | null
+          ordre?: number | null
+          team_id: string
+          tools_assignes?: string[] | null
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean | null
+          client_id?: string
+          created_at?: string
+          deployed_at?: string | null
+          id?: string
+          instructions_supplementaires?: string | null
+          library_agent_id?: string
+          nom_personnalise?: string | null
+          ordre?: number | null
+          team_id?: string
+          tools_assignes?: string[] | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_deployed_agents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_deployed_agents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_deployed_agents_library_agent_id_fkey"
+            columns: ["library_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_library"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_deployed_agents_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "client_agent_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_tool_secrets: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          encrypted_value: string
+          id: string
+          secret_name: string
+          tool_id: string
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          encrypted_value: string
+          id?: string
+          secret_name: string
+          tool_id: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          encrypted_value?: string
+          id?: string
+          secret_name?: string
+          tool_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_tool_secrets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tool_secrets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tool_secrets_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "client_tools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_tools: {
+        Row: {
+          actif: boolean | null
+          categorie: Database["public"]["Enums"]["tool_category"]
+          client_id: string
+          config_public: Json | null
+          created_at: string
+          description: string | null
+          endpoint_url: string | null
+          id: string
+          is_configured: boolean | null
+          nom: string
+          template_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean | null
+          categorie: Database["public"]["Enums"]["tool_category"]
+          client_id: string
+          config_public?: Json | null
+          created_at?: string
+          description?: string | null
+          endpoint_url?: string | null
+          id?: string
+          is_configured?: boolean | null
+          nom: string
+          template_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean | null
+          categorie?: Database["public"]["Enums"]["tool_category"]
+          client_id?: string
+          config_public?: Json | null
+          created_at?: string
+          description?: string | null
+          endpoint_url?: string | null
+          id?: string
+          is_configured?: boolean | null
+          nom?: string
+          template_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_tools_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tools_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tools_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "tool_templates"
             referencedColumns: ["id"]
           },
         ]
@@ -3300,6 +3616,48 @@ export type Database = {
           },
         ]
       }
+      tool_templates: {
+        Row: {
+          actif: boolean | null
+          categorie: Database["public"]["Enums"]["tool_category"]
+          code: string
+          created_at: string
+          description: string | null
+          documentation_url: string | null
+          icon_name: string | null
+          id: string
+          nom: string
+          optional_secrets: string[] | null
+          required_secrets: string[] | null
+        }
+        Insert: {
+          actif?: boolean | null
+          categorie: Database["public"]["Enums"]["tool_category"]
+          code: string
+          created_at?: string
+          description?: string | null
+          documentation_url?: string | null
+          icon_name?: string | null
+          id?: string
+          nom: string
+          optional_secrets?: string[] | null
+          required_secrets?: string[] | null
+        }
+        Update: {
+          actif?: boolean | null
+          categorie?: Database["public"]["Enums"]["tool_category"]
+          code?: string
+          created_at?: string
+          description?: string | null
+          documentation_url?: string | null
+          icon_name?: string | null
+          id?: string
+          nom?: string
+          optional_secrets?: string[] | null
+          required_secrets?: string[] | null
+        }
+        Relationships: []
+      }
       types_document_client: {
         Row: {
           categorie: string | null
@@ -3721,6 +4079,18 @@ export type Database = {
       taille_entreprise: "TPE" | "PME" | "ETI" | "grand_groupe"
       ticket_categorie: "bug" | "amelioration" | "question" | "formation"
       ticket_statut: "ouvert" | "en_cours" | "en_attente_client" | "resolu"
+      tool_category:
+        | "crm"
+        | "email"
+        | "website"
+        | "social"
+        | "ai"
+        | "banking"
+        | "erp"
+        | "storage"
+        | "communication"
+        | "analytics"
+        | "other"
       type_contenu: "video" | "pdf" | "article" | "replay"
       workflow_statut: "brouillon" | "en_test" | "production"
     }
@@ -3898,6 +4268,19 @@ export const Constants = {
       taille_entreprise: ["TPE", "PME", "ETI", "grand_groupe"],
       ticket_categorie: ["bug", "amelioration", "question", "formation"],
       ticket_statut: ["ouvert", "en_cours", "en_attente_client", "resolu"],
+      tool_category: [
+        "crm",
+        "email",
+        "website",
+        "social",
+        "ai",
+        "banking",
+        "erp",
+        "storage",
+        "communication",
+        "analytics",
+        "other",
+      ],
       type_contenu: ["video", "pdf", "article", "replay"],
       workflow_statut: ["brouillon", "en_test", "production"],
     },
