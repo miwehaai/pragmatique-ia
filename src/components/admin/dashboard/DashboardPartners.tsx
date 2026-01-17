@@ -45,7 +45,7 @@ export function DashboardPartners() {
         leadsRes,
         clientsRes,
       ] = await Promise.all([
-        supabase.from("partenaires").select("id, type_partenaire, actif"),
+        supabase.from("partenaires").select("id, type_partenaire, statut"),
         supabase.from("commissions").select("id, montant_commission, statut"),
         supabase.from("leads").select("id, apporteur_id, status"),
         supabase.from("clients").select("id, apporteur_id"),
@@ -62,7 +62,7 @@ export function DashboardPartners() {
         ? (clientsFromPartners.length / leadsFromPartners.length) * 100
         : 0;
 
-      const pendingCommissions = commissions.filter(c => c.statut === "en_attente");
+      const pendingCommissions = commissions.filter(c => c.statut === "a_payer");
       const paidCommissions = commissions.filter(c => c.statut === "payee");
 
       // Type distribution
@@ -79,7 +79,7 @@ export function DashboardPartners() {
       return {
         partners: {
           total: partners.length,
-          actifs: partners.filter(p => p.actif).length,
+          actifs: partners.filter(p => p.statut === "actif").length,
         },
         leads: {
           total: leadsFromPartners.length,
@@ -130,7 +130,7 @@ export function DashboardPartners() {
     queryFn: async () => {
       const { data } = await supabase
         .from("partenaires")
-        .select("id, nom_entreprise, type_partenaire, actif, created_at")
+        .select("id, nom_structure, nom_complet, type_partenaire, statut, created_at")
         .order("created_at", { ascending: false })
         .limit(6);
       return data || [];
@@ -314,15 +314,15 @@ export function DashboardPartners() {
             <TableBody>
               {recentPartners?.map((partner) => (
                 <TableRow key={partner.id}>
-                  <TableCell className="font-medium">{partner.nom_entreprise}</TableCell>
+                  <TableCell className="font-medium">{partner.nom_structure || partner.nom_complet}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {partner.type_partenaire || "Non défini"}
                   </TableCell>
                   <TableCell>
-                    {partner.actif ? (
+                    {partner.statut === "actif" ? (
                       <Badge className="bg-green-500/10 text-green-600">Actif</Badge>
                     ) : (
-                      <Badge variant="secondary">Inactif</Badge>
+                      <Badge variant="secondary">{partner.statut}</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-muted-foreground">

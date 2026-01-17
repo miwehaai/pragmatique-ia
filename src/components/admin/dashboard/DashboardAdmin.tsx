@@ -54,7 +54,7 @@ export function DashboardAdmin() {
         },
         inscriptions: {
           total: inscriptions.length,
-          enAttente: inscriptions.filter(i => i.statut === "en_attente").length,
+          enAttente: inscriptions.filter(i => i.statut === "nouveau").length,
         },
       };
     },
