@@ -189,12 +189,17 @@ serve(async (req) => {
 
     const startTime = Date.now();
 
+    // Get Ollama password for Bearer authentication
+    const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
+    console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${OLLAMA_PASSWORD ? 'bearer' : 'none'}`);
+
     try {
-      // Call central Ollama server
+      // Call central Ollama server with Bearer authentication
       const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(OLLAMA_PASSWORD && { "Authorization": `Bearer ${OLLAMA_PASSWORD}` }),
         },
         body: JSON.stringify({
           model: ollamaConfig.model,
@@ -212,6 +217,18 @@ serve(async (req) => {
       if (!response.ok) {
         const errorText = await response.text();
         console.error(`Ollama server error: ${response.status}`, errorText);
+        
+        // Handle authentication errors specifically
+        if (response.status === 401 || response.status === 403) {
+          console.error("Ollama authentication failed - check OLLAMA_PASSWORD secret");
+          return new Response(
+            JSON.stringify({ 
+              error: "Authentification Ollama échouée",
+              reply: "Le serveur IA refuse la connexion. Vérifiez la configuration d'authentification." 
+            }),
+            { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
         
         return new Response(
           JSON.stringify({ 

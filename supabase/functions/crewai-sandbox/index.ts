@@ -478,7 +478,9 @@ serve(async (req) => {
         );
       }
 
-      console.log(`Using central Ollama server: ${ollamaConfig.endpoint} with model: ${ollamaConfig.model}`);
+      // Get Ollama password for Bearer authentication
+      const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
+      console.log(`Using central Ollama server: ${ollamaConfig.endpoint} with model: ${ollamaConfig.model}, auth: ${OLLAMA_PASSWORD ? 'bearer' : 'none'}`);
       modelName = ollamaConfig.model;
 
       try {
@@ -504,6 +506,7 @@ Limites: ${agent.limites || "Aucune limite spécifique."}${toolsDescription}`;
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            ...(OLLAMA_PASSWORD && { "Authorization": `Bearer ${OLLAMA_PASSWORD}` }),
           },
           body: JSON.stringify({
             model: ollamaConfig.model,
@@ -542,6 +545,31 @@ Limites: ${agent.limites || "Aucune limite spécifique."}${toolsDescription}`;
           console.error("Central Ollama server error:", errorText);
           
           const latencyMs = Date.now() - startTime;
+          
+          // Handle authentication errors specifically
+          if (ollamaResponse.status === 401 || ollamaResponse.status === 403) {
+            console.error("Ollama authentication failed - check OLLAMA_PASSWORD secret");
+            await logOllamaMetrics(supabase, {
+              clientId: clientUser.client_id,
+              agentId,
+              modelName,
+              source: "sandbox",
+              totalLatencyMs: latencyMs,
+              status: "error",
+              errorType: "auth_failed",
+              errorMessage: "Authentication failed (401/403)",
+              endpoint: "/api/chat",
+            });
+
+            return new Response(
+              JSON.stringify({ 
+                error: "Authentification Ollama échouée",
+                message: "Le serveur Ollama refuse la connexion. Vérifiez la configuration d'authentification."
+              }),
+              { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+          
           await logOllamaMetrics(supabase, {
             clientId: clientUser.client_id,
             agentId,

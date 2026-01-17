@@ -1,9 +1,39 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+// Get central Ollama configuration
+async function getOllamaCentralConfig(supabase: any): Promise<{
+  endpoint: string;
+  model: string;
+  enabled: boolean;
+} | null> {
+  try {
+    const { data, error } = await supabase
+      .from('company_settings')
+      .select('ollama_central_endpoint, ollama_central_model, ollama_central_enabled')
+      .limit(1)
+      .single();
+
+    if (error || !data) {
+      console.error('Failed to get Ollama central config:', error);
+      return null;
+    }
+
+    return {
+      endpoint: data.ollama_central_endpoint || 'https://ollama.i-a.partners',
+      model: data.ollama_central_model || 'mistral',
+      enabled: data.ollama_central_enabled ?? true,
+    };
+  } catch (e) {
+    console.error('Error fetching Ollama config:', e);
+    return null;
+  }
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -27,14 +57,27 @@ serve(async (req) => {
       );
     }
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      console.error("LOVABLE_API_KEY is not configured");
+    // Initialize Supabase client to get Ollama config
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Get Ollama configuration from database
+    const ollamaConfig = await getOllamaCentralConfig(supabase);
+
+    if (!ollamaConfig || !ollamaConfig.enabled) {
+      console.error("Ollama central server not configured or disabled");
       return new Response(
-        JSON.stringify({ error: "Configuration manquante" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ error: "Service IA non configuré" }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    // Get Ollama password for Bearer authentication
+    const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
+    
+    console.log(`Sandbox test for agent: ${agentName}, prompt length: ${prompt.length}`);
+    console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${OLLAMA_PASSWORD ? 'bearer' : 'none'}`);
 
     const messages = [
       {
@@ -44,47 +87,63 @@ serve(async (req) => {
       { role: "user", content: prompt },
     ];
 
-    console.log(`Sandbox test for agent: ${agentName}, prompt length: ${prompt.length}`);
+    const startTime = Date.now();
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
+        ...(OLLAMA_PASSWORD && { "Authorization": `Bearer ${OLLAMA_PASSWORD}` }),
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: ollamaConfig.model,
         messages,
-        max_tokens: 1000,
-        temperature: 0.7,
+        stream: false,
+        options: {
+          temperature: 0.7,
+          num_predict: 1000,
+        }
       }),
     });
 
+    const latencyMs = Date.now() - startTime;
+
     if (!response.ok) {
+      // Handle authentication errors specifically
+      if (response.status === 401 || response.status === 403) {
+        console.error("Ollama authentication failed - check OLLAMA_PASSWORD secret");
+        return new Response(
+          JSON.stringify({ error: "Authentification Ollama échouée. Vérifiez le token d'accès." }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
       if (response.status === 429) {
         return new Response(
           JSON.stringify({ error: "Trop de requêtes, veuillez réessayer plus tard" }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      if (response.status === 402) {
-        return new Response(
-          JSON.stringify({ error: "Crédits insuffisants" }),
-          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
+
       const errorText = await response.text();
-      console.error("AI Gateway error:", response.status, errorText);
-      throw new Error(`AI Gateway error: ${response.status}`);
+      console.error("Ollama server error:", response.status, errorText);
+      throw new Error(`Ollama server error: ${response.status}`);
     }
 
     const data = await response.json();
-    const reply = data.choices[0]?.message?.content || "Aucune réponse générée.";
+    const reply = data.message?.content || "Aucune réponse générée.";
 
-    console.log(`Sandbox test completed, reply length: ${reply.length}`);
+    console.log(`Sandbox test completed in ${latencyMs}ms, reply length: ${reply.length}`);
 
     return new Response(
-      JSON.stringify({ reply }),
+      JSON.stringify({ 
+        reply,
+        _meta: {
+          source: "ollama",
+          model: ollamaConfig.model,
+          latencyMs,
+        }
+      }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {
