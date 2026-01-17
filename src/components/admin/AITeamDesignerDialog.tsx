@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
-import { useVoiceToText } from "@/hooks/useVoiceToText";
+import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
 import { 
   Bot, 
   Send, 
@@ -87,19 +87,12 @@ export function AITeamDesignerDialog({
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
 
-  // Voice to text hook
-  const { isListening, isSupported, toggleListening, transcript, resetTranscript } = useVoiceToText({
+  // Voice to text hook (ElevenLabs)
+  const { isListening, isSupported, isConnecting, toggleListening, resetTranscript } = useElevenLabsSTT({
     onResult: (text) => {
       setInput(prev => prev + (prev ? ' ' : '') + text);
     }
   });
-
-  // Update input when transcript changes (for interim results)
-  useEffect(() => {
-    if (transcript && isListening) {
-      // Don't append during interim, just show current
-    }
-  }, [transcript, isListening]);
 
   // Initial welcome message
   useEffect(() => {
@@ -408,6 +401,7 @@ export function AITeamDesignerDialog({
                 <VoiceInputButton
                   isListening={isListening}
                   isSupported={isSupported}
+                  isLoading={isConnecting}
                   onToggle={toggleListening}
                   disabled={isLoading || serverStarting}
                 />

@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
-import { useVoiceToText } from "@/hooks/useVoiceToText";
+import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
 import { 
   Bot, 
   Send, 
@@ -80,8 +80,8 @@ export function AIAgentDesignerDialog({
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
 
-  // Voice to text hook
-  const { isListening, isSupported, toggleListening, resetTranscript } = useVoiceToText({
+  // Voice to text hook (ElevenLabs)
+  const { isListening, isSupported, isConnecting, toggleListening, resetTranscript } = useElevenLabsSTT({
     onResult: (text) => {
       setInput(prev => prev + (prev ? ' ' : '') + text);
     }
@@ -392,6 +392,7 @@ export function AIAgentDesignerDialog({
                 <VoiceInputButton
                   isListening={isListening}
                   isSupported={isSupported}
+                  isLoading={isConnecting}
                   onToggle={toggleListening}
                   disabled={isLoading || serverStarting}
                 />
