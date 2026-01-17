@@ -81,10 +81,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "IA",
     items: [
       { title: "AI Studio", href: "/admin/ai-studio", icon: Sparkles },
-      { title: "Agents IA Internes", href: "/admin/internal-agents", icon: Bot },
       { title: "Workflows IA", href: "/admin/workflows", icon: Workflow },
-      { title: "Crews IA", href: "/admin/crews", icon: Users },
-      { title: "Agents déployés", href: "/admin/agents", icon: Bot },
       { title: "Monitoring IA", href: "/admin/monitoring", icon: Activity },
       { title: "Performances Ollama", href: "/admin/monitoring-ollama", icon: Cpu },
       { title: "Config Ollama Central", href: "/admin/ollama-config", icon: Server },
