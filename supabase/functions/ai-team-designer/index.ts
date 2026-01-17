@@ -137,6 +137,7 @@ Format de réponse avec configuration:
   "description": "Description de l'équipe",
   "objectif": "Objectif principal",
   "process": "sequential" ou "hierarchical",
+  "use_memory": true ou false (mémoire partagée entre agents),
   "agents": [
     {
       "nom_agent": "Nom de l'agent",
@@ -161,6 +162,7 @@ Format de réponse avec configuration:
 Bonnes pratiques pour les équipes:
 - "sequential": les tâches s'exécutent dans l'ordre, le résultat d'une tâche alimente la suivante
 - "hierarchical": un agent manager coordonne les autres agents
+- "use_memory": true permet aux agents de partager un contexte commun
 - Chaque agent doit avoir au moins 1 tâche
 - Les tâches critiques doivent avoir "human_input": true pour validation
 - Répartir équitablement le travail entre agents (2-5 tâches par agent)
