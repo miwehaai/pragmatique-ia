@@ -34,6 +34,7 @@ import {
   FileCheck,
   Server,
   Cpu,
+  Receipt,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -63,6 +64,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "Finances",
     items: [
       { title: "Tableau de bord", href: "/admin/finances", icon: TrendingUp },
+      { title: "Charges", href: "/admin/charges", icon: Receipt },
       { title: "Documents", href: "/admin/documents", icon: FileText },
       { title: "Aides & Subventions", href: "/admin/aides-subventions", icon: Euro },
     ],
