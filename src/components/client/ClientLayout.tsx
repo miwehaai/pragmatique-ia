@@ -453,7 +453,18 @@ function ClientLayoutInner({
               >
                 <Menu className="w-5 h-5" />
               </Button>
-              <Button variant="ghost" size="sm" className="gap-2" onClick={() => navigate(-1)}>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="gap-2" 
+                onClick={() => {
+                  if (window.history.length > 1) {
+                    navigate(-1);
+                  } else {
+                    navigate('/portail');
+                  }
+                }}
+              >
                 <ArrowLeft className="w-4 h-4" />
                 <span className="hidden sm:inline">{t('common.back')}</span>
               </Button>
