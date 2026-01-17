@@ -2,6 +2,20 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import {
   LayoutDashboard,
   Users,
   Settings,
@@ -18,6 +32,7 @@ import {
   DashboardIA,
   DashboardPartners,
   DashboardSupport,
+  CriticalAlertsIndicator,
 } from "@/components/admin/dashboard";
 
 const tabs = [
@@ -44,9 +59,14 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-display font-bold">Dashboard</h1>
-        <p className="text-muted-foreground">Vue d'ensemble de l'activité AI-Partners</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold">Dashboard</h1>
+          <p className="text-muted-foreground">Vue d'ensemble de l'activité AI-Partners</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <CriticalAlertsIndicator />
+        </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
