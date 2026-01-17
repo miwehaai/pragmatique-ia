@@ -107,7 +107,7 @@ serve(async (req) => {
     // Get authentication credentials
     const ollamaUser = Deno.env.get("OLLAMA_USER");
     const ollamaPassword = Deno.env.get("OLLAMA_PASSWORD");
-    const ollamaModel = Deno.env.get("OLLAMA_MODEL") || "llama3.2";
+    const ollamaModel = Deno.env.get("OLLAMA_MODEL") || "mistral:latest";
 
     if (!ollamaUser || !ollamaPassword) {
       console.error("OLLAMA_USER or OLLAMA_PASSWORD secret is not configured");
