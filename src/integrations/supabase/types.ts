@@ -203,6 +203,7 @@ export type Database = {
           goal_crewai: string | null
           id: string
           instructions: string | null
+          internal_agent_id: string | null
           lien_interface: string | null
           limites: string | null
           max_iter: number | null
@@ -230,6 +231,7 @@ export type Database = {
           goal_crewai?: string | null
           id?: string
           instructions?: string | null
+          internal_agent_id?: string | null
           lien_interface?: string | null
           limites?: string | null
           max_iter?: number | null
@@ -257,6 +259,7 @@ export type Database = {
           goal_crewai?: string | null
           id?: string
           instructions?: string | null
+          internal_agent_id?: string | null
           lien_interface?: string | null
           limites?: string | null
           max_iter?: number | null
@@ -274,6 +277,13 @@ export type Database = {
           version?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "agents_ia_internal_agent_id_fkey"
+            columns: ["internal_agent_id"]
+            isOneToOne: false
+            referencedRelation: "internal_agents"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "agents_ia_projet_id_fkey"
             columns: ["projet_id"]
@@ -1481,6 +1491,7 @@ export type Database = {
           created_at: string | null
           description: string | null
           id: string
+          internal_team_id: string | null
           is_verbose: boolean | null
           nom_crew: string
           process: string | null
@@ -1495,6 +1506,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           id?: string
+          internal_team_id?: string | null
           is_verbose?: boolean | null
           nom_crew: string
           process?: string | null
@@ -1509,6 +1521,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           id?: string
+          internal_team_id?: string | null
           is_verbose?: boolean | null
           nom_crew?: string
           process?: string | null
@@ -1529,6 +1542,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crews_crewai_internal_team_id_fkey"
+            columns: ["internal_team_id"]
+            isOneToOne: false
+            referencedRelation: "internal_agent_teams"
             referencedColumns: ["id"]
           },
         ]

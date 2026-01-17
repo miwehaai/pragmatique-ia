@@ -48,6 +48,7 @@ interface AgentTask {
 
 interface TeamAgent {
   nom_agent: string;
+  prenom?: string;
   role_crewai: string;
   goal_crewai: string;
   backstory_crewai: string;
