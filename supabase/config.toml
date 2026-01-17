@@ -68,3 +68,6 @@ verify_jwt = false
 
 [functions.sandbox-test]
 verify_jwt = false
+
+[functions.create-session-token]
+verify_jwt = false
