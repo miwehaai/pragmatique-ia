@@ -100,7 +100,7 @@ export default function AdminOllamaConfig() {
     },
   });
 
-  // Test connection
+  // Test connection via edge function proxy
   const testConnection = async () => {
     setIsTestingConnection(true);
     setConnectionStatus("idle");
@@ -111,21 +111,23 @@ export default function AdminOllamaConfig() {
     const startTime = Date.now();
 
     try {
-      // Test health endpoint
-      const healthResponse = await fetch(`${formData.ollama_central_endpoint}/api/tags`, {
+      // Call the ollama-proxy edge function instead of direct call
+      const { data, error } = await supabase.functions.invoke("ollama-proxy", {
         method: "GET",
-        headers: { "Content-Type": "application/json" },
       });
 
       const endTime = Date.now();
-      setLatencyMs(endTime - startTime);
+      setLatencyMs(data?.latencyMs || (endTime - startTime));
 
-      if (!healthResponse.ok) {
-        throw new Error(`Serveur non accessible (${healthResponse.status})`);
+      if (error) {
+        throw new Error(error.message || "Erreur de connexion au proxy");
       }
 
-      const data = await healthResponse.json();
-      const models = data.models || [];
+      if (data?.error) {
+        throw new Error(data.details || data.error);
+      }
+
+      const models = data?.models || [];
       setAvailableModels(models);
 
       // Check if selected model exists
@@ -134,9 +136,12 @@ export default function AdminOllamaConfig() {
       if (modelExists) {
         setConnectionStatus("success");
         setConnectionMessage(`Connexion réussie ! ${models.length} modèle(s) disponible(s).`);
-      } else {
+      } else if (models.length > 0) {
         setConnectionStatus("success");
         setConnectionMessage(`Connexion réussie mais le modèle "${formData.ollama_central_model}" n'est pas installé.`);
+      } else {
+        setConnectionStatus("success");
+        setConnectionMessage("Connexion réussie ! Aucun modèle installé.");
       }
     } catch (error: any) {
       setConnectionStatus("error");
