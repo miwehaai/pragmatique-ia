@@ -35,6 +35,7 @@ import {
   Server,
   Cpu,
   Receipt,
+  Sparkles,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -79,8 +80,8 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   {
     title: "IA",
     items: [
+      { title: "AI Studio", href: "/admin/ai-studio", icon: Sparkles },
       { title: "Agents IA Internes", href: "/admin/internal-agents", icon: Bot },
-      { title: "Bibliothèque Agents", href: "/admin/agents-library", icon: Bot },
       { title: "Workflows IA", href: "/admin/workflows", icon: Workflow },
       { title: "Crews IA", href: "/admin/crews", icon: Users },
       { title: "Agents déployés", href: "/admin/agents", icon: Bot },
