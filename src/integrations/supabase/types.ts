@@ -690,6 +690,7 @@ export type Database = {
           date_fin: string | null
           description: string | null
           fournisseur: string | null
+          fournisseur_id: string | null
           frequence: string | null
           id: string
           libelle: string
@@ -708,6 +709,7 @@ export type Database = {
           date_fin?: string | null
           description?: string | null
           fournisseur?: string | null
+          fournisseur_id?: string | null
           frequence?: string | null
           id?: string
           libelle: string
@@ -726,6 +728,7 @@ export type Database = {
           date_fin?: string | null
           description?: string | null
           fournisseur?: string | null
+          fournisseur_id?: string | null
           frequence?: string | null
           id?: string
           libelle?: string
@@ -735,7 +738,15 @@ export type Database = {
           type_charge?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "charges_societe_fournisseur_id_fkey"
+            columns: ["fournisseur_id"]
+            isOneToOne: false
+            referencedRelation: "fournisseurs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       cles_api: {
         Row: {
@@ -2309,6 +2320,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      fournisseurs: {
+        Row: {
+          actif: boolean | null
+          adresse: string | null
+          created_at: string
+          email: string | null
+          id: string
+          nom: string
+          notes: string | null
+          siret: string | null
+          telephone: string | null
+          type: string | null
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean | null
+          adresse?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          nom: string
+          notes?: string | null
+          siret?: string | null
+          telephone?: string | null
+          type?: string | null
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean | null
+          adresse?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          nom?: string
+          notes?: string | null
+          siret?: string | null
+          telephone?: string | null
+          type?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       generated_documents: {
         Row: {
