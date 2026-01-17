@@ -680,6 +680,63 @@ export type Database = {
           },
         ]
       }
+      charges_societe: {
+        Row: {
+          actif: boolean | null
+          categorie: string
+          created_at: string
+          date_debut: string | null
+          date_echeance: string | null
+          date_fin: string | null
+          description: string | null
+          fournisseur: string | null
+          frequence: string | null
+          id: string
+          libelle: string
+          montant: number
+          notes: string | null
+          reference_contrat: string | null
+          type_charge: string
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean | null
+          categorie: string
+          created_at?: string
+          date_debut?: string | null
+          date_echeance?: string | null
+          date_fin?: string | null
+          description?: string | null
+          fournisseur?: string | null
+          frequence?: string | null
+          id?: string
+          libelle: string
+          montant: number
+          notes?: string | null
+          reference_contrat?: string | null
+          type_charge: string
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean | null
+          categorie?: string
+          created_at?: string
+          date_debut?: string | null
+          date_echeance?: string | null
+          date_fin?: string | null
+          description?: string | null
+          fournisseur?: string | null
+          frequence?: string | null
+          id?: string
+          libelle?: string
+          montant?: number
+          notes?: string | null
+          reference_contrat?: string | null
+          type_charge?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       cles_api: {
         Row: {
           active: boolean
