@@ -97,8 +97,10 @@ interface TeamDesign {
   objectif: string;
   process: "sequential" | "hierarchical";
   use_memory: boolean;
+  usage_type?: "interne" | "externe" | "mixte";
   agents: {
     nom_agent: string;
+    prenom?: string;
     role_crewai: string;
     goal_crewai: string;
     backstory_crewai: string;
@@ -387,8 +389,16 @@ export default function AdminAIStudio() {
 
   const handleAITeamCreated = async (teamDesign: TeamDesign) => {
     try {
-      // Create team first
-      const { data: teamData, error: teamError } = await supabase
+      // Map usage_type to crews_crewai format
+      const usageTypeMap: Record<string, string> = {
+        interne: "interne",
+        externe: "externe",
+        mixte: "mixte"
+      };
+      const crewUsageType = usageTypeMap[teamDesign.usage_type || "interne"] || "interne";
+
+      // 1. Create team in internal_agent_teams (AI Studio)
+      const { data: internalTeamData, error: internalTeamError } = await supabase
         .from("internal_agent_teams")
         .insert({
           nom: teamDesign.nom,
@@ -401,16 +411,46 @@ export default function AdminAIStudio() {
         .select()
         .single();
 
-      if (teamError) throw teamError;
+      if (internalTeamError) throw internalTeamError;
 
-      // Create agents and their tasks
+      // 2. We need a client_id for crews_crewai - get the first client
+      const { data: clientData } = await supabase
+        .from("clients")
+        .select("id")
+        .limit(1)
+        .single();
+
+      if (!clientData) {
+        throw new Error("Aucun client trouvé pour créer l'équipe CrewAI");
+      }
+
+      // 3. Create team in crews_crewai (CrewAI) with link to internal
+      const { data: crewAiTeamData, error: crewAiTeamError } = await supabase
+        .from("crews_crewai")
+        .insert({
+          nom_crew: teamDesign.nom,
+          description: teamDesign.description,
+          process: teamDesign.process,
+          use_memory: teamDesign.use_memory,
+          usage_type: crewUsageType,
+          actif: true,
+          client_id: clientData.id,
+          internal_team_id: internalTeamData.id,
+        })
+        .select()
+        .single();
+
+      if (crewAiTeamError) throw crewAiTeamError;
+
+      // 4. Create agents in both systems and link them
       for (let i = 0; i < teamDesign.agents.length; i++) {
         const agent = teamDesign.agents[i];
         
-        const { data: agentData, error: agentError } = await supabase
+        // Create in internal_agents
+        const { data: internalAgentData, error: internalAgentError } = await supabase
           .from("internal_agents")
           .insert({
-            team_id: teamData.id,
+            team_id: internalTeamData.id,
             nom_agent: agent.nom_agent,
             role_crewai: agent.role_crewai,
             goal_crewai: agent.goal_crewai,
@@ -423,16 +463,47 @@ export default function AdminAIStudio() {
           .select()
           .single();
 
-        if (agentError) throw agentError;
+        if (internalAgentError) throw internalAgentError;
 
-        // Create tasks for this agent
+        // Create in agents_ia with link to internal
+        const { data: crewAgentData, error: crewAgentError } = await supabase
+          .from("agents_ia")
+          .insert({
+            nom_agent: agent.nom_agent,
+            prenom: agent.prenom || null,
+            role_crewai: agent.role_crewai,
+            goal_crewai: agent.goal_crewai,
+            backstory_crewai: agent.backstory_crewai,
+            instructions: agent.instructions,
+            allow_delegation: agent.allow_delegation,
+            projet_id: (await supabase.from("projets").select("id").limit(1).single()).data?.id || null,
+            actif: true,
+            internal_agent_id: internalAgentData.id,
+          })
+          .select()
+          .single();
+
+        if (crewAgentError) throw crewAgentError;
+
+        // Link agent to CrewAI team via crew_agents
+        const { error: linkError } = await supabase
+          .from("crew_agents")
+          .insert({
+            crew_id: crewAiTeamData.id,
+            agent_id: crewAgentData.id,
+            ordre: i,
+          });
+
+        if (linkError) throw linkError;
+
+        // Create tasks in internal_tasks
         for (let j = 0; j < agent.tasks.length; j++) {
           const task = agent.tasks[j];
-          const { error: taskError } = await supabase
+          const { error: internalTaskError } = await supabase
             .from("internal_tasks")
             .insert({
-              team_id: teamData.id,
-              agent_id: agentData.id,
+              team_id: internalTeamData.id,
+              agent_id: internalAgentData.id,
               nom_task: task.nom_task,
               description: task.description,
               expected_output: task.expected_output,
@@ -441,12 +512,29 @@ export default function AdminAIStudio() {
               actif: true,
             });
 
-          if (taskError) throw taskError;
+          if (internalTaskError) throw internalTaskError;
+
+          // Also create in tasks_crewai
+          const { error: crewTaskError } = await supabase
+            .from("tasks_crewai")
+            .insert({
+              crew_id: crewAiTeamData.id,
+              agent_id: crewAgentData.id,
+              nom_task: task.nom_task,
+              description: task.description,
+              expected_output: task.expected_output,
+              human_input: task.human_input,
+              async_execution: false,
+              ordre: j,
+            });
+
+          if (crewTaskError) throw crewTaskError;
         }
       }
 
       queryClient.invalidateQueries({ queryKey: ["ai-studio-teams"] });
-      toast.success("Équipe créée via l'IA !");
+      queryClient.invalidateQueries({ queryKey: ["admin-crews"] });
+      toast.success("Équipe créée via l'IA et synchronisée avec CrewAI !");
     } catch (error) {
       console.error("Error creating team:", error);
       toast.error("Erreur lors de la création de l'équipe");
