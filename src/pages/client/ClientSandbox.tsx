@@ -47,24 +47,34 @@ export default function ClientSandbox() {
       
       const projetIds = projets.map(p => p.id);
       
-      // Fetch agents with their deployment status
+      // Fetch agents
       const { data: agentsData, error } = await supabase
         .from("agents_ia")
-        .select(`
-          *,
-          agent_deployments (
-            status,
-            version_deployed,
-            config_hash,
-            deployed_at,
-            last_sync_at
-          )
-        `)
+        .select("*")
         .in("projet_id", projetIds)
         .eq("actif", true);
       
       if (error) throw error;
-      return agentsData || [];
+      
+      // Fetch deployments separately for this client
+      const { data: deploymentsData } = await supabase
+        .from("agent_deployments")
+        .select("source_agent_id, status, deployed_at")
+        .eq("client_id", clientUser.client_id)
+        .eq("actif", true);
+      
+      // Map deployments to agents by matching internal_agent_id
+      return (agentsData || []).map(agent => {
+        const deployment = deploymentsData?.find(d => 
+          // Check if agent has an internal_agent_id that was deployed
+          agent.internal_agent_id && d.source_agent_id === agent.internal_agent_id
+        );
+        return {
+          ...agent,
+          deployment_status: deployment?.status || null,
+          deployment_deployed_at: deployment?.deployed_at || null
+        };
+      });
     },
     enabled: !!clientUser?.client_id,
   });
@@ -128,8 +138,7 @@ export default function ClientSandbox() {
       const startTime = Date.now();
       
       // Check if agent is deployed and user wants to use deployed version
-      const deployment = agent.agent_deployments?.[0];
-      const isDeployed = deployment?.status === "deployed";
+      const isDeployed = agent.deployment_status === "deployed";
       const hasServer = !!clientConfig?.crewai_endpoint;
       const shouldUseServer = useDeployedAgent && isDeployed && hasServer;
 
@@ -245,8 +254,7 @@ Réponds de manière professionnelle et utile.`;
   };
 
   const selectedAgentData = agents?.find(a => a.id === selectedAgent);
-  const selectedDeployment = selectedAgentData?.agent_deployments?.[0];
-  const isAgentDeployed = selectedDeployment?.status === "deployed";
+  const isAgentDeployed = selectedAgentData?.deployment_status === "deployed";
   const hasServer = !!clientConfig?.crewai_endpoint;
 
   const getDeploymentStatusBadge = (status: DeploymentStatus | undefined) => {
@@ -333,7 +341,6 @@ Réponds de manière professionnelle et utile.`;
                     </SelectTrigger>
                     <SelectContent>
                       {agents.map((agent) => {
-                        const deployment = agent.agent_deployments?.[0];
                         return (
                           <SelectItem key={agent.id} value={agent.id}>
                             <div className="flex items-center gap-2">
@@ -344,7 +351,7 @@ Réponds de manière professionnelle et utile.`;
                                   v{agent.version}
                                 </Badge>
                               )}
-                              {deployment?.status === "deployed" && (
+                              {agent.deployment_status === "deployed" && (
                                 <Server className="w-3 h-3 text-green-500" />
                               )}
                             </div>
@@ -358,12 +365,12 @@ Réponds de manière professionnelle et utile.`;
                     <div className="p-3 rounded-lg bg-muted/50 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium">Statut de déploiement</span>
-                        {getDeploymentStatusBadge(selectedDeployment?.status as DeploymentStatus)}
+                        {getDeploymentStatusBadge(selectedAgentData.deployment_status as DeploymentStatus)}
                       </div>
                       
-                      {selectedDeployment?.deployed_at && (
+                      {selectedAgentData.deployment_deployed_at && (
                         <div className="text-xs text-muted-foreground">
-                          Déployé le {format(new Date(selectedDeployment.deployed_at), "dd MMM yyyy à HH:mm", { locale: fr })}
+                          Déployé le {format(new Date(selectedAgentData.deployment_deployed_at), "dd MMM yyyy à HH:mm", { locale: fr })}
                         </div>
                       )}
                       
