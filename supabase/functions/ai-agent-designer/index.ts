@@ -28,6 +28,75 @@ interface AgentDesign {
   tasks: AgentTask[];
 }
 
+// Ensure Ollama server is running via OVH control
+async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: string): Promise<{
+  ready: boolean;
+  starting: boolean;
+  message?: string;
+  error?: string;
+}> {
+  try {
+    console.log('Checking Ollama server status...');
+    
+    const response = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${supabaseServiceKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ action: 'ensure-running' }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('OVH server control error:', response.status, errorText);
+      return { ready: false, starting: false, error: `Erreur serveur: ${response.status}` };
+    }
+
+    const data = await response.json();
+    console.log('OVH server control response:', data);
+
+    // If server is ready (Ollama responding)
+    if (data.ollama_ready) {
+      return { ready: true, starting: false, message: 'Serveur Ollama prêt' };
+    }
+
+    // If server is starting
+    if (data.starting || data.ovh_status === 'ACTIVE') {
+      return { 
+        ready: false, 
+        starting: true, 
+        message: 'Le serveur démarre, veuillez patienter...' 
+      };
+    }
+
+    // Server needs to be started
+    console.log('Starting OVH server...');
+    const startResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${supabaseServiceKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ action: 'start' }),
+    });
+
+    if (!startResponse.ok) {
+      return { ready: false, starting: false, error: 'Impossible de démarrer le serveur' };
+    }
+
+    return { 
+      ready: false, 
+      starting: true, 
+      message: 'Démarrage du serveur en cours...' 
+    };
+
+  } catch (e) {
+    console.error('Error ensuring Ollama running:', e);
+    return { ready: false, starting: false, error: e instanceof Error ? e.message : 'Erreur inconnue' };
+  }
+}
+
 // Get central Ollama configuration
 async function getOllamaCentralConfig(supabase: any): Promise<{
   endpoint: string;
@@ -127,6 +196,31 @@ serve(async (req) => {
         }),
         { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // Ensure Ollama server is running
+    const serverStatus = await ensureOllamaRunning(supabaseUrl, supabaseServiceKey);
+    
+    if (!serverStatus.ready) {
+      if (serverStatus.starting) {
+        // Server is starting, tell frontend to retry
+        return new Response(JSON.stringify({ 
+          serverStarting: true,
+          message: serverStatus.message || 'Le serveur IA démarre...',
+          reply: null
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      } else {
+        // Server failed to start
+        return new Response(
+          JSON.stringify({ 
+            error: serverStatus.error || "Impossible de démarrer le serveur IA",
+            reply: "Le serveur IA n'a pas pu démarrer. Veuillez réessayer plus tard." 
+          }),
+          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     console.log(`AI Agent Designer: Using ${ollamaConfig.endpoint} with model ${ollamaConfig.model}`);
