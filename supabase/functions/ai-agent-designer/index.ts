@@ -38,31 +38,31 @@ async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: stri
   try {
     console.log('Checking Ollama server status...');
     
-    const response = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control`, {
-      method: 'POST',
+    // First check current status
+    const statusResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/status`, {
+      method: 'GET',
       headers: {
         'Authorization': `Bearer ${supabaseServiceKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ action: 'ensure-running' }),
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('OVH server control error:', response.status, errorText);
-      return { ready: false, starting: false, error: `Erreur serveur: ${response.status}` };
+    if (!statusResponse.ok) {
+      const errorText = await statusResponse.text();
+      console.error('OVH server status error:', statusResponse.status, errorText);
+      return { ready: false, starting: false, error: `Erreur serveur: ${statusResponse.status}` };
     }
 
-    const data = await response.json();
-    console.log('OVH server control response:', data);
+    const statusData = await statusResponse.json();
+    console.log('OVH server status:', statusData);
 
-    // If server is ready (Ollama responding)
-    if (data.ollama_ready) {
+    // If Ollama is ready, we're good
+    if (statusData.ollama_ready) {
       return { ready: true, starting: false, message: 'Serveur Ollama prêt' };
     }
 
-    // If server is starting
-    if (data.starting || data.ovh_status === 'ACTIVE') {
+    // If server is already starting, just wait
+    if (statusData.starting) {
       return { 
         ready: false, 
         starting: true, 
@@ -70,25 +70,35 @@ async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: stri
       };
     }
 
-    // Server needs to be started
-    console.log('Starting OVH server...');
-    const startResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${supabaseServiceKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ action: 'start' }),
-    });
+    // If OVH instance is not active, start it
+    if (statusData.ovh_status !== 'ACTIVE') {
+      console.log('Starting OVH server...');
+      const startResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${supabaseServiceKey}`,
+          'Content-Type': 'application/json',
+        },
+      });
 
-    if (!startResponse.ok) {
-      return { ready: false, starting: false, error: 'Impossible de démarrer le serveur' };
+      if (!startResponse.ok) {
+        const errorText = await startResponse.text();
+        console.error('Failed to start server:', startResponse.status, errorText);
+        return { ready: false, starting: false, error: 'Impossible de démarrer le serveur' };
+      }
+
+      return { 
+        ready: false, 
+        starting: true, 
+        message: 'Démarrage du serveur en cours...' 
+      };
     }
 
+    // OVH is active but Ollama not ready yet - still starting
     return { 
       ready: false, 
       starting: true, 
-      message: 'Démarrage du serveur en cours...' 
+      message: 'Le serveur démarre, Ollama en cours d\'initialisation...' 
     };
 
   } catch (e) {
