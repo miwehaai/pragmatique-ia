@@ -88,6 +88,35 @@ SERVICES D'IA-PARTNERS:
 
 Pour toute question détaillée, oriente vers le formulaire de contact ou propose un appel découverte.`;
 
+// Get central Ollama configuration
+async function getOllamaCentralConfig(supabase: any): Promise<{
+  endpoint: string;
+  model: string;
+  enabled: boolean;
+} | null> {
+  try {
+    const { data, error } = await supabase
+      .from('company_settings')
+      .select('ollama_central_endpoint, ollama_central_model, ollama_central_enabled')
+      .limit(1)
+      .single();
+
+    if (error || !data) {
+      console.error('Failed to get Ollama central config:', error);
+      return null;
+    }
+
+    return {
+      endpoint: data.ollama_central_endpoint || 'https://ollama.i-a.partners',
+      model: data.ollama_central_model || 'mistral',
+      enabled: data.ollama_central_enabled ?? true,
+    };
+  } catch (e) {
+    console.error('Error fetching Ollama config:', e);
+    return null;
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -98,6 +127,10 @@ serve(async (req) => {
     const ipAddress = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 
                       req.headers.get('cf-connecting-ip') || 
                       'unknown';
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // Check rate limit
     const rateLimitResult = await checkAndRecordRateLimit(ipAddress, 'ai-chat');
@@ -131,38 +164,92 @@ serve(async (req) => {
     const { message, history } = validationResult.data;
     console.log(`Processing chat message (${message.length} chars), history: ${history.length} messages`);
 
-    const messages = [
+    // Get central Ollama configuration
+    const ollamaConfig = await getOllamaCentralConfig(supabase);
+
+    if (!ollamaConfig || !ollamaConfig.enabled) {
+      console.error('Ollama central server not configured or disabled');
+      return new Response(
+        JSON.stringify({ 
+          error: "Service IA non disponible",
+          reply: "Le service IA n'est pas configuré. Veuillez nous contacter directement via le formulaire de contact." 
+        }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    console.log(`Using Ollama central server: ${ollamaConfig.endpoint} with model: ${ollamaConfig.model}`);
+
+    // Build messages for Ollama
+    const ollamaMessages = [
       { role: "system", content: SYSTEM_PROMPT },
-      ...history,
+      ...history.map(m => ({ role: m.role, content: m.content })),
       { role: "user", content: message }
     ];
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${Deno.env.get("LOVABLE_API_KEY")}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages,
-        max_tokens: 300,
-        temperature: 0.7,
-      }),
-    });
+    const startTime = Date.now();
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("AI Gateway error:", errorText);
-      throw new Error(`AI Gateway error: ${response.status}`);
+    try {
+      // Call central Ollama server
+      const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: ollamaConfig.model,
+          messages: ollamaMessages,
+          stream: false,
+          options: {
+            temperature: 0.7,
+            num_predict: 300,
+          }
+        }),
+      });
+
+      const latencyMs = Date.now() - startTime;
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`Ollama server error: ${response.status}`, errorText);
+        
+        return new Response(
+          JSON.stringify({ 
+            error: "Serveur Ollama indisponible",
+            reply: "Le serveur IA est temporairement indisponible. Veuillez nous contacter directement via le formulaire de contact." 
+          }),
+          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const data = await response.json();
+      const reply = data.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
+
+      console.log(`Ollama response received in ${latencyMs}ms, reply length: ${reply.length}`);
+
+      return new Response(JSON.stringify({ 
+        reply,
+        _meta: {
+          source: "ollama",
+          model: ollamaConfig.model,
+          latencyMs,
+        }
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+
+    } catch (fetchError: any) {
+      console.error("Failed to connect to Ollama server:", fetchError.message);
+      
+      return new Response(
+        JSON.stringify({ 
+          error: "Impossible de joindre le serveur Ollama",
+          reply: "Le serveur IA est actuellement injoignable. Veuillez nous contacter directement via le formulaire de contact ou réessayer plus tard." 
+        }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
-    const data = await response.json();
-    const reply = data.choices[0]?.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
-
-    return new Response(JSON.stringify({ reply }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
     console.error("Error in ai-chat function:", errorMessage);

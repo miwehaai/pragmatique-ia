@@ -56,6 +56,35 @@ async function logOllamaMetrics(
   }
 }
 
+// Get central Ollama configuration
+async function getOllamaCentralConfig(supabase: any): Promise<{
+  endpoint: string;
+  model: string;
+  enabled: boolean;
+} | null> {
+  try {
+    const { data, error } = await supabase
+      .from('company_settings')
+      .select('ollama_central_endpoint, ollama_central_model, ollama_central_enabled')
+      .limit(1)
+      .single();
+
+    if (error || !data) {
+      console.error('Failed to get Ollama central config:', error);
+      return null;
+    }
+
+    return {
+      endpoint: data.ollama_central_endpoint || 'https://ollama.i-a.partners',
+      model: data.ollama_central_model || 'mistral',
+      enabled: data.ollama_central_enabled ?? true,
+    };
+  } catch (e) {
+    console.error('Error fetching Ollama config:', e);
+    return null;
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -157,11 +186,11 @@ serve(async (req) => {
 
     const startTime = Date.now();
     let response: any;
-    let source: "crewai" | "lovable_ai" | "sandbox" = "sandbox";
+    let source: "crewai" | "ollama_central" = "ollama_central";
     let modelName = client?.ollama_model || "mistral";
     let ollamaMetrics: OllamaMetrics = {};
 
-    // If agent is deployed and client has CrewAI endpoint, use it
+    // Priority 1: If agent is deployed and client has CrewAI endpoint, use it
     if (deployment?.status === "deployed" && client?.crewai_endpoint) {
       try {
         console.log(`Calling deployed agent at ${client.crewai_endpoint}/api/agent/chat`);
@@ -215,22 +244,48 @@ serve(async (req) => {
             endpoint: "/api/agent/chat",
           });
           
-          throw new Error("CrewAI server error");
+          // Don't throw - fall through to central Ollama
+          console.log("Client CrewAI server failed, trying central Ollama server...");
         }
       } catch (crewaiError: any) {
-        console.error("Failed to call CrewAI server, falling back to local:", crewaiError);
-        // Fall through to local processing
+        console.error("Failed to call client CrewAI server:", crewaiError);
+        // Fall through to central Ollama
       }
     }
 
-    // Fallback: Build local response based on agent config
+    // Priority 2: Use central Ollama server
     if (!response) {
-      // Use the Lovable AI endpoint as fallback
-      const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+      const ollamaConfig = await getOllamaCentralConfig(supabase);
       
-      if (lovableApiKey) {
-        try {
-          const systemPrompt = `Tu es ${agent.nom_agent}, un agent IA avec les caractéristiques suivantes:
+      if (!ollamaConfig || !ollamaConfig.enabled) {
+        const latencyMs = Date.now() - startTime;
+        await logOllamaMetrics(supabase, {
+          clientId: clientUser.client_id,
+          agentId,
+          modelName: "none",
+          source: "sandbox",
+          totalLatencyMs: latencyMs,
+          status: "error",
+          errorType: "config_missing",
+          errorMessage: "No Ollama server configured (neither client nor central)",
+          endpoint: "/api/agent/chat",
+        });
+
+        return new Response(
+          JSON.stringify({ 
+            error: "Aucun serveur Ollama disponible",
+            message: "Ni le serveur client ni le serveur central Ollama ne sont configurés ou disponibles."
+          }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      console.log(`Using central Ollama server: ${ollamaConfig.endpoint} with model: ${ollamaConfig.model}`);
+      modelName = ollamaConfig.model;
+
+      try {
+        // Build system prompt from agent config
+        const systemPrompt = `Tu es ${agent.nom_agent}, un agent IA avec les caractéristiques suivantes:
 
 Rôle: ${agent.role_crewai || "Assistant IA"}
 Objectif: ${agent.goal_crewai || agent.mission || "Aider l'utilisateur"}
@@ -240,60 +295,92 @@ Instructions: ${agent.instructions || "Réponds de manière professionnelle et u
 
 Limites: ${agent.limites || "Aucune limite spécifique."}`;
 
-          const aiResponse = await fetch("https://api.lovable.dev/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${lovableApiKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: "google/gemini-2.5-flash",
-              messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: prompt }
-              ],
-              max_tokens: 2000,
-            }),
+        const ollamaResponse = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: ollamaConfig.model,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: prompt }
+            ],
+            stream: false,
+            options: {
+              temperature: 0.7,
+              num_predict: 2000,
+            }
+          }),
+        });
+
+        if (ollamaResponse.ok) {
+          const ollamaData = await ollamaResponse.json();
+          response = {
+            output: ollamaData.message?.content || "Pas de réponse",
+            agent: agent.nom_agent,
+            model: ollamaConfig.model,
+          };
+          source = "ollama_central";
+          
+          // Extract metrics from Ollama response
+          if (ollamaData.eval_count || ollamaData.prompt_eval_count) {
+            ollamaMetrics = {
+              prompt_tokens: ollamaData.prompt_eval_count,
+              completion_tokens: ollamaData.eval_count,
+              total_tokens: (ollamaData.prompt_eval_count || 0) + (ollamaData.eval_count || 0),
+              inference_time_ms: ollamaData.eval_duration ? Math.round(ollamaData.eval_duration / 1000000) : undefined,
+            };
+          }
+        } else {
+          const errorText = await ollamaResponse.text();
+          console.error("Central Ollama server error:", errorText);
+          
+          const latencyMs = Date.now() - startTime;
+          await logOllamaMetrics(supabase, {
+            clientId: clientUser.client_id,
+            agentId,
+            modelName,
+            source: "sandbox",
+            totalLatencyMs: latencyMs,
+            status: "error",
+            errorType: "http_error",
+            errorMessage: errorText.substring(0, 500),
+            endpoint: "/api/chat",
           });
 
-          if (aiResponse.ok) {
-            const aiData = await aiResponse.json();
-            response = {
-              output: aiData.choices?.[0]?.message?.content || "Pas de réponse",
-              agent: agent.nom_agent,
-              model: "gemini-2.5-flash",
-            };
-            source = "lovable_ai";
-            modelName = "gemini-2.5-flash";
-            
-            // Extract usage metrics from Lovable AI response
-            if (aiData.usage) {
-              ollamaMetrics = {
-                prompt_tokens: aiData.usage.prompt_tokens,
-                completion_tokens: aiData.usage.completion_tokens,
-                total_tokens: aiData.usage.total_tokens,
-              };
-            }
-          }
-        } catch (aiError) {
-          console.error("Lovable AI fallback error:", aiError);
+          return new Response(
+            JSON.stringify({ 
+              error: "Serveur Ollama central indisponible",
+              message: `Le serveur Ollama central (${ollamaConfig.endpoint}) a retourné une erreur.`
+            }),
+            { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
         }
+      } catch (ollamaError: any) {
+        console.error("Failed to connect to central Ollama server:", ollamaError);
+        
+        const latencyMs = Date.now() - startTime;
+        await logOllamaMetrics(supabase, {
+          clientId: clientUser.client_id,
+          agentId,
+          modelName,
+          source: "sandbox",
+          totalLatencyMs: latencyMs,
+          status: "error",
+          errorType: "connection",
+          errorMessage: ollamaError.message?.substring(0, 500) || "Connection failed",
+          endpoint: "/api/chat",
+        });
+
+        return new Response(
+          JSON.stringify({ 
+            error: "Impossible de joindre le serveur Ollama central",
+            message: `Échec de la connexion au serveur Ollama central. Vérifiez que le serveur est accessible.`
+          }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
-    }
-
-    // Final fallback
-    if (!response) {
-      response = {
-        output: `[Mode simulation] Agent ${agent.nom_agent} traite la demande: "${prompt.substring(0, 100)}..."
-
-Basé sur ma mission: ${agent.mission || "Non définie"}
-Et mes instructions: ${agent.instructions || "Non définies"}
-
-Je suis prêt à vous aider. Ce message est une simulation car le serveur CrewAI n'est pas disponible.`,
-        agent: agent.nom_agent,
-        simulated: true,
-      };
-      modelName = "simulation";
     }
 
     const latencyMs = Date.now() - startTime;
@@ -332,7 +419,7 @@ Je suis prêt à vous aider. Ce message est une simulation car le serveur CrewAI
           deployedAt: deployment?.deployed_at,
           latencyMs,
           model: response.model || modelName,
-          simulated: response.simulated || false,
+          simulated: false,
         },
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
