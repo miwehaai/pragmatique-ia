@@ -50,6 +50,7 @@ const AdminOllamaMonitoring = lazy(() => import("./pages/admin/AdminOllamaMonito
 const AdminOllamaConfig = lazy(() => import("./pages/admin/AdminOllamaConfig"));
 const AdminInternalAgents = lazy(() => import("./pages/admin/AdminInternalAgents"));
 const AdminCharges = lazy(() => import("./pages/admin/AdminCharges"));
+const AdminAIStudio = lazy(() => import("./pages/admin/AdminAIStudio"));
 
 // Client imports - lazy loaded
 const ClientLayout = lazy(() => import("./components/client/ClientLayout").then(m => ({ default: m.ClientLayout })));
@@ -139,6 +140,7 @@ const App = () => (
               <Route path="ollama-config" element={<AdminOllamaConfig />} />
               <Route path="internal-agents" element={<AdminInternalAgents />} />
               <Route path="charges" element={<AdminCharges />} />
+              <Route path="ai-studio" element={<AdminAIStudio />} />
             </Route>
             
             {/* Client Portal Routes */}
