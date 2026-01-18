@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
 import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
@@ -39,7 +40,10 @@ import {
   Wrench,
   X,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Settings2,
+  Plus,
+  Trash2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +80,7 @@ interface TeamAgent {
 }
 
 interface TeamDesign {
+  id?: string;
   nom: string;
   description: string;
   objectif: string;
@@ -85,10 +90,22 @@ interface TeamDesign {
   agents: TeamAgent[];
 }
 
+interface ExistingTeam {
+  id: string;
+  nom: string;
+  description?: string | null;
+  objectif?: string | null;
+  process?: string | null;
+  use_memory?: boolean | null;
+  usage_type?: string | null;
+  agents?: TeamAgent[];
+}
+
 interface AITeamDesignerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onTeamCreated: (team: TeamDesign) => void;
+  editingTeam?: ExistingTeam | null;
 }
 
 const MAX_RETRY_TIME = 5 * 60 * 1000;
@@ -121,6 +138,8 @@ const AVAILABLE_TOOLS: AgentTool[] = [
   { id: "database_query", nom: "Requêtes BDD", type: "interne", requires_config: false },
   { id: "api_caller", nom: "Appels API", type: "interne", requires_config: false },
   { id: "scraper", nom: "Web Scraping", type: "interne", requires_config: false },
+  { id: "document_writer", nom: "Rédaction documents", type: "interne", requires_config: false },
+  { id: "calculator", nom: "Calculateur", type: "interne", requires_config: false },
 ];
 
 // Groupes d'outils
@@ -129,13 +148,14 @@ const TOOL_CATEGORIES = {
   crm: { label: "CRM", icon: Database, tools: ["hubspot", "salesforce", "pipedrive"] },
   finance: { label: "Finance", icon: CreditCard, tools: ["qonto", "stripe", "quickbooks", "pennylane"] },
   productivity: { label: "Productivité", icon: FileText, tools: ["notion", "slack", "google_drive", "trello", "asana"] },
-  technical: { label: "Technique", icon: Wrench, tools: ["web_search", "file_reader", "code_executor", "database_query", "api_caller", "scraper"] },
+  technical: { label: "Technique", icon: Wrench, tools: ["web_search", "file_reader", "code_executor", "database_query", "api_caller", "scraper", "document_writer", "calculator"] },
 };
 
 export function AITeamDesignerDialog({ 
   open, 
   onOpenChange, 
-  onTeamCreated 
+  onTeamCreated,
+  editingTeam
 }: AITeamDesignerDialogProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -148,6 +168,31 @@ export function AITeamDesignerDialog({
   const [startupMessage, setStartupMessage] = useState("");
   const [conversationStep, setConversationStep] = useState(0);
   const [expandedAgents, setExpandedAgents] = useState<Set<number>>(new Set([0]));
+  const [showManualEdit, setShowManualEdit] = useState(false);
+  const [selectedAgentIndex, setSelectedAgentIndex] = useState(0);
+  
+  // Manual edit form state
+  const [manualForm, setManualForm] = useState({
+    nom: "",
+    description: "",
+    objectif: "",
+    process: "sequential" as "sequential" | "hierarchical",
+    use_memory: true,
+    usage_type: "interne" as "interne" | "externe" | "mixte",
+  });
+  
+  const [manualAgents, setManualAgents] = useState<TeamAgent[]>([{
+    nom_agent: "Agent 1",
+    prenom: "",
+    role_crewai: "",
+    goal_crewai: "",
+    backstory_crewai: "",
+    instructions: "",
+    allow_delegation: true,
+    tools: [],
+    tasks: []
+  }]);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
@@ -159,15 +204,32 @@ export function AITeamDesignerDialog({
     }
   });
 
-  // Initial welcome message
+  // Initialize with editing team data
   useEffect(() => {
-    if (open && messages.length === 0) {
+    if (open && editingTeam) {
+      setManualForm({
+        nom: editingTeam.nom || "",
+        description: editingTeam.description || "",
+        objectif: editingTeam.objectif || "",
+        process: (editingTeam.process as "sequential" | "hierarchical") || "sequential",
+        use_memory: editingTeam.use_memory ?? true,
+        usage_type: (editingTeam.usage_type as "interne" | "externe" | "mixte") || "interne",
+      });
+      if (editingTeam.agents && editingTeam.agents.length > 0) {
+        setManualAgents(editingTeam.agents);
+      }
+      setShowManualEdit(true);
+      setMessages([{
+        role: "assistant",
+        content: `📝 Vous modifiez l'équipe **${editingTeam.nom}**. Vous pouvez:\n\n1. **Modifier manuellement** les champs dans le panneau de droite\n2. **Me demander** des améliorations : "Ajoute un agent de support", "Optimise le workflow", etc.\n\nQue souhaitez-vous modifier ?`
+      }]);
+    } else if (open && !editingTeam && messages.length === 0) {
       setMessages([{
         role: "assistant",
         content: "👋 Bonjour ! Je vais vous aider à créer une équipe IA complète. Pour commencer, décrivez-moi :\n\n1. **L'objectif global** : que doit accomplir cette équipe ?\n2. **Le contexte métier** : quel est le domaine d'activité ?\n3. **Les utilisateurs** : qui va interagir avec cette équipe ?\n\nPar exemple : « Je veux une équipe qui gère le processus de recrutement : tri des CV, analyse des candidatures et suivi des candidats pour notre service RH. »"
       }]);
     }
-  }, [open, messages.length]);
+  }, [open, editingTeam]);
 
   // Auto-scroll
   useEffect(() => {
@@ -180,7 +242,6 @@ export function AITeamDesignerDialog({
   useEffect(() => {
     if (teamConfig) {
       setEditedAgents(teamConfig.agents);
-      // Expand first agent by default
       setExpandedAgents(new Set([0]));
     }
   }, [teamConfig]);
@@ -266,7 +327,6 @@ export function AITeamDesignerDialog({
         };
         setMessages(prev => [...prev, assistantMessage]);
 
-        // Track conversation step
         if (data.conversationStep) {
           setConversationStep(data.conversationStep);
         }
@@ -356,7 +416,115 @@ export function AITeamDesignerDialog({
     }));
   };
 
+  // Manual mode functions
+  const toggleManualAgentTool = (agentIndex: number, toolId: string) => {
+    setManualAgents(prev => prev.map((agent, ai) => {
+      if (ai !== agentIndex) return agent;
+      
+      const currentTools = agent.tools || [];
+      const existingTool = currentTools.find(t => t.id === toolId);
+      
+      if (existingTool) {
+        return { ...agent, tools: currentTools.filter(t => t.id !== toolId) };
+      } else {
+        const toolDef = AVAILABLE_TOOLS.find(t => t.id === toolId);
+        if (toolDef) {
+          return { ...agent, tools: [...currentTools, toolDef] };
+        }
+      }
+      return agent;
+    }));
+  };
+
+  const addManualAgent = () => {
+    const newIndex = manualAgents.length;
+    setManualAgents(prev => [...prev, {
+      nom_agent: `Agent ${newIndex + 1}`,
+      prenom: "",
+      role_crewai: "",
+      goal_crewai: "",
+      backstory_crewai: "",
+      instructions: "",
+      allow_delegation: true,
+      tools: [],
+      tasks: []
+    }]);
+    setSelectedAgentIndex(newIndex);
+  };
+
+  const removeManualAgent = (index: number) => {
+    if (manualAgents.length <= 1) {
+      toast.error("L'équipe doit avoir au moins un agent");
+      return;
+    }
+    setManualAgents(prev => prev.filter((_, i) => i !== index));
+    if (selectedAgentIndex >= index && selectedAgentIndex > 0) {
+      setSelectedAgentIndex(selectedAgentIndex - 1);
+    }
+  };
+
+  const updateManualAgent = (index: number, field: keyof TeamAgent, value: any) => {
+    setManualAgents(prev => prev.map((agent, i) => 
+      i === index ? { ...agent, [field]: value } : agent
+    ));
+  };
+
+  const addManualTask = (agentIndex: number) => {
+    setManualAgents(prev => prev.map((agent, i) => 
+      i === agentIndex 
+        ? {
+            ...agent,
+            tasks: [...agent.tasks, {
+              nom_task: `Tâche ${agent.tasks.length + 1}`,
+              description: "",
+              expected_output: "",
+              human_input: false
+            }]
+          }
+        : agent
+    ));
+  };
+
+  const removeManualTask = (agentIndex: number, taskIndex: number) => {
+    setManualAgents(prev => prev.map((agent, i) => 
+      i === agentIndex 
+        ? { ...agent, tasks: agent.tasks.filter((_, ti) => ti !== taskIndex) }
+        : agent
+    ));
+  };
+
+  const updateManualTask = (agentIndex: number, taskIndex: number, field: keyof AgentTask, value: any) => {
+    setManualAgents(prev => prev.map((agent, ai) => 
+      ai === agentIndex 
+        ? {
+            ...agent,
+            tasks: agent.tasks.map((task, ti) => 
+              ti === taskIndex ? { ...task, [field]: value } : task
+            )
+          }
+        : agent
+    ));
+  };
+
   const handleSaveTeam = () => {
+    // If using manual edit mode
+    if (showManualEdit) {
+      const finalConfig: TeamDesign = {
+        id: editingTeam?.id,
+        nom: manualForm.nom,
+        description: manualForm.description,
+        objectif: manualForm.objectif,
+        process: manualForm.process,
+        use_memory: manualForm.use_memory,
+        usage_type: manualForm.usage_type,
+        agents: manualAgents
+      };
+      onTeamCreated(finalConfig);
+      handleReset();
+      onOpenChange(false);
+      return;
+    }
+
     if (!teamConfig) return;
     
     const finalConfig: TeamDesign = {
@@ -378,6 +546,27 @@ export function AITeamDesignerDialog({
     setInput("");
     setConversationStep(0);
     setExpandedAgents(new Set([0]));
+    setShowManualEdit(false);
+    setSelectedAgentIndex(0);
+    setManualForm({
+      nom: "",
+      description: "",
+      objectif: "",
+      process: "sequential",
+      use_memory: true,
+      usage_type: "interne",
+    });
+    setManualAgents([{
+      nom_agent: "Agent 1",
+      prenom: "",
+      role_crewai: "",
+      goal_crewai: "",
+      backstory_crewai: "",
+      instructions: "",
+      allow_delegation: true,
+      tools: [],
+      tasks: []
+    }]);
     resetTranscript();
   };
 
@@ -398,14 +587,16 @@ export function AITeamDesignerDialog({
     "Équipe de création de contenu marketing"
   ];
 
+  const currentAgent = manualAgents[selectedAgentIndex];
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle className="flex items-center gap-2">
             <Users className="w-5 h-5 text-primary" />
-            Créer une équipe IA avec l'assistant
-            {conversationStep > 0 && !teamConfig && (
+            {editingTeam ? `Modifier l'équipe : ${editingTeam.nom}` : "Créer une équipe IA"}
+            {conversationStep > 0 && !teamConfig && !showManualEdit && (
               <Badge variant="secondary" className="ml-2">
                 Étape {conversationStep}/5
               </Badge>
@@ -417,12 +608,22 @@ export function AITeamDesignerDialog({
           {/* Chat Section */}
           <div className={cn(
             "flex flex-col transition-all duration-300",
-            teamConfig ? "w-1/2 border-r" : "w-full"
+            (teamConfig || showManualEdit) ? "w-1/2 border-r" : "w-full"
           )}>
-            {/* Quick prompts */}
-            {messages.length <= 1 && (
+            {/* Mode toggle */}
+            {!editingTeam && messages.length <= 1 && (
               <div className="px-4 py-2 border-b bg-muted/30">
-                <p className="text-xs text-muted-foreground mb-2">Suggestions rapides :</p>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs text-muted-foreground">Suggestions rapides :</p>
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => setShowManualEdit(!showManualEdit)}
+                    className="text-xs"
+                  >
+                    {showManualEdit ? "Mode IA" : "Mode manuel"}
+                  </Button>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {quickPrompts.map((prompt, i) => (
                     <Badge 
@@ -536,7 +737,9 @@ export function AITeamDesignerDialog({
                       ? "🎤 Parlez maintenant..." 
                       : serverStarting 
                         ? "Serveur en cours de démarrage..." 
-                        : "Décrivez votre équipe IA..."
+                        : editingTeam
+                          ? "Demandez des modifications..."
+                          : "Décrivez votre équipe IA..."
                   }
                   disabled={isLoading || serverStarting}
                   className={cn("flex-1", isListening && "border-red-500 ring-1 ring-red-500")}
@@ -553,8 +756,439 @@ export function AITeamDesignerDialog({
             </div>
           </div>
 
-          {/* Team Config Preview */}
-          {teamConfig && (
+          {/* Manual Edit Panel */}
+          {showManualEdit && (
+            <div className="w-1/2 flex flex-col overflow-hidden">
+              <div className="px-4 py-3 border-b bg-blue-50 dark:bg-blue-950/20 flex items-center gap-2">
+                <Users className="w-4 h-4 text-blue-600" />
+                <span className="text-sm font-medium text-blue-700 dark:text-blue-400">
+                  {editingTeam ? "Modifier l'équipe" : "Configuration manuelle"}
+                </span>
+                {!editingTeam && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="ml-auto"
+                    onClick={handleReset}
+                  >
+                    <RefreshCw className="w-3 h-3 mr-1" />
+                    Réinitialiser
+                  </Button>
+                )}
+              </div>
+
+              <Tabs defaultValue="general" className="flex-1 flex flex-col overflow-hidden">
+                <TabsList className="mx-4 mt-2 justify-start">
+                  <TabsTrigger value="general" className="text-xs">
+                    <Users className="w-3 h-3 mr-1" />
+                    Équipe
+                  </TabsTrigger>
+                  <TabsTrigger value="agents" className="text-xs">
+                    <Bot className="w-3 h-3 mr-1" />
+                    Agents ({manualAgents.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="tools" className="text-xs">
+                    <Plug className="w-3 h-3 mr-1" />
+                    Outils
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="general" className="flex-1 overflow-hidden m-0">
+                  <ScrollArea className="h-full p-4">
+                    <div className="space-y-4">
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">Informations de l'équipe</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Nom de l'équipe *</Label>
+                            <Input
+                              value={manualForm.nom}
+                              onChange={(e) => setManualForm({ ...manualForm, nom: e.target.value })}
+                              placeholder="Ex: Équipe Support Client"
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Description</Label>
+                            <textarea
+                              value={manualForm.description}
+                              onChange={(e) => setManualForm({ ...manualForm, description: e.target.value })}
+                              placeholder="Description de l'équipe..."
+                              className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                              rows={2}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Objectif</Label>
+                            <textarea
+                              value={manualForm.objectif}
+                              onChange={(e) => setManualForm({ ...manualForm, objectif: e.target.value })}
+                              placeholder="Objectif principal de l'équipe..."
+                              className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                              rows={2}
+                            />
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Settings2 className="w-4 h-4 text-muted-foreground" />
+                            Configuration
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Mode de travail</Label>
+                            <Select 
+                              value={manualForm.process} 
+                              onValueChange={(value: "sequential" | "hierarchical") => setManualForm({ ...manualForm, process: value })}
+                            >
+                              <SelectTrigger className="h-8 text-sm">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="sequential">Séquentiel</SelectItem>
+                                <SelectItem value="hierarchical">Hiérarchique</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Type d'usage</Label>
+                            <Select 
+                              value={manualForm.usage_type} 
+                              onValueChange={(value: "interne" | "externe" | "mixte") => setManualForm({ ...manualForm, usage_type: value })}
+                            >
+                              <SelectTrigger className="h-8 text-sm">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="interne">
+                                  <div className="flex items-center gap-2">
+                                    <Building2 className="w-4 h-4" />
+                                    <span>Interne</span>
+                                  </div>
+                                </SelectItem>
+                                <SelectItem value="externe">
+                                  <div className="flex items-center gap-2">
+                                    <Globe className="w-4 h-4" />
+                                    <span>Externe</span>
+                                  </div>
+                                </SelectItem>
+                                <SelectItem value="mixte">
+                                  <div className="flex items-center gap-2">
+                                    <Shuffle className="w-4 h-4" />
+                                    <span>Mixte</span>
+                                  </div>
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Mémoire partagée</Label>
+                            <Switch
+                              checked={manualForm.use_memory}
+                              onCheckedChange={(checked) => setManualForm({ ...manualForm, use_memory: checked })}
+                            />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="agents" className="flex-1 overflow-hidden m-0">
+                  <div className="flex flex-col h-full">
+                    {/* Agent selector */}
+                    <div className="px-4 py-2 border-b bg-muted/30">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {manualAgents.map((agent, index) => (
+                          <Badge 
+                            key={index}
+                            variant={selectedAgentIndex === index ? "default" : "outline"}
+                            className="cursor-pointer gap-1"
+                            onClick={() => setSelectedAgentIndex(index)}
+                          >
+                            <Bot className="w-3 h-3" />
+                            {agent.prenom || agent.nom_agent}
+                            {manualAgents.length > 1 && (
+                              <X 
+                                className="w-3 h-3 ml-1 hover:text-destructive" 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeManualAgent(index);
+                                }}
+                              />
+                            )}
+                          </Badge>
+                        ))}
+                        <Button variant="ghost" size="sm" onClick={addManualAgent} className="h-6 text-xs">
+                          <Plus className="w-3 h-3 mr-1" />
+                          Ajouter
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Agent editor */}
+                    <ScrollArea className="flex-1 p-4">
+                      {currentAgent && (
+                        <div className="space-y-4">
+                          <Card>
+                            <CardHeader className="pb-2">
+                              <CardTitle className="text-sm">Identité de l'agent</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-3">
+                              <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-1">
+                                  <Label className="text-xs">Prénom</Label>
+                                  <Input
+                                    value={currentAgent.prenom || ""}
+                                    onChange={(e) => updateManualAgent(selectedAgentIndex, "prenom", e.target.value)}
+                                    placeholder="Ex: Sophie"
+                                    className="h-8 text-sm"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-xs">Fonction *</Label>
+                                  <Input
+                                    value={currentAgent.nom_agent}
+                                    onChange={(e) => updateManualAgent(selectedAgentIndex, "nom_agent", e.target.value)}
+                                    placeholder="Ex: Analyste"
+                                    className="h-8 text-sm"
+                                  />
+                                </div>
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-xs">Rôle CrewAI</Label>
+                                <Input
+                                  value={currentAgent.role_crewai}
+                                  onChange={(e) => updateManualAgent(selectedAgentIndex, "role_crewai", e.target.value)}
+                                  placeholder="Ex: Senior Data Analyst"
+                                  className="h-8 text-sm"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-xs">Objectif / Goal</Label>
+                                <Input
+                                  value={currentAgent.goal_crewai}
+                                  onChange={(e) => updateManualAgent(selectedAgentIndex, "goal_crewai", e.target.value)}
+                                  placeholder="Objectif principal..."
+                                  className="h-8 text-sm"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-xs">Instructions</Label>
+                                <textarea
+                                  value={currentAgent.instructions}
+                                  onChange={(e) => updateManualAgent(selectedAgentIndex, "instructions", e.target.value)}
+                                  placeholder="Instructions détaillées..."
+                                  className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                                  rows={3}
+                                />
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <Label className="text-xs">Délégation autorisée</Label>
+                                <Switch
+                                  checked={currentAgent.allow_delegation}
+                                  onCheckedChange={(checked) => updateManualAgent(selectedAgentIndex, "allow_delegation", checked)}
+                                />
+                              </div>
+                            </CardContent>
+                          </Card>
+
+                          {/* Agent Tasks */}
+                          <Card>
+                            <CardHeader className="pb-2">
+                              <CardTitle className="text-sm flex items-center justify-between">
+                                <span className="flex items-center gap-2">
+                                  <ListChecks className="w-4 h-4" />
+                                  Tâches ({currentAgent.tasks.length})
+                                </span>
+                                <Button variant="ghost" size="sm" onClick={() => addManualTask(selectedAgentIndex)} className="h-6 text-xs">
+                                  <Plus className="w-3 h-3 mr-1" />
+                                  Ajouter
+                                </Button>
+                              </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-2">
+                              {currentAgent.tasks.length === 0 ? (
+                                <p className="text-xs text-muted-foreground text-center py-2">
+                                  Aucune tâche. Cliquez sur Ajouter pour en créer.
+                                </p>
+                              ) : (
+                                currentAgent.tasks.map((task, taskIndex) => (
+                                  <div key={taskIndex} className="border rounded-lg p-2 space-y-2">
+                                    <div className="flex items-start gap-2">
+                                      <Input
+                                        value={task.nom_task}
+                                        onChange={(e) => updateManualTask(selectedAgentIndex, taskIndex, "nom_task", e.target.value)}
+                                        placeholder="Nom de la tâche"
+                                        className="h-7 text-xs flex-1"
+                                      />
+                                      <Button 
+                                        variant="ghost" 
+                                        size="sm" 
+                                        className="h-7 w-7 p-0 text-destructive"
+                                        onClick={() => removeManualTask(selectedAgentIndex, taskIndex)}
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </Button>
+                                    </div>
+                                    <textarea
+                                      value={task.description}
+                                      onChange={(e) => updateManualTask(selectedAgentIndex, taskIndex, "description", e.target.value)}
+                                      placeholder="Description..."
+                                      className="w-full p-1.5 text-xs border rounded bg-background resize-none"
+                                      rows={2}
+                                    />
+                                    <div className="flex items-center justify-between pt-1 border-t">
+                                      <Label className="flex items-center gap-1 text-xs cursor-pointer">
+                                        <Hand className="w-3 h-3" />
+                                        Validation humaine
+                                      </Label>
+                                      <Switch
+                                        checked={task.human_input}
+                                        onCheckedChange={(checked) => updateManualTask(selectedAgentIndex, taskIndex, "human_input", checked)}
+                                        className="scale-75"
+                                      />
+                                    </div>
+                                  </div>
+                                ))
+                              )}
+                            </CardContent>
+                          </Card>
+                        </div>
+                      )}
+                    </ScrollArea>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="tools" className="flex-1 overflow-hidden m-0">
+                  <div className="flex flex-col h-full">
+                    {/* Agent selector for tools */}
+                    <div className="px-4 py-2 border-b bg-muted/30">
+                      <p className="text-xs text-muted-foreground mb-2">Sélectionnez un agent pour gérer ses outils :</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {manualAgents.map((agent, index) => {
+                          const toolCount = (agent.tools || []).length;
+                          return (
+                            <Badge 
+                              key={index}
+                              variant={selectedAgentIndex === index ? "default" : "outline"}
+                              className="cursor-pointer gap-1"
+                              onClick={() => setSelectedAgentIndex(index)}
+                            >
+                              <Bot className="w-3 h-3" />
+                              {agent.prenom || agent.nom_agent}
+                              {toolCount > 0 && (
+                                <span className="bg-primary-foreground/20 px-1 rounded text-[10px]">{toolCount}</span>
+                              )}
+                            </Badge>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <ScrollArea className="flex-1 p-4">
+                      <div className="space-y-4">
+                        {Object.entries(TOOL_CATEGORIES).map(([key, category]) => {
+                          const CategoryIcon = category.icon;
+                          const categoryTools = AVAILABLE_TOOLS.filter(t => category.tools.includes(t.id));
+                          const agentTools = currentAgent?.tools || [];
+                          
+                          return (
+                            <Card key={key}>
+                              <CardHeader className="pb-2">
+                                <CardTitle className="text-sm flex items-center gap-2">
+                                  <CategoryIcon className="w-4 h-4" />
+                                  {category.label}
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                <div className="grid grid-cols-2 gap-2">
+                                  {categoryTools.map((tool) => {
+                                    const isSelected = agentTools.some(t => t.id === tool.id);
+                                    return (
+                                      <div 
+                                        key={tool.id}
+                                        className={cn(
+                                          "flex items-center justify-between p-2 border rounded-lg cursor-pointer transition-all",
+                                          isSelected 
+                                            ? "border-primary bg-primary/5" 
+                                            : "hover:bg-muted/50"
+                                        )}
+                                        onClick={() => toggleManualAgentTool(selectedAgentIndex, tool.id)}
+                                      >
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-xs font-medium">{tool.nom}</span>
+                                          {tool.requires_config && (
+                                            <Badge variant="outline" className="text-[10px] px-1">API</Badge>
+                                          )}
+                                        </div>
+                                        <Switch
+                                          checked={isSelected}
+                                          onCheckedChange={() => toggleManualAgentTool(selectedAgentIndex, tool.id)}
+                                          className="scale-75"
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+
+                        {/* Selected tools summary */}
+                        {currentAgent && (currentAgent.tools || []).length > 0 && (
+                          <Card className="bg-muted/50">
+                            <CardHeader className="pb-2">
+                              <CardTitle className="text-sm">
+                                Outils de {currentAgent.prenom || currentAgent.nom_agent} ({(currentAgent.tools || []).length})
+                              </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                              <div className="flex flex-wrap gap-2">
+                                {(currentAgent.tools || []).map((tool) => (
+                                  <Badge 
+                                    key={tool.id} 
+                                    variant="default"
+                                    className="cursor-pointer gap-1"
+                                    onClick={() => toggleManualAgentTool(selectedAgentIndex, tool.id)}
+                                  >
+                                    {getToolIcon(tool.id)}
+                                    {tool.nom}
+                                    <X className="w-3 h-3 ml-1" />
+                                  </Badge>
+                                ))}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        )}
+                      </div>
+                    </ScrollArea>
+                  </div>
+                </TabsContent>
+              </Tabs>
+
+              <div className="p-4 border-t">
+                <Button 
+                  className="w-full" 
+                  onClick={handleSaveTeam}
+                  disabled={!manualForm.nom.trim() || manualAgents.length === 0}
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {editingTeam ? "Mettre à jour l'équipe" : `Créer l'équipe (${manualAgents.length} agent${manualAgents.length > 1 ? 's' : ''})`}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Team Config Preview from AI */}
+          {teamConfig && !showManualEdit && (
             <div className="w-1/2 flex flex-col overflow-hidden">
               <div className="px-4 py-3 border-b bg-green-50 dark:bg-green-950/20 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-green-600" />
@@ -763,7 +1397,7 @@ export function AITeamDesignerDialog({
           )}
         </div>
 
-        {!teamConfig && (
+        {!teamConfig && !showManualEdit && (
           <DialogFooter className="px-6 py-4 border-t">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Fermer
