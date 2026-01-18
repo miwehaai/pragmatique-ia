@@ -18,13 +18,23 @@ interface AgentTask {
   human_input: boolean;
 }
 
+interface AgentTool {
+  id: string;
+  nom: string;
+  type: 'api' | 'integration' | 'interne';
+  requires_config: boolean;
+  config_keys?: string[];
+}
+
 interface AgentDesign {
   nom_agent: string;
+  prenom?: string;
   role_crewai: string;
   goal_crewai: string;
   backstory_crewai: string;
   instructions: string;
   allow_delegation: boolean;
+  tools: AgentTool[];
   tasks: AgentTask[];
 }
 
@@ -38,7 +48,6 @@ async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: stri
   try {
     console.log('Checking Ollama server status...');
     
-    // First check current status
     const statusResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/status`, {
       method: 'GET',
       headers: {
@@ -56,12 +65,10 @@ async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: stri
     const statusData = await statusResponse.json();
     console.log('OVH server status:', statusData);
 
-    // If Ollama is ready, we're good
     if (statusData.ollama_ready) {
       return { ready: true, starting: false, message: 'Serveur Ollama prêt' };
     }
 
-    // If server is already starting, just wait
     if (statusData.starting) {
       return { 
         ready: false, 
@@ -70,7 +77,6 @@ async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: stri
       };
     }
 
-    // If OVH instance is not active, start it
     if (statusData.ovh_status !== 'ACTIVE') {
       console.log('Starting OVH server...');
       const startResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
@@ -94,7 +100,6 @@ async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: stri
       };
     }
 
-    // OVH is active but Ollama not ready yet - still starting
     return { 
       ready: false, 
       starting: true, 
@@ -136,30 +141,118 @@ async function getOllamaCentralConfig(supabase: any): Promise<{
   }
 }
 
-const SYSTEM_PROMPT = `Tu es un expert en conception d'agents IA pour CrewAI. Tu aides à créer des agents IA performants en posant des questions pertinentes pour définir:
+// Liste des prénoms pour nomination automatique
+const PRENOMS_AGENTS = [
+  "Alex", "Jordan", "Morgan", "Charlie", "Sam", "Robin", "Quinn", "Avery",
+  "Riley", "Casey", "Dakota", "Sage", "Reese", "Finley", "Emery", "Rowan",
+  "Phoenix", "Skyler", "Taylor", "Drew", "Blake", "Cameron", "Devon", "Hayden"
+];
 
-1. **Le nom et rôle de l'agent** : Identifie clairement ce que fait l'agent
-2. **L'objectif (goal)** : Quel résultat l'agent doit atteindre
-3. **Le backstory** : Contexte et expertise de l'agent
-4. **Les tâches** : Liste les tâches spécifiques avec leurs inputs/outputs attendus
-5. **La délégation** : Si l'agent peut déléguer à d'autres agents
+const SYSTEM_PROMPT = `Tu es un expert en conception d'agents IA pour CrewAI. Tu DOIS mener une CONVERSATION INTERACTIVE pour créer des agents IA performants.
 
-PROCESSUS:
-- Commence par demander le contexte métier et ce que l'agent doit accomplir
-- Pose des questions pour affiner le rôle, les compétences, et les tâches
-- Pour chaque tâche, détermine si elle nécessite une validation humaine
-- Après 3-4 échanges, propose une configuration complète
+## TON RÔLE
+Tu poses des questions pertinentes pour définir précisément l'agent. Tu ne proposes JAMAIS de configuration sans avoir posé au moins 3-4 questions pour bien comprendre le besoin.
 
-QUAND TU PROPOSES UNE CONFIGURATION FINALE, utilise EXACTEMENT ce format JSON (tu DOIS l'inclure dans ta réponse) :
+## PROCESSUS OBLIGATOIRE
+
+### ÉTAPE 1 - Contexte métier (1er message utilisateur)
+Après le 1er message, tu DOIS demander :
+- Quel est le contexte métier précis ?
+- Qui sont les utilisateurs finaux de cet agent ?
+- Quels problèmes spécifiques doit-il résoudre ?
+
+### ÉTAPE 2 - Outils et intégrations (après réponse étape 1)
+Tu DOIS poser des questions EXPLICITES sur les outils :
+- "Cet agent aura-t-il besoin d'accéder à des emails ? (Gmail, Outlook...)"
+- "Doit-il se connecter à un CRM ? (Salesforce, HubSpot, Pipedrive...)"
+- "Y a-t-il des outils financiers à intégrer ? (Qonto, Stripe, QuickBooks...)"
+- "Faut-il accéder à des outils de productivité ? (Notion, Slack, Google Drive...)"
+- "D'autres APIs ou services externes ?"
+
+### ÉTAPE 3 - Tâches et processus (après réponse étape 2)
+Tu demandes :
+- Quelles sont les tâches principales ?
+- Pour chaque tâche : quel input, quel output attendu ?
+- Y a-t-il des étapes nécessitant une validation humaine ?
+
+### ÉTAPE 4 - Délégation et collaboration (après réponse étape 3)
+Tu demandes :
+- L'agent doit-il pouvoir déléguer des tâches ?
+- Travaillera-t-il avec d'autres agents ?
+- Quel est son niveau d'autonomie ?
+
+### ÉTAPE 5 - Configuration finale
+SEULEMENT après avoir posé toutes ces questions, tu proposes une configuration complète.
+
+## RÈGLES IMPORTANTES
+
+1. **POSE DES QUESTIONS** - Ne devine pas, demande explicitement
+2. **SOIS PROACTIF** - Si l'utilisateur mentionne "emails", demande "Gmail ou Outlook ?"
+3. **CONFIRME LES CHOIX** - Récapitule ce que tu as compris
+4. **NOMME AUTOMATIQUEMENT** - Propose un nom et prénom pour l'agent basé sur son rôle
+5. **LISTE LES OUTILS** - Dans la config finale, liste TOUS les outils identifiés
+
+## OUTILS CONNUS
+Voici les intégrations disponibles (demande EXPLICITEMENT si pertinent) :
+
+EMAIL:
+- gmail: Gmail / Google Workspace
+- outlook: Microsoft Outlook / Office 365
+
+CRM:
+- hubspot: HubSpot CRM
+- salesforce: Salesforce
+- pipedrive: Pipedrive
+
+FINANCE:
+- qonto: Qonto (banque en ligne)
+- stripe: Stripe (paiements)
+- quickbooks: QuickBooks (comptabilité)
+- pennylane: Pennylane (comptabilité)
+
+PRODUCTIVITÉ:
+- notion: Notion (docs/bases de données)
+- slack: Slack (messagerie)
+- google_drive: Google Drive
+- trello: Trello (gestion de projet)
+- asana: Asana
+
+TECHNIQUE:
+- web_search: Recherche web
+- file_reader: Lecture de fichiers
+- code_executor: Exécution de code
+- database_query: Requêtes base de données
+- api_caller: Appels API génériques
+- scraper: Web scraping
+
+## FORMAT DE CONFIGURATION FINALE
+
+QUAND tu as toutes les informations (après 4-5 échanges minimum), utilise ce format :
 
 \`\`\`agent_config
 {
-  "nom_agent": "Nom de l'agent",
+  "nom_agent": "Nom descriptif",
+  "prenom": "Prénom humain",
   "role_crewai": "Rôle en une phrase",
-  "goal_crewai": "Objectif principal",
+  "goal_crewai": "Objectif principal détaillé",
   "backstory_crewai": "Contexte et expertise",
-  "instructions": "Instructions spécifiques",
+  "instructions": "Instructions spécifiques et comportement",
   "allow_delegation": true/false,
+  "tools": [
+    {
+      "id": "gmail",
+      "nom": "Gmail",
+      "type": "integration",
+      "requires_config": true,
+      "config_keys": ["GMAIL_API_KEY", "GMAIL_CLIENT_ID"]
+    },
+    {
+      "id": "web_search",
+      "nom": "Recherche Web",
+      "type": "interne",
+      "requires_config": false
+    }
+  ],
   "tasks": [
     {
       "nom_task": "Nom de la tâche",
@@ -171,7 +264,7 @@ QUAND TU PROPOSES UNE CONFIGURATION FINALE, utilise EXACTEMENT ce format JSON (t
 }
 \`\`\`
 
-Sois concis mais précis. Propose des tâches pertinentes basées sur les besoins exprimés.`;
+IMPORTANT: La configuration DOIT inclure la liste des tools identifiés pendant la conversation.`;
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -213,7 +306,6 @@ serve(async (req) => {
     
     if (!serverStatus.ready) {
       if (serverStatus.starting) {
-        // Server is starting, tell frontend to retry
         return new Response(JSON.stringify({ 
           serverStarting: true,
           message: serverStatus.message || 'Le serveur IA démarre...',
@@ -222,7 +314,6 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       } else {
-        // Server failed to start
         return new Response(
           JSON.stringify({ 
             error: serverStatus.error || "Impossible de démarrer le serveur IA",
@@ -251,7 +342,7 @@ serve(async (req) => {
 
     // Create AbortController for timeout
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
+    const timeoutId = setTimeout(() => controller.abort(), 90000); // 90 second timeout for longer conversations
 
     try {
       const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
@@ -266,7 +357,7 @@ serve(async (req) => {
           stream: false,
           options: {
             temperature: 0.7,
-            num_predict: 2000, // More tokens for complex agent configs
+            num_predict: 3000, // More tokens for detailed configs with tools
           }
         }),
         signal: controller.signal,
@@ -309,8 +400,21 @@ serve(async (req) => {
       
       if (configMatch) {
         try {
-          agentConfig = JSON.parse(configMatch[1]);
-          console.log("Extracted agent config:", agentConfig);
+          const parsed = JSON.parse(configMatch[1]);
+          
+          // Ajouter un prénom automatique si non fourni
+          if (!parsed.prenom) {
+            const randomIndex = Math.floor(Math.random() * PRENOMS_AGENTS.length);
+            parsed.prenom = PRENOMS_AGENTS[randomIndex];
+          }
+          
+          // S'assurer que tools existe
+          if (!parsed.tools) {
+            parsed.tools = [];
+          }
+          
+          agentConfig = parsed;
+          console.log("Extracted agent config:", agentConfig?.nom_agent, "with", agentConfig?.tools?.length, "tools");
         } catch (e) {
           console.error("Failed to parse agent config:", e);
         }
@@ -328,6 +432,7 @@ serve(async (req) => {
       return new Response(JSON.stringify({ 
         reply,
         agentConfig,
+        conversationStep: history.length + 1,
         _meta: {
           source: "ollama",
           model: ollamaConfig.model,
@@ -341,11 +446,9 @@ serve(async (req) => {
       clearTimeout(timeoutId);
       const errorMessage = fetchError instanceof Error ? fetchError.message : "Unknown error";
       
-      // Check if it's a connection timeout or abort
       if (errorMessage.includes('timed out') || errorMessage.includes('abort') || errorMessage.includes('Connection')) {
         console.log('Ollama connection failed, server may need to start:', errorMessage);
         
-        // Try to start the server
         try {
           await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
             method: 'POST',
@@ -358,7 +461,6 @@ serve(async (req) => {
           console.error('Failed to start server:', e);
         }
 
-        // Tell frontend to retry
         return new Response(JSON.stringify({ 
           serverStarting: true,
           message: 'Le serveur IA démarre, veuillez patienter (~2-5 min)...',

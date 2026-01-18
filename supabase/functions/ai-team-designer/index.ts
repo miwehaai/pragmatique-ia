@@ -19,13 +19,23 @@ interface AgentTask {
   human_input: boolean;
 }
 
+interface AgentTool {
+  id: string;
+  nom: string;
+  type: "api" | "integration" | "interne";
+  requires_config: boolean;
+  config_keys?: string[];
+}
+
 interface TeamAgent {
   nom_agent: string;
+  prenom?: string;
   role_crewai: string;
   goal_crewai: string;
   backstory_crewai: string;
   instructions: string;
   allow_delegation: boolean;
+  tools: AgentTool[];
   tasks: AgentTask[];
 }
 
@@ -34,8 +44,16 @@ interface TeamDesign {
   description: string;
   objectif: string;
   process: "sequential" | "hierarchical";
+  use_memory: boolean;
   agents: TeamAgent[];
 }
+
+// Prénoms pour nomination automatique
+const PRENOMS_AGENTS = [
+  "Alex", "Jordan", "Morgan", "Charlie", "Sam", "Robin", "Quinn", "Avery",
+  "Riley", "Casey", "Dakota", "Sage", "Reese", "Finley", "Emery", "Rowan",
+  "Phoenix", "Skyler", "Taylor", "Drew", "Blake", "Cameron", "Devon", "Hayden"
+];
 
 // Ensure server is running before making Ollama requests
 async function ensureServerRunning(): Promise<{ ready: boolean; starting: boolean; message: string }> {
@@ -48,7 +66,6 @@ async function ensureServerRunning(): Promise<{ ready: boolean; starting: boolea
   }
 
   try {
-    // Call ovh-server-control/ensure-running
     const response = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/ensure-running`, {
       method: "POST",
       headers: {
@@ -71,7 +88,7 @@ async function ensureServerRunning(): Promise<{ ready: boolean; starting: boolea
     }
   } catch (error) {
     console.error("Error ensuring server running:", error);
-    return { ready: true, starting: false, message: "" }; // Assume ready and let request fail if not
+    return { ready: true, starting: false, message: "" };
   }
 }
 
@@ -130,37 +147,84 @@ serve(async (req) => {
     // Basic Auth for nginx proxy
     const basicAuth = btoa(`${ollamaUser}:${ollamaPassword}`);
 
-    const systemPrompt = `Tu es un expert en conception d'équipes d'agents IA CrewAI. Tu aides les utilisateurs à créer des équipes complètes avec plusieurs agents spécialisés.
+    const systemPrompt = `Tu es un expert en conception d'équipes d'agents IA CrewAI. Tu DOIS mener une CONVERSATION INTERACTIVE pour créer des équipes complètes.
 
-Ton objectif est de:
-1. Comprendre le besoin de l'utilisateur (contexte, objectif, tâches à accomplir)
-2. Proposer une structure d'équipe optimale avec plusieurs agents
-3. Définir les tâches de chaque agent avec leurs dépendances
+## TON RÔLE
+Tu poses des questions pertinentes pour définir précisément l'équipe et ses agents. Tu ne proposes JAMAIS de configuration sans avoir posé au moins 4-5 questions.
 
-IMPORTANT: Quand l'utilisateur a fourni suffisamment d'informations, tu DOIS générer une configuration JSON complète de l'équipe.
+## PROCESSUS OBLIGATOIRE
 
-Format de réponse avec configuration:
-[Ta réponse conversationnelle expliquant l'équipe proposée]
+### ÉTAPE 1 - Objectif global (1er message)
+Après le 1er message, tu DOIS demander :
+- Quel est l'objectif principal de cette équipe ?
+- Quel problème métier doit-elle résoudre ?
+- Qui sont les utilisateurs finaux ?
+
+### ÉTAPE 2 - Processus et workflow (après réponse étape 1)
+Tu demandes :
+- Les tâches doivent-elles s'exécuter en séquence (une après l'autre) ou en parallèle avec coordination ?
+- Combien d'agents seraient nécessaires selon toi ?
+- Y a-t-il des étapes critiques nécessitant une validation humaine ?
+
+### ÉTAPE 3 - Outils et intégrations (OBLIGATOIRE)
+Tu DOIS poser des questions EXPLICITES sur les outils pour CHAQUE agent potentiel :
+- "L'équipe aura-t-elle besoin d'accéder à des emails ? (Gmail, Outlook...)"
+- "Faut-il se connecter à un CRM ? (Salesforce, HubSpot, Pipedrive...)"
+- "Y a-t-il des outils financiers à intégrer ? (Qonto, Stripe, Pennylane...)"
+- "Quels outils de productivité ? (Notion, Slack, Google Drive, Trello...)"
+- "D'autres APIs ou services métier ?"
+
+### ÉTAPE 4 - Détail des agents (après réponse étape 3)
+Pour chaque agent, tu demandes :
+- Quel est son rôle précis ?
+- Quelles sont ses tâches spécifiques ?
+- De quels outils a-t-il besoin parmi ceux mentionnés ?
+- Peut-il déléguer à d'autres agents ?
+
+### ÉTAPE 5 - Configuration finale
+SEULEMENT après avoir posé toutes ces questions, tu proposes une configuration complète avec tous les agents nommés automatiquement.
+
+## OUTILS CONNUS (demande EXPLICITEMENT si pertinents)
+
+EMAIL: gmail, outlook
+CRM: hubspot, salesforce, pipedrive
+FINANCE: qonto, stripe, quickbooks, pennylane
+PRODUCTIVITÉ: notion, slack, google_drive, trello, asana
+TECHNIQUE: web_search, file_reader, code_executor, database_query, api_caller, scraper
+
+## FORMAT DE CONFIGURATION FINALE
+
+Après 5+ échanges, quand tu as TOUTES les informations :
 
 ---TEAM_CONFIG_START---
 {
   "nom": "Nom de l'équipe",
-  "description": "Description de l'équipe",
+  "description": "Description complète",
   "objectif": "Objectif principal",
   "process": "sequential" ou "hierarchical",
-  "use_memory": true ou false (mémoire partagée entre agents),
+  "use_memory": true,
   "agents": [
     {
-      "nom_agent": "Nom de l'agent",
-      "role_crewai": "Rôle de l'agent",
+      "nom_agent": "Nom descriptif (ex: Analyste Données)",
+      "prenom": "Prénom humain",
+      "role_crewai": "Rôle en une phrase",
       "goal_crewai": "Objectif de l'agent",
-      "backstory_crewai": "Histoire et expertise de l'agent",
+      "backstory_crewai": "Expertise et contexte",
       "instructions": "Instructions détaillées",
       "allow_delegation": true/false,
+      "tools": [
+        {
+          "id": "gmail",
+          "nom": "Gmail",
+          "type": "integration",
+          "requires_config": true,
+          "config_keys": ["GMAIL_API_KEY"]
+        }
+      ],
       "tasks": [
         {
-          "nom_task": "Nom de la tâche",
-          "description": "Description détaillée",
+          "nom_task": "Nom tâche",
+          "description": "Description",
           "expected_output": "Résultat attendu",
           "human_input": false
         }
@@ -170,16 +234,15 @@ Format de réponse avec configuration:
 }
 ---TEAM_CONFIG_END---
 
-Bonnes pratiques pour les équipes:
-- "sequential": les tâches s'exécutent dans l'ordre, le résultat d'une tâche alimente la suivante
-- "hierarchical": un agent manager coordonne les autres agents
-- "use_memory": true permet aux agents de partager un contexte commun
-- Chaque agent doit avoir au moins 1 tâche
-- Les tâches critiques doivent avoir "human_input": true pour validation
-- Répartir équitablement le travail entre agents (2-5 tâches par agent)
-- Nommer les agents de manière descriptive (ex: "Analyste Données", "Rédacteur")`;
+## RÈGLES IMPORTANTES
 
-    // Build prompt from history for /api/generate (not /api/chat)
+1. **CONVERSATION OBLIGATOIRE** - Ne propose JAMAIS de config avant 4-5 échanges
+2. **QUESTIONS EXPLICITES** - Demande TOUJOURS les outils, ne devine pas
+3. **NOMINATION AUTOMATIQUE** - Propose un prénom unique pour chaque agent
+4. **OUTILS LISTÉS** - Chaque agent doit avoir sa liste d'outils
+5. **CONFIRME** - Récapitule ce que tu as compris avant la config finale`;
+
+    // Build prompt from history
     let fullPrompt = `${systemPrompt}\n\n`;
     
     for (const m of history) {
@@ -195,13 +258,12 @@ Bonnes pratiques pour les équipes:
 
     // Add timeout for Ollama call
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 90000);
+    const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 min timeout for teams
 
     const startTime = Date.now();
     let response;
     
     try {
-      // Call Ollama /api/generate with Basic Auth through nginx
       response = await fetch(`${OLLAMA_ENDPOINT}/api/generate`, {
         method: "POST",
         headers: { 
@@ -214,7 +276,7 @@ Bonnes pratiques pour les équipes:
           stream: false,
           options: {
             temperature: 0.7,
-            num_predict: 4000,
+            num_predict: 6000, // More tokens for multiple agents
           }
         }),
         signal: controller.signal,
@@ -223,7 +285,6 @@ Bonnes pratiques pour les équipes:
       clearTimeout(timeoutId);
       console.error("Fetch error:", fetchError);
       
-      // Connection error - server might be stopped
       return new Response(
         JSON.stringify({
           serverStarting: true,
@@ -241,7 +302,6 @@ Bonnes pratiques pour les équipes:
       const errorText = await response.text();
       console.error("Ollama error:", response.status, errorText);
       
-      // If 401/403, it's an auth issue
       if (response.status === 401 || response.status === 403) {
         throw new Error("Erreur d'authentification Ollama - vérifier OLLAMA_USER/OLLAMA_PASSWORD");
       }
@@ -264,7 +324,32 @@ Bonnes pratiques pour les équipes:
     if (configMatch) {
       try {
         const jsonStr = configMatch[1].trim();
-        teamConfig = JSON.parse(jsonStr);
+        const parsed = JSON.parse(jsonStr);
+        
+        // Ajouter des prénoms automatiques si non fournis
+        if (parsed.agents) {
+          const usedPrenoms: string[] = [];
+          parsed.agents = parsed.agents.map((agent: TeamAgent) => {
+            if (!agent.prenom) {
+              let prenom;
+              do {
+                const randomIndex = Math.floor(Math.random() * PRENOMS_AGENTS.length);
+                prenom = PRENOMS_AGENTS[randomIndex];
+              } while (usedPrenoms.includes(prenom) && usedPrenoms.length < PRENOMS_AGENTS.length);
+              usedPrenoms.push(prenom);
+              agent.prenom = prenom;
+            }
+            
+            // S'assurer que tools existe
+            if (!agent.tools) {
+              agent.tools = [];
+            }
+            
+            return agent;
+          });
+        }
+        
+        teamConfig = parsed;
         console.log("Parsed team config:", teamConfig?.nom, "with", teamConfig?.agents?.length, "agents");
       } catch (parseError) {
         console.error("Error parsing team config:", parseError);
@@ -280,6 +365,7 @@ Bonnes pratiques pour les équipes:
       JSON.stringify({ 
         reply: cleanReply, 
         teamConfig,
+        conversationStep: history.length + 1,
         serverStarting: false
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }

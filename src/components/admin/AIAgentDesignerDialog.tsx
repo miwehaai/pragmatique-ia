@@ -28,7 +28,14 @@ import {
   Server,
   Zap,
   Settings2,
-  Wrench
+  Wrench,
+  Plug,
+  Mail,
+  CreditCard,
+  Database,
+  Globe,
+  FileText,
+  X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +49,14 @@ interface AgentTask {
   description: string;
   expected_output: string;
   human_input: boolean;
+}
+
+interface AgentTool {
+  id: string;
+  nom: string;
+  type: "api" | "integration" | "interne";
+  requires_config: boolean;
+  config_keys?: string[];
 }
 
 interface AgentPersonality {
@@ -71,6 +86,7 @@ interface AgentDesign {
   est_public?: boolean;
   usage_type?: "internal" | "client" | "both";
   personality?: AgentPersonality;
+  tools?: AgentTool[];
   tasks: AgentTask[];
 }
 
@@ -109,8 +125,8 @@ interface AIAgentDesignerDialogProps {
   editingAgent?: ExistingAgent | null;
 }
 
-const MAX_RETRY_TIME = 5 * 60 * 1000; // 5 minutes
-const RETRY_INTERVAL = 10 * 1000; // 10 seconds
+const MAX_RETRY_TIME = 5 * 60 * 1000;
+const RETRY_INTERVAL = 10 * 1000;
 
 // Suggestions de ton pour l'IA
 const TONE_SUGGESTIONS = [
@@ -132,6 +148,46 @@ const PERSONALITY_SUGGESTIONS = [
   "Pédagogue - explique clairement",
 ];
 
+// Liste complète des outils disponibles avec catégories
+const AVAILABLE_TOOLS: AgentTool[] = [
+  // Email
+  { id: "gmail", nom: "Gmail", type: "integration", requires_config: true, config_keys: ["GMAIL_API_KEY", "GMAIL_CLIENT_ID"] },
+  { id: "outlook", nom: "Outlook", type: "integration", requires_config: true, config_keys: ["OUTLOOK_CLIENT_ID", "OUTLOOK_CLIENT_SECRET"] },
+  // CRM
+  { id: "hubspot", nom: "HubSpot", type: "integration", requires_config: true, config_keys: ["HUBSPOT_API_KEY"] },
+  { id: "salesforce", nom: "Salesforce", type: "integration", requires_config: true, config_keys: ["SALESFORCE_CLIENT_ID", "SALESFORCE_CLIENT_SECRET"] },
+  { id: "pipedrive", nom: "Pipedrive", type: "integration", requires_config: true, config_keys: ["PIPEDRIVE_API_KEY"] },
+  // Finance
+  { id: "qonto", nom: "Qonto", type: "integration", requires_config: true, config_keys: ["QONTO_API_KEY"] },
+  { id: "stripe", nom: "Stripe", type: "integration", requires_config: true, config_keys: ["STRIPE_SECRET_KEY"] },
+  { id: "quickbooks", nom: "QuickBooks", type: "integration", requires_config: true, config_keys: ["QUICKBOOKS_CLIENT_ID"] },
+  { id: "pennylane", nom: "Pennylane", type: "integration", requires_config: true, config_keys: ["PENNYLANE_API_KEY"] },
+  // Productivité
+  { id: "notion", nom: "Notion", type: "integration", requires_config: true, config_keys: ["NOTION_API_KEY"] },
+  { id: "slack", nom: "Slack", type: "integration", requires_config: true, config_keys: ["SLACK_BOT_TOKEN"] },
+  { id: "google_drive", nom: "Google Drive", type: "integration", requires_config: true, config_keys: ["GOOGLE_DRIVE_API_KEY"] },
+  { id: "trello", nom: "Trello", type: "integration", requires_config: true, config_keys: ["TRELLO_API_KEY"] },
+  { id: "asana", nom: "Asana", type: "integration", requires_config: true, config_keys: ["ASANA_API_KEY"] },
+  // Technique
+  { id: "web_search", nom: "Recherche Web", type: "interne", requires_config: false },
+  { id: "file_reader", nom: "Lecture de fichiers", type: "interne", requires_config: false },
+  { id: "code_executor", nom: "Exécution de code", type: "interne", requires_config: false },
+  { id: "database_query", nom: "Requêtes BDD", type: "interne", requires_config: false },
+  { id: "api_caller", nom: "Appels API", type: "interne", requires_config: false },
+  { id: "scraper", nom: "Web Scraping", type: "interne", requires_config: false },
+  { id: "document_writer", nom: "Rédaction documents", type: "interne", requires_config: false },
+  { id: "calculator", nom: "Calculateur", type: "interne", requires_config: false },
+];
+
+// Groupes d'outils pour l'affichage
+const TOOL_CATEGORIES = {
+  email: { label: "Email", icon: Mail, tools: ["gmail", "outlook"] },
+  crm: { label: "CRM", icon: Database, tools: ["hubspot", "salesforce", "pipedrive"] },
+  finance: { label: "Finance", icon: CreditCard, tools: ["qonto", "stripe", "quickbooks", "pennylane"] },
+  productivity: { label: "Productivité", icon: FileText, tools: ["notion", "slack", "google_drive", "trello", "asana"] },
+  technical: { label: "Technique", icon: Wrench, tools: ["web_search", "file_reader", "code_executor", "database_query", "api_caller", "scraper", "document_writer", "calculator"] },
+};
+
 export function AIAgentDesignerDialog({ 
   open, 
   onOpenChange, 
@@ -144,11 +200,13 @@ export function AIAgentDesignerDialog({
   const [isLoading, setIsLoading] = useState(false);
   const [agentConfig, setAgentConfig] = useState<AgentDesign | null>(null);
   const [editedTasks, setEditedTasks] = useState<AgentTask[]>([]);
+  const [editedTools, setEditedTools] = useState<AgentTool[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<string>("");
   const [serverStarting, setServerStarting] = useState(false);
   const [startupProgress, setStartupProgress] = useState(0);
   const [startupMessage, setStartupMessage] = useState("");
   const [showManualEdit, setShowManualEdit] = useState(false);
+  const [conversationStep, setConversationStep] = useState(0);
   
   // Manual edit form state
   const [manualForm, setManualForm] = useState({
@@ -214,7 +272,6 @@ export function AIAgentDesignerDialog({
         tools_crewai: [],
       });
       setShowManualEdit(true);
-      // Set initial message for editing mode
       setMessages([{
         role: "assistant",
         content: `📝 Vous modifiez l'agent **${editingAgent.nom_agent}**. Vous pouvez:\n\n1. **Modifier manuellement** les champs dans le panneau de droite\n2. **Me demander** des améliorations : "Rends le ton plus formel", "Ajoute une expertise en marketing", etc.\n\nQue souhaitez-vous modifier ?`
@@ -222,7 +279,7 @@ export function AIAgentDesignerDialog({
     } else if (open && !editingAgent && messages.length === 0) {
       setMessages([{
         role: "assistant",
-        content: "👋 Bonjour ! Je vais vous aider à créer un agent IA. Pour commencer, décrivez-moi :\n\n1. **Le contexte métier** : dans quel domaine l'agent va-t-il travailler ?\n2. **L'objectif principal** : que doit-il accomplir ?\n\nPar exemple : « Je veux un agent qui analyse les retours clients et génère des rapports de satisfaction. »"
+        content: "👋 Bonjour ! Je vais vous aider à créer un agent IA performant. Pour commencer, décrivez-moi :\n\n1. **Le contexte métier** : dans quel domaine l'agent va-t-il travailler ?\n2. **L'objectif principal** : que doit-il accomplir ?\n3. **Les utilisateurs** : qui va interagir avec cet agent ?\n\nPar exemple : « Je veux un agent qui analyse les retours clients et génère des rapports de satisfaction pour notre équipe marketing. »"
       }]);
     }
   }, [open, editingAgent]);
@@ -234,10 +291,11 @@ export function AIAgentDesignerDialog({
     }
   }, [messages]);
 
-  // Update edited tasks when agent config changes
+  // Update edited tasks and tools when agent config changes
   useEffect(() => {
     if (agentConfig) {
-      setEditedTasks(agentConfig.tasks);
+      setEditedTasks(agentConfig.tasks || []);
+      setEditedTools(agentConfig.tools || []);
     }
   }, [agentConfig]);
 
@@ -294,7 +352,6 @@ export function AIAgentDesignerDialog({
         const elapsed = Date.now() - startTimeRef.current;
         
         if (elapsed >= MAX_RETRY_TIME) {
-          // Timeout reached
           setServerStarting(false);
           setIsLoading(false);
           toast.error("Le serveur IA n'a pas pu démarrer dans le temps imparti");
@@ -305,7 +362,6 @@ export function AIAgentDesignerDialog({
           return;
         }
 
-        // Server is starting, show progress and retry
         setServerStarting(true);
         setStartupMessage(data.message || "Démarrage du serveur IA...");
         
@@ -326,10 +382,15 @@ export function AIAgentDesignerDialog({
         };
         setMessages(prev => [...prev, assistantMessage]);
 
+        // Track conversation step
+        if (data.conversationStep) {
+          setConversationStep(data.conversationStep);
+        }
+
         // If agent config was extracted, save it
         if (data.agentConfig) {
           setAgentConfig(data.agentConfig);
-          toast.success("Configuration d'agent détectée !");
+          toast.success("Configuration d'agent détectée ! Vérifiez et modifiez si nécessaire.");
         }
       }
 
@@ -374,9 +435,22 @@ export function AIAgentDesignerDialog({
     ));
   };
 
+  const toggleEditedTool = (toolId: string) => {
+    const existingTool = editedTools.find(t => t.id === toolId);
+    if (existingTool) {
+      setEditedTools(prev => prev.filter(t => t.id !== toolId));
+    } else {
+      const toolDef = AVAILABLE_TOOLS.find(t => t.id === toolId);
+      if (toolDef) {
+        setEditedTools(prev => [...prev, toolDef]);
+      }
+    }
+  };
+
   const handleSaveAgent = () => {
     // If using manual edit mode, build config from form
     if (showManualEdit) {
+      const selectedTools = AVAILABLE_TOOLS.filter(t => manualForm.tools_crewai.includes(t.id));
       const finalConfig: AgentDesign = {
         id: editingAgent?.id,
         nom_agent: manualForm.nom_agent,
@@ -401,6 +475,7 @@ export function AIAgentDesignerDialog({
           communication_style: manualForm.communication_style,
           expertise_domain: manualForm.expertise_domain,
         },
+        tools: selectedTools,
         tasks: editedTasks,
       };
       onAgentCreated(finalConfig);
@@ -413,7 +488,8 @@ export function AIAgentDesignerDialog({
     
     const finalConfig: AgentDesign = {
       ...agentConfig,
-      tasks: editedTasks
+      tasks: editedTasks,
+      tools: editedTools,
     };
 
     onAgentCreated(finalConfig);
@@ -425,9 +501,11 @@ export function AIAgentDesignerDialog({
     setMessages([]);
     setAgentConfig(null);
     setEditedTasks([]);
+    setEditedTools([]);
     setInput("");
     setSelectedTeamId("");
     setShowManualEdit(false);
+    setConversationStep(0);
     setManualForm({
       nom_agent: "",
       prenom: "",
@@ -453,20 +531,6 @@ export function AIAgentDesignerDialog({
     });
     resetTranscript();
   };
-
-  // Available tools list
-  const AVAILABLE_TOOLS = [
-    { id: "web_search", name: "Recherche Web", description: "Recherche d'informations sur internet" },
-    { id: "file_reader", name: "Lecture de fichiers", description: "Lire et analyser des fichiers" },
-    { id: "code_executor", name: "Exécution de code", description: "Exécuter du code Python" },
-    { id: "email_sender", name: "Envoi d'emails", description: "Envoyer des emails automatiquement" },
-    { id: "database_query", name: "Requêtes BDD", description: "Interroger des bases de données" },
-    { id: "api_caller", name: "Appels API", description: "Appeler des APIs externes" },
-    { id: "document_writer", name: "Rédaction documents", description: "Créer des documents structurés" },
-    { id: "calculator", name: "Calculateur", description: "Effectuer des calculs complexes" },
-    { id: "scraper", name: "Web Scraping", description: "Extraire des données de sites web" },
-    { id: "scheduler", name: "Planificateur", description: "Planifier des tâches" },
-  ];
 
   const toggleTool = (toolId: string) => {
     if (manualForm.tools_crewai.includes(toolId)) {
@@ -497,19 +561,34 @@ export function AIAgentDesignerDialog({
   };
 
   const quickPrompts = [
-    "Créer un agent d'analyse de données",
-    "Agent de rédaction de contenu",
-    "Assistant de recherche",
-    "Agent de support client"
+    "Un agent pour analyser des données clients",
+    "Un assistant pour la rédaction de contenus",
+    "Un agent de support client automatisé",
+    "Un agent pour gérer les emails et calendrier"
   ];
+
+  const getToolIcon = (toolId: string) => {
+    for (const [key, cat] of Object.entries(TOOL_CATEGORIES)) {
+      if (cat.tools.includes(toolId)) {
+        const Icon = cat.icon;
+        return <Icon className="w-3 h-3" />;
+      }
+    }
+    return <Plug className="w-3 h-3" />;
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl h-[90vh] flex flex-col p-0">
+      <DialogContent className="max-w-6xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
             {editingAgent ? `Modifier l'agent : ${editingAgent.nom_agent}` : "Créer un agent avec l'IA"}
+            {conversationStep > 0 && !agentConfig && (
+              <Badge variant="secondary" className="ml-2">
+                Étape {conversationStep}/5
+              </Badge>
+            )}
           </DialogTitle>
         </DialogHeader>
 
@@ -523,7 +602,7 @@ export function AIAgentDesignerDialog({
             {!editingAgent && messages.length <= 1 && (
               <div className="px-4 py-2 border-b bg-muted/30">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs text-muted-foreground">Suggestions :</p>
+                  <p className="text-xs text-muted-foreground">Suggestions rapides :</p>
                   <Button 
                     variant="ghost" 
                     size="sm"
@@ -538,7 +617,7 @@ export function AIAgentDesignerDialog({
                     <Badge 
                       key={i}
                       variant="outline" 
-                      className="cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"
+                      className="cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-xs"
                       onClick={() => setInput(prompt)}
                     >
                       {prompt}
@@ -693,10 +772,10 @@ export function AIAgentDesignerDialog({
                   </TabsTrigger>
                   <TabsTrigger value="advanced" className="text-xs">
                     <Settings2 className="w-3 h-3 mr-1" />
-                    Paramètres avancés
+                    Avancé
                   </TabsTrigger>
                   <TabsTrigger value="tools" className="text-xs">
-                    <Wrench className="w-3 h-3 mr-1" />
+                    <Plug className="w-3 h-3 mr-1" />
                     Outils
                   </TabsTrigger>
                 </TabsList>
@@ -704,7 +783,6 @@ export function AIAgentDesignerDialog({
                 <TabsContent value="general" className="flex-1 overflow-hidden m-0">
                   <ScrollArea className="h-full p-4">
                     <div className="space-y-4">
-                      {/* Basic Info */}
                       <Card>
                         <CardHeader className="pb-2">
                           <CardTitle className="text-sm">Identité de l'agent</CardTitle>
@@ -751,7 +829,6 @@ export function AIAgentDesignerDialog({
                         </CardContent>
                       </Card>
 
-                      {/* CrewAI Config */}
                       <Card>
                         <CardHeader className="pb-2">
                           <CardTitle className="text-sm">Configuration CrewAI</CardTitle>
@@ -794,26 +871,6 @@ export function AIAgentDesignerDialog({
                           </div>
                         </CardContent>
                       </Card>
-
-                      {/* Preview */}
-                      {(manualForm.prenom || manualForm.nom_agent || manualForm.tone) && (
-                        <Card className="bg-muted/50">
-                          <CardHeader className="pb-2">
-                            <CardTitle className="text-sm">Aperçu</CardTitle>
-                          </CardHeader>
-                          <CardContent className="text-xs space-y-1">
-                            {manualForm.prenom && <p>👤 {manualForm.prenom} - {manualForm.nom_agent}</p>}
-                            {manualForm.tone && <p>🗣️ {manualForm.tone}</p>}
-                            {manualForm.expertise_domain && <p>🎯 {manualForm.expertise_domain}</p>}
-                            {manualForm.personality_traits.length > 0 && (
-                              <p>✨ {manualForm.personality_traits.map(t => t.split(" - ")[0]).join(", ")}</p>
-                            )}
-                            {manualForm.tools_crewai.length > 0 && (
-                              <p>🔧 {manualForm.tools_crewai.length} outil(s) configuré(s)</p>
-                            )}
-                          </CardContent>
-                        </Card>
-                      )}
                     </div>
                   </ScrollArea>
                 </TabsContent>
@@ -821,7 +878,6 @@ export function AIAgentDesignerDialog({
                 <TabsContent value="advanced" className="flex-1 overflow-hidden m-0">
                   <ScrollArea className="h-full p-4">
                     <div className="space-y-4">
-                      {/* Personality */}
                       <Card>
                         <CardHeader className="pb-2">
                           <CardTitle className="text-sm flex items-center gap-2">
@@ -877,16 +933,6 @@ export function AIAgentDesignerDialog({
                           </div>
 
                           <div className="space-y-1">
-                            <Label className="text-xs">Style de communication</Label>
-                            <Input
-                              value={manualForm.communication_style}
-                              onChange={(e) => setManualForm({ ...manualForm, communication_style: e.target.value })}
-                              placeholder="Ex: Utilise des exemples concrets..."
-                              className="h-8 text-sm"
-                            />
-                          </div>
-
-                          <div className="space-y-1">
                             <Label className="text-xs">Backstory</Label>
                             <textarea
                               value={manualForm.backstory_crewai}
@@ -899,7 +945,6 @@ export function AIAgentDesignerDialog({
                         </CardContent>
                       </Card>
 
-                      {/* Advanced Settings */}
                       <Card>
                         <CardHeader className="pb-2">
                           <CardTitle className="text-sm flex items-center gap-2">
@@ -933,26 +978,6 @@ export function AIAgentDesignerDialog({
                             </div>
                           </div>
                           <div className="space-y-1">
-                            <Label className="text-xs">Limites</Label>
-                            <textarea
-                              value={manualForm.limites}
-                              onChange={(e) => setManualForm({ ...manualForm, limites: e.target.value })}
-                              placeholder="Ce que l'agent ne doit pas faire..."
-                              className="w-full p-2 text-sm border rounded-md bg-background resize-none"
-                              rows={2}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs">Sources de données</Label>
-                            <textarea
-                              value={manualForm.sources_donnees}
-                              onChange={(e) => setManualForm({ ...manualForm, sources_donnees: e.target.value })}
-                              placeholder="Les sources de données accessibles..."
-                              className="w-full p-2 text-sm border rounded-md bg-background resize-none"
-                              rows={2}
-                            />
-                          </div>
-                          <div className="space-y-1">
                             <Label className="text-xs">Type d'usage</Label>
                             <select
                               value={manualForm.usage_type}
@@ -973,56 +998,52 @@ export function AIAgentDesignerDialog({
                 <TabsContent value="tools" className="flex-1 overflow-hidden m-0">
                   <ScrollArea className="h-full p-4">
                     <div className="space-y-4">
-                      <Card>
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm flex items-center gap-2">
-                            <Wrench className="w-4 h-4 text-orange-500" />
-                            Outils disponibles
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-xs text-muted-foreground mb-4">
-                            Sélectionnez les outils que cet agent pourra utiliser lors de ses tâches.
-                          </p>
-                          <div className="space-y-2">
-                            {AVAILABLE_TOOLS.map((tool) => {
-                              const isSelected = manualForm.tools_crewai.includes(tool.id);
-                              return (
-                                <div 
-                                  key={tool.id}
-                                  className={cn(
-                                    "flex items-center justify-between p-3 border rounded-lg cursor-pointer transition-all",
-                                    isSelected 
-                                      ? "border-primary bg-primary/5" 
-                                      : "hover:bg-muted/50"
-                                  )}
-                                  onClick={() => toggleTool(tool.id)}
-                                >
-                                  <div className="flex items-center gap-3">
-                                    <div className={cn(
-                                      "w-8 h-8 rounded-lg flex items-center justify-center",
-                                      isSelected ? "bg-primary/10" : "bg-muted"
-                                    )}>
-                                      <Wrench className={cn(
-                                        "w-4 h-4",
-                                        isSelected ? "text-primary" : "text-muted-foreground"
-                                      )} />
+                      {Object.entries(TOOL_CATEGORIES).map(([key, category]) => {
+                        const CategoryIcon = category.icon;
+                        const categoryTools = AVAILABLE_TOOLS.filter(t => category.tools.includes(t.id));
+                        
+                        return (
+                          <Card key={key}>
+                            <CardHeader className="pb-2">
+                              <CardTitle className="text-sm flex items-center gap-2">
+                                <CategoryIcon className="w-4 h-4" />
+                                {category.label}
+                              </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                              <div className="grid grid-cols-2 gap-2">
+                                {categoryTools.map((tool) => {
+                                  const isSelected = manualForm.tools_crewai.includes(tool.id);
+                                  return (
+                                    <div 
+                                      key={tool.id}
+                                      className={cn(
+                                        "flex items-center justify-between p-2 border rounded-lg cursor-pointer transition-all",
+                                        isSelected 
+                                          ? "border-primary bg-primary/5" 
+                                          : "hover:bg-muted/50"
+                                      )}
+                                      onClick={() => toggleTool(tool.id)}
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-xs font-medium">{tool.nom}</span>
+                                        {tool.requires_config && (
+                                          <Badge variant="outline" className="text-[10px] px-1">API</Badge>
+                                        )}
+                                      </div>
+                                      <Switch
+                                        checked={isSelected}
+                                        onCheckedChange={() => toggleTool(tool.id)}
+                                        className="scale-75"
+                                      />
                                     </div>
-                                    <div>
-                                      <p className="text-sm font-medium">{tool.name}</p>
-                                      <p className="text-xs text-muted-foreground">{tool.description}</p>
-                                    </div>
-                                  </div>
-                                  <Switch
-                                    checked={isSelected}
-                                    onCheckedChange={() => toggleTool(tool.id)}
-                                  />
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </CardContent>
-                      </Card>
+                                  );
+                                })}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
 
                       {manualForm.tools_crewai.length > 0 && (
                         <Card className="bg-muted/50">
@@ -1037,11 +1058,12 @@ export function AIAgentDesignerDialog({
                                   <Badge 
                                     key={toolId} 
                                     variant="default"
-                                    className="cursor-pointer"
+                                    className="cursor-pointer gap-1"
                                     onClick={() => toggleTool(toolId)}
                                   >
-                                    {tool?.name || toolId}
-                                    <span className="ml-1 opacity-60">×</span>
+                                    {getToolIcon(toolId)}
+                                    {tool?.nom || toolId}
+                                    <X className="w-3 h-3 ml-1" />
                                   </Badge>
                                 );
                               })}
@@ -1073,7 +1095,7 @@ export function AIAgentDesignerDialog({
               <div className="px-4 py-3 border-b bg-green-50 dark:bg-green-950/20 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-green-600" />
                 <span className="text-sm font-medium text-green-700 dark:text-green-400">
-                  Configuration détectée
+                  Configuration détectée - {agentConfig.prenom} {agentConfig.nom_agent}
                 </span>
                 <Button 
                   variant="ghost" 
@@ -1093,7 +1115,7 @@ export function AIAgentDesignerDialog({
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm flex items-center gap-2">
                         <Bot className="w-4 h-4" />
-                        {agentConfig.nom_agent}
+                        {agentConfig.prenom && `${agentConfig.prenom} - `}{agentConfig.nom_agent}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-2 text-sm">
@@ -1111,6 +1133,69 @@ export function AIAgentDesignerDialog({
                           {agentConfig.allow_delegation ? "Oui" : "Non"}
                         </Badge>
                       </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Tools */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Plug className="w-4 h-4" />
+                        Outils et intégrations ({editedTools.length})
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {editedTools.length > 0 ? (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-2">
+                            {editedTools.map((tool) => (
+                              <Badge 
+                                key={tool.id} 
+                                variant="default"
+                                className="cursor-pointer gap-1"
+                                onClick={() => toggleEditedTool(tool.id)}
+                              >
+                                {getToolIcon(tool.id)}
+                                {tool.nom}
+                                {tool.requires_config && (
+                                  <span className="opacity-60 text-[10px]">(API)</span>
+                                )}
+                                <X className="w-3 h-3 ml-1" />
+                              </Badge>
+                            ))}
+                          </div>
+                          <Separator className="my-2" />
+                          <p className="text-xs text-muted-foreground">Cliquez pour retirer un outil. Ajoutez-en via les catégories ci-dessous :</p>
+                          <div className="flex flex-wrap gap-1">
+                            {AVAILABLE_TOOLS.filter(t => !editedTools.find(et => et.id === t.id)).slice(0, 10).map((tool) => (
+                              <Badge 
+                                key={tool.id} 
+                                variant="outline"
+                                className="cursor-pointer text-xs hover:bg-primary/10"
+                                onClick={() => toggleEditedTool(tool.id)}
+                              >
+                                + {tool.nom}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="text-xs text-muted-foreground mb-2">Aucun outil détecté. Ajoutez-en :</p>
+                          <div className="flex flex-wrap gap-1">
+                            {AVAILABLE_TOOLS.slice(0, 12).map((tool) => (
+                              <Badge 
+                                key={tool.id} 
+                                variant="outline"
+                                className="cursor-pointer text-xs hover:bg-primary/10"
+                                onClick={() => toggleEditedTool(tool.id)}
+                              >
+                                + {tool.nom}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
 
@@ -1178,12 +1263,20 @@ export function AIAgentDesignerDialog({
               <div className="p-4 border-t">
                 <Button className="w-full" onClick={handleSaveAgent}>
                   <Save className="w-4 h-4 mr-2" />
-                  Créer l'agent et ses tâches
+                  Créer l'agent
                 </Button>
               </div>
             </div>
           )}
         </div>
+
+        {!agentConfig && !showManualEdit && (
+          <DialogFooter className="px-6 py-4 border-t">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Fermer
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );
