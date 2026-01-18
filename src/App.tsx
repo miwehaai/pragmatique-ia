@@ -48,6 +48,11 @@ const AdminOllamaMonitoring = lazy(() => import("./pages/admin/AdminOllamaMonito
 const AdminOllamaConfig = lazy(() => import("./pages/admin/AdminOllamaConfig"));
 const AdminCharges = lazy(() => import("./pages/admin/AdminCharges"));
 const AdminAIStudioUnified = lazy(() => import("./pages/admin/AdminAIStudioUnified"));
+const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
+
+// Blog pages - lazy loaded
+const Blog = lazy(() => import("./pages/Blog"));
+const BlogPost = lazy(() => import("./pages/BlogPost"));
 
 // Client imports - lazy loaded
 const ClientLayout = lazy(() => import("./components/client/ClientLayout").then(m => ({ default: m.ClientLayout })));
@@ -106,6 +111,10 @@ const App = () => (
             {/* Signature Route (public) */}
             <Route path="/signature/:token" element={<SignaturePage />} />
             
+            {/* Blog Routes (public) */}
+            <Route path="/blog" element={<Blog />} />
+            <Route path="/blog/:slug" element={<BlogPost />} />
+            
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
@@ -135,6 +144,7 @@ const App = () => (
               <Route path="monitoring-ollama" element={<AdminOllamaMonitoring />} />
               <Route path="ollama-config" element={<AdminOllamaConfig />} />
               <Route path="charges" element={<AdminCharges />} />
+              <Route path="blog" element={<AdminBlog />} />
             </Route>
             
             {/* Client Portal Routes */}

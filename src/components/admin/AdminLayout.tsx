@@ -37,6 +37,7 @@ import {
   Cpu,
   Receipt,
   Sparkles,
+  PenSquare,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -100,6 +101,12 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { title: "Clés API & Licences", href: "/admin/api-licences", icon: Key },
       { title: "Intégrations", href: "/admin/integrations", icon: Puzzle },
+    ],
+  },
+  {
+    title: "Contenu",
+    items: [
+      { title: "Blog", href: "/admin/blog", icon: PenSquare },
     ],
   },
   {
