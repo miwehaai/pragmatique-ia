@@ -2599,6 +2599,48 @@ export type Database = {
         }
         Relationships: []
       }
+      entity_audit_logs: {
+        Row: {
+          action: string
+          changed_fields: Json | null
+          created_at: string
+          entity_id: string
+          entity_type: string
+          full_snapshot: Json | null
+          id: string
+          new_values: Json | null
+          notes: string | null
+          performed_by: string | null
+          previous_values: Json | null
+        }
+        Insert: {
+          action: string
+          changed_fields?: Json | null
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          full_snapshot?: Json | null
+          id?: string
+          new_values?: Json | null
+          notes?: string | null
+          performed_by?: string | null
+          previous_values?: Json | null
+        }
+        Update: {
+          action?: string
+          changed_fields?: Json | null
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          full_snapshot?: Json | null
+          id?: string
+          new_values?: Json | null
+          notes?: string | null
+          performed_by?: string | null
+          previous_values?: Json | null
+        }
+        Relationships: []
+      }
       equipes_client: {
         Row: {
           client_id: string

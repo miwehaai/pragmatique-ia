@@ -22,6 +22,8 @@ import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog"
 import { AITeamDesignerDialog } from "@/components/admin/AITeamDesignerDialog";
 import { AgentMonitoringPanel } from "@/components/admin/AgentMonitoringPanel";
 import { TeamChatDialog } from "@/components/admin/TeamChatDialog";
+import { AdvancedFilters, FilterConfig } from "@/components/admin/AdvancedFilters";
+import { EntityHistoryDialog } from "@/components/admin/EntityHistoryDialog";
 import {
   Bot,
   Plus,
@@ -54,6 +56,7 @@ import {
   Wrench,
   Activity,
   MessagesSquare,
+  History,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -303,6 +306,32 @@ export default function AdminAIStudioUnified() {
   const [assignToClientId, setAssignToClientId] = useState<string>("");
   const [newUsageType, setNewUsageType] = useState<"interne" | "externe" | "mixte">("interne");
   const [bulkProcessing, setBulkProcessing] = useState(false);
+
+  // ==================== ADVANCED FILTERS STATES ====================
+  const [agentFilters, setAgentFilters] = useState<FilterConfig>({
+    categories: [],
+    usageTypes: [],
+    statuses: [],
+    isTemplate: null,
+    dateFrom: undefined,
+    dateTo: undefined,
+    hasClient: null,
+  });
+  const [crewFilters, setCrewFilters] = useState<FilterConfig>({
+    categories: [],
+    usageTypes: [],
+    statuses: [],
+    isTemplate: null,
+    dateFrom: undefined,
+    dateTo: undefined,
+    hasClient: null,
+  });
+
+  // ==================== HISTORY DIALOG STATES ====================
+  const [showHistoryDialog, setShowHistoryDialog] = useState(false);
+  const [historyEntityType, setHistoryEntityType] = useState<"agent" | "crew">("agent");
+  const [historyEntityId, setHistoryEntityId] = useState<string>("");
+  const [historyEntityName, setHistoryEntityName] = useState<string>("");
 
   // ==================== QUERIES ====================
   const { data: agents = [], isLoading: agentsLoading } = useQuery({
@@ -918,20 +947,48 @@ export default function AdminAIStudioUnified() {
     setShowDeployDialog(true);
   };
 
-  // Filter functions
+  // Filter functions with advanced filters
   const filteredAgents = agents.filter((agent) => {
     const matchesSearch = agent.nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
       agent.description?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesUsage = usageFilter === "all" || agent.usage_type === usageFilter;
-    return matchesSearch && matchesUsage;
+    const matchesCategory = agentFilters.categories.length === 0 || agentFilters.categories.includes(agent.categorie || "");
+    const matchesAdvancedUsage = agentFilters.usageTypes.length === 0 || agentFilters.usageTypes.includes(agent.usage_type);
+    const matchesStatus = agentFilters.statuses.length === 0 || 
+      (agentFilters.statuses.includes("actif") && agent.actif) ||
+      (agentFilters.statuses.includes("inactif") && !agent.actif);
+    const matchesTemplate = agentFilters.isTemplate === null || agent.est_template === agentFilters.isTemplate;
+    const matchesDateFrom = !agentFilters.dateFrom || new Date(agent.created_at) >= agentFilters.dateFrom;
+    const matchesDateTo = !agentFilters.dateTo || new Date(agent.created_at) <= agentFilters.dateTo;
+    
+    return matchesSearch && matchesUsage && matchesCategory && matchesAdvancedUsage && 
+           matchesStatus && matchesTemplate && matchesDateFrom && matchesDateTo;
   });
 
   const filteredCrews = crews.filter((crew) => {
     const matchesSearch = crew.nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
       crew.description?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesUsage = usageFilter === "all" || crew.usage_type === usageFilter;
-    return matchesSearch && matchesUsage;
+    const matchesAdvancedUsage = crewFilters.usageTypes.length === 0 || crewFilters.usageTypes.includes(crew.usage_type);
+    const matchesStatus = crewFilters.statuses.length === 0 || 
+      (crewFilters.statuses.includes("actif") && crew.actif) ||
+      (crewFilters.statuses.includes("inactif") && !crew.actif);
+    const matchesDateFrom = !crewFilters.dateFrom || new Date(crew.created_at) >= crewFilters.dateFrom;
+    const matchesDateTo = !crewFilters.dateTo || new Date(crew.created_at) <= crewFilters.dateTo;
+    const matchesClient = crewFilters.hasClient === null || 
+      (crewFilters.hasClient && crew.client_id) ||
+      (!crewFilters.hasClient && !crew.client_id);
+    
+    return matchesSearch && matchesUsage && matchesAdvancedUsage && matchesStatus && 
+           matchesDateFrom && matchesDateTo && matchesClient;
   });
+
+  const openHistory = (entityType: "agent" | "crew", id: string, name: string) => {
+    setHistoryEntityType(entityType);
+    setHistoryEntityId(id);
+    setHistoryEntityName(name);
+    setShowHistoryDialog(true);
+  };
 
   const getUsageBadge = (usageType: string) => {
     const config = USAGE_TYPES.find(u => u.value === usageType);
@@ -1070,24 +1127,34 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== AGENTS TAB ==================== */}
         <TabsContent value="agents" className="space-y-4">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-3">
-              <Checkbox
-                checked={allAgentsSelected}
-                onCheckedChange={(checked) => {
-                  setSelectedAgents(checked ? filteredAgents.map(a => a.id) : []);
-                }}
-              />
-              <span className="text-sm text-muted-foreground">
-                {selectedAgents.length > 0 
-                  ? `${selectedAgents.length} sélectionné(s)` 
-                  : "Tout sélectionner"}
-              </span>
+          <div className="flex flex-col gap-3">
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <Checkbox
+                  checked={allAgentsSelected}
+                  onCheckedChange={(checked) => {
+                    setSelectedAgents(checked ? filteredAgents.map(a => a.id) : []);
+                  }}
+                />
+                <span className="text-sm text-muted-foreground">
+                  {selectedAgents.length > 0 
+                    ? `${selectedAgents.length} sélectionné(s)` 
+                    : "Tout sélectionner"}
+                </span>
+              </div>
+              <Button onClick={() => { resetAgentForm(); setShowAgentDialog(true); }}>
+                <Plus className="w-4 h-4 mr-2" />
+                Nouvel Agent
+              </Button>
             </div>
-            <Button onClick={() => { resetAgentForm(); setShowAgentDialog(true); }}>
-              <Plus className="w-4 h-4 mr-2" />
-              Nouvel Agent
-            </Button>
+            <AdvancedFilters
+              filters={agentFilters}
+              onFiltersChange={setAgentFilters}
+              categories={CATEGORIES}
+              showTemplateFilter={true}
+              showClientFilter={false}
+              entityType="agents"
+            />
           </div>
 
           {agentsLoading ? (
@@ -1161,6 +1228,9 @@ export default function AdminAIStudioUnified() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" onClick={() => openHistory("agent", agent.id, agent.nom)} title="Historique">
+                          <History className="w-4 h-4" />
+                        </Button>
                         {(agent.usage_type === "externe" || agent.usage_type === "mixte") && (
                           <Button variant="ghost" size="icon" onClick={() => openDeployAgent(agent)} title="Déployer">
                             <Upload className="w-4 h-4" />
@@ -3046,6 +3116,15 @@ Réponds de manière professionnelle et structurée.`;
         onOpenChange={setShowTeamChatDialog}
         crew={selectedCrew}
         isAdmin={true}
+      />
+
+      {/* Entity History Dialog */}
+      <EntityHistoryDialog
+        open={showHistoryDialog}
+        onOpenChange={setShowHistoryDialog}
+        entityType={historyEntityType}
+        entityId={historyEntityId}
+        entityName={historyEntityName}
       />
     </div>
   );
