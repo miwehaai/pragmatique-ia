@@ -12,7 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Users, Play, Clock, CheckCircle, XCircle, Loader2, History, Eye } from "lucide-react";
+import { Users, Play, Clock, CheckCircle, XCircle, Loader2, History, Eye, MessagesSquare } from "lucide-react";
+import { ClientTeamChatDialog } from "@/components/client/TeamChatDialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -46,6 +47,7 @@ export default function ClientCrews() {
   const [selectedCrew, setSelectedCrew] = useState<Crew | null>(null);
   const [isExecuteDialogOpen, setIsExecuteDialogOpen] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [isChatDialogOpen, setIsChatDialogOpen] = useState(false);
   const [selectedExecution, setSelectedExecution] = useState<Execution | null>(null);
   const [inputValues, setInputValues] = useState<Record<string, string>>({});
 
@@ -231,11 +233,17 @@ export default function ClientCrews() {
                         else setInputValues({});
                       }}>
                         <DialogTrigger asChild>
-                          <Button size="sm" onClick={() => setSelectedCrew(crew)}>
+                        <Button size="sm" onClick={() => setSelectedCrew(crew)}>
                             <Play className="mr-2 h-4 w-4" />
                             Exécuter
                           </Button>
                         </DialogTrigger>
+                        <Button size="sm" variant="outline" onClick={() => {
+                          setSelectedCrew(crew);
+                          setIsChatDialogOpen(true);
+                        }}>
+                          <MessagesSquare className="h-4 w-4" />
+                        </Button>
                         <DialogContent>
                           <DialogHeader>
                             <DialogTitle>Exécuter: {crew.nom_crew}</DialogTitle>
@@ -438,6 +446,13 @@ export default function ClientCrews() {
           )}
         </DialogContent>
       </Dialog>
+      {/* Team Chat Dialog */}
+      <ClientTeamChatDialog
+        open={isChatDialogOpen}
+        onOpenChange={setIsChatDialogOpen}
+        crew={selectedCrew}
+        clientId={clientUser?.client_id || ""}
+      />
     </div>
   );
 }
