@@ -41,14 +41,61 @@ interface AgentTask {
   human_input: boolean;
 }
 
+interface AgentPersonality {
+  tone?: string;
+  personality_traits?: string[];
+  communication_style?: string;
+  expertise_domain?: string;
+}
+
 interface AgentDesign {
+  id?: string;
   nom_agent: string;
+  prenom?: string;
+  description?: string;
+  categorie?: string;
+  mission?: string;
   role_crewai: string;
   goal_crewai: string;
   backstory_crewai: string;
   instructions: string;
+  limites?: string;
+  sources_donnees?: string;
   allow_delegation: boolean;
+  max_iter?: number;
+  max_rpm?: number | null;
+  version?: string;
+  est_public?: boolean;
+  usage_type?: "internal" | "client" | "both";
+  personality?: AgentPersonality;
   tasks: AgentTask[];
+}
+
+interface ExistingAgent {
+  id: string;
+  nom_agent: string;
+  prenom?: string | null;
+  description?: string | null;
+  categorie?: string | null;
+  mission?: string | null;
+  role_crewai?: string | null;
+  goal_crewai?: string | null;
+  backstory_crewai?: string | null;
+  instructions?: string | null;
+  limites?: string | null;
+  sources_donnees?: string | null;
+  allow_delegation?: boolean;
+  max_iter?: number;
+  max_rpm?: number | null;
+  version?: string;
+  est_public?: boolean;
+  usage_type?: "internal" | "client" | "both";
+  config_crewai?: {
+    tone?: string;
+    personality_traits?: string[];
+    communication_style?: string;
+    expertise_domain?: string;
+  };
 }
 
 interface AIAgentDesignerDialogProps {
@@ -56,16 +103,38 @@ interface AIAgentDesignerDialogProps {
   onOpenChange: (open: boolean) => void;
   onAgentCreated: (agent: AgentDesign) => void;
   teams: { id: string; nom: string }[];
+  editingAgent?: ExistingAgent | null;
 }
 
 const MAX_RETRY_TIME = 5 * 60 * 1000; // 5 minutes
 const RETRY_INTERVAL = 10 * 1000; // 10 seconds
 
+// Suggestions de ton pour l'IA
+const TONE_SUGGESTIONS = [
+  "Professionnel et courtois",
+  "Amical et décontracté",
+  "Expert et technique",
+  "Empathique et patient",
+  "Dynamique et enthousiaste",
+  "Formel et précis",
+];
+
+// Suggestions de traits de personnalité
+const PERSONALITY_SUGGESTIONS = [
+  "Proactif - propose des solutions sans attendre",
+  "Méthodique - structuré et organisé",
+  "Créatif - pense différemment",
+  "Analytique - basé sur les données",
+  "Pragmatique - orienté résultats",
+  "Pédagogue - explique clairement",
+];
+
 export function AIAgentDesignerDialog({ 
   open, 
   onOpenChange, 
   onAgentCreated,
-  teams 
+  teams,
+  editingAgent
 }: AIAgentDesignerDialogProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -76,6 +145,32 @@ export function AIAgentDesignerDialog({
   const [serverStarting, setServerStarting] = useState(false);
   const [startupProgress, setStartupProgress] = useState(0);
   const [startupMessage, setStartupMessage] = useState("");
+  const [showManualEdit, setShowManualEdit] = useState(false);
+  
+  // Manual edit form state
+  const [manualForm, setManualForm] = useState({
+    nom_agent: "",
+    prenom: "",
+    description: "",
+    categorie: "assistant",
+    mission: "",
+    instructions: "",
+    limites: "",
+    sources_donnees: "",
+    role_crewai: "",
+    goal_crewai: "",
+    backstory_crewai: "",
+    tone: "",
+    personality_traits: [] as string[],
+    communication_style: "",
+    expertise_domain: "",
+    allow_delegation: false,
+    max_iter: 15,
+    max_rpm: null as number | null,
+    version: "1.0",
+    usage_type: "both" as "internal" | "client" | "both",
+  });
+  
   const scrollRef = useRef<HTMLDivElement>(null);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
@@ -87,15 +182,45 @@ export function AIAgentDesignerDialog({
     }
   });
 
-  // Initial welcome message
+  // Initialize with editing agent data
   useEffect(() => {
-    if (open && messages.length === 0) {
+    if (open && editingAgent) {
+      const config = editingAgent.config_crewai || {};
+      setManualForm({
+        nom_agent: editingAgent.nom_agent || "",
+        prenom: editingAgent.prenom || "",
+        description: editingAgent.description || "",
+        categorie: editingAgent.categorie || "assistant",
+        mission: editingAgent.mission || "",
+        instructions: editingAgent.instructions || "",
+        limites: editingAgent.limites || "",
+        sources_donnees: editingAgent.sources_donnees || "",
+        role_crewai: editingAgent.role_crewai || "",
+        goal_crewai: editingAgent.goal_crewai || "",
+        backstory_crewai: editingAgent.backstory_crewai || "",
+        tone: config.tone || "",
+        personality_traits: config.personality_traits || [],
+        communication_style: config.communication_style || "",
+        expertise_domain: config.expertise_domain || "",
+        allow_delegation: editingAgent.allow_delegation || false,
+        max_iter: editingAgent.max_iter || 15,
+        max_rpm: editingAgent.max_rpm || null,
+        version: editingAgent.version || "1.0",
+        usage_type: editingAgent.usage_type || "both",
+      });
+      setShowManualEdit(true);
+      // Set initial message for editing mode
+      setMessages([{
+        role: "assistant",
+        content: `📝 Vous modifiez l'agent **${editingAgent.nom_agent}**. Vous pouvez:\n\n1. **Modifier manuellement** les champs dans le panneau de droite\n2. **Me demander** des améliorations : "Rends le ton plus formel", "Ajoute une expertise en marketing", etc.\n\nQue souhaitez-vous modifier ?`
+      }]);
+    } else if (open && !editingAgent && messages.length === 0) {
       setMessages([{
         role: "assistant",
         content: "👋 Bonjour ! Je vais vous aider à créer un agent IA. Pour commencer, décrivez-moi :\n\n1. **Le contexte métier** : dans quel domaine l'agent va-t-il travailler ?\n2. **L'objectif principal** : que doit-il accomplir ?\n\nPar exemple : « Je veux un agent qui analyse les retours clients et génère des rapports de satisfaction. »"
       }]);
     }
-  }, [open, messages.length]);
+  }, [open, editingAgent]);
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -245,6 +370,40 @@ export function AIAgentDesignerDialog({
   };
 
   const handleSaveAgent = () => {
+    // If using manual edit mode, build config from form
+    if (showManualEdit) {
+      const finalConfig: AgentDesign = {
+        id: editingAgent?.id,
+        nom_agent: manualForm.nom_agent,
+        prenom: manualForm.prenom,
+        description: manualForm.description,
+        categorie: manualForm.categorie,
+        mission: manualForm.mission,
+        role_crewai: manualForm.role_crewai,
+        goal_crewai: manualForm.goal_crewai,
+        backstory_crewai: manualForm.backstory_crewai,
+        instructions: manualForm.instructions,
+        limites: manualForm.limites,
+        sources_donnees: manualForm.sources_donnees,
+        allow_delegation: manualForm.allow_delegation,
+        max_iter: manualForm.max_iter,
+        max_rpm: manualForm.max_rpm,
+        version: manualForm.version,
+        usage_type: manualForm.usage_type,
+        personality: {
+          tone: manualForm.tone,
+          personality_traits: manualForm.personality_traits,
+          communication_style: manualForm.communication_style,
+          expertise_domain: manualForm.expertise_domain,
+        },
+        tasks: editedTasks,
+      };
+      onAgentCreated(finalConfig);
+      handleReset();
+      onOpenChange(false);
+      return;
+    }
+    
     if (!agentConfig) return;
     
     const finalConfig: AgentDesign = {
@@ -263,7 +422,44 @@ export function AIAgentDesignerDialog({
     setEditedTasks([]);
     setInput("");
     setSelectedTeamId("");
+    setShowManualEdit(false);
+    setManualForm({
+      nom_agent: "",
+      prenom: "",
+      description: "",
+      categorie: "assistant",
+      mission: "",
+      instructions: "",
+      limites: "",
+      sources_donnees: "",
+      role_crewai: "",
+      goal_crewai: "",
+      backstory_crewai: "",
+      tone: "",
+      personality_traits: [],
+      communication_style: "",
+      expertise_domain: "",
+      allow_delegation: false,
+      max_iter: 15,
+      max_rpm: null,
+      version: "1.0",
+      usage_type: "both",
+    });
     resetTranscript();
+  };
+
+  const togglePersonalityTrait = (trait: string) => {
+    if (manualForm.personality_traits.includes(trait)) {
+      setManualForm({
+        ...manualForm,
+        personality_traits: manualForm.personality_traits.filter(t => t !== trait),
+      });
+    } else {
+      setManualForm({
+        ...manualForm,
+        personality_traits: [...manualForm.personality_traits, trait],
+      });
+    }
   };
 
   const quickPrompts = [
@@ -275,11 +471,11 @@ export function AIAgentDesignerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl h-[85vh] flex flex-col p-0">
+      <DialogContent className="max-w-5xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
-            Créer un agent avec l'IA
+            {editingAgent ? `Modifier l'agent : ${editingAgent.nom_agent}` : "Créer un agent avec l'IA"}
           </DialogTitle>
         </DialogHeader>
 
@@ -287,12 +483,22 @@ export function AIAgentDesignerDialog({
           {/* Chat Section */}
           <div className={cn(
             "flex flex-col transition-all duration-300",
-            agentConfig ? "w-1/2 border-r" : "w-full"
+            (agentConfig || showManualEdit) ? "w-1/2 border-r" : "w-full"
           )}>
-            {/* Quick prompts */}
-            {messages.length <= 1 && (
+            {/* Mode toggle for editing */}
+            {!editingAgent && messages.length <= 1 && (
               <div className="px-4 py-2 border-b bg-muted/30">
-                <p className="text-xs text-muted-foreground mb-2">Suggestions :</p>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs text-muted-foreground">Suggestions :</p>
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => setShowManualEdit(!showManualEdit)}
+                    className="text-xs"
+                  >
+                    {showManualEdit ? "Mode IA" : "Mode manuel"}
+                  </Button>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {quickPrompts.map((prompt, i) => (
                     <Badge 
@@ -405,7 +611,9 @@ export function AIAgentDesignerDialog({
                       ? "🎤 Parlez maintenant..." 
                       : serverStarting 
                         ? "Serveur en cours de démarrage..." 
-                        : "Décrivez votre agent..."
+                        : editingAgent
+                          ? "Demandez des modifications..."
+                          : "Décrivez votre agent..."
                   }
                   disabled={isLoading || serverStarting}
                   className={cn("flex-1", isListening && "border-red-500 ring-1 ring-red-500")}
@@ -422,8 +630,232 @@ export function AIAgentDesignerDialog({
             </div>
           </div>
 
-          {/* Agent Config Preview */}
-          {agentConfig && (
+          {/* Manual Edit Panel */}
+          {showManualEdit && (
+            <div className="w-1/2 flex flex-col overflow-hidden">
+              <div className="px-4 py-3 border-b bg-blue-50 dark:bg-blue-950/20 flex items-center gap-2">
+                <Bot className="w-4 h-4 text-blue-600" />
+                <span className="text-sm font-medium text-blue-700 dark:text-blue-400">
+                  {editingAgent ? "Modifier l'agent" : "Configuration manuelle"}
+                </span>
+                {!editingAgent && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="ml-auto"
+                    onClick={handleReset}
+                  >
+                    <RefreshCw className="w-3 h-3 mr-1" />
+                    Réinitialiser
+                  </Button>
+                )}
+              </div>
+
+              <ScrollArea className="flex-1 p-4">
+                <div className="space-y-4">
+                  {/* Basic Info */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">Identité de l'agent</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Prénom</Label>
+                          <Input
+                            value={manualForm.prenom}
+                            onChange={(e) => setManualForm({ ...manualForm, prenom: e.target.value })}
+                            placeholder="Ex: Sophie"
+                            className="h-8 text-sm"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Nom / Fonction *</Label>
+                          <Input
+                            value={manualForm.nom_agent}
+                            onChange={(e) => setManualForm({ ...manualForm, nom_agent: e.target.value })}
+                            placeholder="Ex: Assistant Commercial"
+                            className="h-8 text-sm"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Description</Label>
+                        <Input
+                          value={manualForm.description}
+                          onChange={(e) => setManualForm({ ...manualForm, description: e.target.value })}
+                          placeholder="Description courte..."
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Mission</Label>
+                        <Input
+                          value={manualForm.mission}
+                          onChange={(e) => setManualForm({ ...manualForm, mission: e.target.value })}
+                          placeholder="Mission principale..."
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Personality */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-purple-500" />
+                        Personnalité IA
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Ton de communication</Label>
+                        <select
+                          value={manualForm.tone}
+                          onChange={(e) => setManualForm({ ...manualForm, tone: e.target.value })}
+                          className="w-full h-8 px-2 text-sm border rounded-md bg-background"
+                        >
+                          <option value="">Sélectionner un ton</option>
+                          {TONE_SUGGESTIONS.map((tone) => (
+                            <option key={tone} value={tone}>{tone}</option>
+                          ))}
+                        </select>
+                      </div>
+                      
+                      <div className="space-y-1">
+                        <Label className="text-xs">Domaine d'expertise</Label>
+                        <Input
+                          value={manualForm.expertise_domain}
+                          onChange={(e) => setManualForm({ ...manualForm, expertise_domain: e.target.value })}
+                          placeholder="Ex: Marketing digital, Finance..."
+                          className="h-8 text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs">Traits de personnalité</Label>
+                        <div className="flex flex-wrap gap-1">
+                          {PERSONALITY_SUGGESTIONS.map((trait) => {
+                            const isSelected = manualForm.personality_traits.includes(trait);
+                            return (
+                              <Badge
+                                key={trait}
+                                variant={isSelected ? "default" : "outline"}
+                                className={cn(
+                                  "cursor-pointer text-xs transition-all",
+                                  isSelected ? "bg-primary" : "hover:bg-primary/10"
+                                )}
+                                onClick={() => togglePersonalityTrait(trait)}
+                              >
+                                {isSelected && "✓ "}{trait.split(" - ")[0]}
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs">Style de communication</Label>
+                        <Input
+                          value={manualForm.communication_style}
+                          onChange={(e) => setManualForm({ ...manualForm, communication_style: e.target.value })}
+                          placeholder="Ex: Utilise des exemples concrets..."
+                          className="h-8 text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs">Backstory</Label>
+                        <textarea
+                          value={manualForm.backstory_crewai}
+                          onChange={(e) => setManualForm({ ...manualForm, backstory_crewai: e.target.value })}
+                          placeholder="Histoire et contexte de l'agent..."
+                          className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                          rows={3}
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* CrewAI Config */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">Configuration CrewAI</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Rôle</Label>
+                        <Input
+                          value={manualForm.role_crewai}
+                          onChange={(e) => setManualForm({ ...manualForm, role_crewai: e.target.value })}
+                          placeholder="Ex: Senior Research Analyst"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Objectif / Goal</Label>
+                        <Input
+                          value={manualForm.goal_crewai}
+                          onChange={(e) => setManualForm({ ...manualForm, goal_crewai: e.target.value })}
+                          placeholder="Objectif principal..."
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Instructions</Label>
+                        <textarea
+                          value={manualForm.instructions}
+                          onChange={(e) => setManualForm({ ...manualForm, instructions: e.target.value })}
+                          placeholder="Instructions détaillées..."
+                          className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                          rows={3}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs">Délégation autorisée</Label>
+                        <Switch
+                          checked={manualForm.allow_delegation}
+                          onCheckedChange={(checked) => setManualForm({ ...manualForm, allow_delegation: checked })}
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Preview */}
+                  {(manualForm.prenom || manualForm.nom_agent || manualForm.tone) && (
+                    <Card className="bg-muted/50">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm">Aperçu</CardTitle>
+                      </CardHeader>
+                      <CardContent className="text-xs space-y-1">
+                        {manualForm.prenom && <p>👤 {manualForm.prenom} - {manualForm.nom_agent}</p>}
+                        {manualForm.tone && <p>🗣️ {manualForm.tone}</p>}
+                        {manualForm.expertise_domain && <p>🎯 {manualForm.expertise_domain}</p>}
+                        {manualForm.personality_traits.length > 0 && (
+                          <p>✨ {manualForm.personality_traits.map(t => t.split(" - ")[0]).join(", ")}</p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              </ScrollArea>
+
+              <div className="p-4 border-t">
+                <Button 
+                  className="w-full" 
+                  onClick={handleSaveAgent}
+                  disabled={!manualForm.nom_agent.trim()}
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {editingAgent ? "Mettre à jour l'agent" : "Créer l'agent"}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Agent Config Preview from AI */}
+          {agentConfig && !showManualEdit && (
             <div className="w-1/2 flex flex-col overflow-hidden">
               <div className="px-4 py-3 border-b bg-green-50 dark:bg-green-950/20 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-green-600" />

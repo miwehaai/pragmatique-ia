@@ -50,6 +50,7 @@ import {
   Building,
   Globe,
 } from "lucide-react";
+import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
 
 interface LibraryAgent {
   id: string;
@@ -140,11 +141,54 @@ const DEFAULT_FORM = {
 export default function AdminAgentsLibrary() {
   const queryClient = useQueryClient();
   const [showEditor, setShowEditor] = useState(false);
+  const [showAIDesigner, setShowAIDesigner] = useState(false);
   const [editingAgent, setEditingAgent] = useState<LibraryAgent | null>(null);
   const [form, setForm] = useState(DEFAULT_FORM);
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [usageFilter, setUsageFilter] = useState<string>("all");
+
+  // Open AI Designer for editing
+  const handleOpenAIDesigner = (agent?: LibraryAgent) => {
+    setEditingAgent(agent || null);
+    setShowAIDesigner(true);
+  };
+
+  // Handle agent created/updated from AI Designer
+  const handleAgentFromDesigner = async (agentDesign: any) => {
+    const dataToSave = {
+      nom_agent: agentDesign.nom_agent,
+      prenom: agentDesign.prenom || null,
+      description: agentDesign.description || null,
+      categorie: agentDesign.categorie || "assistant",
+      mission: agentDesign.mission || null,
+      instructions: agentDesign.instructions || null,
+      limites: agentDesign.limites || null,
+      sources_donnees: agentDesign.sources_donnees || null,
+      role_crewai: agentDesign.role_crewai || null,
+      goal_crewai: agentDesign.goal_crewai || null,
+      backstory_crewai: agentDesign.backstory_crewai || null,
+      allow_delegation: agentDesign.allow_delegation || false,
+      max_iter: agentDesign.max_iter || 15,
+      max_rpm: agentDesign.max_rpm || null,
+      version: agentDesign.version || "1.0",
+      usage_type: agentDesign.usage_type || "both",
+      config_crewai: agentDesign.personality || {},
+    };
+
+    try {
+      if (agentDesign.id) {
+        await supabase.from("agents_library").update({ ...dataToSave, updated_at: new Date().toISOString() }).eq("id", agentDesign.id);
+        toast.success("Agent mis à jour");
+      } else {
+        await supabase.from("agents_library").insert(dataToSave);
+        toast.success("Agent créé");
+      }
+      queryClient.invalidateQueries({ queryKey: ["agents-library"] });
+    } catch (error: any) {
+      toast.error(error.message || "Erreur");
+    }
+  };
 
   // Fetch library agents
   const { data: agents = [], isLoading } = useQuery({
@@ -530,8 +574,8 @@ export default function AdminAgentsLibrary() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleOpenEditor(agent)}
-                          title="Modifier"
+                          onClick={() => handleOpenAIDesigner(agent)}
+                          title="Modifier avec l'IA"
                         >
                           <Pencil className="w-4 h-4" />
                         </Button>
@@ -947,6 +991,15 @@ export default function AdminAgentsLibrary() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* AI Agent Designer Dialog */}
+      <AIAgentDesignerDialog
+        open={showAIDesigner}
+        onOpenChange={setShowAIDesigner}
+        onAgentCreated={handleAgentFromDesigner}
+        teams={[]}
+        editingAgent={editingAgent}
+      />
     </div>
   );
 }
