@@ -182,13 +182,7 @@ export const PartnerLayout = () => {
               variant="ghost" 
               size="sm" 
               className="gap-2" 
-              onClick={() => {
-                if (window.history.length > 1) {
-                  navigate(-1);
-                } else {
-                  navigate('/partenaire');
-                }
-              }}
+              onClick={() => navigate('/partenaire')}
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Retour</span>

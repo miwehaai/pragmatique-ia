@@ -457,13 +457,7 @@ function ClientLayoutInner({
                 variant="ghost" 
                 size="sm" 
                 className="gap-2" 
-                onClick={() => {
-                  if (window.history.length > 1) {
-                    navigate(-1);
-                  } else {
-                    navigate('/portail');
-                  }
-                }}
+                onClick={() => navigate('/portail')}
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span className="hidden sm:inline">{t('common.back')}</span>
