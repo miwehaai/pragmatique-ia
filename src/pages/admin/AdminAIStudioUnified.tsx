@@ -49,6 +49,7 @@ import {
   Timer,
   RotateCcw,
   Merge,
+  Wrench,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -173,10 +174,52 @@ const DEFAULT_AGENT = {
   instructions: "",
   allow_delegation: false,
   max_iter: 15,
+  max_rpm: null as number | null,
   usage_type: "interne" as "interne" | "externe" | "mixte",
   actif: true,
   est_template: false,
+  tone: "",
+  personality_traits: [] as string[],
+  communication_style: "",
+  expertise_domain: "",
+  limites: "",
+  sources_donnees: "",
+  tools_crewai: [] as string[],
 };
+
+// Suggestions de ton pour l'IA
+const TONE_SUGGESTIONS = [
+  "Professionnel et courtois",
+  "Amical et décontracté",
+  "Expert et technique",
+  "Empathique et patient",
+  "Dynamique et enthousiaste",
+  "Formel et précis",
+];
+
+// Suggestions de traits de personnalité
+const PERSONALITY_SUGGESTIONS = [
+  "Proactif - propose des solutions sans attendre",
+  "Méthodique - structuré et organisé",
+  "Créatif - pense différemment",
+  "Analytique - basé sur les données",
+  "Pragmatique - orienté résultats",
+  "Pédagogue - explique clairement",
+];
+
+// Outils disponibles
+const AVAILABLE_TOOLS = [
+  { id: "web_search", name: "Recherche Web", description: "Recherche d'informations sur internet" },
+  { id: "file_reader", name: "Lecture de fichiers", description: "Lire et analyser des fichiers" },
+  { id: "code_executor", name: "Exécution de code", description: "Exécuter du code Python" },
+  { id: "email_sender", name: "Envoi d'emails", description: "Envoyer des emails automatiquement" },
+  { id: "database_query", name: "Requêtes BDD", description: "Interroger des bases de données" },
+  { id: "api_caller", name: "Appels API", description: "Appeler des APIs externes" },
+  { id: "document_writer", name: "Rédaction documents", description: "Créer des documents structurés" },
+  { id: "calculator", name: "Calculateur", description: "Effectuer des calculs complexes" },
+  { id: "scraper", name: "Web Scraping", description: "Extraire des données de sites web" },
+  { id: "scheduler", name: "Planificateur", description: "Planifier des tâches" },
+];
 
 const DEFAULT_CREW = {
   nom: "",
@@ -642,6 +685,7 @@ export default function AdminAIStudioUnified() {
 
   const openEditAgent = (agent: Agent) => {
     setEditingAgent(agent);
+    const toolsConfig = agent.tools_crewai as string[] | null;
     setAgentForm({
       nom: agent.nom,
       prenom: agent.prenom || "",
@@ -653,9 +697,17 @@ export default function AdminAIStudioUnified() {
       instructions: agent.instructions || "",
       allow_delegation: agent.allow_delegation,
       max_iter: agent.max_iter,
+      max_rpm: null,
       usage_type: agent.usage_type,
       actif: agent.actif,
       est_template: agent.est_template,
+      tone: "",
+      personality_traits: [],
+      communication_style: "",
+      expertise_domain: "",
+      limites: "",
+      sources_donnees: "",
+      tools_crewai: toolsConfig || [],
     });
     setShowAgentDialog(true);
   };
@@ -1432,83 +1484,310 @@ Réponds de manière professionnelle et structurée.`;
 
       {/* ==================== AGENT DIALOG ==================== */}
       <Dialog open={showAgentDialog} onOpenChange={(open) => { setShowAgentDialog(open); if (!open) resetAgentForm(); }}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>{editingAgent ? "Modifier l'agent" : "Nouvel agent"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Prénom</Label>
-                <Input value={agentForm.prenom} onChange={(e) => setAgentForm({ ...agentForm, prenom: e.target.value })} placeholder="Ex: Sophie, Max..." />
+          
+          <Tabs defaultValue="general" className="flex-1 flex flex-col overflow-hidden">
+            <TabsList className="justify-start">
+              <TabsTrigger value="general" className="text-xs">
+                <Bot className="w-3 h-3 mr-1" />
+                Général
+              </TabsTrigger>
+              <TabsTrigger value="advanced" className="text-xs">
+                <Settings2 className="w-3 h-3 mr-1" />
+                Paramètres avancés
+              </TabsTrigger>
+              <TabsTrigger value="tools" className="text-xs">
+                <Wrench className="w-3 h-3 mr-1" />
+                Outils ({agentForm.tools_crewai.length})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="general" className="flex-1 overflow-y-auto mt-4">
+              <div className="space-y-4 pr-2">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Prénom</Label>
+                    <Input value={agentForm.prenom} onChange={(e) => setAgentForm({ ...agentForm, prenom: e.target.value })} placeholder="Ex: Sophie, Max..." />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Nom *</Label>
+                    <Input value={agentForm.nom} onChange={(e) => setAgentForm({ ...agentForm, nom: e.target.value })} required />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Description</Label>
+                  <Textarea value={agentForm.description} onChange={(e) => setAgentForm({ ...agentForm, description: e.target.value })} />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Catégorie</Label>
+                    <Select value={agentForm.categorie} onValueChange={(v) => setAgentForm({ ...agentForm, categorie: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {CATEGORIES.map((cat) => (
+                          <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Type d'usage *</Label>
+                    <Select value={agentForm.usage_type} onValueChange={(v: any) => setAgentForm({ ...agentForm, usage_type: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {USAGE_TYPES.map((type) => (
+                          <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Separator />
+                <h4 className="font-medium">Configuration CrewAI</h4>
+                <div className="space-y-2">
+                  <Label>Rôle</Label>
+                  <Input value={agentForm.role_crewai} onChange={(e) => setAgentForm({ ...agentForm, role_crewai: e.target.value })} placeholder="Ex: Senior Data Analyst" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Objectif (Goal)</Label>
+                  <Textarea value={agentForm.goal_crewai} onChange={(e) => setAgentForm({ ...agentForm, goal_crewai: e.target.value })} rows={2} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Backstory</Label>
+                  <Textarea value={agentForm.backstory_crewai} onChange={(e) => setAgentForm({ ...agentForm, backstory_crewai: e.target.value })} rows={3} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Instructions</Label>
+                  <Textarea value={agentForm.instructions} onChange={(e) => setAgentForm({ ...agentForm, instructions: e.target.value })} rows={3} />
+                </div>
+                <div className="flex items-center gap-6">
+                  <div className="flex items-center gap-2">
+                    <Switch checked={agentForm.allow_delegation} onCheckedChange={(v) => setAgentForm({ ...agentForm, allow_delegation: v })} />
+                    <Label>Délégation autorisée</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch checked={agentForm.est_template} onCheckedChange={(v) => setAgentForm({ ...agentForm, est_template: v })} />
+                    <Label>Agent template</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch checked={agentForm.actif} onCheckedChange={(v) => setAgentForm({ ...agentForm, actif: v })} />
+                    <Label>Actif</Label>
+                  </div>
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label>Nom *</Label>
-                <Input value={agentForm.nom} onChange={(e) => setAgentForm({ ...agentForm, nom: e.target.value })} required />
+            </TabsContent>
+
+            <TabsContent value="advanced" className="flex-1 overflow-y-auto mt-4">
+              <div className="space-y-4 pr-2">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-purple-500" />
+                      Personnalité IA
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="space-y-2">
+                      <Label className="text-sm">Ton de communication</Label>
+                      <Select value={agentForm.tone} onValueChange={(v) => setAgentForm({ ...agentForm, tone: v })}>
+                        <SelectTrigger><SelectValue placeholder="Sélectionner un ton" /></SelectTrigger>
+                        <SelectContent>
+                          {TONE_SUGGESTIONS.map((tone) => (
+                            <SelectItem key={tone} value={tone}>{tone}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label className="text-sm">Domaine d'expertise</Label>
+                      <Input
+                        value={agentForm.expertise_domain}
+                        onChange={(e) => setAgentForm({ ...agentForm, expertise_domain: e.target.value })}
+                        placeholder="Ex: Marketing digital, Finance..."
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-sm">Traits de personnalité</Label>
+                      <div className="flex flex-wrap gap-2">
+                        {PERSONALITY_SUGGESTIONS.map((trait) => {
+                          const isSelected = agentForm.personality_traits.includes(trait);
+                          return (
+                            <Badge
+                              key={trait}
+                              variant={isSelected ? "default" : "outline"}
+                              className={cn(
+                                "cursor-pointer text-xs transition-all",
+                                isSelected ? "bg-primary" : "hover:bg-primary/10"
+                              )}
+                              onClick={() => {
+                                if (isSelected) {
+                                  setAgentForm({ ...agentForm, personality_traits: agentForm.personality_traits.filter(t => t !== trait) });
+                                } else {
+                                  setAgentForm({ ...agentForm, personality_traits: [...agentForm.personality_traits, trait] });
+                                }
+                              }}
+                            >
+                              {isSelected && "✓ "}{trait.split(" - ")[0]}
+                            </Badge>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-sm">Style de communication</Label>
+                      <Input
+                        value={agentForm.communication_style}
+                        onChange={(e) => setAgentForm({ ...agentForm, communication_style: e.target.value })}
+                        placeholder="Ex: Utilise des exemples concrets..."
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Settings2 className="w-4 h-4 text-muted-foreground" />
+                      Paramètres techniques
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label className="text-sm">Max Itérations</Label>
+                        <Input
+                          type="number"
+                          value={agentForm.max_iter}
+                          onChange={(e) => setAgentForm({ ...agentForm, max_iter: parseInt(e.target.value) || 15 })}
+                          min={1}
+                          max={100}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-sm">Max RPM</Label>
+                        <Input
+                          type="number"
+                          value={agentForm.max_rpm || ""}
+                          onChange={(e) => setAgentForm({ ...agentForm, max_rpm: e.target.value ? parseInt(e.target.value) : null })}
+                          placeholder="Illimité"
+                          min={1}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm">Limites</Label>
+                      <Textarea
+                        value={agentForm.limites}
+                        onChange={(e) => setAgentForm({ ...agentForm, limites: e.target.value })}
+                        placeholder="Ce que l'agent ne doit pas faire..."
+                        rows={2}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm">Sources de données</Label>
+                      <Textarea
+                        value={agentForm.sources_donnees}
+                        onChange={(e) => setAgentForm({ ...agentForm, sources_donnees: e.target.value })}
+                        placeholder="Les sources de données accessibles..."
+                        rows={2}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Description</Label>
-              <Textarea value={agentForm.description} onChange={(e) => setAgentForm({ ...agentForm, description: e.target.value })} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Catégorie</Label>
-                <Select value={agentForm.categorie} onValueChange={(v) => setAgentForm({ ...agentForm, categorie: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {CATEGORIES.map((cat) => (
-                      <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            </TabsContent>
+
+            <TabsContent value="tools" className="flex-1 overflow-y-auto mt-4">
+              <div className="space-y-4 pr-2">
+                <p className="text-sm text-muted-foreground">
+                  Sélectionnez les outils que cet agent pourra utiliser lors de ses tâches.
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  {AVAILABLE_TOOLS.map((tool) => {
+                    const isSelected = agentForm.tools_crewai.includes(tool.id);
+                    return (
+                      <div 
+                        key={tool.id}
+                        className={cn(
+                          "flex items-center justify-between p-3 border rounded-lg cursor-pointer transition-all",
+                          isSelected 
+                            ? "border-primary bg-primary/5" 
+                            : "hover:bg-muted/50"
+                        )}
+                        onClick={() => {
+                          if (isSelected) {
+                            setAgentForm({ ...agentForm, tools_crewai: agentForm.tools_crewai.filter(t => t !== tool.id) });
+                          } else {
+                            setAgentForm({ ...agentForm, tools_crewai: [...agentForm.tools_crewai, tool.id] });
+                          }
+                        }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={cn(
+                            "w-8 h-8 rounded-lg flex items-center justify-center",
+                            isSelected ? "bg-primary/10" : "bg-muted"
+                          )}>
+                            <Wrench className={cn(
+                              "w-4 h-4",
+                              isSelected ? "text-primary" : "text-muted-foreground"
+                            )} />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">{tool.name}</p>
+                            <p className="text-xs text-muted-foreground">{tool.description}</p>
+                          </div>
+                        </div>
+                        <Switch
+                          checked={isSelected}
+                          onCheckedChange={() => {
+                            if (isSelected) {
+                              setAgentForm({ ...agentForm, tools_crewai: agentForm.tools_crewai.filter(t => t !== tool.id) });
+                            } else {
+                              setAgentForm({ ...agentForm, tools_crewai: [...agentForm.tools_crewai, tool.id] });
+                            }
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {agentForm.tools_crewai.length > 0 && (
+                  <Card className="bg-muted/50">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">Outils sélectionnés ({agentForm.tools_crewai.length})</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="flex flex-wrap gap-2">
+                        {agentForm.tools_crewai.map((toolId) => {
+                          const tool = AVAILABLE_TOOLS.find(t => t.id === toolId);
+                          return (
+                            <Badge 
+                              key={toolId} 
+                              variant="default"
+                              className="cursor-pointer"
+                              onClick={() => setAgentForm({ ...agentForm, tools_crewai: agentForm.tools_crewai.filter(t => t !== toolId) })}
+                            >
+                              {tool?.name || toolId}
+                              <span className="ml-1 opacity-60">×</span>
+                            </Badge>
+                          );
+                        })}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
-              <div className="space-y-2">
-                <Label>Type d'usage *</Label>
-                <Select value={agentForm.usage_type} onValueChange={(v: any) => setAgentForm({ ...agentForm, usage_type: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {USAGE_TYPES.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <Separator />
-            <h4 className="font-medium">Configuration CrewAI</h4>
-            <div className="space-y-2">
-              <Label>Rôle</Label>
-              <Input value={agentForm.role_crewai} onChange={(e) => setAgentForm({ ...agentForm, role_crewai: e.target.value })} placeholder="Ex: Senior Data Analyst" />
-            </div>
-            <div className="space-y-2">
-              <Label>Objectif (Goal)</Label>
-              <Textarea value={agentForm.goal_crewai} onChange={(e) => setAgentForm({ ...agentForm, goal_crewai: e.target.value })} rows={2} />
-            </div>
-            <div className="space-y-2">
-              <Label>Backstory</Label>
-              <Textarea value={agentForm.backstory_crewai} onChange={(e) => setAgentForm({ ...agentForm, backstory_crewai: e.target.value })} rows={3} />
-            </div>
-            <div className="space-y-2">
-              <Label>Instructions</Label>
-              <Textarea value={agentForm.instructions} onChange={(e) => setAgentForm({ ...agentForm, instructions: e.target.value })} rows={3} />
-            </div>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <Switch checked={agentForm.allow_delegation} onCheckedChange={(v) => setAgentForm({ ...agentForm, allow_delegation: v })} />
-                <Label>Délégation autorisée</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch checked={agentForm.est_template} onCheckedChange={(v) => setAgentForm({ ...agentForm, est_template: v })} />
-                <Label>Agent template</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch checked={agentForm.actif} onCheckedChange={(v) => setAgentForm({ ...agentForm, actif: v })} />
-                <Label>Actif</Label>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
+            </TabsContent>
+          </Tabs>
+
+          <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => setShowAgentDialog(false)}>Annuler</Button>
             <Button onClick={() => saveAgentMutation.mutate({ ...agentForm, id: editingAgent?.id })} disabled={saveAgentMutation.isPending}>
               {saveAgentMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
