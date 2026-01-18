@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
 import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Bot, 
   Send, 
@@ -25,7 +26,9 @@ import {
   RefreshCw,
   Save,
   Server,
-  Zap
+  Zap,
+  Settings2,
+  Wrench
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -169,6 +172,7 @@ export function AIAgentDesignerDialog({
     max_rpm: null as number | null,
     version: "1.0",
     usage_type: "both" as "internal" | "client" | "both",
+    tools_crewai: [] as string[],
   });
   
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -207,6 +211,7 @@ export function AIAgentDesignerDialog({
         max_rpm: editingAgent.max_rpm || null,
         version: editingAgent.version || "1.0",
         usage_type: editingAgent.usage_type || "both",
+        tools_crewai: [],
       });
       setShowManualEdit(true);
       // Set initial message for editing mode
@@ -444,8 +449,37 @@ export function AIAgentDesignerDialog({
       max_rpm: null,
       version: "1.0",
       usage_type: "both",
+      tools_crewai: [],
     });
     resetTranscript();
+  };
+
+  // Available tools list
+  const AVAILABLE_TOOLS = [
+    { id: "web_search", name: "Recherche Web", description: "Recherche d'informations sur internet" },
+    { id: "file_reader", name: "Lecture de fichiers", description: "Lire et analyser des fichiers" },
+    { id: "code_executor", name: "Exécution de code", description: "Exécuter du code Python" },
+    { id: "email_sender", name: "Envoi d'emails", description: "Envoyer des emails automatiquement" },
+    { id: "database_query", name: "Requêtes BDD", description: "Interroger des bases de données" },
+    { id: "api_caller", name: "Appels API", description: "Appeler des APIs externes" },
+    { id: "document_writer", name: "Rédaction documents", description: "Créer des documents structurés" },
+    { id: "calculator", name: "Calculateur", description: "Effectuer des calculs complexes" },
+    { id: "scraper", name: "Web Scraping", description: "Extraire des données de sites web" },
+    { id: "scheduler", name: "Planificateur", description: "Planifier des tâches" },
+  ];
+
+  const toggleTool = (toolId: string) => {
+    if (manualForm.tools_crewai.includes(toolId)) {
+      setManualForm({
+        ...manualForm,
+        tools_crewai: manualForm.tools_crewai.filter(t => t !== toolId),
+      });
+    } else {
+      setManualForm({
+        ...manualForm,
+        tools_crewai: [...manualForm.tools_crewai, toolId],
+      });
+    }
   };
 
   const togglePersonalityTrait = (trait: string) => {
@@ -651,195 +685,374 @@ export function AIAgentDesignerDialog({
                 )}
               </div>
 
-              <ScrollArea className="flex-1 p-4">
-                <div className="space-y-4">
-                  {/* Basic Info */}
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Identité de l'agent</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <Label className="text-xs">Prénom</Label>
-                          <Input
-                            value={manualForm.prenom}
-                            onChange={(e) => setManualForm({ ...manualForm, prenom: e.target.value })}
-                            placeholder="Ex: Sophie"
-                            className="h-8 text-sm"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs">Nom / Fonction *</Label>
-                          <Input
-                            value={manualForm.nom_agent}
-                            onChange={(e) => setManualForm({ ...manualForm, nom_agent: e.target.value })}
-                            placeholder="Ex: Assistant Commercial"
-                            className="h-8 text-sm"
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Description</Label>
-                        <Input
-                          value={manualForm.description}
-                          onChange={(e) => setManualForm({ ...manualForm, description: e.target.value })}
-                          placeholder="Description courte..."
-                          className="h-8 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Mission</Label>
-                        <Input
-                          value={manualForm.mission}
-                          onChange={(e) => setManualForm({ ...manualForm, mission: e.target.value })}
-                          placeholder="Mission principale..."
-                          className="h-8 text-sm"
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
+              <Tabs defaultValue="general" className="flex-1 flex flex-col overflow-hidden">
+                <TabsList className="mx-4 mt-2 justify-start">
+                  <TabsTrigger value="general" className="text-xs">
+                    <Bot className="w-3 h-3 mr-1" />
+                    Général
+                  </TabsTrigger>
+                  <TabsTrigger value="advanced" className="text-xs">
+                    <Settings2 className="w-3 h-3 mr-1" />
+                    Paramètres avancés
+                  </TabsTrigger>
+                  <TabsTrigger value="tools" className="text-xs">
+                    <Wrench className="w-3 h-3 mr-1" />
+                    Outils
+                  </TabsTrigger>
+                </TabsList>
 
-                  {/* Personality */}
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-purple-500" />
-                        Personnalité IA
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div className="space-y-1">
-                        <Label className="text-xs">Ton de communication</Label>
-                        <select
-                          value={manualForm.tone}
-                          onChange={(e) => setManualForm({ ...manualForm, tone: e.target.value })}
-                          className="w-full h-8 px-2 text-sm border rounded-md bg-background"
-                        >
-                          <option value="">Sélectionner un ton</option>
-                          {TONE_SUGGESTIONS.map((tone) => (
-                            <option key={tone} value={tone}>{tone}</option>
-                          ))}
-                        </select>
-                      </div>
-                      
-                      <div className="space-y-1">
-                        <Label className="text-xs">Domaine d'expertise</Label>
-                        <Input
-                          value={manualForm.expertise_domain}
-                          onChange={(e) => setManualForm({ ...manualForm, expertise_domain: e.target.value })}
-                          placeholder="Ex: Marketing digital, Finance..."
-                          className="h-8 text-sm"
-                        />
-                      </div>
+                <TabsContent value="general" className="flex-1 overflow-hidden m-0">
+                  <ScrollArea className="h-full p-4">
+                    <div className="space-y-4">
+                      {/* Basic Info */}
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">Identité de l'agent</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                              <Label className="text-xs">Prénom</Label>
+                              <Input
+                                value={manualForm.prenom}
+                                onChange={(e) => setManualForm({ ...manualForm, prenom: e.target.value })}
+                                placeholder="Ex: Sophie"
+                                className="h-8 text-sm"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-xs">Nom / Fonction *</Label>
+                              <Input
+                                value={manualForm.nom_agent}
+                                onChange={(e) => setManualForm({ ...manualForm, nom_agent: e.target.value })}
+                                placeholder="Ex: Assistant Commercial"
+                                className="h-8 text-sm"
+                              />
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Description</Label>
+                            <Input
+                              value={manualForm.description}
+                              onChange={(e) => setManualForm({ ...manualForm, description: e.target.value })}
+                              placeholder="Description courte..."
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Mission</Label>
+                            <Input
+                              value={manualForm.mission}
+                              onChange={(e) => setManualForm({ ...manualForm, mission: e.target.value })}
+                              placeholder="Mission principale..."
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                        </CardContent>
+                      </Card>
 
-                      <div className="space-y-1">
-                        <Label className="text-xs">Traits de personnalité</Label>
-                        <div className="flex flex-wrap gap-1">
-                          {PERSONALITY_SUGGESTIONS.map((trait) => {
-                            const isSelected = manualForm.personality_traits.includes(trait);
-                            return (
-                              <Badge
-                                key={trait}
-                                variant={isSelected ? "default" : "outline"}
-                                className={cn(
-                                  "cursor-pointer text-xs transition-all",
-                                  isSelected ? "bg-primary" : "hover:bg-primary/10"
-                                )}
-                                onClick={() => togglePersonalityTrait(trait)}
-                              >
-                                {isSelected && "✓ "}{trait.split(" - ")[0]}
-                              </Badge>
-                            );
-                          })}
-                        </div>
-                      </div>
+                      {/* CrewAI Config */}
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">Configuration CrewAI</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Rôle</Label>
+                            <Input
+                              value={manualForm.role_crewai}
+                              onChange={(e) => setManualForm({ ...manualForm, role_crewai: e.target.value })}
+                              placeholder="Ex: Senior Research Analyst"
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Objectif / Goal</Label>
+                            <Input
+                              value={manualForm.goal_crewai}
+                              onChange={(e) => setManualForm({ ...manualForm, goal_crewai: e.target.value })}
+                              placeholder="Objectif principal..."
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Instructions</Label>
+                            <textarea
+                              value={manualForm.instructions}
+                              onChange={(e) => setManualForm({ ...manualForm, instructions: e.target.value })}
+                              placeholder="Instructions détaillées..."
+                              className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                              rows={3}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-xs">Délégation autorisée</Label>
+                            <Switch
+                              checked={manualForm.allow_delegation}
+                              onCheckedChange={(checked) => setManualForm({ ...manualForm, allow_delegation: checked })}
+                            />
+                          </div>
+                        </CardContent>
+                      </Card>
 
-                      <div className="space-y-1">
-                        <Label className="text-xs">Style de communication</Label>
-                        <Input
-                          value={manualForm.communication_style}
-                          onChange={(e) => setManualForm({ ...manualForm, communication_style: e.target.value })}
-                          placeholder="Ex: Utilise des exemples concrets..."
-                          className="h-8 text-sm"
-                        />
-                      </div>
+                      {/* Preview */}
+                      {(manualForm.prenom || manualForm.nom_agent || manualForm.tone) && (
+                        <Card className="bg-muted/50">
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-sm">Aperçu</CardTitle>
+                          </CardHeader>
+                          <CardContent className="text-xs space-y-1">
+                            {manualForm.prenom && <p>👤 {manualForm.prenom} - {manualForm.nom_agent}</p>}
+                            {manualForm.tone && <p>🗣️ {manualForm.tone}</p>}
+                            {manualForm.expertise_domain && <p>🎯 {manualForm.expertise_domain}</p>}
+                            {manualForm.personality_traits.length > 0 && (
+                              <p>✨ {manualForm.personality_traits.map(t => t.split(" - ")[0]).join(", ")}</p>
+                            )}
+                            {manualForm.tools_crewai.length > 0 && (
+                              <p>🔧 {manualForm.tools_crewai.length} outil(s) configuré(s)</p>
+                            )}
+                          </CardContent>
+                        </Card>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
 
-                      <div className="space-y-1">
-                        <Label className="text-xs">Backstory</Label>
-                        <textarea
-                          value={manualForm.backstory_crewai}
-                          onChange={(e) => setManualForm({ ...manualForm, backstory_crewai: e.target.value })}
-                          placeholder="Histoire et contexte de l'agent..."
-                          className="w-full p-2 text-sm border rounded-md bg-background resize-none"
-                          rows={3}
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
+                <TabsContent value="advanced" className="flex-1 overflow-hidden m-0">
+                  <ScrollArea className="h-full p-4">
+                    <div className="space-y-4">
+                      {/* Personality */}
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Sparkles className="w-4 h-4 text-purple-500" />
+                            Personnalité IA
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Ton de communication</Label>
+                            <select
+                              value={manualForm.tone}
+                              onChange={(e) => setManualForm({ ...manualForm, tone: e.target.value })}
+                              className="w-full h-8 px-2 text-sm border rounded-md bg-background"
+                            >
+                              <option value="">Sélectionner un ton</option>
+                              {TONE_SUGGESTIONS.map((tone) => (
+                                <option key={tone} value={tone}>{tone}</option>
+                              ))}
+                            </select>
+                          </div>
+                          
+                          <div className="space-y-1">
+                            <Label className="text-xs">Domaine d'expertise</Label>
+                            <Input
+                              value={manualForm.expertise_domain}
+                              onChange={(e) => setManualForm({ ...manualForm, expertise_domain: e.target.value })}
+                              placeholder="Ex: Marketing digital, Finance..."
+                              className="h-8 text-sm"
+                            />
+                          </div>
 
-                  {/* CrewAI Config */}
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Configuration CrewAI</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div className="space-y-1">
-                        <Label className="text-xs">Rôle</Label>
-                        <Input
-                          value={manualForm.role_crewai}
-                          onChange={(e) => setManualForm({ ...manualForm, role_crewai: e.target.value })}
-                          placeholder="Ex: Senior Research Analyst"
-                          className="h-8 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Objectif / Goal</Label>
-                        <Input
-                          value={manualForm.goal_crewai}
-                          onChange={(e) => setManualForm({ ...manualForm, goal_crewai: e.target.value })}
-                          placeholder="Objectif principal..."
-                          className="h-8 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Instructions</Label>
-                        <textarea
-                          value={manualForm.instructions}
-                          onChange={(e) => setManualForm({ ...manualForm, instructions: e.target.value })}
-                          placeholder="Instructions détaillées..."
-                          className="w-full p-2 text-sm border rounded-md bg-background resize-none"
-                          rows={3}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <Label className="text-xs">Délégation autorisée</Label>
-                        <Switch
-                          checked={manualForm.allow_delegation}
-                          onCheckedChange={(checked) => setManualForm({ ...manualForm, allow_delegation: checked })}
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Traits de personnalité</Label>
+                            <div className="flex flex-wrap gap-1">
+                              {PERSONALITY_SUGGESTIONS.map((trait) => {
+                                const isSelected = manualForm.personality_traits.includes(trait);
+                                return (
+                                  <Badge
+                                    key={trait}
+                                    variant={isSelected ? "default" : "outline"}
+                                    className={cn(
+                                      "cursor-pointer text-xs transition-all",
+                                      isSelected ? "bg-primary" : "hover:bg-primary/10"
+                                    )}
+                                    onClick={() => togglePersonalityTrait(trait)}
+                                  >
+                                    {isSelected && "✓ "}{trait.split(" - ")[0]}
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                          </div>
 
-                  {/* Preview */}
-                  {(manualForm.prenom || manualForm.nom_agent || manualForm.tone) && (
-                    <Card className="bg-muted/50">
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-sm">Aperçu</CardTitle>
-                      </CardHeader>
-                      <CardContent className="text-xs space-y-1">
-                        {manualForm.prenom && <p>👤 {manualForm.prenom} - {manualForm.nom_agent}</p>}
-                        {manualForm.tone && <p>🗣️ {manualForm.tone}</p>}
-                        {manualForm.expertise_domain && <p>🎯 {manualForm.expertise_domain}</p>}
-                        {manualForm.personality_traits.length > 0 && (
-                          <p>✨ {manualForm.personality_traits.map(t => t.split(" - ")[0]).join(", ")}</p>
-                        )}
-                      </CardContent>
-                    </Card>
-                  )}
-                </div>
-              </ScrollArea>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Style de communication</Label>
+                            <Input
+                              value={manualForm.communication_style}
+                              onChange={(e) => setManualForm({ ...manualForm, communication_style: e.target.value })}
+                              placeholder="Ex: Utilise des exemples concrets..."
+                              className="h-8 text-sm"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <Label className="text-xs">Backstory</Label>
+                            <textarea
+                              value={manualForm.backstory_crewai}
+                              onChange={(e) => setManualForm({ ...manualForm, backstory_crewai: e.target.value })}
+                              placeholder="Histoire et contexte de l'agent..."
+                              className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                              rows={3}
+                            />
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Advanced Settings */}
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Settings2 className="w-4 h-4 text-muted-foreground" />
+                            Paramètres techniques
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                              <Label className="text-xs">Max Itérations</Label>
+                              <Input
+                                type="number"
+                                value={manualForm.max_iter}
+                                onChange={(e) => setManualForm({ ...manualForm, max_iter: parseInt(e.target.value) || 15 })}
+                                className="h-8 text-sm"
+                                min={1}
+                                max={100}
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-xs">Max RPM</Label>
+                              <Input
+                                type="number"
+                                value={manualForm.max_rpm || ""}
+                                onChange={(e) => setManualForm({ ...manualForm, max_rpm: e.target.value ? parseInt(e.target.value) : null })}
+                                placeholder="Illimité"
+                                className="h-8 text-sm"
+                                min={1}
+                              />
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Limites</Label>
+                            <textarea
+                              value={manualForm.limites}
+                              onChange={(e) => setManualForm({ ...manualForm, limites: e.target.value })}
+                              placeholder="Ce que l'agent ne doit pas faire..."
+                              className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                              rows={2}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Sources de données</Label>
+                            <textarea
+                              value={manualForm.sources_donnees}
+                              onChange={(e) => setManualForm({ ...manualForm, sources_donnees: e.target.value })}
+                              placeholder="Les sources de données accessibles..."
+                              className="w-full p-2 text-sm border rounded-md bg-background resize-none"
+                              rows={2}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Type d'usage</Label>
+                            <select
+                              value={manualForm.usage_type}
+                              onChange={(e) => setManualForm({ ...manualForm, usage_type: e.target.value as "internal" | "client" | "both" })}
+                              className="w-full h-8 px-2 text-sm border rounded-md bg-background"
+                            >
+                              <option value="both">Interne + Client</option>
+                              <option value="internal">Interne uniquement</option>
+                              <option value="client">Client uniquement</option>
+                            </select>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="tools" className="flex-1 overflow-hidden m-0">
+                  <ScrollArea className="h-full p-4">
+                    <div className="space-y-4">
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Wrench className="w-4 h-4 text-orange-500" />
+                            Outils disponibles
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-xs text-muted-foreground mb-4">
+                            Sélectionnez les outils que cet agent pourra utiliser lors de ses tâches.
+                          </p>
+                          <div className="space-y-2">
+                            {AVAILABLE_TOOLS.map((tool) => {
+                              const isSelected = manualForm.tools_crewai.includes(tool.id);
+                              return (
+                                <div 
+                                  key={tool.id}
+                                  className={cn(
+                                    "flex items-center justify-between p-3 border rounded-lg cursor-pointer transition-all",
+                                    isSelected 
+                                      ? "border-primary bg-primary/5" 
+                                      : "hover:bg-muted/50"
+                                  )}
+                                  onClick={() => toggleTool(tool.id)}
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <div className={cn(
+                                      "w-8 h-8 rounded-lg flex items-center justify-center",
+                                      isSelected ? "bg-primary/10" : "bg-muted"
+                                    )}>
+                                      <Wrench className={cn(
+                                        "w-4 h-4",
+                                        isSelected ? "text-primary" : "text-muted-foreground"
+                                      )} />
+                                    </div>
+                                    <div>
+                                      <p className="text-sm font-medium">{tool.name}</p>
+                                      <p className="text-xs text-muted-foreground">{tool.description}</p>
+                                    </div>
+                                  </div>
+                                  <Switch
+                                    checked={isSelected}
+                                    onCheckedChange={() => toggleTool(tool.id)}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {manualForm.tools_crewai.length > 0 && (
+                        <Card className="bg-muted/50">
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-sm">Outils sélectionnés ({manualForm.tools_crewai.length})</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="flex flex-wrap gap-2">
+                              {manualForm.tools_crewai.map((toolId) => {
+                                const tool = AVAILABLE_TOOLS.find(t => t.id === toolId);
+                                return (
+                                  <Badge 
+                                    key={toolId} 
+                                    variant="default"
+                                    className="cursor-pointer"
+                                    onClick={() => toggleTool(toolId)}
+                                  >
+                                    {tool?.name || toolId}
+                                    <span className="ml-1 opacity-60">×</span>
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+              </Tabs>
 
               <div className="p-4 border-t">
                 <Button 
