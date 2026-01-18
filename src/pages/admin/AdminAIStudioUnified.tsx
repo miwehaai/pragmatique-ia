@@ -1501,7 +1501,7 @@ Réponds de manière professionnelle et structurée.`;
               </TabsTrigger>
               <TabsTrigger value="tools" className="text-xs">
                 <Wrench className="w-3 h-3 mr-1" />
-                Outils ({agentForm.tools_crewai.length})
+                Outils ({(agentForm.tools_crewai || []).length})
               </TabsTrigger>
             </TabsList>
 
@@ -1710,7 +1710,8 @@ Réponds de manière professionnelle et structurée.`;
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   {AVAILABLE_TOOLS.map((tool) => {
-                    const isSelected = agentForm.tools_crewai.includes(tool.id);
+                    const toolsArray = agentForm.tools_crewai || [];
+                    const isSelected = toolsArray.includes(tool.id);
                     return (
                       <div 
                         key={tool.id}
@@ -1722,9 +1723,9 @@ Réponds de manière professionnelle et structurée.`;
                         )}
                         onClick={() => {
                           if (isSelected) {
-                            setAgentForm({ ...agentForm, tools_crewai: agentForm.tools_crewai.filter(t => t !== tool.id) });
+                            setAgentForm({ ...agentForm, tools_crewai: toolsArray.filter(t => t !== tool.id) });
                           } else {
-                            setAgentForm({ ...agentForm, tools_crewai: [...agentForm.tools_crewai, tool.id] });
+                            setAgentForm({ ...agentForm, tools_crewai: [...toolsArray, tool.id] });
                           }
                         }}
                       >
@@ -1747,9 +1748,9 @@ Réponds de manière professionnelle et structurée.`;
                           checked={isSelected}
                           onCheckedChange={() => {
                             if (isSelected) {
-                              setAgentForm({ ...agentForm, tools_crewai: agentForm.tools_crewai.filter(t => t !== tool.id) });
+                              setAgentForm({ ...agentForm, tools_crewai: toolsArray.filter(t => t !== tool.id) });
                             } else {
-                              setAgentForm({ ...agentForm, tools_crewai: [...agentForm.tools_crewai, tool.id] });
+                              setAgentForm({ ...agentForm, tools_crewai: [...toolsArray, tool.id] });
                             }
                           }}
                         />
@@ -1758,21 +1759,21 @@ Réponds de manière professionnelle et structurée.`;
                   })}
                 </div>
 
-                {agentForm.tools_crewai.length > 0 && (
+                {(agentForm.tools_crewai || []).length > 0 && (
                   <Card className="bg-muted/50">
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Outils sélectionnés ({agentForm.tools_crewai.length})</CardTitle>
+                      <CardTitle className="text-sm">Outils sélectionnés ({(agentForm.tools_crewai || []).length})</CardTitle>
                     </CardHeader>
                     <CardContent>
                       <div className="flex flex-wrap gap-2">
-                        {agentForm.tools_crewai.map((toolId) => {
+                        {(agentForm.tools_crewai || []).map((toolId) => {
                           const tool = AVAILABLE_TOOLS.find(t => t.id === toolId);
                           return (
                             <Badge 
                               key={toolId} 
                               variant="default"
                               className="cursor-pointer"
-                              onClick={() => setAgentForm({ ...agentForm, tools_crewai: agentForm.tools_crewai.filter(t => t !== toolId) })}
+                              onClick={() => setAgentForm({ ...agentForm, tools_crewai: (agentForm.tools_crewai || []).filter(t => t !== toolId) })}
                             >
                               {tool?.name || toolId}
                               <span className="ml-1 opacity-60">×</span>
