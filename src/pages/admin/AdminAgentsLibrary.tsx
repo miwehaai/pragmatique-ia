@@ -54,6 +54,7 @@ import {
 interface LibraryAgent {
   id: string;
   nom_agent: string;
+  prenom: string | null;
   description: string | null;
   categorie: string | null;
   mission: string | null;
@@ -88,8 +89,29 @@ const AGENT_CATEGORIES = [
   { value: "autre", label: "Autre", icon: Bot },
 ];
 
+// Suggestions de ton pour l'IA
+const TONE_SUGGESTIONS = [
+  "Professionnel et courtois",
+  "Amical et décontracté",
+  "Expert et technique",
+  "Empathique et patient",
+  "Dynamique et enthousiaste",
+  "Formel et précis",
+];
+
+// Suggestions de traits de personnalité
+const PERSONALITY_SUGGESTIONS = [
+  "Proactif - propose des solutions sans attendre",
+  "Méthodique - structuré et organisé",
+  "Créatif - pense différemment",
+  "Analytique - basé sur les données",
+  "Pragmatique - orienté résultats",
+  "Pédagogue - explique clairement",
+];
+
 const DEFAULT_FORM = {
   nom_agent: "",
+  prenom: "",
   description: "",
   categorie: "assistant",
   mission: "",
@@ -99,6 +121,11 @@ const DEFAULT_FORM = {
   role_crewai: "",
   goal_crewai: "",
   backstory_crewai: "",
+  // Nouveaux champs pour la personnalité de l'IA
+  tone: "",
+  personality_traits: [] as string[],
+  communication_style: "",
+  expertise_domain: "",
   tools_crewai: [],
   allow_delegation: false,
   max_iter: 15,
@@ -134,7 +161,7 @@ export default function AdminAgentsLibrary() {
 
   // Create/Update mutation
   const saveMutation = useMutation({
-    mutationFn: async (data: typeof form) => {
+    mutationFn: async (data: Omit<typeof form, 'tone' | 'personality_traits' | 'communication_style' | 'expertise_domain'>) => {
       if (editingAgent) {
         const { error } = await supabase
           .from("agents_library")
@@ -197,8 +224,11 @@ export default function AdminAgentsLibrary() {
   const handleOpenEditor = (agent?: LibraryAgent) => {
     if (agent) {
       setEditingAgent(agent);
+      // Extraire les infos de personnalité du config_crewai si présentes
+      const configData = agent.config_crewai || {};
       setForm({
         nom_agent: agent.nom_agent,
+        prenom: agent.prenom || "",
         description: agent.description || "",
         categorie: agent.categorie || "assistant",
         mission: agent.mission || "",
@@ -208,6 +238,10 @@ export default function AdminAgentsLibrary() {
         role_crewai: agent.role_crewai || "",
         goal_crewai: agent.goal_crewai || "",
         backstory_crewai: agent.backstory_crewai || "",
+        tone: configData.tone || "",
+        personality_traits: configData.personality_traits || [],
+        communication_style: configData.communication_style || "",
+        expertise_domain: configData.expertise_domain || "",
         tools_crewai: agent.tools_crewai || [],
         allow_delegation: agent.allow_delegation,
         max_iter: agent.max_iter,
@@ -236,7 +270,36 @@ export default function AdminAgentsLibrary() {
       toast.error("Le nom de l'agent est requis");
       return;
     }
-    saveMutation.mutate(form);
+    // Fusionner les infos de personnalité dans config_crewai
+    const dataToSave = {
+      nom_agent: form.nom_agent,
+      prenom: form.prenom,
+      description: form.description,
+      categorie: form.categorie,
+      mission: form.mission,
+      instructions: form.instructions,
+      limites: form.limites,
+      sources_donnees: form.sources_donnees,
+      role_crewai: form.role_crewai,
+      goal_crewai: form.goal_crewai,
+      backstory_crewai: form.backstory_crewai,
+      tools_crewai: form.tools_crewai,
+      allow_delegation: form.allow_delegation,
+      max_iter: form.max_iter,
+      max_rpm: form.max_rpm,
+      config_crewai: {
+        ...form.config_crewai,
+        tone: form.tone,
+        personality_traits: form.personality_traits,
+        communication_style: form.communication_style,
+        expertise_domain: form.expertise_domain,
+      },
+      version: form.version,
+      est_public: form.est_public,
+      usage_type: form.usage_type,
+      icon_name: form.icon_name,
+    };
+    saveMutation.mutate(dataToSave);
   };
 
   // Filtered agents
@@ -513,16 +576,26 @@ export default function AdminAgentsLibrary() {
           </DialogHeader>
 
           <Tabs defaultValue="general" className="mt-4">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="general">Général</TabsTrigger>
+              <TabsTrigger value="personality">Personnalité IA</TabsTrigger>
               <TabsTrigger value="crewai">Configuration CrewAI</TabsTrigger>
               <TabsTrigger value="advanced">Avancé</TabsTrigger>
             </TabsList>
 
             <TabsContent value="general" className="space-y-4 mt-4">
-              <div className="grid md:grid-cols-2 gap-4">
+              <div className="grid md:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label>Nom de l'agent *</Label>
+                  <Label>Prénom de l'agent</Label>
+                  <Input
+                    value={form.prenom}
+                    onChange={(e) => setForm({ ...form, prenom: e.target.value })}
+                    placeholder="Ex: Sophie, Max..."
+                  />
+                  <p className="text-xs text-muted-foreground">Donne une identité à l'agent</p>
+                </div>
+                <div className="space-y-2">
+                  <Label>Nom / Fonction *</Label>
                   <Input
                     value={form.nom_agent}
                     onChange={(e) => setForm({ ...form, nom_agent: e.target.value })}
@@ -599,6 +672,136 @@ export default function AdminAgentsLibrary() {
                   />
                 </div>
               </div>
+            </TabsContent>
+
+            {/* Nouvel onglet Personnalité IA */}
+            <TabsContent value="personality" className="space-y-4 mt-4">
+              <div className="bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-950/30 dark:to-blue-950/30 p-4 rounded-lg border border-purple-100 dark:border-purple-900">
+                <h3 className="font-medium flex items-center gap-2 mb-2">
+                  <Sparkles className="w-4 h-4 text-purple-600" />
+                  Personnalité de l'Agent IA
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Définissez le caractère et le style de communication de votre agent pour des interactions plus naturelles et cohérentes.
+                </p>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Ton de communication</Label>
+                  <Select
+                    value={form.tone}
+                    onValueChange={(value) => setForm({ ...form, tone: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Sélectionner un ton" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TONE_SUGGESTIONS.map((tone) => (
+                        <SelectItem key={tone} value={tone}>
+                          {tone}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Comment l'agent s'exprime-t-il ?
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Domaine d'expertise</Label>
+                  <Input
+                    value={form.expertise_domain}
+                    onChange={(e) => setForm({ ...form, expertise_domain: e.target.value })}
+                    placeholder="Ex: Marketing digital, Finance, RH..."
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Dans quel domaine l'agent est-il spécialisé ?
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Traits de personnalité</Label>
+                <div className="flex flex-wrap gap-2">
+                  {PERSONALITY_SUGGESTIONS.map((trait) => {
+                    const isSelected = form.personality_traits.includes(trait);
+                    return (
+                      <Badge
+                        key={trait}
+                        variant={isSelected ? "default" : "outline"}
+                        className={`cursor-pointer transition-all ${
+                          isSelected 
+                            ? "bg-primary text-primary-foreground" 
+                            : "hover:bg-primary/10"
+                        }`}
+                        onClick={() => {
+                          if (isSelected) {
+                            setForm({
+                              ...form,
+                              personality_traits: form.personality_traits.filter((t) => t !== trait),
+                            });
+                          } else {
+                            setForm({
+                              ...form,
+                              personality_traits: [...form.personality_traits, trait],
+                            });
+                          }
+                        }}
+                      >
+                        {isSelected && "✓ "}
+                        {trait}
+                      </Badge>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Cliquez pour sélectionner les traits qui caractérisent l'agent
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Style de communication</Label>
+                <Textarea
+                  value={form.communication_style}
+                  onChange={(e) => setForm({ ...form, communication_style: e.target.value })}
+                  placeholder="Ex: Utilise des exemples concrets, pose des questions de clarification, structure ses réponses en points..."
+                  rows={3}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Décrivez comment l'agent structure et présente ses réponses
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Backstory / Histoire de l'agent</Label>
+                <Textarea
+                  value={form.backstory_crewai}
+                  onChange={(e) => setForm({ ...form, backstory_crewai: e.target.value })}
+                  placeholder="Ex: Vous êtes un expert en marketing digital avec 15 ans d'expérience dans le secteur B2B. Vous avez travaillé avec des startups et des grandes entreprises..."
+                  rows={4}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Le contexte et l'histoire qui définissent l'identité de l'agent
+                </p>
+              </div>
+
+              {/* Aperçu de la personnalité */}
+              {(form.tone || form.personality_traits.length > 0 || form.communication_style) && (
+                <div className="bg-muted/50 p-4 rounded-lg space-y-2">
+                  <h4 className="text-sm font-medium">Aperçu de la personnalité</h4>
+                  <div className="text-sm space-y-1">
+                    {form.prenom && <p>👤 <strong>{form.prenom}</strong> - {form.nom_agent}</p>}
+                    {form.tone && <p>🗣️ Ton : {form.tone}</p>}
+                    {form.expertise_domain && <p>🎯 Expertise : {form.expertise_domain}</p>}
+                    {form.personality_traits.length > 0 && (
+                      <p>✨ Traits : {form.personality_traits.join(", ")}</p>
+                    )}
+                    {form.communication_style && <p>💬 Style : {form.communication_style}</p>}
+                  </div>
+                </div>
+              )}
             </TabsContent>
 
             <TabsContent value="crewai" className="space-y-4 mt-4">
