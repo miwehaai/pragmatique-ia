@@ -25,6 +25,8 @@ import { AgentMonitoringPanel } from "@/components/admin/AgentMonitoringPanel";
 import { TeamChatDialog } from "@/components/admin/TeamChatDialog";
 import { AdvancedFilters, FilterConfig } from "@/components/admin/AdvancedFilters";
 import { EntityHistoryDialog } from "@/components/admin/EntityHistoryDialog";
+import { CrewAIServersMonitoring } from "@/components/admin/CrewAIServersMonitoring";
+import { ClientCrewAIWizard } from "@/components/admin/ClientCrewAIWizard";
 import {
   Bot,
   Plus,
@@ -270,6 +272,8 @@ export default function AdminAIStudioUnified() {
   const [showCrewDetail, setShowCrewDetail] = useState(false);
   const [showMergeDialog, setShowMergeDialog] = useState(false);
   const [showTeamChatDialog, setShowTeamChatDialog] = useState(false);
+  const [showClientWizard, setShowClientWizard] = useState(false);
+  const [monitoringSubTab, setMonitoringSubTab] = useState<"agents" | "servers">("agents");
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
   const [mergedCrewName, setMergedCrewName] = useState("");
   const [mergedCrewDescription, setMergedCrewDescription] = useState("");
@@ -1047,6 +1051,10 @@ export default function AdminAIStudioUnified() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setShowClientWizard(true)} className="border-amber-400 hover:bg-amber-50">
+            <Sparkles className="w-4 h-4 mr-2 text-amber-600" />
+            Configurer un client
+          </Button>
           <Button variant="outline" onClick={() => setShowAIAgentDesigner(true)}>
             <Bot className="w-4 h-4 mr-2" />
             Créer Agent (IA)
@@ -1373,7 +1381,33 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== MONITORING TAB ==================== */}
         <TabsContent value="monitoring" className="space-y-4">
-          <AgentMonitoringPanel isAdmin={true} />
+          {/* Sub-tabs for monitoring */}
+          <div className="flex items-center gap-2 p-1 bg-muted rounded-lg w-fit">
+            <Button
+              variant={monitoringSubTab === "agents" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setMonitoringSubTab("agents")}
+              className="gap-2"
+            >
+              <Bot className="w-4 h-4" />
+              Agents
+            </Button>
+            <Button
+              variant={monitoringSubTab === "servers" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setMonitoringSubTab("servers")}
+              className="gap-2"
+            >
+              <Server className="w-4 h-4" />
+              Serveurs CrewAI
+            </Button>
+          </div>
+          
+          {monitoringSubTab === "agents" ? (
+            <AgentMonitoringPanel isAdmin={true} />
+          ) : (
+            <CrewAIServersMonitoring />
+          )}
         </TabsContent>
 
         {/* ==================== SANDBOX TAB ==================== */}
@@ -3151,6 +3185,15 @@ Réponds de manière professionnelle et structurée.`;
         entityType={historyEntityType}
         entityId={historyEntityId}
         entityName={historyEntityName}
+      />
+
+      {/* Client CrewAI Wizard */}
+      <ClientCrewAIWizard
+        open={showClientWizard}
+        onOpenChange={setShowClientWizard}
+        onComplete={(clientId) => {
+          navigate(`/admin/clients/${clientId}?tab=configuration`);
+        }}
       />
     </div>
   );
