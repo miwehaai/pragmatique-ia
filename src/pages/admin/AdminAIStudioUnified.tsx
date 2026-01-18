@@ -1106,7 +1106,7 @@ export default function AdminAIStudioUnified() {
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); clearSelection(); }}>
-        <TabsList className="grid w-full grid-cols-7">
+        <TabsList className="grid w-full grid-cols-8">
           <TabsTrigger value="agents" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
             Agents ({filteredAgents.length})
@@ -1114,6 +1114,10 @@ export default function AdminAIStudioUnified() {
           <TabsTrigger value="crews" className="flex items-center gap-2">
             <Users className="w-4 h-4" />
             Équipes ({filteredCrews.length})
+          </TabsTrigger>
+          <TabsTrigger value="chat" className="flex items-center gap-2">
+            <MessagesSquare className="w-4 h-4" />
+            Discussion
           </TabsTrigger>
           <TabsTrigger value="monitoring" className="flex items-center gap-2">
             <Activity className="w-4 h-4" />
@@ -1377,6 +1381,140 @@ export default function AdminAIStudioUnified() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        {/* ==================== CHAT TAB ==================== */}
+        <TabsContent value="chat" className="space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2">
+                <MessagesSquare className="w-5 h-5 text-primary" />
+                Discussion avec les équipes IA
+              </CardTitle>
+              <CardDescription>
+                Sélectionnez une équipe pour discuter avec elle ou exécuter ses tâches
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Team selector */}
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">Équipes disponibles</Label>
+                  <ScrollArea className="h-[500px] border rounded-lg p-2">
+                    {crewsLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                      </div>
+                    ) : crews.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                        <p>Aucune équipe disponible</p>
+                        <p className="text-xs mt-1">Créez une équipe dans l'onglet Équipes</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {crews.map((crew) => (
+                          <div
+                            key={crew.id}
+                            onClick={() => {
+                              setSelectedCrew(crew);
+                              setShowTeamChatDialog(true);
+                            }}
+                            className={cn(
+                              "p-3 rounded-lg border cursor-pointer transition-all hover:bg-muted/50",
+                              "flex items-center gap-3"
+                            )}
+                          >
+                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                              <Users className="w-5 h-5 text-primary" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <h4 className="font-medium text-sm truncate">{crew.nom}</h4>
+                                {crew.actif ? (
+                                  <Badge variant="default" className="shrink-0 text-xs">Actif</Badge>
+                                ) : (
+                                  <Badge variant="secondary" className="shrink-0 text-xs">Inactif</Badge>
+                                )}
+                              </div>
+                              {crew.description && (
+                                <p className="text-xs text-muted-foreground line-clamp-1">{crew.description}</p>
+                              )}
+                              <div className="flex items-center gap-2 mt-1">
+                                <Badge variant="outline" className="text-xs">
+                                  {crew.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
+                                </Badge>
+                                {USAGE_TYPES.find(u => u.value === crew.usage_type) && (
+                                  <Badge 
+                                    variant="outline" 
+                                    className={cn("text-xs", USAGE_TYPES.find(u => u.value === crew.usage_type)?.color, "text-white")}
+                                  >
+                                    {USAGE_TYPES.find(u => u.value === crew.usage_type)?.label.split(" ")[0]}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <ArrowRight className="w-4 h-4 text-muted-foreground" />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </ScrollArea>
+                </div>
+
+                {/* Instructions panel */}
+                <div className="md:col-span-2 space-y-4">
+                  <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-6 border border-primary/20">
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                        <Sparkles className="w-6 h-6 text-primary" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold mb-2">Comment ça marche ?</h3>
+                        <ul className="space-y-2 text-sm text-muted-foreground">
+                          <li className="flex items-start gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
+                            <span>Sélectionnez une équipe dans la liste pour ouvrir le chat</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
+                            <span>Posez des questions à l'équipe - tous les agents répondront de manière coordonnée</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
+                            <span>Exécutez les tâches configurées pour lancer le workflow complet</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
+                            <span>L'équipe se souvient du contexte de la conversation</span>
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Quick stats */}
+                  <div className="grid grid-cols-3 gap-4">
+                    <Card className="p-4 text-center">
+                      <Users className="w-6 h-6 mx-auto text-primary mb-2" />
+                      <p className="text-2xl font-bold">{crews.length}</p>
+                      <p className="text-xs text-muted-foreground">Équipes</p>
+                    </Card>
+                    <Card className="p-4 text-center">
+                      <Bot className="w-6 h-6 mx-auto text-primary mb-2" />
+                      <p className="text-2xl font-bold">{agents.length}</p>
+                      <p className="text-xs text-muted-foreground">Agents</p>
+                    </Card>
+                    <Card className="p-4 text-center">
+                      <ListChecks className="w-6 h-6 mx-auto text-primary mb-2" />
+                      <p className="text-2xl font-bold">{executions.filter(e => e.status === "completed").length}</p>
+                      <p className="text-xs text-muted-foreground">Exécutions réussies</p>
+                    </Card>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* ==================== MONITORING TAB ==================== */}
