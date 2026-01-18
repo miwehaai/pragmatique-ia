@@ -1828,24 +1828,17 @@ Réponds de manière professionnelle et structurée.`;
                                     queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
                                     toast.info("Synchronisation en cours...");
 
-                                    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/crewai-sync-config`, {
-                                      method: "POST",
-                                      headers: {
-                                        "Content-Type": "application/json",
-                                        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-                                      },
-                                      body: JSON.stringify({
+                                    const { data: result, error: invokeError } = await supabase.functions.invoke("crewai-sync-config", {
+                                      body: {
                                         deploymentId: deploy.id,
                                         agentId: deploy.source_agent_id,
                                         clientId: deploy.client_id,
                                         target: deploy.deployment_target,
-                                      }),
+                                      },
                                     });
 
-                                    const result = await response.json();
-
-                                    if (!response.ok) {
-                                      throw new Error(result.error || "Échec de la synchronisation");
+                                    if (invokeError) {
+                                      throw new Error(invokeError.message || "Échec de la synchronisation");
                                     }
 
                                     await supabase.from("agent_deployments").update({ 
@@ -1898,25 +1891,18 @@ Réponds de manière professionnelle et structurée.`;
                                     queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
                                     toast.info("Re-synchronisation en cours...");
 
-                                    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/crewai-sync-config`, {
-                                      method: "POST",
-                                      headers: {
-                                        "Content-Type": "application/json",
-                                        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-                                      },
-                                      body: JSON.stringify({
+                                    const { data: result, error: invokeError } = await supabase.functions.invoke("crewai-sync-config", {
+                                      body: {
                                         deploymentId: deploy.id,
                                         agentId: deploy.source_agent_id,
                                         clientId: deploy.client_id,
                                         target: deploy.deployment_target,
                                         resync: true,
-                                      }),
+                                      },
                                     });
 
-                                    const result = await response.json();
-
-                                    if (!response.ok) {
-                                      throw new Error(result.error || "Échec de la re-synchronisation");
+                                    if (invokeError) {
+                                      throw new Error(invokeError.message || "Échec de la re-synchronisation");
                                     }
 
                                     await supabase.from("agent_deployments").update({ 
