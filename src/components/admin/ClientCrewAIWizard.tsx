@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import {
   Building2,
@@ -24,6 +25,7 @@ import {
   AlertTriangle,
   Sparkles,
   Cloud,
+  Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -38,11 +40,8 @@ type Step = "client" | "deployment" | "server" | "test" | "agent" | "complete";
 type DeploymentMode = "central" | "client";
 
 interface FormData {
-  // Client info
-  nom_entreprise: string;
-  email_contact: string;
-  telephone_contact: string;
-  siret: string;
+  // Client selection
+  selected_client_id: string;
   
   // Deployment mode
   deployment_mode: DeploymentMode;
@@ -74,10 +73,7 @@ const STEPS_CLIENT_SERVER: { id: Step; label: string; icon: React.ElementType }[
 ];
 
 const DEFAULT_FORM: FormData = {
-  nom_entreprise: "",
-  email_contact: "",
-  telephone_contact: "",
-  siret: "",
+  selected_client_id: "",
   deployment_mode: "central",
   crewai_endpoint: "",
   ollama_model: "llama3.2",
@@ -94,50 +90,49 @@ export function ClientCrewAIWizard({
 }: ClientCrewAIWizardProps) {
   const queryClient = useQueryClient();
   const [currentStep, setCurrentStep] = useState<Step>("client");
-  const [formData, setFormData] = useState<FormData>(DEFAULT_FORM);
-  const [createdClientId, setCreatedClientId] = useState<string | null>(existingClientId || null);
+  const [formData, setFormData] = useState<FormData>({
+    ...DEFAULT_FORM,
+    selected_client_id: existingClientId || "",
+  });
+  const [searchQuery, setSearchQuery] = useState("");
   const [connectionTest, setConnectionTest] = useState<{
     status: "idle" | "testing" | "success" | "error";
     message?: string;
     latency?: number;
   }>({ status: "idle" });
 
+  // Fetch all clients
+  const { data: clients = [], isLoading: isLoadingClients } = useQuery({
+    queryKey: ["all-clients-wizard"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clients")
+        .select("id, nom_entreprise, email_contact, crewai_endpoint")
+        .order("nom_entreprise");
+      if (error) throw error;
+      return data;
+    },
+    enabled: open,
+  });
+
+  // Filtered clients based on search
+  const filteredClients = clients.filter(client =>
+    client.nom_entreprise.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    client.email_contact.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  // Get selected client info
+  const selectedClient = clients.find(c => c.id === formData.selected_client_id);
+
   // Dynamic steps based on deployment mode
   const STEPS = formData.deployment_mode === "central" ? STEPS_CENTRAL : STEPS_CLIENT_SERVER;
   const currentStepIndex = STEPS.findIndex(s => s.id === currentStep);
   const progress = ((currentStepIndex + 1) / STEPS.length) * 100;
 
-  // Create client mutation
-  const createClientMutation = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase
-        .from("clients")
-        .insert({
-          nom_entreprise: formData.nom_entreprise,
-          email_contact: formData.email_contact,
-          telephone_contact: formData.telephone_contact || null,
-          siret: formData.siret || null,
-        })
-        .select()
-        .single();
-      
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (data) => {
-      setCreatedClientId(data.id);
-      setCurrentStep("deployment");
-      toast.success("Client créé avec succès");
-    },
-    onError: (error: Error) => {
-      toast.error(error.message);
-    },
-  });
-
   // Update client with server config
   const updateServerConfigMutation = useMutation({
     mutationFn: async () => {
-      if (!createdClientId) throw new Error("Client non créé");
+      if (!formData.selected_client_id) throw new Error("Client non sélectionné");
       
       const { error } = await supabase
         .from("clients")
@@ -145,7 +140,7 @@ export function ClientCrewAIWizard({
           crewai_endpoint: formData.crewai_endpoint,
           ollama_model: formData.ollama_model,
         })
-        .eq("id", createdClientId);
+        .eq("id", formData.selected_client_id);
       
       if (error) throw error;
     },
@@ -197,13 +192,13 @@ export function ClientCrewAIWizard({
   // Create first agent
   const createAgentMutation = useMutation({
     mutationFn: async () => {
-      if (!createdClientId) throw new Error("Client non créé");
+      if (!formData.selected_client_id) throw new Error("Client non sélectionné");
       
       // First create a project
       const { data: projet, error: projetError } = await supabase
         .from("projets")
         .insert({
-          client_id: createdClientId,
+          client_id: formData.selected_client_id,
           nom_projet: "Projet IA Principal",
           statut: "en_cours",
         })
@@ -238,11 +233,7 @@ export function ClientCrewAIWizard({
   const handleNext = () => {
     switch (currentStep) {
       case "client":
-        if (existingClientId) {
-          setCurrentStep("deployment");
-        } else {
-          createClientMutation.mutate();
-        }
+        setCurrentStep("deployment");
         break;
       case "deployment":
         if (formData.deployment_mode === "central") {
@@ -266,7 +257,7 @@ export function ClientCrewAIWizard({
         }
         break;
       case "complete":
-        onComplete?.(createdClientId!);
+        onComplete?.(formData.selected_client_id);
         onOpenChange(false);
         resetWizard();
         break;
@@ -282,15 +273,18 @@ export function ClientCrewAIWizard({
 
   const resetWizard = () => {
     setCurrentStep("client");
-    setFormData(DEFAULT_FORM);
-    setCreatedClientId(existingClientId || null);
+    setFormData({
+      ...DEFAULT_FORM,
+      selected_client_id: existingClientId || "",
+    });
+    setSearchQuery("");
     setConnectionTest({ status: "idle" });
   };
 
   const canProceed = () => {
     switch (currentStep) {
       case "client":
-        return formData.nom_entreprise && formData.email_contact;
+        return !!formData.selected_client_id;
       case "deployment":
         return true; // Always can proceed, just choosing mode
       case "server":
@@ -304,7 +298,7 @@ export function ClientCrewAIWizard({
     }
   };
 
-  const isLoading = createClientMutation.isPending || updateServerConfigMutation.isPending || createAgentMutation.isPending;
+  const isLoading = updateServerConfigMutation.isPending || createAgentMutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -361,54 +355,75 @@ export function ClientCrewAIWizard({
             <div className="space-y-4">
               <div className="text-center mb-6">
                 <Building2 className="w-12 h-12 mx-auto text-primary mb-2" />
-                <h3 className="text-lg font-semibold">Informations du client</h3>
+                <h3 className="text-lg font-semibold">Sélectionner un client</h3>
                 <p className="text-sm text-muted-foreground">
-                  Entrez les informations de base du nouveau client
+                  Choisissez le client à configurer
                 </p>
               </div>
               
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <Label htmlFor="nom_entreprise">Nom de l'entreprise *</Label>
-                  <Input
-                    id="nom_entreprise"
-                    value={formData.nom_entreprise}
-                    onChange={(e) => setFormData({ ...formData, nom_entreprise: e.target.value })}
-                    placeholder="Acme Corp"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="email_contact">Email de contact *</Label>
-                  <Input
-                    id="email_contact"
-                    type="email"
-                    value={formData.email_contact}
-                    onChange={(e) => setFormData({ ...formData, email_contact: e.target.value })}
-                    placeholder="contact@acme.com"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="telephone_contact">Téléphone</Label>
-                  <Input
-                    id="telephone_contact"
-                    value={formData.telephone_contact}
-                    onChange={(e) => setFormData({ ...formData, telephone_contact: e.target.value })}
-                    placeholder="+33 1 23 45 67 89"
-                  />
-                </div>
-                
-                <div className="col-span-2">
-                  <Label htmlFor="siret">SIRET</Label>
-                  <Input
-                    id="siret"
-                    value={formData.siret}
-                    onChange={(e) => setFormData({ ...formData, siret: e.target.value })}
-                    placeholder="123 456 789 00012"
-                  />
-                </div>
+              {/* Search */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder="Rechercher un client..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
               </div>
+
+              {/* Client list */}
+              <div className="border rounded-lg max-h-[200px] overflow-y-auto">
+                {isLoadingClients ? (
+                  <div className="flex items-center justify-center p-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : filteredClients.length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground">
+                    Aucun client trouvé
+                  </div>
+                ) : (
+                  filteredClients.map((client) => (
+                    <div
+                      key={client.id}
+                      onClick={() => setFormData({ ...formData, selected_client_id: client.id })}
+                      className={cn(
+                        "flex items-center justify-between p-3 cursor-pointer hover:bg-muted/50 border-b last:border-b-0",
+                        formData.selected_client_id === client.id && "bg-primary/10 border-l-4 border-l-primary"
+                      )}
+                    >
+                      <div>
+                        <p className="font-medium">{client.nom_entreprise}</p>
+                        <p className="text-sm text-muted-foreground">{client.email_contact}</p>
+                      </div>
+                      {client.crewai_endpoint ? (
+                        <Badge variant="outline" className="text-green-600 border-green-600">
+                          <Server className="w-3 h-3 mr-1" />
+                          Configuré
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">
+                          <Cloud className="w-3 h-3 mr-1" />
+                          Central
+                        </Badge>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Selected client info */}
+              {selectedClient && (
+                <div className="bg-muted/50 rounded-lg p-3 flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-green-600" />
+                  <div>
+                    <p className="font-medium">{selectedClient.nom_entreprise}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {selectedClient.crewai_endpoint || "Serveur central"}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -645,7 +660,7 @@ export function ClientCrewAIWizard({
               <div className="flex flex-wrap gap-2 justify-center">
                 <Badge variant="secondary" className="gap-1">
                   <Building2 className="w-3 h-3" />
-                  {formData.nom_entreprise}
+                  {selectedClient?.nom_entreprise || "Client"}
                 </Badge>
                 <Badge variant="secondary" className="gap-1">
                   <Server className="w-3 h-3" />
