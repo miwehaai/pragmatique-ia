@@ -1266,12 +1266,23 @@ Réponds de manière professionnelle et structurée.`;
                           }),
                         });
 
+                        const data = await response.json();
+                        
+                        // Handle server starting state
+                        if (data.serverStarting) {
+                          toast.info(data.message || "Le serveur IA démarre, veuillez réessayer dans 2-5 minutes...");
+                          setSandboxResponse("⏳ " + (data.message || "Le serveur IA démarre..."));
+                          return;
+                        }
+                        
                         if (!response.ok) {
-                          const errorData = await response.json().catch(() => ({}));
-                          throw new Error(errorData.error || "Erreur lors de l'appel IA");
+                          throw new Error(data.error || "Erreur lors de l'appel IA");
                         }
 
-                        const data = await response.json();
+                        if (!data.reply) {
+                          throw new Error("Aucune réponse reçue du serveur IA");
+                        }
+                        
                         setSandboxResponse(data.reply);
                         setSandboxResponseTime(Date.now() - startTime);
                         toast.success("Test exécuté avec succès");
