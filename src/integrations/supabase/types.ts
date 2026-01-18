@@ -286,6 +286,206 @@ export type Database = {
           },
         ]
       }
+      agent_operations: {
+        Row: {
+          agent_id: string | null
+          client_id: string | null
+          completed_at: string | null
+          created_at: string
+          crew_id: string | null
+          deployment_id: string | null
+          duration_ms: number | null
+          endpoint_called: string | null
+          error_message: string | null
+          error_stack: string | null
+          id: string
+          input_data: Json | null
+          ip_address: string | null
+          model_used: string | null
+          operation_type: string
+          output_data: Json | null
+          started_at: string
+          status: string
+          tokens_input: number | null
+          tokens_output: number | null
+          tokens_used: number | null
+          tool_name: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          client_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          crew_id?: string | null
+          deployment_id?: string | null
+          duration_ms?: number | null
+          endpoint_called?: string | null
+          error_message?: string | null
+          error_stack?: string | null
+          id?: string
+          input_data?: Json | null
+          ip_address?: string | null
+          model_used?: string | null
+          operation_type: string
+          output_data?: Json | null
+          started_at?: string
+          status?: string
+          tokens_input?: number | null
+          tokens_output?: number | null
+          tokens_used?: number | null
+          tool_name?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          client_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          crew_id?: string | null
+          deployment_id?: string | null
+          duration_ms?: number | null
+          endpoint_called?: string | null
+          error_message?: string | null
+          error_stack?: string | null
+          id?: string
+          input_data?: Json | null
+          ip_address?: string | null
+          model_used?: string | null
+          operation_type?: string
+          output_data?: Json | null
+          started_at?: string
+          status?: string
+          tokens_input?: number | null
+          tokens_output?: number | null
+          tokens_used?: number | null
+          tool_name?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_operations_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_operations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_operations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_operations_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_operations_deployment_id_fkey"
+            columns: ["deployment_id"]
+            isOneToOne: false
+            referencedRelation: "agent_deployments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_status: {
+        Row: {
+          agent_id: string | null
+          avg_response_time_ms: number | null
+          client_id: string | null
+          created_at: string
+          current_load: number | null
+          deployment_id: string | null
+          endpoint_url: string | null
+          error_rate_percent: number | null
+          id: string
+          last_error: string | null
+          last_error_at: string | null
+          last_heartbeat: string | null
+          server_type: string | null
+          status: string
+          total_requests_today: number | null
+          updated_at: string
+        }
+        Insert: {
+          agent_id?: string | null
+          avg_response_time_ms?: number | null
+          client_id?: string | null
+          created_at?: string
+          current_load?: number | null
+          deployment_id?: string | null
+          endpoint_url?: string | null
+          error_rate_percent?: number | null
+          id?: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_heartbeat?: string | null
+          server_type?: string | null
+          status?: string
+          total_requests_today?: number | null
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string | null
+          avg_response_time_ms?: number | null
+          client_id?: string | null
+          created_at?: string
+          current_load?: number | null
+          deployment_id?: string | null
+          endpoint_url?: string | null
+          error_rate_percent?: number | null
+          id?: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_heartbeat?: string | null
+          server_type?: string | null
+          status?: string
+          total_requests_today?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_status_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_status_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_status_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_status_deployment_id_fkey"
+            columns: ["deployment_id"]
+            isOneToOne: true
+            referencedRelation: "agent_deployments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agents: {
         Row: {
           actif: boolean | null
