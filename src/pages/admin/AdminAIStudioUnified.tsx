@@ -57,6 +57,7 @@ import {
   Activity,
   MessagesSquare,
   History,
+  AlertTriangle,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -143,7 +144,7 @@ interface Deployment {
   actif: boolean;
   killswitch_activated: boolean;
   nom: string;
-  clients?: { nom_entreprise: string };
+  clients?: { nom_entreprise: string; crewai_endpoint: string | null };
   agents?: { nom: string };
 }
 
@@ -406,7 +407,7 @@ export default function AdminAIStudioUnified() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("agent_deployments")
-        .select("*, clients(nom_entreprise), agents:source_agent_id(nom)")
+        .select("*, clients(nom_entreprise, crewai_endpoint), agents:source_agent_id(nom)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data as Deployment[];
@@ -1811,67 +1812,93 @@ Réponds de manière professionnelle et structurée.`;
                   <TableCell>
                     <div className="flex gap-1">
                       {(deploy.status === "pending" || deploy.status === "error") && (
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="default"
-                                size="sm"
-                                onClick={async () => {
-                                  try {
-                                    await supabase.from("agent_deployments").update({ 
-                                      status: "syncing",
-                                      sync_status: "syncing",
-                                      last_sync_at: new Date().toISOString()
-                                    }).eq("id", deploy.id);
-                                    
-                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
-                                    toast.info("Synchronisation en cours...");
+                        <>
+                          {!deploy.clients?.crewai_endpoint ? (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled
+                                    className="opacity-50"
+                                  >
+                                    <AlertTriangle className="w-4 h-4 mr-1 text-amber-500" />
+                                    Non configuré
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p className="max-w-xs">
+                                    Le client n'a pas d'endpoint CrewAI configuré. 
+                                    Configurez-le dans les paramètres du client.
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          ) : (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="default"
+                                    size="sm"
+                                    onClick={async () => {
+                                      try {
+                                        await supabase.from("agent_deployments").update({ 
+                                          status: "syncing",
+                                          sync_status: "syncing",
+                                          last_sync_at: new Date().toISOString()
+                                        }).eq("id", deploy.id);
+                                        
+                                        queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                        toast.info("Synchronisation en cours...");
 
-                                    const { data: result, error: invokeError } = await supabase.functions.invoke("crewai-sync-config", {
-                                      body: {
-                                        deploymentId: deploy.id,
-                                        agentId: deploy.source_agent_id,
-                                        clientId: deploy.client_id,
-                                        target: deploy.deployment_target,
-                                      },
-                                    });
+                                        const { data: result, error: invokeError } = await supabase.functions.invoke("crewai-sync-config", {
+                                          body: {
+                                            deploymentId: deploy.id,
+                                            agentId: deploy.source_agent_id,
+                                            clientId: deploy.client_id,
+                                            target: deploy.deployment_target,
+                                          },
+                                        });
 
-                                    if (invokeError) {
-                                      throw new Error(invokeError.message || "Échec de la synchronisation");
-                                    }
+                                        if (invokeError) {
+                                          throw new Error(invokeError.message || "Échec de la synchronisation");
+                                        }
 
-                                    await supabase.from("agent_deployments").update({ 
-                                      status: "deployed",
-                                      sync_status: "success",
-                                      deployed_at: new Date().toISOString(),
-                                      endpoint_url: result.endpoint || deploy.endpoint_url,
-                                      sync_error: null
-                                    }).eq("id", deploy.id);
+                                        await supabase.from("agent_deployments").update({ 
+                                          status: "deployed",
+                                          sync_status: "success",
+                                          deployed_at: new Date().toISOString(),
+                                          endpoint_url: result.endpoint || deploy.endpoint_url,
+                                          sync_error: null
+                                        }).eq("id", deploy.id);
 
-                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
-                                    toast.success("Agent déployé avec succès !");
-                                  } catch (error) {
-                                    console.error(error);
-                                    await supabase.from("agent_deployments").update({ 
-                                      status: "error",
-                                      sync_status: "error",
-                                      sync_error: error instanceof Error ? error.message : "Erreur inconnue"
-                                    }).eq("id", deploy.id);
-                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
-                                    toast.error(error instanceof Error ? error.message : "Erreur lors du déploiement");
-                                  }
-                                }}
-                              >
-                                <Upload className="w-4 h-4 mr-1" />
-                                Déployer
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              Synchroniser et déployer l'agent sur le serveur cible
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
+                                        queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                        toast.success("Agent déployé avec succès !");
+                                      } catch (error) {
+                                        console.error(error);
+                                        await supabase.from("agent_deployments").update({ 
+                                          status: "error",
+                                          sync_status: "error",
+                                          sync_error: error instanceof Error ? error.message : "Erreur inconnue"
+                                        }).eq("id", deploy.id);
+                                        queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                        toast.error(error instanceof Error ? error.message : "Erreur lors du déploiement");
+                                      }
+                                    }}
+                                  >
+                                    <Upload className="w-4 h-4 mr-1" />
+                                    Déployer
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  Synchroniser et déployer l'agent sur le serveur cible
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          )}
+                        </>
                       )}
                       {deploy.status === "deployed" && (
                         <TooltipProvider>
