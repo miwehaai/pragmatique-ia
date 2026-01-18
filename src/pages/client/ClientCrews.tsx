@@ -22,8 +22,9 @@ interface Crew {
   id: string;
   nom_crew: string;
   description: string | null;
-  process: "sequential" | "hierarchical";
+  process: "sequential" | "hierarchical" | null;
   actif: boolean;
+  use_memory: boolean | null;
 }
 
 interface Execution {
