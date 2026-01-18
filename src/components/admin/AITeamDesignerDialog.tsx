@@ -30,7 +30,16 @@ import {
   Users,
   Building2,
   Globe,
-  Shuffle
+  Shuffle,
+  Plug,
+  Mail,
+  CreditCard,
+  Database,
+  FileText,
+  Wrench,
+  X,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +55,14 @@ interface AgentTask {
   human_input: boolean;
 }
 
+interface AgentTool {
+  id: string;
+  nom: string;
+  type: "api" | "integration" | "interne";
+  requires_config: boolean;
+  config_keys?: string[];
+}
+
 interface TeamAgent {
   nom_agent: string;
   prenom?: string;
@@ -54,6 +71,7 @@ interface TeamAgent {
   backstory_crewai: string;
   instructions: string;
   allow_delegation: boolean;
+  tools?: AgentTool[];
   tasks: AgentTask[];
 }
 
@@ -76,6 +94,44 @@ interface AITeamDesignerDialogProps {
 const MAX_RETRY_TIME = 5 * 60 * 1000;
 const RETRY_INTERVAL = 10 * 1000;
 
+// Liste complète des outils disponibles
+const AVAILABLE_TOOLS: AgentTool[] = [
+  // Email
+  { id: "gmail", nom: "Gmail", type: "integration", requires_config: true, config_keys: ["GMAIL_API_KEY"] },
+  { id: "outlook", nom: "Outlook", type: "integration", requires_config: true, config_keys: ["OUTLOOK_CLIENT_ID"] },
+  // CRM
+  { id: "hubspot", nom: "HubSpot", type: "integration", requires_config: true, config_keys: ["HUBSPOT_API_KEY"] },
+  { id: "salesforce", nom: "Salesforce", type: "integration", requires_config: true, config_keys: ["SALESFORCE_CLIENT_ID"] },
+  { id: "pipedrive", nom: "Pipedrive", type: "integration", requires_config: true, config_keys: ["PIPEDRIVE_API_KEY"] },
+  // Finance
+  { id: "qonto", nom: "Qonto", type: "integration", requires_config: true, config_keys: ["QONTO_API_KEY"] },
+  { id: "stripe", nom: "Stripe", type: "integration", requires_config: true, config_keys: ["STRIPE_SECRET_KEY"] },
+  { id: "quickbooks", nom: "QuickBooks", type: "integration", requires_config: true, config_keys: ["QUICKBOOKS_CLIENT_ID"] },
+  { id: "pennylane", nom: "Pennylane", type: "integration", requires_config: true, config_keys: ["PENNYLANE_API_KEY"] },
+  // Productivité
+  { id: "notion", nom: "Notion", type: "integration", requires_config: true, config_keys: ["NOTION_API_KEY"] },
+  { id: "slack", nom: "Slack", type: "integration", requires_config: true, config_keys: ["SLACK_BOT_TOKEN"] },
+  { id: "google_drive", nom: "Google Drive", type: "integration", requires_config: true, config_keys: ["GOOGLE_DRIVE_API_KEY"] },
+  { id: "trello", nom: "Trello", type: "integration", requires_config: true, config_keys: ["TRELLO_API_KEY"] },
+  { id: "asana", nom: "Asana", type: "integration", requires_config: true, config_keys: ["ASANA_API_KEY"] },
+  // Technique
+  { id: "web_search", nom: "Recherche Web", type: "interne", requires_config: false },
+  { id: "file_reader", nom: "Lecture fichiers", type: "interne", requires_config: false },
+  { id: "code_executor", nom: "Exécution code", type: "interne", requires_config: false },
+  { id: "database_query", nom: "Requêtes BDD", type: "interne", requires_config: false },
+  { id: "api_caller", nom: "Appels API", type: "interne", requires_config: false },
+  { id: "scraper", nom: "Web Scraping", type: "interne", requires_config: false },
+];
+
+// Groupes d'outils
+const TOOL_CATEGORIES = {
+  email: { label: "Email", icon: Mail, tools: ["gmail", "outlook"] },
+  crm: { label: "CRM", icon: Database, tools: ["hubspot", "salesforce", "pipedrive"] },
+  finance: { label: "Finance", icon: CreditCard, tools: ["qonto", "stripe", "quickbooks", "pennylane"] },
+  productivity: { label: "Productivité", icon: FileText, tools: ["notion", "slack", "google_drive", "trello", "asana"] },
+  technical: { label: "Technique", icon: Wrench, tools: ["web_search", "file_reader", "code_executor", "database_query", "api_caller", "scraper"] },
+};
+
 export function AITeamDesignerDialog({ 
   open, 
   onOpenChange, 
@@ -90,6 +146,8 @@ export function AITeamDesignerDialog({
   const [serverStarting, setServerStarting] = useState(false);
   const [startupProgress, setStartupProgress] = useState(0);
   const [startupMessage, setStartupMessage] = useState("");
+  const [conversationStep, setConversationStep] = useState(0);
+  const [expandedAgents, setExpandedAgents] = useState<Set<number>>(new Set([0]));
   const scrollRef = useRef<HTMLDivElement>(null);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
@@ -106,7 +164,7 @@ export function AITeamDesignerDialog({
     if (open && messages.length === 0) {
       setMessages([{
         role: "assistant",
-        content: "👋 Bonjour ! Je vais vous aider à créer une équipe IA complète. Décrivez-moi :\n\n1. **L'objectif global** : que doit accomplir cette équipe ?\n2. **Le contexte** : quel est le domaine d'activité ?\n3. **Les étapes clés** : quelles tâches principales doivent être réalisées ?\n\nPar exemple : « Je veux une équipe qui gère le processus de recrutement : tri des CV, analyse des candidatures, préparation des entretiens et suivi des candidats. »"
+        content: "👋 Bonjour ! Je vais vous aider à créer une équipe IA complète. Pour commencer, décrivez-moi :\n\n1. **L'objectif global** : que doit accomplir cette équipe ?\n2. **Le contexte métier** : quel est le domaine d'activité ?\n3. **Les utilisateurs** : qui va interagir avec cette équipe ?\n\nPar exemple : « Je veux une équipe qui gère le processus de recrutement : tri des CV, analyse des candidatures et suivi des candidats pour notre service RH. »"
       }]);
     }
   }, [open, messages.length]);
@@ -122,6 +180,8 @@ export function AITeamDesignerDialog({
   useEffect(() => {
     if (teamConfig) {
       setEditedAgents(teamConfig.agents);
+      // Expand first agent by default
+      setExpandedAgents(new Set([0]));
     }
   }, [teamConfig]);
 
@@ -206,9 +266,14 @@ export function AITeamDesignerDialog({
         };
         setMessages(prev => [...prev, assistantMessage]);
 
+        // Track conversation step
+        if (data.conversationStep) {
+          setConversationStep(data.conversationStep);
+        }
+
         if (data.teamConfig) {
           setTeamConfig(data.teamConfig);
-          toast.success("Configuration d'équipe détectée !");
+          toast.success(`Équipe "${data.teamConfig.nom}" configurée avec ${data.teamConfig.agents?.length || 0} agents !`);
         }
       }
 
@@ -247,6 +312,18 @@ export function AITeamDesignerDialog({
     }
   };
 
+  const toggleAgentExpanded = (index: number) => {
+    setExpandedAgents(prev => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
+
   const toggleTaskHumanInput = (agentIndex: number, taskIndex: number) => {
     setEditedAgents(prev => prev.map((agent, ai) => 
       ai === agentIndex 
@@ -258,6 +335,25 @@ export function AITeamDesignerDialog({
           }
         : agent
     ));
+  };
+
+  const toggleAgentTool = (agentIndex: number, toolId: string) => {
+    setEditedAgents(prev => prev.map((agent, ai) => {
+      if (ai !== agentIndex) return agent;
+      
+      const currentTools = agent.tools || [];
+      const existingTool = currentTools.find(t => t.id === toolId);
+      
+      if (existingTool) {
+        return { ...agent, tools: currentTools.filter(t => t.id !== toolId) };
+      } else {
+        const toolDef = AVAILABLE_TOOLS.find(t => t.id === toolId);
+        if (toolDef) {
+          return { ...agent, tools: [...currentTools, toolDef] };
+        }
+      }
+      return agent;
+    }));
   };
 
   const handleSaveTeam = () => {
@@ -280,23 +376,40 @@ export function AITeamDesignerDialog({
     setEditedAgents([]);
     setUsageType("interne");
     setInput("");
+    setConversationStep(0);
+    setExpandedAgents(new Set([0]));
     resetTranscript();
   };
 
+  const getToolIcon = (toolId: string) => {
+    for (const [, cat] of Object.entries(TOOL_CATEGORIES)) {
+      if (cat.tools.includes(toolId)) {
+        const Icon = cat.icon;
+        return <Icon className="w-3 h-3" />;
+      }
+    }
+    return <Plug className="w-3 h-3" />;
+  };
+
   const quickPrompts = [
-    "Équipe d'analyse de données",
-    "Équipe de gestion de projet",
-    "Équipe de support client",
-    "Équipe de création de contenu"
+    "Équipe de gestion de projet agile",
+    "Équipe d'analyse financière",
+    "Équipe support client multicanal",
+    "Équipe de création de contenu marketing"
   ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl h-[90vh] flex flex-col p-0">
+      <DialogContent className="max-w-6xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle className="flex items-center gap-2">
             <Users className="w-5 h-5 text-primary" />
             Créer une équipe IA avec l'assistant
+            {conversationStep > 0 && !teamConfig && (
+              <Badge variant="secondary" className="ml-2">
+                Étape {conversationStep}/5
+              </Badge>
+            )}
           </DialogTitle>
         </DialogHeader>
 
@@ -309,13 +422,13 @@ export function AITeamDesignerDialog({
             {/* Quick prompts */}
             {messages.length <= 1 && (
               <div className="px-4 py-2 border-b bg-muted/30">
-                <p className="text-xs text-muted-foreground mb-2">Suggestions :</p>
+                <p className="text-xs text-muted-foreground mb-2">Suggestions rapides :</p>
                 <div className="flex flex-wrap gap-2">
                   {quickPrompts.map((prompt, i) => (
                     <Badge 
                       key={i}
                       variant="outline" 
-                      className="cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"
+                      className="cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-xs"
                       onClick={() => setInput(prompt)}
                     >
                       {prompt}
@@ -446,7 +559,7 @@ export function AITeamDesignerDialog({
               <div className="px-4 py-3 border-b bg-green-50 dark:bg-green-950/20 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-green-600" />
                 <span className="text-sm font-medium text-green-700 dark:text-green-400">
-                  Équipe configurée
+                  {teamConfig.nom} - {editedAgents.length} agents
                 </span>
                 <Button 
                   variant="ghost" 
@@ -483,6 +596,9 @@ export function AITeamDesignerDialog({
                         <Badge variant="outline">
                           {teamConfig.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
                         </Badge>
+                        <Badge variant={teamConfig.use_memory ? "default" : "secondary"}>
+                          {teamConfig.use_memory ? "Mémoire partagée" : "Sans mémoire"}
+                        </Badge>
                       </div>
                       
                       {/* Usage Type Selector */}
@@ -508,7 +624,7 @@ export function AITeamDesignerDialog({
                             <SelectItem value="mixte">
                               <div className="flex items-center gap-2">
                                 <Shuffle className="w-4 h-4" />
-                                <span>Mixte (les deux)</span>
+                                <span>Mixte</span>
                               </div>
                             </SelectItem>
                           </SelectContent>
@@ -518,55 +634,119 @@ export function AITeamDesignerDialog({
                   </Card>
 
                   {/* Agents */}
-                  {editedAgents.map((agent, agentIndex) => (
-                    <Card key={agentIndex}>
-                      <CardHeader className="pb-2">
-                        <CardTitle className="text-sm flex items-center gap-2">
-                          <Bot className="w-4 h-4" />
-                          {agent.nom_agent}
-                          <Badge variant="secondary" className="ml-auto">
-                            {agent.tasks.length} tâche(s)
-                          </Badge>
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-3">
-                        <div className="text-xs text-muted-foreground">
-                          <strong>Rôle :</strong> {agent.role_crewai}
-                        </div>
+                  {editedAgents.map((agent, agentIndex) => {
+                    const isExpanded = expandedAgents.has(agentIndex);
+                    const agentTools = agent.tools || [];
+                    
+                    return (
+                      <Card key={agentIndex}>
+                        <CardHeader 
+                          className="pb-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() => toggleAgentExpanded(agentIndex)}
+                        >
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Bot className="w-4 h-4" />
+                            <span className="flex-1">
+                              {agent.prenom && `${agent.prenom} - `}{agent.nom_agent}
+                            </span>
+                            <Badge variant="secondary" className="text-xs">
+                              {agent.tasks.length} tâche(s)
+                            </Badge>
+                            <Badge variant="outline" className="text-xs">
+                              {agentTools.length} outil(s)
+                            </Badge>
+                            {isExpanded ? (
+                              <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                            )}
+                          </CardTitle>
+                        </CardHeader>
                         
-                        <Separator />
-                        
-                        {/* Agent Tasks */}
-                        <div className="space-y-2">
-                          <p className="text-xs font-medium flex items-center gap-1">
-                            <ListChecks className="w-3 h-3" /> Tâches
-                          </p>
-                          {agent.tasks.map((task, taskIndex) => (
-                            <div key={taskIndex} className="border rounded p-2 space-y-2">
-                              <p className="text-xs font-medium">{task.nom_task}</p>
-                              <p className="text-xs text-muted-foreground line-clamp-2">
-                                {task.description}
+                        {isExpanded && (
+                          <CardContent className="space-y-3">
+                            <div className="text-xs text-muted-foreground">
+                              <strong>Rôle :</strong> {agent.role_crewai}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              <strong>Objectif :</strong> {agent.goal_crewai}
+                            </div>
+                            
+                            {/* Agent Tools */}
+                            <div className="pt-2 border-t">
+                              <p className="text-xs font-medium flex items-center gap-1 mb-2">
+                                <Plug className="w-3 h-3" /> Outils de l'agent
                               </p>
-                              <div className="flex items-center justify-between pt-1 border-t">
-                                <Label 
-                                  htmlFor={`human-${agentIndex}-${taskIndex}`} 
-                                  className="flex items-center gap-1 text-xs cursor-pointer"
-                                >
-                                  <Hand className="w-3 h-3" />
-                                  Validation humaine
-                                </Label>
-                                <Switch
-                                  id={`human-${agentIndex}-${taskIndex}`}
-                                  checked={task.human_input}
-                                  onCheckedChange={() => toggleTaskHumanInput(agentIndex, taskIndex)}
-                                />
+                              {agentTools.length > 0 ? (
+                                <div className="flex flex-wrap gap-1 mb-2">
+                                  {agentTools.map((tool) => (
+                                    <Badge 
+                                      key={tool.id} 
+                                      variant="default"
+                                      className="cursor-pointer text-xs gap-1"
+                                      onClick={() => toggleAgentTool(agentIndex, tool.id)}
+                                    >
+                                      {getToolIcon(tool.id)}
+                                      {tool.nom}
+                                      <X className="w-2 h-2 ml-1" />
+                                    </Badge>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-xs text-muted-foreground mb-2">Aucun outil. Cliquez pour ajouter :</p>
+                              )}
+                              <div className="flex flex-wrap gap-1">
+                                {AVAILABLE_TOOLS
+                                  .filter(t => !agentTools.find(at => at.id === t.id))
+                                  .slice(0, 8)
+                                  .map((tool) => (
+                                    <Badge 
+                                      key={tool.id} 
+                                      variant="outline"
+                                      className="cursor-pointer text-[10px] hover:bg-primary/10"
+                                      onClick={() => toggleAgentTool(agentIndex, tool.id)}
+                                    >
+                                      + {tool.nom}
+                                    </Badge>
+                                  ))}
                               </div>
                             </div>
-                          ))}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+                            
+                            <Separator />
+                            
+                            {/* Agent Tasks */}
+                            <div className="space-y-2">
+                              <p className="text-xs font-medium flex items-center gap-1">
+                                <ListChecks className="w-3 h-3" /> Tâches
+                              </p>
+                              {agent.tasks.map((task, taskIndex) => (
+                                <div key={taskIndex} className="border rounded p-2 space-y-2">
+                                  <p className="text-xs font-medium">{task.nom_task}</p>
+                                  <p className="text-xs text-muted-foreground line-clamp-2">
+                                    {task.description}
+                                  </p>
+                                  <div className="flex items-center justify-between pt-1 border-t">
+                                    <Label 
+                                      htmlFor={`human-${agentIndex}-${taskIndex}`} 
+                                      className="flex items-center gap-1 text-xs cursor-pointer"
+                                    >
+                                      <Hand className="w-3 h-3" />
+                                      Validation humaine
+                                    </Label>
+                                    <Switch
+                                      id={`human-${agentIndex}-${taskIndex}`}
+                                      checked={task.human_input}
+                                      onCheckedChange={() => toggleTaskHumanInput(agentIndex, taskIndex)}
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        )}
+                      </Card>
+                    );
+                  })}
                 </div>
               </ScrollArea>
 
@@ -576,7 +756,7 @@ export function AITeamDesignerDialog({
                 </Button>
                 <Button onClick={handleSaveTeam} className="gap-2">
                   <Save className="w-4 h-4" />
-                  Créer l'équipe et les agents
+                  Créer l'équipe et les {editedAgents.length} agents
                 </Button>
               </DialogFooter>
             </div>
