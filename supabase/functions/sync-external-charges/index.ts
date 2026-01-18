@@ -458,10 +458,17 @@ serve(async (req) => {
     );
 
     const url = new URL(req.url);
-    const action = url.pathname.split("/").pop();
+    const pathParts = url.pathname.split("/").filter(Boolean);
+    // Get the last part of the path, or default to "status" if just the function name
+    const action = pathParts[pathParts.length - 1];
+    const functionName = "sync-external-charges";
+    
+    // If action is the function name itself, treat as status for GET
+    const effectiveAction = action === functionName ? "status" : action;
+    console.log("Action:", effectiveAction, "Method:", req.method);
 
     // POST /sync-ovh - Sync OVH billing
-    if (req.method === "POST" && action === "sync-ovh") {
+    if (req.method === "POST" && effectiveAction === "sync-ovh") {
       const result = await syncOvhCharges(supabaseAdmin);
       return new Response(JSON.stringify(result), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -470,7 +477,7 @@ serve(async (req) => {
     }
 
     // POST /sync-lovable - Update Lovable subscription
-    if (req.method === "POST" && action === "sync-lovable") {
+    if (req.method === "POST" && effectiveAction === "sync-lovable") {
       const { plan, amount } = await req.json();
       if (!plan || amount === undefined) {
         return new Response(JSON.stringify({ error: "plan and amount required" }), {
@@ -486,7 +493,7 @@ serve(async (req) => {
     }
 
     // POST /sync-elevenlabs - Sync ElevenLabs usage
-    if (req.method === "POST" && action === "sync-elevenlabs") {
+    if (req.method === "POST" && effectiveAction === "sync-elevenlabs") {
       const result = await syncElevenLabsCharges(supabaseAdmin);
       return new Response(JSON.stringify(result), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -495,7 +502,7 @@ serve(async (req) => {
     }
 
     // GET /status - Get sync status
-    if (req.method === "GET" && action === "status") {
+    if (req.method === "GET" && effectiveAction === "status") {
       const { data: sources } = await supabaseAdmin
         .from("charges_auto_sources")
         .select("*")
@@ -513,7 +520,7 @@ serve(async (req) => {
     }
 
     // POST /sync-all - Sync all sources
-    if (req.method === "POST" && action === "sync-all") {
+    if (req.method === "POST" && effectiveAction === "sync-all") {
       const results: any[] = [];
       
       // Sync OVH
