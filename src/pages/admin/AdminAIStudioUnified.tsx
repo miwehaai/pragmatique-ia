@@ -295,6 +295,15 @@ export default function AdminAIStudioUnified() {
   const [sandboxResponseTime, setSandboxResponseTime] = useState<number | null>(null);
   const [sandboxLoading, setSandboxLoading] = useState(false);
 
+  // ==================== BULK SELECTION STATES ====================
+  const [selectedAgents, setSelectedAgents] = useState<string[]>([]);
+  const [selectedCrews, setSelectedCrews] = useState<string[]>([]);
+  const [showAssignClientDialog, setShowAssignClientDialog] = useState(false);
+  const [showChangeUsageDialog, setShowChangeUsageDialog] = useState(false);
+  const [assignToClientId, setAssignToClientId] = useState<string>("");
+  const [newUsageType, setNewUsageType] = useState<"interne" | "externe" | "mixte">("interne");
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+
   // ==================== QUERIES ====================
   const { data: agents = [], isLoading: agentsLoading } = useQuery({
     queryKey: ["unified-agents"],
@@ -675,6 +684,164 @@ export default function AdminAIStudioUnified() {
     },
     onError: (error: Error) => toast.error(error.message),
   });
+
+  // ==================== BULK ACTION HANDLERS ====================
+  const handleBulkDelete = async () => {
+    const items = activeTab === "agents" ? selectedAgents : selectedCrews;
+    const table = activeTab === "agents" ? "agents" : "crews";
+    const label = activeTab === "agents" ? "agent(s)" : "équipe(s)";
+    
+    if (!confirm(`Supprimer ${items.length} ${label} ? Cette action est irréversible.`)) return;
+    
+    setBulkProcessing(true);
+    try {
+      const { error } = await supabase.from(table).delete().in("id", items);
+      if (error) throw error;
+      
+      toast.success(`${items.length} ${label} supprimé(s)`);
+      queryClient.invalidateQueries({ queryKey: [`unified-${table}`] });
+      setSelectedAgents([]);
+      setSelectedCrews([]);
+    } catch (error) {
+      toast.error("Erreur lors de la suppression");
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleBulkDuplicate = async () => {
+    setBulkProcessing(true);
+    try {
+      if (activeTab === "agents") {
+        const agentsToDuplicate = agents.filter(a => selectedAgents.includes(a.id));
+        for (const agent of agentsToDuplicate) {
+          await duplicateAgentMutation.mutateAsync(agent);
+        }
+        setSelectedAgents([]);
+      } else {
+        const crewsToDuplicate = crews.filter(c => selectedCrews.includes(c.id));
+        for (const crew of crewsToDuplicate) {
+          // Duplicate the crew
+          const { data: newCrew, error: crewError } = await supabase.from("crews").insert({
+            nom: `${crew.nom} (copie)`,
+            description: crew.description,
+            objectif: crew.objectif,
+            process: crew.process,
+            is_verbose: crew.is_verbose,
+            use_memory: crew.use_memory,
+            usage_type: crew.usage_type,
+            actif: crew.actif,
+            client_id: crew.client_id,
+          }).select().single();
+          
+          if (crewError) throw crewError;
+
+          // Copy members
+          const { data: members } = await supabase.from("crew_members")
+            .select("*").eq("crew_id", crew.id);
+          if (members && newCrew) {
+            await supabase.from("crew_members").insert(
+              members.map(m => ({ crew_id: newCrew.id, agent_id: m.agent_id, ordre: m.ordre }))
+            );
+          }
+
+          // Copy tasks
+          const { data: crewTasks } = await supabase.from("tasks")
+            .select("*").eq("crew_id", crew.id);
+          if (crewTasks && newCrew) {
+            await supabase.from("tasks").insert(
+              crewTasks.map(t => ({ 
+                crew_id: newCrew.id, 
+                nom: t.nom, 
+                description: t.description,
+                expected_output: t.expected_output,
+                agent_id: t.agent_id,
+                async_execution: t.async_execution,
+                human_input: t.human_input,
+                ordre: t.ordre 
+              }))
+            );
+          }
+        }
+        queryClient.invalidateQueries({ queryKey: ["unified-crews"] });
+        setSelectedCrews([]);
+      }
+      toast.success("Éléments dupliqués avec succès");
+    } catch (error) {
+      toast.error("Erreur lors de la duplication");
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleAssignToClient = async () => {
+    setBulkProcessing(true);
+    try {
+      if (activeTab === "agents") {
+        // For agents, create deployments
+        const agentsToAssign = agents.filter(a => selectedAgents.includes(a.id));
+        for (const agent of agentsToAssign) {
+          await supabase.from("agent_deployments").insert({
+            source_agent_id: agent.id,
+            client_id: assignToClientId,
+            nom: agent.nom,
+            deployment_target: "serveur_aipartners",
+            auth_type: "basic",
+            status: "pending",
+          });
+        }
+        toast.success(`${selectedAgents.length} agent(s) attribué(s) au client`);
+        queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+        setSelectedAgents([]);
+      } else {
+        // For crews, update client_id
+        await supabase.from("crews").update({ 
+          client_id: assignToClientId === "none" ? null : assignToClientId 
+        }).in("id", selectedCrews);
+        
+        toast.success(`${selectedCrews.length} équipe(s) attribuée(s) au client`);
+        queryClient.invalidateQueries({ queryKey: ["unified-crews"] });
+        setSelectedCrews([]);
+      }
+      setShowAssignClientDialog(false);
+      setAssignToClientId("");
+    } catch (error) {
+      toast.error("Erreur lors de l'attribution");
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleChangeUsageType = async () => {
+    const items = activeTab === "agents" ? selectedAgents : selectedCrews;
+    const table = activeTab === "agents" ? "agents" : "crews";
+    
+    setBulkProcessing(true);
+    try {
+      await supabase.from(table).update({ usage_type: newUsageType }).in("id", items);
+      
+      toast.success(`Type d'usage mis à jour pour ${items.length} élément(s)`);
+      queryClient.invalidateQueries({ queryKey: [`unified-${table}`] });
+      setShowChangeUsageDialog(false);
+      setSelectedAgents([]);
+      setSelectedCrews([]);
+    } catch (error) {
+      toast.error("Erreur lors de la mise à jour");
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleMergeSelectedCrews = () => {
+    setSelectedCrewsForMerge(selectedCrews);
+    setShowMergeDialog(true);
+  };
+
+  const clearSelection = () => {
+    setSelectedAgents([]);
+    setSelectedCrews([]);
+  };
+
   const resetAgentForm = () => {
     setAgentForm(DEFAULT_AGENT);
     setEditingAgent(null);
@@ -800,6 +967,10 @@ export default function AdminAIStudioUnified() {
     );
   };
 
+  // Check if all filtered items are selected
+  const allAgentsSelected = filteredAgents.length > 0 && filteredAgents.every(a => selectedAgents.includes(a.id));
+  const allCrewsSelected = filteredCrews.length > 0 && filteredCrews.every(c => selectedCrews.includes(c.id));
+
   // ==================== RENDER ====================
   return (
     <div className="space-y-6">
@@ -865,7 +1036,7 @@ export default function AdminAIStudioUnified() {
       </div>
 
       {/* Main Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); clearSelection(); }}>
         <TabsList className="grid w-full grid-cols-7">
           <TabsTrigger value="agents" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
@@ -899,7 +1070,20 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== AGENTS TAB ==================== */}
         <TabsContent value="agents" className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-3">
+              <Checkbox
+                checked={allAgentsSelected}
+                onCheckedChange={(checked) => {
+                  setSelectedAgents(checked ? filteredAgents.map(a => a.id) : []);
+                }}
+              />
+              <span className="text-sm text-muted-foreground">
+                {selectedAgents.length > 0 
+                  ? `${selectedAgents.length} sélectionné(s)` 
+                  : "Tout sélectionner"}
+              </span>
+            </div>
             <Button onClick={() => { resetAgentForm(); setShowAgentDialog(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvel Agent
@@ -914,6 +1098,14 @@ export default function AdminAIStudioUnified() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-[40px]">
+                    <Checkbox
+                      checked={allAgentsSelected}
+                      onCheckedChange={(checked) => {
+                        setSelectedAgents(checked ? filteredAgents.map(a => a.id) : []);
+                      }}
+                    />
+                  </TableHead>
                   <TableHead>Agent</TableHead>
                   <TableHead>Catégorie</TableHead>
                   <TableHead>Usage</TableHead>
@@ -925,7 +1117,19 @@ export default function AdminAIStudioUnified() {
               </TableHeader>
               <TableBody>
                 {filteredAgents.map((agent) => (
-                  <TableRow key={agent.id}>
+                  <TableRow key={agent.id} className={cn(selectedAgents.includes(agent.id) && "bg-primary/5")}>
+                    <TableCell>
+                      <Checkbox
+                        checked={selectedAgents.includes(agent.id)}
+                        onCheckedChange={(checked) => {
+                          setSelectedAgents(prev => 
+                            checked 
+                              ? [...prev, agent.id]
+                              : prev.filter(id => id !== agent.id)
+                          );
+                        }}
+                      />
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Bot className="w-4 h-4 text-primary" />
@@ -962,15 +1166,15 @@ export default function AdminAIStudioUnified() {
                             <Upload className="w-4 h-4" />
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" onClick={() => duplicateAgentMutation.mutate(agent)}>
+                        <Button variant="ghost" size="icon" onClick={() => duplicateAgentMutation.mutate(agent)} title="Dupliquer">
                           <Copy className="w-4 h-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => openEditAgent(agent)}>
+                        <Button variant="ghost" size="icon" onClick={() => openEditAgent(agent)} title="Modifier">
                           <Pencil className="w-4 h-4" />
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => {
                           if (confirm("Supprimer cet agent ?")) deleteAgentMutation.mutate(agent.id);
-                        }}>
+                        }} title="Supprimer">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
@@ -984,15 +1188,30 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== CREWS TAB ==================== */}
         <TabsContent value="crews" className="space-y-4">
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowMergeDialog(true)} disabled={crews.length < 2}>
-              <Merge className="w-4 h-4 mr-2" />
-              Fusionner des équipes
-            </Button>
-            <Button onClick={() => { resetCrewForm(); setShowCrewDialog(true); }}>
-              <Plus className="w-4 h-4 mr-2" />
-              Nouvelle Équipe
-            </Button>
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-3">
+              <Checkbox
+                checked={allCrewsSelected}
+                onCheckedChange={(checked) => {
+                  setSelectedCrews(checked ? filteredCrews.map(c => c.id) : []);
+                }}
+              />
+              <span className="text-sm text-muted-foreground">
+                {selectedCrews.length > 0 
+                  ? `${selectedCrews.length} sélectionnée(s)` 
+                  : "Tout sélectionner"}
+              </span>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setShowMergeDialog(true)}>
+                <Merge className="w-4 h-4 mr-2" />
+                Fusionner
+              </Button>
+              <Button onClick={() => { resetCrewForm(); setShowCrewDialog(true); }}>
+                <Plus className="w-4 h-4 mr-2" />
+                Nouvelle Équipe
+              </Button>
+            </div>
           </div>
 
           {crewsLoading ? (
@@ -1002,8 +1221,26 @@ export default function AdminAIStudioUnified() {
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {filteredCrews.map((crew) => (
-                <Card key={crew.id} className="hover:border-primary/50 transition-colors">
-                  <CardHeader className="pb-2">
+                <Card 
+                  key={crew.id} 
+                  className={cn(
+                    "hover:border-primary/50 transition-colors relative",
+                    selectedCrews.includes(crew.id) && "ring-2 ring-primary bg-primary/5"
+                  )}
+                >
+                  <div className="absolute top-3 left-3 z-10">
+                    <Checkbox
+                      checked={selectedCrews.includes(crew.id)}
+                      onCheckedChange={(checked) => {
+                        setSelectedCrews(prev => 
+                          checked 
+                            ? [...prev, crew.id]
+                            : prev.filter(id => id !== crew.id)
+                        );
+                      }}
+                    />
+                  </div>
+                  <CardHeader className="pb-2 pl-10">
                     <div className="flex items-start justify-between">
                       <div>
                         <CardTitle className="text-lg flex items-center gap-2">
@@ -1171,17 +1408,17 @@ export default function AdminAIStudioUnified() {
                     </div>
 
                     {sandboxCrewId && (() => {
-                      const selectedCrew = crews.find(c => c.id === sandboxCrewId);
-                      return selectedCrew ? (
+                      const selectedCrewData = crews.find(c => c.id === sandboxCrewId);
+                      return selectedCrewData ? (
                         <div className="p-3 rounded-lg bg-muted/50 space-y-2 text-sm">
-                          <div><span className="font-medium">Objectif:</span> {selectedCrew.objectif || "Non défini"}</div>
-                          <div><span className="font-medium">Process:</span> {selectedCrew.process === "sequential" ? "Séquentiel" : "Hiérarchique"}</div>
+                          <div><span className="font-medium">Objectif:</span> {selectedCrewData.objectif || "Non défini"}</div>
+                          <div><span className="font-medium">Process:</span> {selectedCrewData.process === "sequential" ? "Séquentiel" : "Hiérarchique"}</div>
                           <div className="flex gap-2">
-                            {selectedCrew.use_memory && <Badge variant="secondary">Mémoire</Badge>}
-                            {selectedCrew.is_verbose && <Badge variant="secondary">Verbose</Badge>}
+                            {selectedCrewData.use_memory && <Badge variant="secondary">Mémoire</Badge>}
+                            {selectedCrewData.is_verbose && <Badge variant="secondary">Verbose</Badge>}
                           </div>
-                          {selectedCrew.description && (
-                            <div><span className="font-medium">Description:</span> {selectedCrew.description.slice(0, 100)}...</div>
+                          {selectedCrewData.description && (
+                            <div><span className="font-medium">Description:</span> {selectedCrewData.description.slice(0, 100)}...</div>
                           )}
                         </div>
                       ) : null;
@@ -1362,28 +1599,25 @@ Réponds de manière professionnelle et structurée.`;
                   )}
                 </div>
                 <CardDescription>
-                  Résultat du test {sandboxMode === "agent" ? "de l'agent" : "de l'équipe"} IA
+                  La réponse générée apparaîtra ici
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {sandboxLoading ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                    <Loader2 className="w-8 h-8 animate-spin mb-4" />
-                    <p>Génération de la réponse...</p>
-                  </div>
-                ) : sandboxResponse ? (
-                  <ScrollArea className="h-[400px] pr-4">
-                    <div className="prose prose-sm max-w-none dark:prose-invert whitespace-pre-wrap">
-                      {sandboxResponse}
+                <ScrollArea className="h-[300px]">
+                  {sandboxLoading ? (
+                    <div className="flex items-center justify-center h-full">
+                      <Loader2 className="w-8 h-8 animate-spin text-primary" />
                     </div>
-                  </ScrollArea>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                    <MessageSquare className="w-12 h-12 mb-4 opacity-20" />
-                    <p>La réponse s'affichera ici</p>
-                    <p className="text-sm mt-1">Sélectionnez {sandboxMode === "agent" ? "un agent" : "une équipe"} et envoyez un prompt</p>
-                  </div>
-                )}
+                  ) : sandboxResponse ? (
+                    <div className="prose prose-sm max-w-none dark:prose-invert">
+                      <pre className="whitespace-pre-wrap font-sans text-sm">{sandboxResponse}</pre>
+                    </div>
+                  ) : (
+                    <p className="text-center text-muted-foreground py-12">
+                      Lancez un test pour voir la réponse
+                    </p>
+                  )}
+                </ScrollArea>
               </CardContent>
             </Card>
           </div>
@@ -1396,7 +1630,7 @@ Réponds de manière professionnelle et structurée.`;
               <TableRow>
                 <TableHead>Équipe</TableHead>
                 <TableHead>Statut</TableHead>
-                <TableHead>Démarré</TableHead>
+                <TableHead>Démarré le</TableHead>
                 <TableHead>Durée</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
@@ -1404,12 +1638,10 @@ Réponds de manière professionnelle et structurée.`;
             <TableBody>
               {executions.map((exec) => (
                 <TableRow key={exec.id}>
-                  <TableCell>
-                    <span className="font-medium">{exec.crews?.nom || "N/A"}</span>
-                  </TableCell>
+                  <TableCell>{exec.crews?.nom || "-"}</TableCell>
                   <TableCell>{getStatusBadge(exec.status)}</TableCell>
                   <TableCell>
-                    {exec.started_at ? format(new Date(exec.started_at), "dd/MM HH:mm", { locale: fr }) : "-"}
+                    {exec.started_at ? format(new Date(exec.started_at), "dd/MM/yyyy HH:mm", { locale: fr }) : "-"}
                   </TableCell>
                   <TableCell>
                     {exec.execution_time_ms ? `${(exec.execution_time_ms / 1000).toFixed(1)}s` : "-"}
@@ -1424,7 +1656,7 @@ Réponds de manière professionnelle et structurée.`;
               {executions.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                    Aucune exécution récente
+                    Aucune exécution enregistrée
                   </TableCell>
                 </TableRow>
               )}
@@ -1442,7 +1674,7 @@ Réponds de manière professionnelle et structurée.`;
                 <TableHead>Cible</TableHead>
                 <TableHead>Auth</TableHead>
                 <TableHead>Statut</TableHead>
-                <TableHead>Endpoint</TableHead>
+                <TableHead>Déployé le</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -1450,53 +1682,73 @@ Réponds de manière professionnelle et structurée.`;
               {deployments.map((deploy) => (
                 <TableRow key={deploy.id}>
                   <TableCell>
-                    <span className="font-medium">{(deploy.agents as any)?.nom || "N/A"}</span>
+                    <div className="flex items-center gap-2">
+                      <Bot className="w-4 h-4 text-primary" />
+                      {deploy.nom || deploy.agents?.nom || "-"}
+                    </div>
                   </TableCell>
-                  <TableCell>{deploy.clients?.nom_entreprise || "N/A"}</TableCell>
+                  <TableCell>{deploy.clients?.nom_entreprise || "-"}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="gap-1">
+                    <Badge variant="outline">
                       {deploy.deployment_target === "serveur_client" ? (
-                        <><Server className="w-3 h-3" /> Serveur Client</>
+                        <><Server className="w-3 h-3 mr-1" />Client</>
                       ) : (
-                        <><Cloud className="w-3 h-3" /> AI Partners</>
+                        <><Cloud className="w-3 h-3 mr-1" />AI Partners</>
                       )}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{deploy.auth_type}</Badge>
+                    <span className="text-xs text-muted-foreground">{deploy.auth_type || "basic"}</span>
                   </TableCell>
                   <TableCell>
-                    <Badge 
-                      variant={deploy.status === "deployed" ? "default" : deploy.status === "error" ? "destructive" : "outline"}
-                      className={cn(
-                        deploy.status === "deployed" && "bg-green-500 hover:bg-green-600",
-                        deploy.status === "syncing" && "bg-blue-500 hover:bg-blue-600 text-white"
-                      )}
-                    >
-                      {deploy.status === "deployed" && <CheckCircle2 className="w-3 h-3 mr-1" />}
-                      {deploy.status === "syncing" && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}
-                      {deploy.status === "pending" && <Clock className="w-3 h-3 mr-1" />}
-                      {deploy.status === "error" && <XCircle className="w-3 h-3 mr-1" />}
-                      {deploy.status || "pending"}
-                    </Badge>
+                    {deploy.status === "deployed" && (
+                      <Badge variant="default" className="gap-1 bg-green-500">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Déployé
+                      </Badge>
+                    )}
+                    {deploy.status === "pending" && (
+                      <Badge variant="outline" className="gap-1">
+                        <Clock className="w-3 h-3" />
+                        En attente
+                      </Badge>
+                    )}
+                    {deploy.status === "syncing" && (
+                      <Badge variant="secondary" className="gap-1">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Sync...
+                      </Badge>
+                    )}
+                    {deploy.status === "error" && (
+                      <Badge variant="destructive" className="gap-1">
+                        <XCircle className="w-3 h-3" />
+                        Erreur
+                      </Badge>
+                    )}
+                    {!deploy.status && (
+                      <Badge variant="outline" className="gap-1">
+                        <Clock className="w-3 h-3" />
+                        -
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell>
-                    <span className="text-sm text-muted-foreground font-mono">
-                      {deploy.endpoint_url || "-"}
-                    </span>
+                    {deploy.deployed_at 
+                      ? format(new Date(deploy.deployed_at), "dd/MM/yyyy HH:mm", { locale: fr })
+                      : "-"
+                    }
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-1">
+                    <div className="flex gap-1">
                       {(deploy.status === "pending" || deploy.status === "error") && (
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
-                                variant="outline"
+                                variant="default"
                                 size="sm"
                                 onClick={async () => {
                                   try {
-                                    // Update status to syncing
                                     await supabase.from("agent_deployments").update({ 
                                       status: "syncing",
                                       sync_status: "syncing",
@@ -1506,7 +1758,6 @@ Réponds de manière professionnelle et structurée.`;
                                     queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
                                     toast.info("Synchronisation en cours...");
 
-                                    // Simulate sync process (in real app, this would call the CrewAI server)
                                     const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/crewai-sync-config`, {
                                       method: "POST",
                                       headers: {
@@ -1527,7 +1778,6 @@ Réponds de manière professionnelle et structurée.`;
                                       throw new Error(result.error || "Échec de la synchronisation");
                                     }
 
-                                    // Update to deployed
                                     await supabase.from("agent_deployments").update({ 
                                       status: "deployed",
                                       sync_status: "success",
@@ -1540,7 +1790,6 @@ Réponds de manière professionnelle et structurée.`;
                                     toast.success("Agent déployé avec succès !");
                                   } catch (error) {
                                     console.error(error);
-                                    // Update to error state
                                     await supabase.from("agent_deployments").update({ 
                                       status: "error",
                                       sync_status: "error",
@@ -1641,7 +1890,6 @@ Réponds de manière professionnelle et structurée.`;
                               variant="ghost"
                               size="sm"
                               onClick={() => {
-                                // View deployment details
                                 toast.info(`Déploiement: ${deploy.id}`);
                               }}
                             >
@@ -1696,6 +1944,117 @@ Réponds de manière professionnelle et structurée.`;
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* ==================== BULK ACTIONS FLOATING BAR ==================== */}
+      {(selectedAgents.length > 0 || selectedCrews.length > 0) && (
+        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50">
+          <Card className="px-4 py-3 shadow-xl border-primary/50 bg-background/95 backdrop-blur">
+            <div className="flex items-center gap-4">
+              <Badge variant="secondary" className="font-medium text-sm px-3 py-1">
+                {activeTab === "agents" 
+                  ? `${selectedAgents.length} agent(s)`
+                  : `${selectedCrews.length} équipe(s)`
+                }
+              </Badge>
+              
+              <Separator orientation="vertical" className="h-6" />
+              
+              <TooltipProvider>
+                <div className="flex gap-2">
+                  {/* Supprimer */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button 
+                        variant="destructive" 
+                        size="sm" 
+                        onClick={handleBulkDelete}
+                        disabled={bulkProcessing}
+                      >
+                        {bulkProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Supprimer</TooltipContent>
+                  </Tooltip>
+                  
+                  {/* Dupliquer */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={handleBulkDuplicate}
+                        disabled={bulkProcessing}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Dupliquer</TooltipContent>
+                  </Tooltip>
+                  
+                  {/* Attribuer à un client */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={() => setShowAssignClientDialog(true)}
+                        disabled={bulkProcessing}
+                      >
+                        <Building2 className="w-4 h-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Attribuer à un client</TooltipContent>
+                  </Tooltip>
+                  
+                  {/* Changer type */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={() => setShowChangeUsageDialog(true)}
+                        disabled={bulkProcessing}
+                      >
+                        <Shuffle className="w-4 h-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Changer le type (Interne/Externe/Mixte)</TooltipContent>
+                  </Tooltip>
+                  
+                  {/* Fusionner (équipes uniquement) */}
+                  {activeTab === "crews" && selectedCrews.length >= 2 && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={handleMergeSelectedCrews}
+                          disabled={bulkProcessing}
+                        >
+                          <Merge className="w-4 h-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Fusionner les équipes</TooltipContent>
+                    </Tooltip>
+                  )}
+                </div>
+              </TooltipProvider>
+              
+              <Separator orientation="vertical" className="h-6" />
+              
+              {/* Annuler la sélection */}
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={clearSelection}
+              >
+                <XCircle className="w-4 h-4 mr-1" />
+                Annuler
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
 
       {/* ==================== AGENT DIALOG ==================== */}
       <Dialog open={showAgentDialog} onOpenChange={(open) => { setShowAgentDialog(open); if (!open) resetAgentForm(); }}>
@@ -1829,38 +2188,25 @@ Réponds de manière professionnelle et structurée.`;
                     <div className="space-y-2">
                       <Label className="text-sm">Traits de personnalité</Label>
                       <div className="flex flex-wrap gap-2">
-                        {PERSONALITY_SUGGESTIONS.map((trait) => {
-                          const isSelected = agentForm.personality_traits.includes(trait);
-                          return (
-                            <Badge
-                              key={trait}
-                              variant={isSelected ? "default" : "outline"}
-                              className={cn(
-                                "cursor-pointer text-xs transition-all",
-                                isSelected ? "bg-primary" : "hover:bg-primary/10"
-                              )}
-                              onClick={() => {
-                                if (isSelected) {
-                                  setAgentForm({ ...agentForm, personality_traits: agentForm.personality_traits.filter(t => t !== trait) });
-                                } else {
-                                  setAgentForm({ ...agentForm, personality_traits: [...agentForm.personality_traits, trait] });
-                                }
-                              }}
-                            >
-                              {isSelected && "✓ "}{trait.split(" - ")[0]}
-                            </Badge>
-                          );
-                        })}
+                        {PERSONALITY_SUGGESTIONS.map((trait) => (
+                          <Badge
+                            key={trait}
+                            variant={agentForm.personality_traits?.includes(trait) ? "default" : "outline"}
+                            className="cursor-pointer"
+                            onClick={() => {
+                              const current = agentForm.personality_traits || [];
+                              setAgentForm({
+                                ...agentForm,
+                                personality_traits: current.includes(trait)
+                                  ? current.filter(t => t !== trait)
+                                  : [...current, trait]
+                              });
+                            }}
+                          >
+                            {trait.split(" - ")[0]}
+                          </Badge>
+                        ))}
                       </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label className="text-sm">Style de communication</Label>
-                      <Input
-                        value={agentForm.communication_style}
-                        onChange={(e) => setAgentForm({ ...agentForm, communication_style: e.target.value })}
-                        placeholder="Ex: Utilise des exemples concrets..."
-                      />
                     </div>
                   </CardContent>
                 </Card>
@@ -1868,20 +2214,18 @@ Réponds de manière professionnelle et structurée.`;
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
-                      <Settings2 className="w-4 h-4 text-muted-foreground" />
+                      <Settings2 className="w-4 h-4" />
                       Paramètres techniques
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label className="text-sm">Max Itérations</Label>
+                        <Label className="text-sm">Max itérations</Label>
                         <Input
                           type="number"
                           value={agentForm.max_iter}
                           onChange={(e) => setAgentForm({ ...agentForm, max_iter: parseInt(e.target.value) || 15 })}
-                          min={1}
-                          max={100}
                         />
                       </div>
                       <div className="space-y-2">
@@ -1890,26 +2234,27 @@ Réponds de manière professionnelle et structurée.`;
                           type="number"
                           value={agentForm.max_rpm || ""}
                           onChange={(e) => setAgentForm({ ...agentForm, max_rpm: e.target.value ? parseInt(e.target.value) : null })}
-                          placeholder="Illimité"
-                          min={1}
+                          placeholder="Pas de limite"
                         />
                       </div>
                     </div>
+
                     <div className="space-y-2">
-                      <Label className="text-sm">Limites</Label>
+                      <Label className="text-sm">Limites et contraintes</Label>
                       <Textarea
                         value={agentForm.limites}
                         onChange={(e) => setAgentForm({ ...agentForm, limites: e.target.value })}
-                        placeholder="Ce que l'agent ne doit pas faire..."
+                        placeholder="Ex: Ne pas partager d'informations confidentielles..."
                         rows={2}
                       />
                     </div>
+
                     <div className="space-y-2">
                       <Label className="text-sm">Sources de données</Label>
                       <Textarea
                         value={agentForm.sources_donnees}
                         onChange={(e) => setAgentForm({ ...agentForm, sources_donnees: e.target.value })}
-                        placeholder="Les sources de données accessibles..."
+                        placeholder="Ex: Base de connaissances interne, CRM..."
                         rows={2}
                       />
                     </div>
@@ -1921,79 +2266,63 @@ Réponds de manière professionnelle et structurée.`;
             <TabsContent value="tools" className="flex-1 overflow-y-auto mt-4">
               <div className="space-y-4 pr-2">
                 <p className="text-sm text-muted-foreground">
-                  Sélectionnez les outils que cet agent pourra utiliser lors de ses tâches.
+                  Sélectionnez les outils que cet agent peut utiliser
                 </p>
-                <div className="grid grid-cols-2 gap-3">
-                  {AVAILABLE_TOOLS.map((tool) => {
-                    const toolsArray = agentForm.tools_crewai || [];
-                    const isSelected = toolsArray.includes(tool.id);
-                    return (
-                      <div 
-                        key={tool.id}
-                        className={cn(
-                          "flex items-center justify-between p-3 border rounded-lg cursor-pointer transition-all",
-                          isSelected 
-                            ? "border-primary bg-primary/5" 
-                            : "hover:bg-muted/50"
-                        )}
-                        onClick={() => {
-                          if (isSelected) {
-                            setAgentForm({ ...agentForm, tools_crewai: toolsArray.filter(t => t !== tool.id) });
-                          } else {
-                            setAgentForm({ ...agentForm, tools_crewai: [...toolsArray, tool.id] });
-                          }
-                        }}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={cn(
-                            "w-8 h-8 rounded-lg flex items-center justify-center",
-                            isSelected ? "bg-primary/10" : "bg-muted"
-                          )}>
-                            <Wrench className={cn(
-                              "w-4 h-4",
-                              isSelected ? "text-primary" : "text-muted-foreground"
-                            )} />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium">{tool.name}</p>
-                            <p className="text-xs text-muted-foreground">{tool.description}</p>
-                          </div>
-                        </div>
-                        <Switch
-                          checked={isSelected}
+                <div className="grid gap-2">
+                  {AVAILABLE_TOOLS.map((tool) => (
+                    <Card
+                      key={tool.id}
+                      className={cn(
+                        "cursor-pointer transition-colors",
+                        agentForm.tools_crewai?.includes(tool.id)
+                          ? "border-primary bg-primary/5"
+                          : "hover:border-muted-foreground/50"
+                      )}
+                      onClick={() => {
+                        const current = agentForm.tools_crewai || [];
+                        setAgentForm({
+                          ...agentForm,
+                          tools_crewai: current.includes(tool.id)
+                            ? current.filter(t => t !== tool.id)
+                            : [...current, tool.id]
+                        });
+                      }}
+                    >
+                      <CardContent className="flex items-center gap-3 p-3">
+                        <Checkbox
+                          checked={agentForm.tools_crewai?.includes(tool.id)}
                           onCheckedChange={() => {
-                            if (isSelected) {
-                              setAgentForm({ ...agentForm, tools_crewai: toolsArray.filter(t => t !== tool.id) });
-                            } else {
-                              setAgentForm({ ...agentForm, tools_crewai: [...toolsArray, tool.id] });
-                            }
+                            const current = agentForm.tools_crewai || [];
+                            setAgentForm({
+                              ...agentForm,
+                              tools_crewai: current.includes(tool.id)
+                                ? current.filter(t => t !== tool.id)
+                                : [...current, tool.id]
+                            });
                           }}
                         />
-                      </div>
-                    );
-                  })}
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">{tool.name}</p>
+                          <p className="text-xs text-muted-foreground">{tool.description}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
                 </div>
 
-                {(agentForm.tools_crewai || []).length > 0 && (
+                {agentForm.tools_crewai && agentForm.tools_crewai.length > 0 && (
                   <Card className="bg-muted/50">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Outils sélectionnés ({(agentForm.tools_crewai || []).length})</CardTitle>
-                    </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-3">
+                      <p className="text-sm font-medium mb-2">Outils sélectionnés ({agentForm.tools_crewai.length})</p>
                       <div className="flex flex-wrap gap-2">
-                        {(agentForm.tools_crewai || []).map((toolId) => {
+                        {agentForm.tools_crewai.map((toolId) => {
                           const tool = AVAILABLE_TOOLS.find(t => t.id === toolId);
-                          return (
-                            <Badge 
-                              key={toolId} 
-                              variant="default"
-                              className="cursor-pointer"
-                              onClick={() => setAgentForm({ ...agentForm, tools_crewai: (agentForm.tools_crewai || []).filter(t => t !== toolId) })}
-                            >
-                              {tool?.name || toolId}
-                              <span className="ml-1 opacity-60">×</span>
+                          return tool ? (
+                            <Badge key={toolId} variant="secondary" className="gap-1">
+                              <Wrench className="w-3 h-3" />
+                              {tool.name}
                             </Badge>
-                          );
+                          ) : null;
                         })}
                       </div>
                     </CardContent>
@@ -2375,6 +2704,87 @@ Réponds de manière professionnelle et structurée.`;
         </DialogContent>
       </Dialog>
 
+      {/* ==================== ASSIGN TO CLIENT DIALOG ==================== */}
+      <Dialog open={showAssignClientDialog} onOpenChange={setShowAssignClientDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-primary" />
+              Attribuer à un client
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              {activeTab === "agents" 
+                ? `Attribuer ${selectedAgents.length} agent(s) à un client (créera des déploiements)`
+                : `Attribuer ${selectedCrews.length} équipe(s) à un client`
+              }
+            </p>
+            <div className="space-y-2">
+              <Label>Client</Label>
+              <Select value={assignToClientId} onValueChange={setAssignToClientId}>
+                <SelectTrigger><SelectValue placeholder="Sélectionner un client" /></SelectTrigger>
+                <SelectContent>
+                  {activeTab === "crews" && (
+                    <SelectItem value="none">Aucun (retirer l'attribution)</SelectItem>
+                  )}
+                  {clients.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.nom_entreprise}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAssignClientDialog(false)}>Annuler</Button>
+            <Button onClick={handleAssignToClient} disabled={(!assignToClientId && activeTab === "agents") || bulkProcessing}>
+              {bulkProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Appliquer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ==================== CHANGE USAGE TYPE DIALOG ==================== */}
+      <Dialog open={showChangeUsageDialog} onOpenChange={setShowChangeUsageDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shuffle className="w-5 h-5 text-primary" />
+              Changer le type d'usage
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Modifier le type d'usage pour {activeTab === "agents" ? `${selectedAgents.length} agent(s)` : `${selectedCrews.length} équipe(s)`}
+            </p>
+            <div className="space-y-2">
+              <Label>Type d'usage</Label>
+              <Select value={newUsageType} onValueChange={(v: any) => setNewUsageType(v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {USAGE_TYPES.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>
+                      <div className="flex items-center gap-2">
+                        <type.icon className="w-4 h-4" />
+                        {type.label}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowChangeUsageDialog(false)}>Annuler</Button>
+            <Button onClick={handleChangeUsageType} disabled={bulkProcessing}>
+              {bulkProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Appliquer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* AI Dialogs */}
       <AIAgentDesignerDialog
         open={showAIAgentDesigner}
@@ -2629,6 +3039,7 @@ Réponds de manière professionnelle et structurée.`;
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
       {/* Team Chat Dialog */}
       <TeamChatDialog
         open={showTeamChatDialog}
