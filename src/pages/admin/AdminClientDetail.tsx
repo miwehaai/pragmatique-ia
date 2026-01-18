@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,7 +65,17 @@ import {
 export default function AdminClientDetail() {
   const { clientId } = useParams<{ clientId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "utilisateurs");
+
+  // Sync tab with URL parameter
+  useEffect(() => {
+    const tabFromUrl = searchParams.get("tab");
+    if (tabFromUrl) {
+      setActiveTab(tabFromUrl);
+    }
+  }, [searchParams]);
   const [showCreateUser, setShowCreateUser] = useState(false);
   const [showCreateProjet, setShowCreateProjet] = useState(false);
   const [showSendNotification, setShowSendNotification] = useState(false);
@@ -518,7 +528,7 @@ export default function AdminClientDetail() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="utilisateurs" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex-wrap">
           <TabsTrigger value="utilisateurs">Utilisateurs</TabsTrigger>
           <TabsTrigger value="projets">Projets</TabsTrigger>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -256,6 +257,8 @@ export default function AdminAIStudioUnified() {
   const [activeTab, setActiveTab] = useState("agents");
   const [searchTerm, setSearchTerm] = useState("");
   const [usageFilter, setUsageFilter] = useState<string>("all");
+  
+  const navigate = useNavigate();
   
   // Dialog states
   const [showAgentDialog, setShowAgentDialog] = useState(false);
@@ -1758,7 +1761,16 @@ Réponds de manière professionnelle et structurée.`;
                       {deploy.nom || deploy.agents?.nom || "-"}
                     </div>
                   </TableCell>
-                  <TableCell>{deploy.clients?.nom_entreprise || "-"}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      {deploy.clients?.nom_entreprise || "-"}
+                      {!deploy.clients?.crewai_endpoint && (
+                        <Badge variant="outline" className="text-amber-500 border-amber-500 text-xs">
+                          Endpoint manquant
+                        </Badge>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline">
                       {deploy.deployment_target === "serveur_client" ? (
@@ -1820,17 +1832,18 @@ Réponds de manière professionnelle et structurée.`;
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    disabled
-                                    className="opacity-50"
+                                    onClick={() => navigate(`/admin/clients/${deploy.client_id}?tab=configuration`)}
+                                    className="text-amber-600 border-amber-400 hover:bg-amber-50"
                                   >
-                                    <AlertTriangle className="w-4 h-4 mr-1 text-amber-500" />
-                                    Non configuré
+                                    <Settings2 className="w-4 h-4 mr-1" />
+                                    Configurer
                                   </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>
-                                  <p className="max-w-xs">
-                                    Le client n'a pas d'endpoint CrewAI configuré. 
-                                    Configurez-le dans les paramètres du client.
+                                <TooltipContent className="max-w-xs">
+                                  <p className="font-medium">Configuration requise</p>
+                                  <p className="text-xs mt-1">
+                                    Pour déployer un agent, le client doit avoir un endpoint CrewAI configuré.
+                                    Cliquez pour accéder aux paramètres du client.
                                   </p>
                                 </TooltipContent>
                               </Tooltip>
