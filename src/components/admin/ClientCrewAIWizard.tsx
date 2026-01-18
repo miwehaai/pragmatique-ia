@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { toast } from "sonner";
 import {
   Building2,
@@ -22,6 +23,7 @@ import {
   Wifi,
   AlertTriangle,
   Sparkles,
+  Cloud,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +34,8 @@ interface ClientCrewAIWizardProps {
   onComplete?: (clientId: string) => void;
 }
 
-type Step = "client" | "server" | "test" | "agent" | "complete";
+type Step = "client" | "deployment" | "server" | "test" | "agent" | "complete";
+type DeploymentMode = "central" | "client";
 
 interface FormData {
   // Client info
@@ -41,7 +44,10 @@ interface FormData {
   telephone_contact: string;
   siret: string;
   
-  // Server config
+  // Deployment mode
+  deployment_mode: DeploymentMode;
+  
+  // Server config (only for client mode)
   crewai_endpoint: string;
   ollama_model: string;
   
@@ -51,8 +57,16 @@ interface FormData {
   agent_goal: string;
 }
 
-const STEPS: { id: Step; label: string; icon: React.ElementType }[] = [
+const STEPS_CENTRAL: { id: Step; label: string; icon: React.ElementType }[] = [
   { id: "client", label: "Client", icon: Building2 },
+  { id: "deployment", label: "Mode", icon: Cloud },
+  { id: "agent", label: "Agent", icon: Bot },
+  { id: "complete", label: "Terminé", icon: CheckCircle2 },
+];
+
+const STEPS_CLIENT_SERVER: { id: Step; label: string; icon: React.ElementType }[] = [
+  { id: "client", label: "Client", icon: Building2 },
+  { id: "deployment", label: "Mode", icon: Cloud },
   { id: "server", label: "Serveur", icon: Server },
   { id: "test", label: "Test", icon: Shield },
   { id: "agent", label: "Agent", icon: Bot },
@@ -64,6 +78,7 @@ const DEFAULT_FORM: FormData = {
   email_contact: "",
   telephone_contact: "",
   siret: "",
+  deployment_mode: "central",
   crewai_endpoint: "",
   ollama_model: "llama3.2",
   agent_nom: "",
@@ -87,6 +102,8 @@ export function ClientCrewAIWizard({
     latency?: number;
   }>({ status: "idle" });
 
+  // Dynamic steps based on deployment mode
+  const STEPS = formData.deployment_mode === "central" ? STEPS_CENTRAL : STEPS_CLIENT_SERVER;
   const currentStepIndex = STEPS.findIndex(s => s.id === currentStep);
   const progress = ((currentStepIndex + 1) / STEPS.length) * 100;
 
@@ -109,7 +126,7 @@ export function ClientCrewAIWizard({
     },
     onSuccess: (data) => {
       setCreatedClientId(data.id);
-      setCurrentStep("server");
+      setCurrentStep("deployment");
       toast.success("Client créé avec succès");
     },
     onError: (error: Error) => {
@@ -222,9 +239,17 @@ export function ClientCrewAIWizard({
     switch (currentStep) {
       case "client":
         if (existingClientId) {
-          setCurrentStep("server");
+          setCurrentStep("deployment");
         } else {
           createClientMutation.mutate();
+        }
+        break;
+      case "deployment":
+        if (formData.deployment_mode === "central") {
+          // Skip server config for central mode
+          setCurrentStep("agent");
+        } else {
+          setCurrentStep("server");
         }
         break;
       case "server":
@@ -266,6 +291,8 @@ export function ClientCrewAIWizard({
     switch (currentStep) {
       case "client":
         return formData.nom_entreprise && formData.email_contact;
+      case "deployment":
+        return true; // Always can proceed, just choosing mode
       case "server":
         return formData.crewai_endpoint;
       case "test":
@@ -382,6 +409,51 @@ export function ClientCrewAIWizard({
                   />
                 </div>
               </div>
+            </div>
+          )}
+
+          {currentStep === "deployment" && (
+            <div className="space-y-4">
+              <div className="text-center mb-6">
+                <Cloud className="w-12 h-12 mx-auto text-primary mb-2" />
+                <h3 className="text-lg font-semibold">Mode de déploiement</h3>
+                <p className="text-sm text-muted-foreground">
+                  Choisissez où les agents IA seront exécutés
+                </p>
+              </div>
+              
+              <RadioGroup
+                value={formData.deployment_mode}
+                onValueChange={(value) => setFormData({ ...formData, deployment_mode: value as DeploymentMode })}
+                className="grid grid-cols-2 gap-4"
+              >
+                <div className="relative">
+                  <RadioGroupItem value="central" id="wizard-mode-central" className="peer sr-only" />
+                  <Label
+                    htmlFor="wizard-mode-central"
+                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-6 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary cursor-pointer"
+                  >
+                    <Cloud className="mb-3 h-8 w-8" />
+                    <span className="font-semibold">Serveur Central</span>
+                    <span className="text-xs text-muted-foreground text-center mt-2">
+                      Exécution sur notre infrastructure. Aucune configuration requise.
+                    </span>
+                  </Label>
+                </div>
+                <div className="relative">
+                  <RadioGroupItem value="client" id="wizard-mode-client" className="peer sr-only" />
+                  <Label
+                    htmlFor="wizard-mode-client"
+                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-6 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary cursor-pointer"
+                  >
+                    <Building2 className="mb-3 h-8 w-8" />
+                    <span className="font-semibold">Serveur Client</span>
+                    <span className="text-xs text-muted-foreground text-center mt-2">
+                      Exécution sur l'infrastructure du client avec mTLS.
+                    </span>
+                  </Label>
+                </div>
+              </RadioGroup>
             </div>
           )}
 

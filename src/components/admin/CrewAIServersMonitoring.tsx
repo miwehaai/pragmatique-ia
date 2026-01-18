@@ -25,6 +25,7 @@ import {
   TrendingUp,
   TrendingDown,
   Minus,
+  Cloud,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -355,7 +356,10 @@ export function CrewAIServersMonitoring() {
                             {client.crewai_endpoint}
                           </code>
                         ) : (
-                          <span className="text-muted-foreground text-sm">Non configuré</span>
+                          <Badge variant="secondary" className="bg-blue-100 text-blue-800 flex items-center gap-1 w-fit">
+                            <Cloud className="w-3 h-3" />
+                            Serveur Central
+                          </Badge>
                         )}
                       </TableCell>
                       <TableCell>
