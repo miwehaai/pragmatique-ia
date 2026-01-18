@@ -561,13 +561,14 @@ export default function AdminAIStudioUnified() {
   const deployAgentMutation = useMutation({
     mutationFn: async (data: typeof deployForm & { source_agent_id: string }) => {
       const { error } = await supabase.from("agent_deployments").insert({
-        agent_id: data.source_agent_id,
+        source_agent_id: data.source_agent_id,
         client_id: data.client_id,
+        nom: deployingAgent?.nom || "Agent déployé",
         deployment_target: data.deployment_target,
         auth_type: data.auth_type,
         endpoint_url: data.endpoint_url || null,
         status: "pending",
-      } as any);
+      });
       if (error) throw error;
     },
     onSuccess: () => {
