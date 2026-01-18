@@ -286,6 +286,108 @@ export type Database = {
           },
         ]
       }
+      agent_missions: {
+        Row: {
+          actif: boolean | null
+          agent_id: string | null
+          client_id: string | null
+          created_at: string
+          crew_id: string | null
+          derniere_execution: string | null
+          description: string | null
+          etapes_json: Json | null
+          id: string
+          instructions_personnalisees: string | null
+          nom: string
+          objectif: string | null
+          outils_actives: string[] | null
+          planification_cron: string | null
+          priorite: number | null
+          prochaine_execution: string | null
+          template_id: string | null
+          updated_at: string
+          variables_config: Json | null
+        }
+        Insert: {
+          actif?: boolean | null
+          agent_id?: string | null
+          client_id?: string | null
+          created_at?: string
+          crew_id?: string | null
+          derniere_execution?: string | null
+          description?: string | null
+          etapes_json?: Json | null
+          id?: string
+          instructions_personnalisees?: string | null
+          nom: string
+          objectif?: string | null
+          outils_actives?: string[] | null
+          planification_cron?: string | null
+          priorite?: number | null
+          prochaine_execution?: string | null
+          template_id?: string | null
+          updated_at?: string
+          variables_config?: Json | null
+        }
+        Update: {
+          actif?: boolean | null
+          agent_id?: string | null
+          client_id?: string | null
+          created_at?: string
+          crew_id?: string | null
+          derniere_execution?: string | null
+          description?: string | null
+          etapes_json?: Json | null
+          id?: string
+          instructions_personnalisees?: string | null
+          nom?: string
+          objectif?: string | null
+          outils_actives?: string[] | null
+          planification_cron?: string | null
+          priorite?: number | null
+          prochaine_execution?: string | null
+          template_id?: string | null
+          updated_at?: string
+          variables_config?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_missions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_missions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_missions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_missions_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_missions_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "mission_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_operations: {
         Row: {
           agent_id: string | null
@@ -1516,6 +1618,82 @@ export type Database = {
             columns: ["team_id"]
             isOneToOne: false
             referencedRelation: "client_agent_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_integrations: {
+        Row: {
+          actif: boolean | null
+          client_id: string
+          config_chiffree: string
+          config_publique: Json | null
+          created_at: string
+          derniere_erreur: string | null
+          derniere_verification: string | null
+          id: string
+          metadata: Json | null
+          nom_personnalise: string | null
+          statut: string
+          template_id: string
+          updated_at: string
+          webhook_secret: string | null
+          webhook_url: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          client_id: string
+          config_chiffree: string
+          config_publique?: Json | null
+          created_at?: string
+          derniere_erreur?: string | null
+          derniere_verification?: string | null
+          id?: string
+          metadata?: Json | null
+          nom_personnalise?: string | null
+          statut?: string
+          template_id: string
+          updated_at?: string
+          webhook_secret?: string | null
+          webhook_url?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          client_id?: string
+          config_chiffree?: string
+          config_publique?: Json | null
+          created_at?: string
+          derniere_erreur?: string | null
+          derniere_verification?: string | null
+          id?: string
+          metadata?: Json | null
+          nom_personnalise?: string | null
+          statut?: string
+          template_id?: string
+          updated_at?: string
+          webhook_secret?: string | null
+          webhook_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_integrations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_integrations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_integrations_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "integration_templates"
             referencedColumns: ["id"]
           },
         ]
@@ -3339,6 +3517,170 @@ export type Database = {
           },
         ]
       }
+      integration_categories: {
+        Row: {
+          code: string
+          couleur: string | null
+          created_at: string
+          description: string | null
+          icone: string | null
+          id: string
+          nom: string
+          ordre: number | null
+        }
+        Insert: {
+          code: string
+          couleur?: string | null
+          created_at?: string
+          description?: string | null
+          icone?: string | null
+          id?: string
+          nom: string
+          ordre?: number | null
+        }
+        Update: {
+          code?: string
+          couleur?: string | null
+          created_at?: string
+          description?: string | null
+          icone?: string | null
+          id?: string
+          nom?: string
+          ordre?: number | null
+        }
+        Relationships: []
+      }
+      integration_logs: {
+        Row: {
+          action: string
+          created_at: string
+          duration_ms: number | null
+          endpoint: string | null
+          erreur: string | null
+          id: string
+          integration_id: string
+          methode: string | null
+          mission_execution_id: string | null
+          request_data: Json | null
+          response_data: Json | null
+          response_status: number | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          duration_ms?: number | null
+          endpoint?: string | null
+          erreur?: string | null
+          id?: string
+          integration_id: string
+          methode?: string | null
+          mission_execution_id?: string | null
+          request_data?: Json | null
+          response_data?: Json | null
+          response_status?: number | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          duration_ms?: number | null
+          endpoint?: string | null
+          erreur?: string | null
+          id?: string
+          integration_id?: string
+          methode?: string | null
+          mission_execution_id?: string | null
+          request_data?: Json | null
+          response_data?: Json | null
+          response_status?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_logs_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "client_integrations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_logs_mission_execution_id_fkey"
+            columns: ["mission_execution_id"]
+            isOneToOne: false
+            referencedRelation: "mission_executions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integration_templates: {
+        Row: {
+          actif: boolean | null
+          actions_disponibles: Json | null
+          categorie_id: string | null
+          champs_config: Json
+          code: string
+          created_at: string
+          description: string | null
+          documentation_url: string | null
+          endpoints_json: Json | null
+          id: string
+          logo_url: string | null
+          nom: string
+          populaire: boolean | null
+          site_web: string | null
+          test_endpoint: string | null
+          type_auth: string
+          updated_at: string
+          webhooks_supportes: boolean | null
+        }
+        Insert: {
+          actif?: boolean | null
+          actions_disponibles?: Json | null
+          categorie_id?: string | null
+          champs_config?: Json
+          code: string
+          created_at?: string
+          description?: string | null
+          documentation_url?: string | null
+          endpoints_json?: Json | null
+          id?: string
+          logo_url?: string | null
+          nom: string
+          populaire?: boolean | null
+          site_web?: string | null
+          test_endpoint?: string | null
+          type_auth?: string
+          updated_at?: string
+          webhooks_supportes?: boolean | null
+        }
+        Update: {
+          actif?: boolean | null
+          actions_disponibles?: Json | null
+          categorie_id?: string | null
+          champs_config?: Json
+          code?: string
+          created_at?: string
+          description?: string | null
+          documentation_url?: string | null
+          endpoints_json?: Json | null
+          id?: string
+          logo_url?: string | null
+          nom?: string
+          populaire?: boolean | null
+          site_web?: string | null
+          test_endpoint?: string | null
+          type_auth?: string
+          updated_at?: string
+          webhooks_supportes?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_templates_categorie_id_fkey"
+            columns: ["categorie_id"]
+            isOneToOne: false
+            referencedRelation: "integration_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       integrations: {
         Row: {
           code: string
@@ -3989,6 +4331,261 @@ export type Database = {
           success?: boolean
         }
         Relationships: []
+      }
+      mission_categories: {
+        Row: {
+          actif: boolean | null
+          code: string
+          couleur: string | null
+          created_at: string
+          description: string | null
+          icone: string | null
+          id: string
+          nom: string
+          ordre: number | null
+        }
+        Insert: {
+          actif?: boolean | null
+          code: string
+          couleur?: string | null
+          created_at?: string
+          description?: string | null
+          icone?: string | null
+          id?: string
+          nom: string
+          ordre?: number | null
+        }
+        Update: {
+          actif?: boolean | null
+          code?: string
+          couleur?: string | null
+          created_at?: string
+          description?: string | null
+          icone?: string | null
+          id?: string
+          nom?: string
+          ordre?: number | null
+        }
+        Relationships: []
+      }
+      mission_executions: {
+        Row: {
+          client_id: string | null
+          completed_at: string | null
+          cout_estime: number | null
+          created_at: string
+          declencheur: string | null
+          duration_ms: number | null
+          erreurs_json: Json | null
+          id: string
+          logs_json: Json | null
+          mission_id: string
+          progression_pourcent: number | null
+          resultats_json: Json | null
+          started_at: string | null
+          statut: string
+          tache_courante_id: string | null
+          tokens_utilises: number | null
+          variables_entree: Json | null
+        }
+        Insert: {
+          client_id?: string | null
+          completed_at?: string | null
+          cout_estime?: number | null
+          created_at?: string
+          declencheur?: string | null
+          duration_ms?: number | null
+          erreurs_json?: Json | null
+          id?: string
+          logs_json?: Json | null
+          mission_id: string
+          progression_pourcent?: number | null
+          resultats_json?: Json | null
+          started_at?: string | null
+          statut?: string
+          tache_courante_id?: string | null
+          tokens_utilises?: number | null
+          variables_entree?: Json | null
+        }
+        Update: {
+          client_id?: string | null
+          completed_at?: string | null
+          cout_estime?: number | null
+          created_at?: string
+          declencheur?: string | null
+          duration_ms?: number | null
+          erreurs_json?: Json | null
+          id?: string
+          logs_json?: Json | null
+          mission_id?: string
+          progression_pourcent?: number | null
+          resultats_json?: Json | null
+          started_at?: string | null
+          statut?: string
+          tache_courante_id?: string | null
+          tokens_utilises?: number | null
+          variables_entree?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mission_executions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mission_executions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mission_executions_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mission_tasks: {
+        Row: {
+          actif: boolean | null
+          agent_assigne_id: string | null
+          conditions_json: Json | null
+          created_at: string
+          dependances: string[] | null
+          description: string | null
+          entrees_json: Json | null
+          id: string
+          instructions: string | null
+          mission_id: string
+          nom: string
+          ordre: number
+          outils_requis: string[] | null
+          retry_count: number | null
+          sorties_attendues: Json | null
+          timeout_seconds: number | null
+          type_tache: string
+        }
+        Insert: {
+          actif?: boolean | null
+          agent_assigne_id?: string | null
+          conditions_json?: Json | null
+          created_at?: string
+          dependances?: string[] | null
+          description?: string | null
+          entrees_json?: Json | null
+          id?: string
+          instructions?: string | null
+          mission_id: string
+          nom: string
+          ordre?: number
+          outils_requis?: string[] | null
+          retry_count?: number | null
+          sorties_attendues?: Json | null
+          timeout_seconds?: number | null
+          type_tache?: string
+        }
+        Update: {
+          actif?: boolean | null
+          agent_assigne_id?: string | null
+          conditions_json?: Json | null
+          created_at?: string
+          dependances?: string[] | null
+          description?: string | null
+          entrees_json?: Json | null
+          id?: string
+          instructions?: string | null
+          mission_id?: string
+          nom?: string
+          ordre?: number
+          outils_requis?: string[] | null
+          retry_count?: number | null
+          sorties_attendues?: Json | null
+          timeout_seconds?: number | null
+          type_tache?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mission_tasks_agent_assigne_id_fkey"
+            columns: ["agent_assigne_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mission_tasks_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mission_templates: {
+        Row: {
+          categorie_id: string | null
+          code: string
+          complexite: string | null
+          created_at: string
+          description: string | null
+          duree_estimee_minutes: number | null
+          est_public: boolean | null
+          etapes_json: Json | null
+          id: string
+          instructions_systeme: string | null
+          nom: string
+          objectif: string | null
+          outils_requis: string[] | null
+          updated_at: string
+          variables_requises: Json | null
+        }
+        Insert: {
+          categorie_id?: string | null
+          code: string
+          complexite?: string | null
+          created_at?: string
+          description?: string | null
+          duree_estimee_minutes?: number | null
+          est_public?: boolean | null
+          etapes_json?: Json | null
+          id?: string
+          instructions_systeme?: string | null
+          nom: string
+          objectif?: string | null
+          outils_requis?: string[] | null
+          updated_at?: string
+          variables_requises?: Json | null
+        }
+        Update: {
+          categorie_id?: string | null
+          code?: string
+          complexite?: string | null
+          created_at?: string
+          description?: string | null
+          duree_estimee_minutes?: number | null
+          est_public?: boolean | null
+          etapes_json?: Json | null
+          id?: string
+          instructions_systeme?: string | null
+          nom?: string
+          objectif?: string | null
+          outils_requis?: string[] | null
+          updated_at?: string
+          variables_requises?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mission_templates_categorie_id_fkey"
+            columns: ["categorie_id"]
+            isOneToOne: false
+            referencedRelation: "mission_categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       modeles_document: {
         Row: {
@@ -4959,6 +5556,69 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_executions: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          duration_ms: number | null
+          entrees_json: Json | null
+          erreur: string | null
+          id: string
+          logs_json: Json | null
+          mission_execution_id: string
+          sorties_json: Json | null
+          started_at: string | null
+          statut: string
+          task_id: string
+          tentatives: number | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          entrees_json?: Json | null
+          erreur?: string | null
+          id?: string
+          logs_json?: Json | null
+          mission_execution_id: string
+          sorties_json?: Json | null
+          started_at?: string | null
+          statut?: string
+          task_id: string
+          tentatives?: number | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          entrees_json?: Json | null
+          erreur?: string | null
+          id?: string
+          logs_json?: Json | null
+          mission_execution_id?: string
+          sorties_json?: Json | null
+          started_at?: string | null
+          statut?: string
+          task_id?: string
+          tentatives?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_executions_mission_execution_id_fkey"
+            columns: ["mission_execution_id"]
+            isOneToOne: false
+            referencedRelation: "mission_executions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_executions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "mission_tasks"
             referencedColumns: ["id"]
           },
         ]
