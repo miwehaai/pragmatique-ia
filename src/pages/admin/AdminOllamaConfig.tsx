@@ -380,24 +380,32 @@ export default function AdminOllamaConfig() {
                     <span>Dernière activité : {formatLastActivity(serverStatus.last_activity_at)}</span>
                   </div>
 
-                  <div className="flex gap-2 pt-2">
-                    <Button 
-                      size="sm" 
-                      onClick={startServer}
-                      disabled={isStarting || serverStatus.ovh_status === "ACTIVE" || serverStatus.starting}
-                    >
-                      {isStarting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Power className="w-4 h-4 mr-1" />}
-                      Démarrer
-                    </Button>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={stopServer}
-                      disabled={isStopping || serverStatus.ovh_status === "STOPPED" || serverStatus.ovh_status === "SHUTOFF"}
-                    >
-                      {isStopping ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <PowerOff className="w-4 h-4 mr-1" />}
-                      Arrêter
-                    </Button>
+                  <div className="space-y-2 pt-2">
+                    <div className="flex gap-2">
+                      <Button 
+                        size="sm" 
+                        onClick={startServer}
+                        disabled={isStarting || serverStatus.ovh_status === "ACTIVE" || serverStatus.starting || serverStatus.ovh_status === "STARTING"}
+                      >
+                        {isStarting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Power className="w-4 h-4 mr-1" />}
+                        Démarrer
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={stopServer}
+                        disabled={isStopping || serverStatus.ovh_status === "STOPPED" || serverStatus.ovh_status === "SHUTOFF" || serverStatus.ovh_status === "STOPPING"}
+                      >
+                        {isStopping ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <PowerOff className="w-4 h-4 mr-1" />}
+                        Arrêter
+                      </Button>
+                    </div>
+                    {serverStatus.auto_enabled && (
+                      <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        Contrôle manuel disponible même en mode économique
+                      </p>
+                    )}
                   </div>
                 </div>
               ) : (
