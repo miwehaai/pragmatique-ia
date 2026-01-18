@@ -293,7 +293,8 @@ export function ClientCrewAIWizard({
     }
   };
 
-  // Deploy teams mutation - duplicates templates as isolated client instances
+  // Deploy teams mutation - creates deployments without duplicating templates
+  // Templates stay in agents/crews tables, instances go to agent_deployments only
   const deployTeamsMutation = useMutation({
     mutationFn: async () => {
       if (!formData.selected_client_id) throw new Error("Client non sélectionné");
@@ -310,19 +311,18 @@ export function ClientCrewAIWizard({
           currentTeam: team.nom,
         });
 
-        // 1. Create isolated crew instance for this client
-        const { data: newCrew, error: crewError } = await supabase
-          .from("crews")
+        // 1. Create crew deployment for client (crews_crewai is for client instances)
+        const { data: crewDeployment, error: crewError } = await supabase
+          .from("crews_crewai")
           .insert({
-            nom: team.nom,
+            nom_crew: team.nom,
             description: team.description,
-            objectif: team.objectif,
             process: team.process,
             is_verbose: team.is_verbose,
             use_memory: team.use_memory,
             config: team.config,
-            client_id: formData.selected_client_id, // Link to client for isolation
-            usage_type: "client_instance", // Mark as client instance, not template
+            client_id: formData.selected_client_id,
+            usage_type: "client_instance",
             actif: true,
           })
           .select()
@@ -330,51 +330,13 @@ export function ClientCrewAIWizard({
 
         if (crewError) throw crewError;
 
-        // 2. Duplicate each agent as an isolated instance
+        // 2. Deploy each agent (NO duplication in agents table - only agent_deployments)
         for (const agent of team.agents) {
-          // Create agent instance
-          const { data: newAgent, error: agentError } = await supabase
-            .from("agents")
-            .insert({
-              nom: agent.nom,
-              prenom: agent.prenom,
-              description: agent.description,
-              role_crewai: agent.role_crewai,
-              goal_crewai: agent.goal_crewai,
-              backstory_crewai: agent.backstory_crewai,
-              instructions: agent.instructions,
-              tools_crewai: agent.tools_crewai,
-              allow_delegation: agent.allow_delegation,
-              max_iter: agent.max_iter,
-              max_rpm: agent.max_rpm,
-              config_crewai: agent.config_crewai,
-              mission: agent.mission,
-              limites: agent.limites,
-              sources_donnees: agent.sources_donnees,
-              usage_type: "client_instance",
-              actif: true,
-            })
-            .select()
-            .single();
-
-          if (agentError) throw agentError;
-
-          // 3. Link agent to the new crew
-          const { error: memberError } = await supabase
-            .from("crew_members")
-            .insert({
-              crew_id: newCrew.id,
-              agent_id: newAgent.id,
-              ordre: agent.ordre,
-            });
-
-          if (memberError) throw memberError;
-
-          // 4. Create agent deployment record for tracking
+          // Create agent deployment record - this IS the client's isolated instance
           const { error: deploymentError } = await supabase
             .from("agent_deployments")
             .insert({
-              source_agent_id: agent.id,
+              source_agent_id: agent.id, // Reference to template
               client_id: formData.selected_client_id,
               nom: agent.nom,
               prenom: agent.prenom,
@@ -394,12 +356,14 @@ export function ClientCrewAIWizard({
               status: "deployed",
               deployed_at: new Date().toISOString(),
               actif: true,
+              notes: JSON.stringify({
+                source_crew_id: team.id,
+                deployed_crew_id: crewDeployment.id,
+                ordre: agent.ordre,
+              }),
             });
 
-          if (deploymentError) {
-            console.warn("Deployment tracking error:", deploymentError);
-            // Non-blocking - continue deployment
-          }
+          if (deploymentError) throw deploymentError;
 
           deployedCount++;
           setDeploymentProgress({
@@ -419,6 +383,7 @@ export function ClientCrewAIWizard({
       queryClient.invalidateQueries({ queryKey: ["crewai-clients-monitoring"] });
       queryClient.invalidateQueries({ queryKey: ["all-clients"] });
       queryClient.invalidateQueries({ queryKey: ["crews"] });
+      queryClient.invalidateQueries({ queryKey: ["agent-deployments"] });
     },
     onError: (error: Error) => {
       setDeploymentProgress(null);
