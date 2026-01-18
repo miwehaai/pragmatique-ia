@@ -188,10 +188,14 @@ export default function ClientCrews() {
       </div>
 
       <Tabs defaultValue="crews">
-        <TabsList>
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="crews" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
             Crews disponibles
+          </TabsTrigger>
+          <TabsTrigger value="chat" className="flex items-center gap-2">
+            <MessagesSquare className="h-4 w-4" />
+            Discussion
           </TabsTrigger>
           <TabsTrigger value="history" className="flex items-center gap-2">
             <History className="h-4 w-4" />
@@ -317,6 +321,66 @@ export default function ClientCrews() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="chat" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MessagesSquare className="h-5 w-5" />
+                Discussion avec vos équipes IA
+              </CardTitle>
+              <CardDescription>
+                Sélectionnez une équipe pour démarrer une conversation
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {crewsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : crews.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Aucune équipe IA disponible</p>
+                  <p className="text-sm">Contactez votre administrateur pour configurer des équipes</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {crews.map((crew) => (
+                    <Card 
+                      key={crew.id} 
+                      className="cursor-pointer hover:shadow-md hover:border-primary/50 transition-all"
+                      onClick={() => {
+                        setSelectedCrew(crew);
+                        setIsChatDialogOpen(true);
+                      }}
+                    >
+                      <CardContent className="p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="p-2 bg-primary/10 rounded-lg">
+                            <Users className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-medium truncate">{crew.nom_crew}</h3>
+                            <p className="text-sm text-muted-foreground line-clamp-2">
+                              {crew.description || "Cliquez pour démarrer une conversation"}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2">
+                              <Badge variant="outline" className="text-xs">{crew.process}</Badge>
+                              {crew.use_memory && (
+                                <Badge variant="secondary" className="text-xs">Mémoire</Badge>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="history" className="space-y-4">
