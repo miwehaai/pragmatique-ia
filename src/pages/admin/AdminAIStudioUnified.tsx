@@ -20,6 +20,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
 import { AITeamDesignerDialog } from "@/components/admin/AITeamDesignerDialog";
+import { AgentMonitoringPanel } from "@/components/admin/AgentMonitoringPanel";
 import {
   Bot,
   Plus,
@@ -50,6 +51,7 @@ import {
   RotateCcw,
   Merge,
   Wrench,
+  Activity,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -860,7 +862,7 @@ export default function AdminAIStudioUnified() {
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className="grid w-full grid-cols-7">
           <TabsTrigger value="agents" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
             Agents ({filteredAgents.length})
@@ -868,6 +870,10 @@ export default function AdminAIStudioUnified() {
           <TabsTrigger value="crews" className="flex items-center gap-2">
             <Users className="w-4 h-4" />
             Équipes ({filteredCrews.length})
+          </TabsTrigger>
+          <TabsTrigger value="monitoring" className="flex items-center gap-2">
+            <Activity className="w-4 h-4" />
+            Monitoring
           </TabsTrigger>
           <TabsTrigger value="sandbox" className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4" />
@@ -1039,6 +1045,11 @@ export default function AdminAIStudioUnified() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        {/* ==================== MONITORING TAB ==================== */}
+        <TabsContent value="monitoring" className="space-y-4">
+          <AgentMonitoringPanel isAdmin={true} />
         </TabsContent>
 
         {/* ==================== SANDBOX TAB ==================== */}
