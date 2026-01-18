@@ -21,6 +21,7 @@ import { fr } from "date-fns/locale";
 import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
 import { AITeamDesignerDialog } from "@/components/admin/AITeamDesignerDialog";
 import { AgentMonitoringPanel } from "@/components/admin/AgentMonitoringPanel";
+import { TeamChatDialog } from "@/components/admin/TeamChatDialog";
 import {
   Bot,
   Plus,
@@ -52,6 +53,7 @@ import {
   Merge,
   Wrench,
   Activity,
+  MessagesSquare,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -260,9 +262,11 @@ export default function AdminAIStudioUnified() {
   const [showAITeamDesigner, setShowAITeamDesigner] = useState(false);
   const [showCrewDetail, setShowCrewDetail] = useState(false);
   const [showMergeDialog, setShowMergeDialog] = useState(false);
+  const [showTeamChatDialog, setShowTeamChatDialog] = useState(false);
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
   const [mergedCrewName, setMergedCrewName] = useState("");
   const [mergedCrewDescription, setMergedCrewDescription] = useState("");
+  const [editingTeamData, setEditingTeamData] = useState<Crew | null>(null);
   
   // Edit states
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
@@ -1031,7 +1035,16 @@ export default function AdminAIStudioUnified() {
                         <Eye className="w-4 h-4 mr-1" />
                         Voir
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => openEditCrew(crew)}>
+                      <Button variant="outline" size="sm" onClick={() => {
+                        setSelectedCrew(crew);
+                        setShowTeamChatDialog(true);
+                      }} title="Discuter avec l'équipe">
+                        <MessagesSquare className="w-4 h-4" />
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => {
+                        setEditingTeamData(crew);
+                        setShowAITeamDesigner(true);
+                      }} title="Modifier l'équipe et ses agents">
                         <Pencil className="w-4 h-4" />
                       </Button>
                       <Button variant="outline" size="sm" onClick={() => {
@@ -2203,10 +2216,66 @@ Réponds de manière professionnelle et structurée.`;
 
       <AITeamDesignerDialog
         open={showAITeamDesigner}
-        onOpenChange={setShowAITeamDesigner}
+        onOpenChange={(open) => {
+          setShowAITeamDesigner(open);
+          if (!open) setEditingTeamData(null);
+        }}
+        editingTeam={editingTeamData ? {
+          id: editingTeamData.id,
+          nom: editingTeamData.nom,
+          description: editingTeamData.description,
+          objectif: editingTeamData.objectif,
+          process: editingTeamData.process,
+          use_memory: editingTeamData.use_memory,
+          usage_type: editingTeamData.usage_type,
+        } : undefined}
         onTeamCreated={async (teamDesign) => {
-          // Create crew and agents
           try {
+            // If editing, update existing crew and agents
+            if (teamDesign.id) {
+              // Update crew
+              await supabase.from("crews").update({
+                nom: teamDesign.nom,
+                description: teamDesign.description,
+                objectif: teamDesign.objectif,
+                process: teamDesign.process,
+                use_memory: teamDesign.use_memory,
+                usage_type: teamDesign.usage_type || "interne",
+              }).eq("id", teamDesign.id);
+
+              // Get existing members to update their agents
+              const { data: existingMembers } = await supabase
+                .from("crew_members")
+                .select("agent_id")
+                .eq("crew_id", teamDesign.id);
+
+              // Update each agent in the team
+              for (let i = 0; i < teamDesign.agents.length; i++) {
+                const agent = teamDesign.agents[i];
+                const existingAgentId = existingMembers?.[i]?.agent_id;
+
+                if (existingAgentId) {
+                  await supabase.from("agents").update({
+                    nom: agent.nom_agent,
+                    prenom: agent.prenom || null,
+                    role_crewai: agent.role_crewai,
+                    goal_crewai: agent.goal_crewai,
+                    backstory_crewai: agent.backstory_crewai,
+                    instructions: agent.instructions,
+                    allow_delegation: agent.allow_delegation,
+                    usage_type: teamDesign.usage_type || "interne",
+                  }).eq("id", existingAgentId);
+                }
+              }
+
+              queryClient.invalidateQueries({ queryKey: ["unified-crews"] });
+              queryClient.invalidateQueries({ queryKey: ["unified-agents"] });
+              toast.success("Équipe et agents mis à jour !");
+              setEditingTeamData(null);
+              return;
+            }
+
+            // Create new crew and agents
             const { data: crewData, error: crewError } = await supabase
               .from("crews")
               .insert({
@@ -2381,6 +2450,13 @@ Réponds de manière professionnelle et structurée.`;
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Team Chat Dialog */}
+      <TeamChatDialog
+        open={showTeamChatDialog}
+        onOpenChange={setShowTeamChatDialog}
+        crew={selectedCrew}
+        isAdmin={true}
+      />
     </div>
   );
 }
