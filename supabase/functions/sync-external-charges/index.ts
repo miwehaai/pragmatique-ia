@@ -459,16 +459,26 @@ serve(async (req) => {
 
     const url = new URL(req.url);
     const pathParts = url.pathname.split("/").filter(Boolean);
-    // Get the last part of the path, or default to "status" if just the function name
-    const action = pathParts[pathParts.length - 1];
-    const functionName = "sync-external-charges";
     
-    // If action is the function name itself, treat as status for GET
-    const effectiveAction = action === functionName ? "status" : action;
-    console.log("Action:", effectiveAction, "Method:", req.method);
+    // Parse action from path - handle both direct calls and supabase.functions.invoke
+    // Path formats: 
+    // - /sync-external-charges (default to status for GET)
+    // - /sync-external-charges/sync-ovh
+    // - /functions/v1/sync-external-charges/sync-ovh
+    let action = "status"; // default
+    
+    if (pathParts.length > 0) {
+      const lastPart = pathParts[pathParts.length - 1];
+      // Check if last part is an action (not the function name itself)
+      if (lastPart !== "sync-external-charges") {
+        action = lastPart;
+      }
+    }
+    
+    console.log("Path parts:", pathParts, "Action:", action, "Method:", req.method);
 
     // POST /sync-ovh - Sync OVH billing
-    if (req.method === "POST" && effectiveAction === "sync-ovh") {
+    if (req.method === "POST" && action === "sync-ovh") {
       const result = await syncOvhCharges(supabaseAdmin);
       return new Response(JSON.stringify(result), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -477,7 +487,7 @@ serve(async (req) => {
     }
 
     // POST /sync-lovable - Update Lovable subscription
-    if (req.method === "POST" && effectiveAction === "sync-lovable") {
+    if (req.method === "POST" && action === "sync-lovable") {
       const { plan, amount } = await req.json();
       if (!plan || amount === undefined) {
         return new Response(JSON.stringify({ error: "plan and amount required" }), {
@@ -493,7 +503,7 @@ serve(async (req) => {
     }
 
     // POST /sync-elevenlabs - Sync ElevenLabs usage
-    if (req.method === "POST" && effectiveAction === "sync-elevenlabs") {
+    if (req.method === "POST" && action === "sync-elevenlabs") {
       const result = await syncElevenLabsCharges(supabaseAdmin);
       return new Response(JSON.stringify(result), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -502,7 +512,7 @@ serve(async (req) => {
     }
 
     // GET /status - Get sync status
-    if (req.method === "GET" && effectiveAction === "status") {
+    if (req.method === "GET" && action === "status") {
       const { data: sources } = await supabaseAdmin
         .from("charges_auto_sources")
         .select("*")
@@ -520,7 +530,7 @@ serve(async (req) => {
     }
 
     // POST /sync-all - Sync all sources
-    if (req.method === "POST" && effectiveAction === "sync-all") {
+    if (req.method === "POST" && action === "sync-all") {
       const results: any[] = [];
       
       // Sync OVH
@@ -536,7 +546,7 @@ serve(async (req) => {
       });
     }
 
-    return new Response(JSON.stringify({ error: "Unknown action" }), {
+    return new Response(JSON.stringify({ error: "Unknown action", receivedAction: action, path: url.pathname }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 404,
     });
