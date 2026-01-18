@@ -1,5 +1,6 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import ChatBot from "@/components/ChatBot";
 import EligibilityForm from "@/components/EligibilityForm";
 import { Badge } from "@/components/ui/badge";
 import { Euro, Users, TrendingUp, ArrowRight } from "lucide-react";
@@ -163,6 +164,7 @@ const OsezIA = () => {
         </section>
       </main>
       <Footer />
+      <ChatBot />
     </div>
   );
 };

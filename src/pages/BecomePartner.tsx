@@ -5,6 +5,7 @@ import { z } from "zod";
 import HCaptcha from "@hcaptcha/react-hcaptcha";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import ChatBot from "@/components/ChatBot";
 import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -389,6 +390,7 @@ const BecomePartner = () => {
       </main>
 
       <Footer />
+      <ChatBot />
     </div>
   );
 };
