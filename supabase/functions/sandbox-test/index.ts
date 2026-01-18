@@ -20,7 +20,6 @@ async function getOllamaCentralConfig(supabase: any): Promise<{
       .single();
 
     if (error || !data) {
-      console.error('Failed to get Ollama central config:', error);
       return null;
     }
 
@@ -30,7 +29,96 @@ async function getOllamaCentralConfig(supabase: any): Promise<{
       enabled: data.ollama_central_enabled ?? true,
     };
   } catch (e) {
-    console.error('Error fetching Ollama config:', e);
+    return null;
+  }
+}
+
+// Call Lovable AI as fallback
+async function callLovableAI(systemPrompt: string, userPrompt: string): Promise<string> {
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  
+  if (!LOVABLE_API_KEY) {
+    throw new Error("LOVABLE_API_KEY not configured");
+  }
+
+  const response = await fetch("https://api.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: "google/gemini-2.5-flash",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      max_tokens: 500,
+      temperature: 0.7,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("Lovable AI error:", response.status, errorText);
+    throw new Error(`Lovable AI error: ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || "Aucune réponse générée.";
+}
+
+// Try Ollama with timeout
+async function tryOllama(
+  endpoint: string,
+  model: string,
+  messages: any[],
+  basicAuth: string | null
+): Promise<{ reply: string; latencyMs: number } | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout for Ollama
+
+  try {
+    const startTime = Date.now();
+    const response = await fetch(`${endpoint}/api/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: false,
+        options: {
+          temperature: 0.7,
+          num_predict: 400,
+        }
+      }),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      console.log(`Ollama returned ${response.status}, falling back to Lovable AI`);
+      return null;
+    }
+
+    const data = await response.json();
+    const reply = data.message?.content || "";
+    
+    if (!reply) {
+      return null;
+    }
+
+    return {
+      reply,
+      latencyMs: Date.now() - startTime,
+    };
+  } catch (error) {
+    clearTimeout(timeoutId);
+    console.log("Ollama unavailable, falling back to Lovable AI:", error instanceof Error ? error.message : "unknown");
     return null;
   }
 }
@@ -57,111 +145,70 @@ serve(async (req) => {
       );
     }
 
-    // Initialize Supabase client to get Ollama config
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Get Ollama configuration from database
-    const ollamaConfig = await getOllamaCentralConfig(supabase);
-
-    if (!ollamaConfig || !ollamaConfig.enabled) {
-      console.error("Ollama central server not configured or disabled");
-      return new Response(
-        JSON.stringify({ error: "Service IA non configuré" }),
-        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Get Ollama credentials for Basic authentication
-    const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
-    const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
-    const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
+    const finalSystemPrompt = systemPrompt || `Tu es ${agentName || "un assistant IA"}. Réponds de manière professionnelle et utile.`;
     
     console.log(`Sandbox test for agent: ${agentName}, prompt length: ${prompt.length}`);
-    console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${basicAuth ? 'basic' : 'none'}`);
-
-    const messages = [
-      {
-        role: "system",
-        content: systemPrompt || `Tu es ${agentName || "un assistant IA"}. Réponds de manière professionnelle et utile.`,
-      },
-      { role: "user", content: prompt },
-    ];
 
     const startTime = Date.now();
-    
-    // Create an AbortController for timeout (30s)
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    let reply: string;
+    let source: string;
+    let model: string;
 
-    let response: Response;
-    try {
-      response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
-        },
-        body: JSON.stringify({
-          model: ollamaConfig.model,
-          messages,
-          stream: false,
-          options: {
-            temperature: 0.7,
-            num_predict: 400, // Reduced for faster responses
-          }
-        }),
-        signal: controller.signal,
-      });
-    } catch (fetchError) {
-      clearTimeout(timeoutId);
-      if (fetchError instanceof Error && fetchError.name === 'AbortError') {
-        return new Response(
-          JSON.stringify({ error: "Timeout - le serveur IA ne répond pas assez vite" }),
-          { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+    // Try Ollama first if configured
+    const ollamaConfig = await getOllamaCentralConfig(supabase);
+    
+    if (ollamaConfig?.enabled) {
+      const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
+      const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
+      const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
+
+      console.log(`Trying Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}`);
+
+      const messages = [
+        { role: "system", content: finalSystemPrompt },
+        { role: "user", content: prompt },
+      ];
+
+      const ollamaResult = await tryOllama(
+        ollamaConfig.endpoint,
+        ollamaConfig.model,
+        messages,
+        basicAuth
+      );
+
+      if (ollamaResult) {
+        reply = ollamaResult.reply;
+        source = "ollama";
+        model = ollamaConfig.model;
+        console.log(`Ollama responded in ${ollamaResult.latencyMs}ms`);
+      } else {
+        // Fallback to Lovable AI
+        console.log("Falling back to Lovable AI");
+        reply = await callLovableAI(finalSystemPrompt, prompt);
+        source = "lovable-ai";
+        model = "gemini-2.5-flash";
       }
-      throw fetchError;
-    } finally {
-      clearTimeout(timeoutId);
+    } else {
+      // Use Lovable AI directly
+      console.log("Using Lovable AI (Ollama disabled)");
+      reply = await callLovableAI(finalSystemPrompt, prompt);
+      source = "lovable-ai";
+      model = "gemini-2.5-flash";
     }
 
     const latencyMs = Date.now() - startTime;
-
-    if (!response.ok) {
-      // Handle authentication errors specifically
-      if (response.status === 401 || response.status === 403) {
-        console.error("Ollama authentication failed - check OLLAMA_PASSWORD secret");
-        return new Response(
-          JSON.stringify({ error: "Authentification Ollama échouée. Vérifiez le token d'accès." }),
-          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      if (response.status === 429) {
-        return new Response(
-          JSON.stringify({ error: "Trop de requêtes, veuillez réessayer plus tard" }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      const errorText = await response.text();
-      console.error("Ollama server error:", response.status, errorText);
-      throw new Error(`Ollama server error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const reply = data.message?.content || "Aucune réponse générée.";
-
-    console.log(`Sandbox test completed in ${latencyMs}ms, reply length: ${reply.length}`);
+    console.log(`Sandbox test completed in ${latencyMs}ms using ${source}, reply length: ${reply.length}`);
 
     return new Response(
       JSON.stringify({ 
         reply,
         _meta: {
-          source: "ollama",
-          model: ollamaConfig.model,
+          source,
+          model,
           latencyMs,
         }
       }),
