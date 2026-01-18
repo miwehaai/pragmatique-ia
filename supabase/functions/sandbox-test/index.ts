@@ -90,23 +90,42 @@ serve(async (req) => {
     ];
 
     const startTime = Date.now();
+    
+    // Create an AbortController for timeout (30s)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
 
-    const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
-      },
-      body: JSON.stringify({
-        model: ollamaConfig.model,
-        messages,
-        stream: false,
-        options: {
-          temperature: 0.7,
-          num_predict: 1000,
-        }
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
+        },
+        body: JSON.stringify({
+          model: ollamaConfig.model,
+          messages,
+          stream: false,
+          options: {
+            temperature: 0.7,
+            num_predict: 400, // Reduced for faster responses
+          }
+        }),
+        signal: controller.signal,
+      });
+    } catch (fetchError) {
+      clearTimeout(timeoutId);
+      if (fetchError instanceof Error && fetchError.name === 'AbortError') {
+        return new Response(
+          JSON.stringify({ error: "Timeout - le serveur IA ne répond pas assez vite" }),
+          { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      throw fetchError;
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const latencyMs = Date.now() - startTime;
 
