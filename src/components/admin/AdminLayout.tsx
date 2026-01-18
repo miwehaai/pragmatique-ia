@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { Button } from "@/components/ui/button";
 import { AdminNotificationsDropdown } from "./AdminNotificationsDropdown";
+import { ServerStartupDialog } from "./ServerStartupDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
@@ -268,7 +269,9 @@ export function AdminLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <>
+      <ServerStartupDialog />
+      <div className="min-h-screen bg-background flex">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -347,5 +350,6 @@ export function AdminLayout() {
         </main>
       </div>
     </div>
+    </>
   );
 }
