@@ -83,6 +83,8 @@ export default function ChargesAutomation() {
   const queryClient = useQueryClient();
   const [selectedPlan, setSelectedPlan] = useState("scale");
   const [customAmount, setCustomAmount] = useState<number | null>(null);
+  const [selectedElevenLabsPlan, setSelectedElevenLabsPlan] = useState("creator");
+  const [customElevenLabsAmount, setCustomElevenLabsAmount] = useState<number | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null);
 
   // Fetch automation status
@@ -142,10 +144,11 @@ export default function ChargesAutomation() {
 
   // Sync ElevenLabs mutation
   const syncElevenLabsMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({ plan, amount }: { plan: string; amount: number }) => {
       setSyncing("elevenlabs");
       const { data, error } = await supabase.functions.invoke("sync-external-charges/sync-elevenlabs", {
         method: "POST",
+        body: { plan, amount },
       });
       if (error) throw error;
       return data;
@@ -153,7 +156,7 @@ export default function ChargesAutomation() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["charges-automation-status"] });
       queryClient.invalidateQueries({ queryKey: ["charges-societe"] });
-      toast.success(data.message || "Synchronisation ElevenLabs réussie");
+      toast.success(data.message || "Abonnement ElevenLabs mis à jour");
       refetch();
     },
     onError: (error: any) => {
@@ -176,6 +179,12 @@ export default function ChargesAutomation() {
     const planInfo = lovablePlans.find((p) => p.value === selectedPlan);
     const amount = customAmount !== null ? customAmount : (planInfo?.amount || 0);
     syncLovableMutation.mutate({ plan: selectedPlan, amount });
+  };
+
+  const handleElevenLabsSync = () => {
+    const planInfo = elevenLabsPlans.find((p) => p.value === selectedElevenLabsPlan);
+    const amount = customElevenLabsAmount !== null ? customElevenLabsAmount : (planInfo?.amount || 0);
+    syncElevenLabsMutation.mutate({ plan: selectedElevenLabsPlan, amount });
   };
 
   if (isLoading) {
@@ -398,43 +407,58 @@ export default function ChargesAutomation() {
             {elevenLabsInfo.charge && (
               <div className="p-3 bg-muted/50 rounded-lg space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Charge actuelle</span>
+                  <span className="text-muted-foreground">Plan actuel</span>
                   <span className="font-medium">{elevenLabsInfo.charge.libelle}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Montant estimé</span>
+                  <span className="text-muted-foreground">Montant mensuel</span>
                   <span className="font-bold text-primary">{formatCurrency(elevenLabsInfo.charge.montant)}</span>
                 </div>
                 {elevenLabsInfo.source?.last_sync_at && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Dernière sync</span>
+                    <span className="text-muted-foreground">Dernière mise à jour</span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {format(new Date(elevenLabsInfo.source.last_sync_at), "dd/MM/yyyy HH:mm", { locale: fr })}
                     </span>
                   </div>
                 )}
-                {elevenLabsInfo.source?.config && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Tier</span>
-                    <Badge variant="outline" className="text-xs">
-                      {(elevenLabsInfo.source.config as any)?.tier || "N/A"}
-                    </Badge>
-                  </div>
-                )}
               </div>
             )}
 
-            {!elevenLabsInfo.charge && (
-              <div className="p-3 bg-muted/30 rounded-lg text-center">
-                <p className="text-sm text-muted-foreground">
-                  Synchronisez pour récupérer les informations de votre abonnement ElevenLabs
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label>Plan ElevenLabs</Label>
+                <Select value={selectedElevenLabsPlan} onValueChange={setSelectedElevenLabsPlan}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sélectionner un plan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {elevenLabsPlans.map((plan) => (
+                      <SelectItem key={plan.value} value={plan.value}>
+                        {plan.label} - {formatCurrency(plan.amount)}/mois
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="space-y-2">
+                <Label>Montant personnalisé (optionnel)</Label>
+                <Input
+                  type="number"
+                  placeholder={`${elevenLabsPlans.find(p => p.value === selectedElevenLabsPlan)?.amount || 0} €`}
+                  value={customElevenLabsAmount ?? ""}
+                  onChange={(e) => setCustomElevenLabsAmount(e.target.value ? parseFloat(e.target.value) : null)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Laissez vide pour utiliser le tarif standard du plan
                 </p>
               </div>
-            )}
+            </div>
             
             <Button
-              onClick={() => syncElevenLabsMutation.mutate()}
+              onClick={handleElevenLabsSync}
               disabled={syncing === "elevenlabs"}
               className="w-full"
               variant="outline"
@@ -444,12 +468,8 @@ export default function ChargesAutomation() {
               ) : (
                 <RefreshCw className="w-4 h-4 mr-2" />
               )}
-              Synchroniser ElevenLabs
+              Mettre à jour l'abonnement
             </Button>
-            
-            <p className="text-xs text-muted-foreground text-center">
-              Récupère les infos d'abonnement et l'usage via l'API ElevenLabs
-            </p>
           </CardContent>
         </Card>
       </div>
