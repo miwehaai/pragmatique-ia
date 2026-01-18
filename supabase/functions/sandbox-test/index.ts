@@ -6,6 +6,60 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Ensure Ollama server is running via OVH control
+async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: string): Promise<{
+  ready: boolean;
+  starting: boolean;
+  message?: string;
+  error?: string;
+}> {
+  try {
+    console.log('Checking Ollama server status...');
+    
+    const statusResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/status`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${supabaseServiceKey}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!statusResponse.ok) {
+      console.error('OVH server status error:', statusResponse.status);
+      return { ready: false, starting: false, error: `Erreur serveur: ${statusResponse.status}` };
+    }
+
+    const statusData = await statusResponse.json();
+    console.log('OVH server status:', statusData);
+
+    if (statusData.ollama_ready) {
+      return { ready: true, starting: false, message: 'Serveur Ollama prêt' };
+    }
+
+    if (statusData.starting) {
+      return { ready: false, starting: true, message: 'Le serveur démarre, veuillez patienter...' };
+    }
+
+    // Start server if not active
+    if (statusData.ovh_status !== 'ACTIVE') {
+      console.log('Starting OVH server...');
+      await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${supabaseServiceKey}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      return { ready: false, starting: true, message: 'Démarrage du serveur en cours...' };
+    }
+
+    return { ready: false, starting: true, message: 'Ollama en cours d\'initialisation...' };
+  } catch (e) {
+    console.error('Error ensuring Ollama running:', e);
+    return { ready: false, starting: false, error: e instanceof Error ? e.message : 'Erreur inconnue' };
+  }
+}
+
 // Get central Ollama configuration
 async function getOllamaCentralConfig(supabase: any): Promise<{
   endpoint: string;
@@ -153,51 +207,99 @@ serve(async (req) => {
     
     console.log(`Sandbox test for agent: ${agentName}, prompt length: ${prompt.length}`);
 
+    // Get Ollama config first
+    const ollamaConfig = await getOllamaCentralConfig(supabase);
+    
+    if (!ollamaConfig || !ollamaConfig.enabled) {
+      return new Response(
+        JSON.stringify({ 
+          error: "Service IA non disponible",
+          reply: "Le service Ollama n'est pas configuré ou désactivé." 
+        }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Ensure Ollama server is running before calling
+    const serverStatus = await ensureOllamaRunning(supabaseUrl, supabaseServiceKey);
+    
+    if (!serverStatus.ready) {
+      if (serverStatus.starting) {
+        return new Response(
+          JSON.stringify({ 
+            serverStarting: true,
+            message: serverStatus.message || 'Le serveur IA démarre...',
+            reply: null
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      } else {
+        return new Response(
+          JSON.stringify({ 
+            error: serverStatus.error || "Impossible de démarrer le serveur IA",
+            reply: "Le serveur IA n'a pas pu démarrer. Veuillez réessayer plus tard." 
+          }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     const startTime = Date.now();
+    const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
+    const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
+    const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
+
+    console.log(`Sandbox test: Using Ollama ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}`);
+
+    const messages = [
+      { role: "system", content: finalSystemPrompt },
+      { role: "user", content: prompt },
+    ];
+
+    const ollamaResult = await tryOllama(
+      ollamaConfig.endpoint,
+      ollamaConfig.model,
+      messages,
+      basicAuth
+    );
+
     let reply: string;
     let source: string;
     let model: string;
 
-    // Try Ollama first if configured
-    const ollamaConfig = await getOllamaCentralConfig(supabase);
-    
-    if (ollamaConfig?.enabled) {
-      const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
-      const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
-      const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
-
-      console.log(`Trying Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}`);
-
-      const messages = [
-        { role: "system", content: finalSystemPrompt },
-        { role: "user", content: prompt },
-      ];
-
-      const ollamaResult = await tryOllama(
-        ollamaConfig.endpoint,
-        ollamaConfig.model,
-        messages,
-        basicAuth
-      );
-
-      if (ollamaResult) {
-        reply = ollamaResult.reply;
-        source = "ollama";
-        model = ollamaConfig.model;
-        console.log(`Ollama responded in ${ollamaResult.latencyMs}ms`);
-      } else {
-        // Fallback to Lovable AI
-        console.log("Falling back to Lovable AI");
-        reply = await callLovableAI(finalSystemPrompt, prompt);
-        source = "lovable-ai";
-        model = "gemini-2.5-flash";
-      }
+    if (ollamaResult) {
+      reply = ollamaResult.reply;
+      source = "ollama";
+      model = ollamaConfig.model;
+      console.log(`Ollama responded in ${ollamaResult.latencyMs}ms`);
+      
+      // Update activity to keep server alive
+      fetch(`${supabaseUrl}/functions/v1/ovh-server-control/update-activity`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${supabaseServiceKey}`,
+          'Content-Type': 'application/json',
+        },
+      }).catch(e => console.error('Failed to update activity:', e));
     } else {
-      // Use Lovable AI directly
-      console.log("Using Lovable AI (Ollama disabled)");
-      reply = await callLovableAI(finalSystemPrompt, prompt);
-      source = "lovable-ai";
-      model = "gemini-2.5-flash";
+      // Ollama failed even after server check - try to restart
+      console.log("Ollama failed after server check, attempting restart...");
+      await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${supabaseServiceKey}`,
+          'Content-Type': 'application/json',
+        },
+      }).catch(e => console.error('Failed to start server:', e));
+      
+      return new Response(
+        JSON.stringify({ 
+          serverStarting: true,
+          message: 'Le serveur IA redémarre, veuillez réessayer dans quelques instants...',
+          reply: null
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     const latencyMs = Date.now() - startTime;
