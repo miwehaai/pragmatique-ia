@@ -4,18 +4,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import {
   Building2,
   Server,
   Shield,
-  Bot,
+  Users,
   CheckCircle2,
   XCircle,
   Loader2,
@@ -26,6 +26,10 @@ import {
   Sparkles,
   Cloud,
   Search,
+  Bot,
+  Copy,
+  Lock,
+  Database,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -36,30 +40,53 @@ interface ClientCrewAIWizardProps {
   onComplete?: (clientId: string) => void;
 }
 
-type Step = "client" | "deployment" | "server" | "test" | "agent" | "complete";
+type Step = "client" | "deployment" | "server" | "test" | "teams" | "complete";
 type DeploymentMode = "central" | "client";
 
+interface TeamTemplate {
+  id: string;
+  nom: string;
+  description: string | null;
+  objectif: string | null;
+  process: string | null;
+  is_verbose: boolean | null;
+  use_memory: boolean | null;
+  config: any;
+  agents: AgentTemplate[];
+}
+
+interface AgentTemplate {
+  id: string;
+  nom: string;
+  prenom: string | null;
+  description: string | null;
+  role_crewai: string | null;
+  goal_crewai: string | null;
+  backstory_crewai: string | null;
+  instructions: string | null;
+  tools_crewai: any;
+  allow_delegation: boolean | null;
+  max_iter: number | null;
+  max_rpm: number | null;
+  config_crewai: any;
+  mission: string | null;
+  limites: string | null;
+  sources_donnees: string | null;
+  ordre: number | null;
+}
+
 interface FormData {
-  // Client selection
   selected_client_id: string;
-  
-  // Deployment mode
   deployment_mode: DeploymentMode;
-  
-  // Server config (only for client mode)
   crewai_endpoint: string;
   ollama_model: string;
-  
-  // First agent
-  agent_nom: string;
-  agent_role: string;
-  agent_goal: string;
+  selected_team_ids: string[];
 }
 
 const STEPS_CENTRAL: { id: Step; label: string; icon: React.ElementType }[] = [
   { id: "client", label: "Client", icon: Building2 },
   { id: "deployment", label: "Mode", icon: Cloud },
-  { id: "agent", label: "Agent", icon: Bot },
+  { id: "teams", label: "Équipes", icon: Users },
   { id: "complete", label: "Terminé", icon: CheckCircle2 },
 ];
 
@@ -68,7 +95,7 @@ const STEPS_CLIENT_SERVER: { id: Step; label: string; icon: React.ElementType }[
   { id: "deployment", label: "Mode", icon: Cloud },
   { id: "server", label: "Serveur", icon: Server },
   { id: "test", label: "Test", icon: Shield },
-  { id: "agent", label: "Agent", icon: Bot },
+  { id: "teams", label: "Équipes", icon: Users },
   { id: "complete", label: "Terminé", icon: CheckCircle2 },
 ];
 
@@ -77,9 +104,7 @@ const DEFAULT_FORM: FormData = {
   deployment_mode: "central",
   crewai_endpoint: "",
   ollama_model: "llama3.2",
-  agent_nom: "",
-  agent_role: "",
-  agent_goal: "",
+  selected_team_ids: [],
 };
 
 export function ClientCrewAIWizard({ 
@@ -95,11 +120,17 @@ export function ClientCrewAIWizard({
     selected_client_id: existingClientId || "",
   });
   const [searchQuery, setSearchQuery] = useState("");
+  const [teamSearchQuery, setTeamSearchQuery] = useState("");
   const [connectionTest, setConnectionTest] = useState<{
     status: "idle" | "testing" | "success" | "error";
     message?: string;
     latency?: number;
   }>({ status: "idle" });
+  const [deploymentProgress, setDeploymentProgress] = useState<{
+    current: number;
+    total: number;
+    currentTeam: string;
+  } | null>(null);
 
   // Fetch all clients
   const { data: clients = [], isLoading: isLoadingClients } = useQuery({
@@ -115,10 +146,83 @@ export function ClientCrewAIWizard({
     enabled: open,
   });
 
+  // Fetch template teams (crews with usage_type = 'template' or no client_id)
+  const { data: teamTemplates = [], isLoading: isLoadingTeams } = useQuery({
+    queryKey: ["team-templates-wizard"],
+    queryFn: async () => {
+      // Get template crews
+      const { data: crews, error: crewsError } = await supabase
+        .from("crews")
+        .select("*")
+        .or("usage_type.eq.template,client_id.is.null")
+        .order("nom");
+      
+      if (crewsError) throw crewsError;
+      if (!crews || crews.length === 0) return [];
+
+      // Get crew members with agent details for each crew
+      const teamsWithAgents: TeamTemplate[] = await Promise.all(
+        crews.map(async (crew) => {
+          const { data: members, error: membersError } = await supabase
+            .from("crew_members")
+            .select(`
+              ordre,
+              agents:agent_id (
+                id,
+                nom,
+                prenom,
+                description,
+                role_crewai,
+                goal_crewai,
+                backstory_crewai,
+                instructions,
+                tools_crewai,
+                allow_delegation,
+                max_iter,
+                max_rpm,
+                config_crewai,
+                mission,
+                limites,
+                sources_donnees
+              )
+            `)
+            .eq("crew_id", crew.id)
+            .order("ordre");
+
+          const agents: AgentTemplate[] = members?.map((m: any) => ({
+            ...m.agents,
+            ordre: m.ordre,
+          })).filter((a: any) => a.id) || [];
+
+          return {
+            id: crew.id,
+            nom: crew.nom,
+            description: crew.description,
+            objectif: crew.objectif,
+            process: crew.process,
+            is_verbose: crew.is_verbose,
+            use_memory: crew.use_memory,
+            config: crew.config,
+            agents,
+          };
+        })
+      );
+
+      return teamsWithAgents;
+    },
+    enabled: open && currentStep === "teams",
+  });
+
   // Filtered clients based on search
   const filteredClients = clients.filter(client =>
     client.nom_entreprise.toLowerCase().includes(searchQuery.toLowerCase()) ||
     client.email_contact.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  // Filtered teams based on search
+  const filteredTeams = teamTemplates.filter(team =>
+    team.nom.toLowerCase().includes(teamSearchQuery.toLowerCase()) ||
+    (team.description || "").toLowerCase().includes(teamSearchQuery.toLowerCase())
   );
 
   // Get selected client info
@@ -189,43 +293,135 @@ export function ClientCrewAIWizard({
     }
   };
 
-  // Create first agent
-  const createAgentMutation = useMutation({
+  // Deploy teams mutation - duplicates templates as isolated client instances
+  const deployTeamsMutation = useMutation({
     mutationFn: async () => {
       if (!formData.selected_client_id) throw new Error("Client non sélectionné");
-      
-      // First create a project
-      const { data: projet, error: projetError } = await supabase
-        .from("projets")
-        .insert({
-          client_id: formData.selected_client_id,
-          nom_projet: "Projet IA Principal",
-          statut: "en_cours",
-        })
-        .select()
-        .single();
-      
-      if (projetError) throw projetError;
+      if (formData.selected_team_ids.length === 0) throw new Error("Aucune équipe sélectionnée");
 
-      // Then create the agent
-      const { error: agentError } = await supabase
-        .from("agents_ia")
-        .insert({
-          projet_id: projet.id,
-          nom_agent: formData.agent_nom,
-          role_crewai: formData.agent_role,
-          goal_crewai: formData.agent_goal,
-          actif: true,
+      const selectedTeams = teamTemplates.filter(t => formData.selected_team_ids.includes(t.id));
+      const totalAgents = selectedTeams.reduce((sum, team) => sum + team.agents.length, 0);
+      let deployedCount = 0;
+
+      for (const team of selectedTeams) {
+        setDeploymentProgress({
+          current: deployedCount,
+          total: totalAgents,
+          currentTeam: team.nom,
         });
-      
-      if (agentError) throw agentError;
+
+        // 1. Create isolated crew instance for this client
+        const { data: newCrew, error: crewError } = await supabase
+          .from("crews")
+          .insert({
+            nom: team.nom,
+            description: team.description,
+            objectif: team.objectif,
+            process: team.process,
+            is_verbose: team.is_verbose,
+            use_memory: team.use_memory,
+            config: team.config,
+            client_id: formData.selected_client_id, // Link to client for isolation
+            usage_type: "client_instance", // Mark as client instance, not template
+            actif: true,
+          })
+          .select()
+          .single();
+
+        if (crewError) throw crewError;
+
+        // 2. Duplicate each agent as an isolated instance
+        for (const agent of team.agents) {
+          // Create agent instance
+          const { data: newAgent, error: agentError } = await supabase
+            .from("agents")
+            .insert({
+              nom: agent.nom,
+              prenom: agent.prenom,
+              description: agent.description,
+              role_crewai: agent.role_crewai,
+              goal_crewai: agent.goal_crewai,
+              backstory_crewai: agent.backstory_crewai,
+              instructions: agent.instructions,
+              tools_crewai: agent.tools_crewai,
+              allow_delegation: agent.allow_delegation,
+              max_iter: agent.max_iter,
+              max_rpm: agent.max_rpm,
+              config_crewai: agent.config_crewai,
+              mission: agent.mission,
+              limites: agent.limites,
+              sources_donnees: agent.sources_donnees,
+              usage_type: "client_instance",
+              actif: true,
+            })
+            .select()
+            .single();
+
+          if (agentError) throw agentError;
+
+          // 3. Link agent to the new crew
+          const { error: memberError } = await supabase
+            .from("crew_members")
+            .insert({
+              crew_id: newCrew.id,
+              agent_id: newAgent.id,
+              ordre: agent.ordre,
+            });
+
+          if (memberError) throw memberError;
+
+          // 4. Create agent deployment record for tracking
+          const { error: deploymentError } = await supabase
+            .from("agent_deployments")
+            .insert({
+              source_agent_id: agent.id,
+              client_id: formData.selected_client_id,
+              nom: agent.nom,
+              prenom: agent.prenom,
+              description: agent.description,
+              mission: agent.mission,
+              instructions: agent.instructions,
+              role_crewai: agent.role_crewai,
+              goal_crewai: agent.goal_crewai,
+              backstory_crewai: agent.backstory_crewai,
+              tools_crewai: agent.tools_crewai,
+              config_crewai: agent.config_crewai,
+              allow_delegation: agent.allow_delegation,
+              max_iter: agent.max_iter,
+              max_rpm: agent.max_rpm,
+              limites: agent.limites,
+              sources_donnees: agent.sources_donnees,
+              status: "deployed",
+              deployed_at: new Date().toISOString(),
+              actif: true,
+            });
+
+          if (deploymentError) {
+            console.warn("Deployment tracking error:", deploymentError);
+            // Non-blocking - continue deployment
+          }
+
+          deployedCount++;
+          setDeploymentProgress({
+            current: deployedCount,
+            total: totalAgents,
+            currentTeam: team.nom,
+          });
+        }
+      }
+
+      return { teamsDeployed: selectedTeams.length, agentsDeployed: deployedCount };
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      setDeploymentProgress(null);
       setCurrentStep("complete");
+      toast.success(`${data.teamsDeployed} équipe(s) et ${data.agentsDeployed} agent(s) déployés`);
       queryClient.invalidateQueries({ queryKey: ["crewai-clients-monitoring"] });
       queryClient.invalidateQueries({ queryKey: ["all-clients"] });
+      queryClient.invalidateQueries({ queryKey: ["crews"] });
     },
     onError: (error: Error) => {
+      setDeploymentProgress(null);
       toast.error(error.message);
     },
   });
@@ -237,8 +433,7 @@ export function ClientCrewAIWizard({
         break;
       case "deployment":
         if (formData.deployment_mode === "central") {
-          // Skip server config for central mode
-          setCurrentStep("agent");
+          setCurrentStep("teams");
         } else {
           setCurrentStep("server");
         }
@@ -247,11 +442,11 @@ export function ClientCrewAIWizard({
         updateServerConfigMutation.mutate();
         break;
       case "test":
-        setCurrentStep("agent");
+        setCurrentStep("teams");
         break;
-      case "agent":
-        if (formData.agent_nom && formData.agent_role) {
-          createAgentMutation.mutate();
+      case "teams":
+        if (formData.selected_team_ids.length > 0) {
+          deployTeamsMutation.mutate();
         } else {
           setCurrentStep("complete");
         }
@@ -278,7 +473,18 @@ export function ClientCrewAIWizard({
       selected_client_id: existingClientId || "",
     });
     setSearchQuery("");
+    setTeamSearchQuery("");
     setConnectionTest({ status: "idle" });
+    setDeploymentProgress(null);
+  };
+
+  const toggleTeamSelection = (teamId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      selected_team_ids: prev.selected_team_ids.includes(teamId)
+        ? prev.selected_team_ids.filter(id => id !== teamId)
+        : [...prev.selected_team_ids, teamId],
+    }));
   };
 
   const canProceed = () => {
@@ -286,23 +492,28 @@ export function ClientCrewAIWizard({
       case "client":
         return !!formData.selected_client_id;
       case "deployment":
-        return true; // Always can proceed, just choosing mode
+        return true;
       case "server":
         return formData.crewai_endpoint;
       case "test":
         return connectionTest.status === "success";
-      case "agent":
-        return true; // Optional step
+      case "teams":
+        return true; // Can proceed without selecting teams (optional)
       case "complete":
         return true;
     }
   };
 
-  const isLoading = updateServerConfigMutation.isPending || createAgentMutation.isPending;
+  const isLoading = updateServerConfigMutation.isPending || deployTeamsMutation.isPending;
+
+  const selectedTeamsCount = formData.selected_team_ids.length;
+  const selectedAgentsCount = teamTemplates
+    .filter(t => formData.selected_team_ids.includes(t.id))
+    .reduce((sum, t) => sum + t.agents.length, 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
@@ -350,7 +561,7 @@ export function ClientCrewAIWizard({
         </div>
 
         {/* Step Content */}
-        <div className="min-h-[300px] py-4">
+        <div className="flex-1 overflow-y-auto py-4 min-h-[350px]">
           {currentStep === "client" && (
             <div className="space-y-4">
               <div className="text-center mb-6">
@@ -361,7 +572,6 @@ export function ClientCrewAIWizard({
                 </p>
               </div>
               
-              {/* Search */}
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
@@ -372,7 +582,6 @@ export function ClientCrewAIWizard({
                 />
               </div>
 
-              {/* Client list */}
               <div className="border rounded-lg max-h-[200px] overflow-y-auto">
                 {isLoadingClients ? (
                   <div className="flex items-center justify-center p-8">
@@ -412,7 +621,6 @@ export function ClientCrewAIWizard({
                 )}
               </div>
 
-              {/* Selected client info */}
               {selectedClient && (
                 <div className="bg-muted/50 rounded-lg p-3 flex items-center gap-3">
                   <CheckCircle2 className="w-5 h-5 text-green-600" />
@@ -599,52 +807,140 @@ export function ClientCrewAIWizard({
             </div>
           )}
 
-          {currentStep === "agent" && (
+          {currentStep === "teams" && (
             <div className="space-y-4">
-              <div className="text-center mb-6">
-                <Bot className="w-12 h-12 mx-auto text-primary mb-2" />
-                <h3 className="text-lg font-semibold">Premier agent IA (optionnel)</h3>
+              <div className="text-center mb-4">
+                <Users className="w-12 h-12 mx-auto text-primary mb-2" />
+                <h3 className="text-lg font-semibold">Attribuer des équipes IA</h3>
                 <p className="text-sm text-muted-foreground">
-                  Créez un premier agent pour démarrer rapidement
+                  Sélectionnez les équipes templates à déployer pour ce client
                 </p>
+              </div>
+
+              {/* Info banner about isolation */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
+                <Lock className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                <div className="text-sm text-blue-800">
+                  <p className="font-medium">Isolation multi-tenant stricte</p>
+                  <p className="text-xs mt-1">
+                    Chaque équipe sélectionnée sera dupliquée en instance indépendante avec sa propre mémoire, 
+                    données et logs. Aucun partage entre clients.
+                  </p>
+                </div>
               </div>
               
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="agent_nom">Nom de l'agent</Label>
-                  <Input
-                    id="agent_nom"
-                    value={formData.agent_nom}
-                    onChange={(e) => setFormData({ ...formData, agent_nom: e.target.value })}
-                    placeholder="Assistant Commercial"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="agent_role">Rôle</Label>
-                  <Input
-                    id="agent_role"
-                    value={formData.agent_role}
-                    onChange={(e) => setFormData({ ...formData, agent_role: e.target.value })}
-                    placeholder="Expert en vente et relation client"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="agent_goal">Objectif</Label>
-                  <Textarea
-                    id="agent_goal"
-                    value={formData.agent_goal}
-                    onChange={(e) => setFormData({ ...formData, agent_goal: e.target.value })}
-                    placeholder="Aider les clients à trouver les produits adaptés à leurs besoins..."
-                    rows={3}
-                  />
-                </div>
-                
-                <p className="text-xs text-muted-foreground text-center">
-                  Vous pouvez ignorer cette étape et créer des agents plus tard depuis AI Studio
-                </p>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder="Rechercher une équipe..."
+                  value={teamSearchQuery}
+                  onChange={(e) => setTeamSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
               </div>
+
+              {/* Selection summary */}
+              {selectedTeamsCount > 0 && (
+                <div className="bg-primary/10 rounded-lg p-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Copy className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-medium">
+                      {selectedTeamsCount} équipe(s) • {selectedAgentsCount} agent(s)
+                    </span>
+                  </div>
+                  <Badge variant="secondary">
+                    <Database className="w-3 h-3 mr-1" />
+                    Instances isolées
+                  </Badge>
+                </div>
+              )}
+
+              <ScrollArea className="h-[250px] border rounded-lg">
+                {isLoadingTeams ? (
+                  <div className="flex items-center justify-center p-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : filteredTeams.length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground">
+                    <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                    <p>Aucune équipe template disponible</p>
+                    <p className="text-xs mt-1">Créez d'abord des équipes dans AI Studio</p>
+                  </div>
+                ) : (
+                  <div className="p-2 space-y-2">
+                    {filteredTeams.map((team) => {
+                      const isSelected = formData.selected_team_ids.includes(team.id);
+                      return (
+                        <div
+                          key={team.id}
+                          onClick={() => toggleTeamSelection(team.id)}
+                          className={cn(
+                            "p-4 rounded-lg border cursor-pointer transition-all",
+                            isSelected 
+                              ? "bg-primary/10 border-primary" 
+                              : "hover:bg-muted/50 border-border"
+                          )}
+                        >
+                          <div className="flex items-start gap-3">
+                            <Checkbox
+                              checked={isSelected}
+                              className="mt-1"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <h4 className="font-medium">{team.nom}</h4>
+                                <Badge variant="outline" className="text-xs">
+                                  {team.agents.length} agent(s)
+                                </Badge>
+                              </div>
+                              {team.description && (
+                                <p className="text-sm text-muted-foreground line-clamp-2 mb-2">
+                                  {team.description}
+                                </p>
+                              )}
+                              {/* Agent preview */}
+                              <div className="flex flex-wrap gap-1">
+                                {team.agents.slice(0, 4).map((agent) => (
+                                  <Badge key={agent.id} variant="secondary" className="text-xs">
+                                    <Bot className="w-3 h-3 mr-1" />
+                                    {agent.prenom || agent.nom}
+                                  </Badge>
+                                ))}
+                                {team.agents.length > 4 && (
+                                  <Badge variant="secondary" className="text-xs">
+                                    +{team.agents.length - 4}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </ScrollArea>
+
+              {/* Deployment progress */}
+              {deploymentProgress && (
+                <div className="bg-muted rounded-lg p-4 space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-medium">Déploiement en cours...</span>
+                    <span>{deploymentProgress.current}/{deploymentProgress.total}</span>
+                  </div>
+                  <Progress 
+                    value={(deploymentProgress.current / deploymentProgress.total) * 100} 
+                    className="h-2" 
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Équipe : {deploymentProgress.currentTeam}
+                  </p>
+                </div>
+              )}
+
+              <p className="text-xs text-muted-foreground text-center">
+                Vous pouvez ignorer cette étape et attribuer des équipes plus tard
+              </p>
             </div>
           )}
 
@@ -655,24 +951,47 @@ export function ClientCrewAIWizard({
               </div>
               <h3 className="text-xl font-semibold mb-2">Configuration terminée !</h3>
               <p className="text-muted-foreground mb-6">
-                Le client est maintenant configuré avec son serveur CrewAI.
+                Le client est maintenant configuré avec ses équipes IA isolées.
               </p>
               <div className="flex flex-wrap gap-2 justify-center">
                 <Badge variant="secondary" className="gap-1">
                   <Building2 className="w-3 h-3" />
                   {selectedClient?.nom_entreprise || "Client"}
                 </Badge>
-                <Badge variant="secondary" className="gap-1">
-                  <Server className="w-3 h-3" />
-                  Endpoint configuré
-                </Badge>
-                {formData.agent_nom && (
+                {formData.deployment_mode === "client" && (
+                  <Badge variant="secondary" className="gap-1">
+                    <Server className="w-3 h-3" />
+                    Serveur dédié
+                  </Badge>
+                )}
+                {formData.deployment_mode === "central" && (
+                  <Badge variant="secondary" className="gap-1">
+                    <Cloud className="w-3 h-3" />
+                    Serveur central
+                  </Badge>
+                )}
+                {selectedTeamsCount > 0 && (
+                  <Badge variant="secondary" className="gap-1">
+                    <Users className="w-3 h-3" />
+                    {selectedTeamsCount} équipe(s)
+                  </Badge>
+                )}
+                {selectedAgentsCount > 0 && (
                   <Badge variant="secondary" className="gap-1">
                     <Bot className="w-3 h-3" />
-                    1 agent créé
+                    {selectedAgentsCount} agent(s)
                   </Badge>
                 )}
               </div>
+              
+              {selectedTeamsCount > 0 && (
+                <div className="mt-6 p-3 bg-green-50 border border-green-200 rounded-lg inline-flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-green-600" />
+                  <span className="text-sm text-green-800">
+                    Instances totalement isolées créées
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -694,8 +1013,8 @@ export function ClientCrewAIWizard({
             {isLoading && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
             {currentStep === "complete" ? (
               "Terminer"
-            ) : currentStep === "agent" ? (
-              formData.agent_nom ? "Créer l'agent" : "Ignorer"
+            ) : currentStep === "teams" ? (
+              selectedTeamsCount > 0 ? `Déployer ${selectedTeamsCount} équipe(s)` : "Ignorer"
             ) : (
               <>
                 Suivant
