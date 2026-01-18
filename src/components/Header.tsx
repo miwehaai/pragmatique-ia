@@ -33,6 +33,7 @@ const Header = () => {
     { label: t('common.services'), href: "/#services" },
     { label: t('common.promise'), href: "/#promesse" },
     { label: t('common.osezIA'), href: "/osez-ia", isRoute: true },
+    { label: "Blog", href: "/blog", isRoute: true },
     { label: t('common.faq'), href: "/faq", isRoute: true },
     { label: t('common.contact'), href: "/#contact" },
   ];

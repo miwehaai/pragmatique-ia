@@ -878,6 +878,66 @@ export type Database = {
           },
         ]
       }
+      blog_posts: {
+        Row: {
+          auteur: string | null
+          categorie: string | null
+          contenu: string
+          created_at: string
+          date_publication: string | null
+          extrait: string | null
+          id: string
+          image_url: string | null
+          meta_description: string | null
+          meta_title: string | null
+          publie: boolean | null
+          slug: string
+          tags: string[] | null
+          temps_lecture_minutes: number | null
+          titre: string
+          updated_at: string
+          vues: number | null
+        }
+        Insert: {
+          auteur?: string | null
+          categorie?: string | null
+          contenu: string
+          created_at?: string
+          date_publication?: string | null
+          extrait?: string | null
+          id?: string
+          image_url?: string | null
+          meta_description?: string | null
+          meta_title?: string | null
+          publie?: boolean | null
+          slug: string
+          tags?: string[] | null
+          temps_lecture_minutes?: number | null
+          titre: string
+          updated_at?: string
+          vues?: number | null
+        }
+        Update: {
+          auteur?: string | null
+          categorie?: string | null
+          contenu?: string
+          created_at?: string
+          date_publication?: string | null
+          extrait?: string | null
+          id?: string
+          image_url?: string | null
+          meta_description?: string | null
+          meta_title?: string | null
+          publie?: boolean | null
+          slug?: string
+          tags?: string[] | null
+          temps_lecture_minutes?: number | null
+          titre?: string
+          updated_at?: string
+          vues?: number | null
+        }
+        Relationships: []
+      }
       charges_auto_sources: {
         Row: {
           charge_id: string | null
