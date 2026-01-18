@@ -1443,6 +1443,7 @@ Réponds de manière professionnelle et structurée.`;
                 <TableHead>Auth</TableHead>
                 <TableHead>Statut</TableHead>
                 <TableHead>Endpoint</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -1465,7 +1466,17 @@ Réponds de manière professionnelle et structurée.`;
                     <Badge variant="secondary">{deploy.auth_type}</Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={deploy.status === "deployed" ? "default" : "outline"}>
+                    <Badge 
+                      variant={deploy.status === "deployed" ? "default" : deploy.status === "error" ? "destructive" : "outline"}
+                      className={cn(
+                        deploy.status === "deployed" && "bg-green-500 hover:bg-green-600",
+                        deploy.status === "syncing" && "bg-blue-500 hover:bg-blue-600 text-white"
+                      )}
+                    >
+                      {deploy.status === "deployed" && <CheckCircle2 className="w-3 h-3 mr-1" />}
+                      {deploy.status === "syncing" && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}
+                      {deploy.status === "pending" && <Clock className="w-3 h-3 mr-1" />}
+                      {deploy.status === "error" && <XCircle className="w-3 h-3 mr-1" />}
                       {deploy.status || "pending"}
                     </Badge>
                   </TableCell>
@@ -1474,11 +1485,179 @@ Réponds de manière professionnelle et structurée.`;
                       {deploy.endpoint_url || "-"}
                     </span>
                   </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      {(deploy.status === "pending" || deploy.status === "error") && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={async () => {
+                                  try {
+                                    // Update status to syncing
+                                    await supabase.from("agent_deployments").update({ 
+                                      status: "syncing",
+                                      sync_status: "syncing",
+                                      last_sync_at: new Date().toISOString()
+                                    }).eq("id", deploy.id);
+                                    
+                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                    toast.info("Synchronisation en cours...");
+
+                                    // Simulate sync process (in real app, this would call the CrewAI server)
+                                    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/crewai-sync-config`, {
+                                      method: "POST",
+                                      headers: {
+                                        "Content-Type": "application/json",
+                                        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+                                      },
+                                      body: JSON.stringify({
+                                        deploymentId: deploy.id,
+                                        agentId: deploy.source_agent_id,
+                                        clientId: deploy.client_id,
+                                        target: deploy.deployment_target,
+                                      }),
+                                    });
+
+                                    const result = await response.json();
+
+                                    if (!response.ok) {
+                                      throw new Error(result.error || "Échec de la synchronisation");
+                                    }
+
+                                    // Update to deployed
+                                    await supabase.from("agent_deployments").update({ 
+                                      status: "deployed",
+                                      sync_status: "success",
+                                      deployed_at: new Date().toISOString(),
+                                      endpoint_url: result.endpoint || deploy.endpoint_url,
+                                      sync_error: null
+                                    }).eq("id", deploy.id);
+
+                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                    toast.success("Agent déployé avec succès !");
+                                  } catch (error) {
+                                    console.error(error);
+                                    // Update to error state
+                                    await supabase.from("agent_deployments").update({ 
+                                      status: "error",
+                                      sync_status: "error",
+                                      sync_error: error instanceof Error ? error.message : "Erreur inconnue"
+                                    }).eq("id", deploy.id);
+                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                    toast.error(error instanceof Error ? error.message : "Erreur lors du déploiement");
+                                  }
+                                }}
+                              >
+                                <Upload className="w-4 h-4 mr-1" />
+                                Déployer
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              Synchroniser et déployer l'agent sur le serveur cible
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      )}
+                      {deploy.status === "deployed" && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={async () => {
+                                  try {
+                                    await supabase.from("agent_deployments").update({ 
+                                      status: "syncing",
+                                      sync_status: "syncing",
+                                      last_sync_at: new Date().toISOString()
+                                    }).eq("id", deploy.id);
+                                    
+                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                    toast.info("Re-synchronisation en cours...");
+
+                                    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/crewai-sync-config`, {
+                                      method: "POST",
+                                      headers: {
+                                        "Content-Type": "application/json",
+                                        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+                                      },
+                                      body: JSON.stringify({
+                                        deploymentId: deploy.id,
+                                        agentId: deploy.source_agent_id,
+                                        clientId: deploy.client_id,
+                                        target: deploy.deployment_target,
+                                        resync: true,
+                                      }),
+                                    });
+
+                                    const result = await response.json();
+
+                                    if (!response.ok) {
+                                      throw new Error(result.error || "Échec de la re-synchronisation");
+                                    }
+
+                                    await supabase.from("agent_deployments").update({ 
+                                      status: "deployed",
+                                      sync_status: "success",
+                                      deployed_at: new Date().toISOString(),
+                                      sync_error: null
+                                    }).eq("id", deploy.id);
+
+                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                    toast.success("Agent re-synchronisé !");
+                                  } catch (error) {
+                                    console.error(error);
+                                    await supabase.from("agent_deployments").update({ 
+                                      status: "error",
+                                      sync_status: "error",
+                                      sync_error: error instanceof Error ? error.message : "Erreur inconnue"
+                                    }).eq("id", deploy.id);
+                                    queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+                                    toast.error(error instanceof Error ? error.message : "Erreur de synchronisation");
+                                  }
+                                }}
+                              >
+                                <RotateCcw className="w-4 h-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Re-synchroniser la configuration</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      )}
+                      {deploy.status === "syncing" && (
+                        <Badge variant="secondary" className="gap-1">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          En cours...
+                        </Badge>
+                      )}
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                // View deployment details
+                                toast.info(`Déploiement: ${deploy.id}`);
+                              }}
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Voir les détails</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
               {deployments.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                     Aucun déploiement configuré
                   </TableCell>
                 </TableRow>
