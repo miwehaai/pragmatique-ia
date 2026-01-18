@@ -673,14 +673,14 @@ export default function AdminCharges() {
                       <div className="space-y-2">
                         <Label>Fournisseur</Label>
                         <Select
-                          value={formData.fournisseur_id}
-                          onValueChange={(v) => setFormData({ ...formData, fournisseur_id: v })}
+                          value={formData.fournisseur_id || "none"}
+                          onValueChange={(v) => setFormData({ ...formData, fournisseur_id: v === "none" ? "" : v })}
                         >
                           <SelectTrigger>
                             <SelectValue placeholder="Sélectionner un fournisseur" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">Aucun</SelectItem>
+                            <SelectItem value="none">Aucun</SelectItem>
                             {fournisseurs?.map((f) => (
                               <SelectItem key={f.id} value={f.id}>
                                 {f.nom}
