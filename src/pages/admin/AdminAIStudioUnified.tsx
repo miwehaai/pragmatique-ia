@@ -1389,31 +1389,31 @@ export default function AdminAIStudioUnified() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2">
                 <MessagesSquare className="w-5 h-5 text-primary" />
-                Discussion avec les équipes IA
+                Discussion avec les équipes IA internes
               </CardTitle>
               <CardDescription>
-                Sélectionnez une équipe pour discuter avec elle ou exécuter ses tâches
+                Sélectionnez une équipe interne pour discuter avec elle ou exécuter ses tâches
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Team selector */}
+                {/* Team selector - Only internal crews */}
                 <div className="space-y-3">
-                  <Label className="text-sm font-medium">Équipes disponibles</Label>
+                  <Label className="text-sm font-medium">Équipes internes disponibles</Label>
                   <ScrollArea className="h-[500px] border rounded-lg p-2">
                     {crewsLoading ? (
                       <div className="flex items-center justify-center py-8">
                         <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                       </div>
-                    ) : crews.length === 0 ? (
+                    ) : crews.filter(c => c.usage_type === "interne" || c.usage_type === "mixte").length === 0 ? (
                       <div className="text-center py-8 text-muted-foreground">
                         <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                        <p>Aucune équipe disponible</p>
-                        <p className="text-xs mt-1">Créez une équipe dans l'onglet Équipes</p>
+                        <p>Aucune équipe interne disponible</p>
+                        <p className="text-xs mt-1">Créez une équipe avec le type "Interne" ou "Mixte"</p>
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        {crews.map((crew) => (
+                        {crews.filter(c => c.usage_type === "interne" || c.usage_type === "mixte").map((crew) => (
                           <div
                             key={crew.id}
                             onClick={() => {
@@ -1474,7 +1474,7 @@ export default function AdminAIStudioUnified() {
                         <ul className="space-y-2 text-sm text-muted-foreground">
                           <li className="flex items-start gap-2">
                             <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>Sélectionnez une équipe dans la liste pour ouvrir le chat</span>
+                            <span>Sélectionnez une équipe interne dans la liste pour ouvrir le chat</span>
                           </li>
                           <li className="flex items-start gap-2">
                             <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
@@ -1493,17 +1493,17 @@ export default function AdminAIStudioUnified() {
                     </div>
                   </div>
 
-                  {/* Quick stats */}
+                  {/* Quick stats - internal only */}
                   <div className="grid grid-cols-3 gap-4">
                     <Card className="p-4 text-center">
                       <Users className="w-6 h-6 mx-auto text-primary mb-2" />
-                      <p className="text-2xl font-bold">{crews.length}</p>
-                      <p className="text-xs text-muted-foreground">Équipes</p>
+                      <p className="text-2xl font-bold">{crews.filter(c => c.usage_type === "interne" || c.usage_type === "mixte").length}</p>
+                      <p className="text-xs text-muted-foreground">Équipes internes</p>
                     </Card>
                     <Card className="p-4 text-center">
                       <Bot className="w-6 h-6 mx-auto text-primary mb-2" />
-                      <p className="text-2xl font-bold">{agents.length}</p>
-                      <p className="text-xs text-muted-foreground">Agents</p>
+                      <p className="text-2xl font-bold">{agents.filter(a => a.usage_type === "interne" || a.usage_type === "mixte").length}</p>
+                      <p className="text-xs text-muted-foreground">Agents internes</p>
                     </Card>
                     <Card className="p-4 text-center">
                       <ListChecks className="w-6 h-6 mx-auto text-primary mb-2" />
