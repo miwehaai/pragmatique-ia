@@ -398,6 +398,7 @@ export function ClientCrewAIWizard({
         break;
       case "deployment":
         if (formData.deployment_mode === "central") {
+          // Mode serveur central - déploiement automatique sans configuration
           setCurrentStep("teams");
         } else {
           setCurrentStep("server");
@@ -421,6 +422,15 @@ export function ClientCrewAIWizard({
         onOpenChange(false);
         resetWizard();
         break;
+    }
+  };
+
+  // Auto-deploy when selecting central mode with teams
+  const handleDeployNow = () => {
+    if (formData.selected_team_ids.length > 0) {
+      deployTeamsMutation.mutate();
+    } else {
+      toast.error("Veuillez sélectionner au moins une équipe");
     }
   };
 
@@ -782,17 +792,30 @@ export function ClientCrewAIWizard({
                 </p>
               </div>
 
-              {/* Info banner about isolation */}
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
-                <Lock className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                <div className="text-sm text-blue-800">
-                  <p className="font-medium">Isolation multi-tenant stricte</p>
-                  <p className="text-xs mt-1">
-                    Chaque équipe sélectionnée sera dupliquée en instance indépendante avec sa propre mémoire, 
-                    données et logs. Aucun partage entre clients.
-                  </p>
+              {/* Info banner - different for central vs client server */}
+              {formData.deployment_mode === "central" ? (
+                <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-start gap-2">
+                  <Cloud className="w-5 h-5 text-green-600 shrink-0 mt-0.5" />
+                  <div className="text-sm text-green-800">
+                    <p className="font-medium">Déploiement automatique sur nos serveurs</p>
+                    <p className="text-xs mt-1">
+                      Aucune configuration requise. Les équipes seront déployées automatiquement 
+                      avec isolation complète des données client.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
+                  <Lock className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                  <div className="text-sm text-blue-800">
+                    <p className="font-medium">Isolation multi-tenant stricte</p>
+                    <p className="text-xs mt-1">
+                      Chaque équipe sélectionnée sera dupliquée en instance indépendante avec sa propre mémoire, 
+                      données et logs. Aucun partage entre clients.
+                    </p>
+                  </div>
+                </div>
+              )}
               
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -804,7 +827,7 @@ export function ClientCrewAIWizard({
                 />
               </div>
 
-              {/* Selection summary */}
+              {/* Selection summary with deploy button for central mode */}
               {selectedTeamsCount > 0 && (
                 <div className="bg-primary/10 rounded-lg p-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -813,14 +836,30 @@ export function ClientCrewAIWizard({
                       {selectedTeamsCount} équipe(s) • {selectedAgentsCount} agent(s)
                     </span>
                   </div>
-                  <Badge variant="secondary">
-                    <Database className="w-3 h-3 mr-1" />
-                    Instances isolées
-                  </Badge>
+                  {formData.deployment_mode === "central" ? (
+                    <Button 
+                      size="sm" 
+                      onClick={handleDeployNow}
+                      disabled={deployTeamsMutation.isPending}
+                      className="gap-1"
+                    >
+                      {deployTeamsMutation.isPending ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
+                      Déployer maintenant
+                    </Button>
+                  ) : (
+                    <Badge variant="secondary">
+                      <Database className="w-3 h-3 mr-1" />
+                      Instances isolées
+                    </Badge>
+                  )}
                 </div>
               )}
 
-              <ScrollArea className="h-[250px] border rounded-lg">
+              <ScrollArea className="h-[220px] border rounded-lg">
                 {isLoadingTeams ? (
                   <div className="flex items-center justify-center p-8">
                     <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -890,7 +929,7 @@ export function ClientCrewAIWizard({
               {deploymentProgress && (
                 <div className="bg-muted rounded-lg p-4 space-y-2">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium">Déploiement en cours...</span>
+                    <span className="font-medium">Déploiement automatique en cours...</span>
                     <span>{deploymentProgress.current}/{deploymentProgress.total}</span>
                   </div>
                   <Progress 
@@ -904,7 +943,10 @@ export function ClientCrewAIWizard({
               )}
 
               <p className="text-xs text-muted-foreground text-center">
-                Vous pouvez ignorer cette étape et attribuer des équipes plus tard
+                {formData.deployment_mode === "central" 
+                  ? "Sélectionnez des équipes et cliquez sur Déployer maintenant"
+                  : "Vous pouvez ignorer cette étape et attribuer des équipes plus tard"
+                }
               </p>
             </div>
           )}
