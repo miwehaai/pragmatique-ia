@@ -48,7 +48,9 @@ import {
   MessageSquare,
   Timer,
   RotateCcw,
+  Merge,
 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
 // ==================== TYPES ====================
@@ -212,6 +214,10 @@ export default function AdminAIStudioUnified() {
   const [showAIAgentDesigner, setShowAIAgentDesigner] = useState(false);
   const [showAITeamDesigner, setShowAITeamDesigner] = useState(false);
   const [showCrewDetail, setShowCrewDetail] = useState(false);
+  const [showMergeDialog, setShowMergeDialog] = useState(false);
+  const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
+  const [mergedCrewName, setMergedCrewName] = useState("");
+  const [mergedCrewDescription, setMergedCrewDescription] = useState("");
   
   // Edit states
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
@@ -530,7 +536,95 @@ export default function AdminAIStudioUnified() {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  // ==================== HELPERS ====================
+  const mergeCrewsMutation = useMutation({
+    mutationFn: async ({ name, description, crewIds }: { name: string; description: string; crewIds: string[] }) => {
+      // 1. Create the new merged crew
+      const { data: newCrew, error: crewError } = await supabase
+        .from("crews")
+        .insert({
+          nom: name,
+          description: description || `Équipe fusionnée à partir de ${crewIds.length} équipes`,
+          process: "sequential",
+          is_verbose: false,
+          use_memory: true,
+          usage_type: "interne",
+          actif: true,
+        })
+        .select()
+        .single();
+      
+      if (crewError) throw crewError;
+
+      // 2. Get all members from source crews
+      const { data: sourceMembers, error: membersError } = await supabase
+        .from("crew_members")
+        .select("agent_id, ordre")
+        .in("crew_id", crewIds)
+        .order("ordre");
+      
+      if (membersError) throw membersError;
+
+      // 3. Get unique agent IDs (avoid duplicates)
+      const uniqueAgentIds = [...new Set(sourceMembers?.map(m => m.agent_id) || [])];
+      
+      // 4. Add members to new crew
+      if (uniqueAgentIds.length > 0) {
+        const membersToInsert = uniqueAgentIds.map((agentId, index) => ({
+          crew_id: newCrew.id,
+          agent_id: agentId,
+          ordre: index,
+        }));
+
+        const { error: insertMembersError } = await supabase
+          .from("crew_members")
+          .insert(membersToInsert);
+        
+        if (insertMembersError) throw insertMembersError;
+      }
+
+      // 5. Get all tasks from source crews
+      const { data: sourceTasks, error: tasksError } = await supabase
+        .from("tasks")
+        .select("*")
+        .in("crew_id", crewIds)
+        .order("ordre");
+      
+      if (tasksError) throw tasksError;
+
+      // 6. Add tasks to new crew
+      if (sourceTasks && sourceTasks.length > 0) {
+        const tasksToInsert = sourceTasks.map((task, index) => ({
+          crew_id: newCrew.id,
+          nom: task.nom,
+          description: task.description,
+          expected_output: task.expected_output,
+          agent_id: task.agent_id,
+          async_execution: task.async_execution,
+          human_input: task.human_input,
+          ordre: index,
+        }));
+
+        const { error: insertTasksError } = await supabase
+          .from("tasks")
+          .insert(tasksToInsert);
+        
+        if (insertTasksError) throw insertTasksError;
+      }
+
+      return newCrew;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["unified-crews"] });
+      queryClient.invalidateQueries({ queryKey: ["unified-crew-members"] });
+      queryClient.invalidateQueries({ queryKey: ["unified-tasks"] });
+      setShowMergeDialog(false);
+      setSelectedCrewsForMerge([]);
+      setMergedCrewName("");
+      setMergedCrewDescription("");
+      toast.success("Équipes fusionnées avec succès");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const resetAgentForm = () => {
     setAgentForm(DEFAULT_AGENT);
     setEditingAgent(null);
@@ -827,7 +921,11 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== CREWS TAB ==================== */}
         <TabsContent value="crews" className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowMergeDialog(true)} disabled={crews.length < 2}>
+              <Merge className="w-4 h-4 mr-2" />
+              Fusionner des équipes
+            </Button>
             <Button onClick={() => { resetCrewForm(); setShowCrewDialog(true); }}>
               <Plus className="w-4 h-4 mr-2" />
               Nouvelle Équipe
@@ -1871,6 +1969,115 @@ Réponds de manière professionnelle et structurée.`;
           }
         }}
       />
+
+      {/* Merge Crews Dialog */}
+      <Dialog open={showMergeDialog} onOpenChange={setShowMergeDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Merge className="w-5 h-5 text-primary" />
+              Fusionner des équipes
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Nom de la nouvelle équipe fusionnée *</Label>
+              <Input
+                value={mergedCrewName}
+                onChange={(e) => setMergedCrewName(e.target.value)}
+                placeholder="Ex: Équipe Marketing & Ventes unifiée"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Description</Label>
+              <Textarea
+                value={mergedCrewDescription}
+                onChange={(e) => setMergedCrewDescription(e.target.value)}
+                placeholder="Description de l'équipe fusionnée..."
+                rows={2}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Sélectionner les équipes à fusionner (minimum 2)</Label>
+              <ScrollArea className="h-[200px] border rounded-md p-3">
+                <div className="space-y-2">
+                  {crews.map((crew) => (
+                    <div 
+                      key={crew.id} 
+                      className={cn(
+                        "flex items-center gap-3 p-2 rounded-md cursor-pointer transition-colors",
+                        selectedCrewsForMerge.includes(crew.id) 
+                          ? "bg-primary/10 border border-primary/30" 
+                          : "hover:bg-muted"
+                      )}
+                      onClick={() => {
+                        setSelectedCrewsForMerge(prev => 
+                          prev.includes(crew.id)
+                            ? prev.filter(id => id !== crew.id)
+                            : [...prev, crew.id]
+                        );
+                      }}
+                    >
+                      <Checkbox 
+                        checked={selectedCrewsForMerge.includes(crew.id)}
+                        onCheckedChange={(checked) => {
+                          setSelectedCrewsForMerge(prev => 
+                            checked 
+                              ? [...prev, crew.id]
+                              : prev.filter(id => id !== crew.id)
+                          );
+                        }}
+                      />
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4 text-primary" />
+                          <span className="font-medium">{crew.nom}</span>
+                          {getUsageBadge(crew.usage_type)}
+                        </div>
+                        {crew.description && (
+                          <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
+                            {crew.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+              {selectedCrewsForMerge.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {selectedCrewsForMerge.length} équipe(s) sélectionnée(s)
+                </p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowMergeDialog(false);
+                setSelectedCrewsForMerge([]);
+                setMergedCrewName("");
+                setMergedCrewDescription("");
+              }}
+            >
+              Annuler
+            </Button>
+            <Button
+              onClick={() => mergeCrewsMutation.mutate({
+                name: mergedCrewName,
+                description: mergedCrewDescription,
+                crewIds: selectedCrewsForMerge,
+              })}
+              disabled={selectedCrewsForMerge.length < 2 || !mergedCrewName.trim() || mergeCrewsMutation.isPending}
+            >
+              {mergeCrewsMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              <Merge className="w-4 h-4 mr-2" />
+              Fusionner ({selectedCrewsForMerge.length} équipes)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
