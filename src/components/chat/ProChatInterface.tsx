@@ -9,7 +9,9 @@ import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/comp
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { useAgentChatPro, ChatMessage, ChatAttachment, FileRequest, Deliverable } from "@/hooks/useAgentChatPro";
+import { useAgentOperationsStream } from "@/hooks/useAgentOperationsStream";
 import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
+import { LiveOperationsPanel } from "./LiveOperationsPanel";
 import {
   Send,
   Loader2,
@@ -97,6 +99,23 @@ export function ProChatInterface({
     },
   });
 
+  // Live operations streaming
+  const {
+    isStreaming,
+    isExpanded,
+    setIsExpanded,
+    liveSteps,
+    startStreaming,
+    stopStreaming,
+    addStep,
+    clearSteps,
+  } = useAgentOperationsStream({
+    agentId,
+    crewId,
+    clientId,
+    enabled: true,
+  });
+
   // Auto-scroll on new messages
   useEffect(() => {
     if (scrollRef.current) {
@@ -111,8 +130,17 @@ export function ProChatInterface({
     setInput("");
     resetTranscript();
     
-    await sendMessage(messageContent);
-  }, [input, pendingAttachments, sendMessage, resetTranscript]);
+    // Start live streaming
+    startStreaming("chat");
+    addStep("thinking", "Analyse de la demande", messageContent.slice(0, 50) + (messageContent.length > 50 ? "..." : ""));
+    
+    try {
+      await sendMessage(messageContent);
+      stopStreaming(true);
+    } catch (error) {
+      stopStreaming(false);
+    }
+  }, [input, pendingAttachments, sendMessage, resetTranscript, startStreaming, stopStreaming, addStep]);
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -442,13 +470,21 @@ export function ProChatInterface({
             </div>
           )}
           {messages.map(renderMessage)}
-          {isLoading && (
+          
+          {/* Live Operations Panel - ChatGPT style */}
+          {(isLoading || isStreaming || liveSteps.length > 0) && (
             <div className="flex gap-3">
-              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                 <Bot className="w-4 h-4 text-primary" />
               </div>
-              <div className="rounded-lg px-4 py-2 bg-muted">
-                <Loader2 className="w-4 h-4 animate-spin" />
+              <div className="flex-1 max-w-[85%]">
+                <LiveOperationsPanel
+                  isStreaming={isStreaming || isLoading}
+                  isExpanded={isExpanded}
+                  onToggleExpand={() => setIsExpanded(!isExpanded)}
+                  liveSteps={liveSteps}
+                  currentLabel="Traitement en cours"
+                />
               </div>
             </div>
           )}
