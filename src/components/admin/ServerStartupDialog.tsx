@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Power, Loader2, Server, CheckCircle, XCircle } from "lucide-react";
+import { Power, Loader2, Server, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 interface ServerControlStatus {
@@ -66,22 +66,27 @@ export function ServerStartupDialog() {
   useEffect(() => {
     if (serverStatus) {
       const isOff = serverStatus.ovh_status === "SHUTOFF" || serverStatus.ovh_status === "STOPPED";
-      const isStarting = serverStatus.starting || serverStatus.ovh_status === "STARTING" || serverStatus.ovh_status === "BUILD";
+      const isBooting = serverStatus.ovh_status === "STARTING" || serverStatus.ovh_status === "BUILD";
+      const isActive = serverStatus.ovh_status === "ACTIVE";
+      const isReady = isActive && serverStatus.ollama_ready;
       
-      if (isOff && !hasBeenDismissed && !isStarting) {
+      // Server is off - show dialog if not dismissed
+      if (isOff && !hasBeenDismissed && startupProgress === "idle") {
         setIsOpen(true);
-        setStartupProgress("idle");
-      } else if (isStarting) {
+      } 
+      // Server is booting (OVH starting) - show starting state
+      else if (isBooting || (serverStatus.starting && !isReady)) {
         setStartupProgress("waiting");
-      } else if (serverStatus.ovh_status === "ACTIVE" && serverStatus.ollama_ready) {
-        if (startupProgress === "waiting") {
-          setStartupProgress("ready");
-          toast.success("Serveur IA prêt !");
-          setTimeout(() => {
-            setIsOpen(false);
-            setHasBeenDismissed(false);
-          }, 1500);
-        }
+      }
+      // Server is fully ready - close dialog and show notification
+      else if (isReady && (startupProgress === "waiting" || startupProgress === "starting")) {
+        setIsOpen(false);
+        setHasBeenDismissed(false);
+        setStartupProgress("idle");
+        toast.success("Serveur IA opérationnel", {
+          description: "Le serveur est prêt à recevoir des requêtes.",
+          duration: 4000,
+        });
       }
     }
   }, [serverStatus, hasBeenDismissed, startupProgress]);
@@ -164,20 +169,17 @@ export function ServerStartupDialog() {
             <div className="flex flex-col items-center gap-3 py-4">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
               <p className="text-sm font-medium">Démarrage du serveur en cours...</p>
-              <p className="text-xs text-muted-foreground">
-                Statut OVH: {serverStatus?.ovh_status || "..."} | 
-                Ollama: {serverStatus?.ollama_ready ? "Prêt" : "En attente..."}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Cela peut prendre 1-2 minutes
-              </p>
-            </div>
-          )}
-
-          {startupProgress === "ready" && (
-            <div className="flex flex-col items-center gap-3 py-4">
-              <CheckCircle className="w-8 h-8 text-green-500" />
-              <p className="text-sm font-medium text-green-600">Serveur IA prêt !</p>
+              <div className="text-xs text-muted-foreground text-center space-y-1">
+                <p>
+                  Statut OVH: <span className="font-medium">{serverStatus?.ovh_status || "..."}</span>
+                  {serverStatus?.ovh_status === "ACTIVE" && (
+                    <span className="text-amber-500 ml-1">• Ollama: {serverStatus?.ollama_ready ? "Prêt" : "Initialisation..."}</span>
+                  )}
+                </p>
+                <p className="text-muted-foreground/70">
+                  Cela peut prendre 1-2 minutes
+                </p>
+              </div>
             </div>
           )}
 
