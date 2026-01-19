@@ -79,17 +79,27 @@ export default function AdminOllamaConfig() {
     },
   });
 
-  // Fetch server control status
+  // Fetch server control status AND trigger idle check
   const { data: serverStatus, isLoading: isLoadingStatus, refetch: refetchStatus } = useQuery({
     queryKey: ["server-control-status"],
     queryFn: async () => {
+      // First, trigger idle check if auto mode is enabled (this is what actually stops the server)
+      try {
+        await supabase.functions.invoke("ovh-server-control/check-idle", {
+          method: "POST",
+        });
+      } catch (e) {
+        console.log("Idle check failed:", e);
+      }
+      
+      // Then get the current status
       const { data, error } = await supabase.functions.invoke("ovh-server-control/status", {
         method: "GET",
       });
       if (error) throw error;
       return data as ServerControlStatus;
     },
-    refetchInterval: 10000, // Refresh every 10 seconds
+    refetchInterval: 60000, // Check every minute (for idle detection)
   });
 
   const [formData, setFormData] = useState<OllamaConfig>({
