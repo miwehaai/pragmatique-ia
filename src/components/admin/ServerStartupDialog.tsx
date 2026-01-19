@@ -70,16 +70,13 @@ export function ServerStartupDialog() {
       const isActive = serverStatus.ovh_status === "ACTIVE";
       const isReady = isActive && serverStatus.ollama_ready;
       
-      // Server is off - show dialog if not dismissed
-      if (isOff && !hasBeenDismissed && startupProgress === "idle") {
-        setIsOpen(true);
-      } 
-      // Server is booting (OVH starting) - show starting state
-      else if (isBooting || (serverStatus.starting && !isReady)) {
-        setStartupProgress("waiting");
-      }
-      // Server is fully ready - close dialog and show notification
-      else if (isReady && (startupProgress === "waiting" || startupProgress === "starting")) {
+      // Check if starting flag is still valid (not expired)
+      const isStillStarting = serverStatus.starting && 
+        serverStatus.starting_until && 
+        new Date(serverStatus.starting_until) > new Date();
+      
+      // Server is fully ready - close dialog and show notification (check this FIRST)
+      if (isReady && (startupProgress === "waiting" || startupProgress === "starting")) {
         setIsOpen(false);
         setHasBeenDismissed(false);
         setStartupProgress("idle");
@@ -87,6 +84,14 @@ export function ServerStartupDialog() {
           description: "Le serveur est prêt à recevoir des requêtes.",
           duration: 4000,
         });
+      }
+      // Server is booting (OVH starting or valid starting flag) - show starting state
+      else if (isBooting || (isStillStarting && !isReady)) {
+        setStartupProgress("waiting");
+      }
+      // Server is off - show dialog if not dismissed
+      else if (isOff && !hasBeenDismissed && startupProgress === "idle") {
+        setIsOpen(true);
       }
     }
   }, [serverStatus, hasBeenDismissed, startupProgress]);
