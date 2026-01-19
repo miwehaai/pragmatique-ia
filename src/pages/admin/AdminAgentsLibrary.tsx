@@ -54,7 +54,8 @@ import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog"
 
 interface LibraryAgent {
   id: string;
-  nom_agent: string;
+  nom: string;
+  nom_agent: string | null;
   prenom: string | null;
   description: string | null;
   categorie: string | null;
@@ -66,14 +67,14 @@ interface LibraryAgent {
   goal_crewai: string | null;
   backstory_crewai: string | null;
   tools_crewai: any;
-  allow_delegation: boolean;
-  max_iter: number;
+  allow_delegation: boolean | null;
+  max_iter: number | null;
   max_rpm: number | null;
   config_crewai: any;
-  version: string;
-  est_public: boolean;
-  usage_type: "internal" | "client" | "both";
-  icon_name: string;
+  version: string | null;
+  est_public: boolean | null;
+  usage_type: string | null;
+  icon_name: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -156,8 +157,10 @@ export default function AdminAgentsLibrary() {
 
   // Handle agent created/updated from AI Designer
   const handleAgentFromDesigner = async (agentDesign: any) => {
+    const agentName = agentDesign.nom_agent || agentDesign.nom;
     const dataToSave = {
-      nom_agent: agentDesign.nom_agent,
+      nom: agentName,
+      nom_agent: agentName,
       prenom: agentDesign.prenom || null,
       description: agentDesign.description || null,
       categorie: agentDesign.categorie || "assistant",
@@ -178,10 +181,10 @@ export default function AdminAgentsLibrary() {
 
     try {
       if (agentDesign.id) {
-        await supabase.from("agents_library").update({ ...dataToSave, updated_at: new Date().toISOString() }).eq("id", agentDesign.id);
+        await supabase.from("agents").update({ ...dataToSave, updated_at: new Date().toISOString() }).eq("id", agentDesign.id);
         toast.success("Agent mis à jour");
       } else {
-        await supabase.from("agents_library").insert(dataToSave);
+        await supabase.from("agents").insert(dataToSave);
         toast.success("Agent créé");
       }
       queryClient.invalidateQueries({ queryKey: ["agents-library"] });
@@ -195,7 +198,7 @@ export default function AdminAgentsLibrary() {
     queryKey: ["agents-library"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("agents_library")
+        .from("agents")
         .select("*")
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -205,18 +208,19 @@ export default function AdminAgentsLibrary() {
 
   // Create/Update mutation
   const saveMutation = useMutation({
-    mutationFn: async (data: Omit<typeof form, 'tone' | 'personality_traits' | 'communication_style' | 'expertise_domain'>) => {
+    mutationFn: async (data: Omit<typeof form, 'tone' | 'personality_traits' | 'communication_style' | 'expertise_domain'> & { nom?: string }) => {
+      const saveData = { ...data, nom: data.nom_agent, nom_agent: data.nom_agent };
       if (editingAgent) {
         const { error } = await supabase
-          .from("agents_library")
+          .from("agents")
           .update({
-            ...data,
+            ...saveData,
             updated_at: new Date().toISOString(),
           })
           .eq("id", editingAgent.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("agents_library").insert(data);
+        const { error } = await supabase.from("agents").insert(saveData);
         if (error) throw error;
       }
     },
@@ -233,7 +237,7 @@ export default function AdminAgentsLibrary() {
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("agents_library").delete().eq("id", id);
+      const { error } = await supabase.from("agents").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -249,9 +253,11 @@ export default function AdminAgentsLibrary() {
   const duplicateMutation = useMutation({
     mutationFn: async (agent: LibraryAgent) => {
       const { id, created_at, updated_at, ...rest } = agent;
-      const { error } = await supabase.from("agents_library").insert({
+      const agentName = agent.nom_agent || agent.nom;
+      const { error } = await supabase.from("agents").insert({
         ...rest,
-        nom_agent: `${agent.nom_agent} (copie)`,
+        nom: `${agentName} (copie)`,
+        nom_agent: `${agentName} (copie)`,
         version: "1.0",
       });
       if (error) throw error;
@@ -270,8 +276,9 @@ export default function AdminAgentsLibrary() {
       setEditingAgent(agent);
       // Extraire les infos de personnalité du config_crewai si présentes
       const configData = agent.config_crewai || {};
+      const agentName = agent.nom_agent || agent.nom;
       setForm({
-        nom_agent: agent.nom_agent,
+        nom_agent: agentName,
         prenom: agent.prenom || "",
         description: agent.description || "",
         categorie: agent.categorie || "assistant",
@@ -287,14 +294,14 @@ export default function AdminAgentsLibrary() {
         communication_style: configData.communication_style || "",
         expertise_domain: configData.expertise_domain || "",
         tools_crewai: agent.tools_crewai || [],
-        allow_delegation: agent.allow_delegation,
-        max_iter: agent.max_iter,
+        allow_delegation: agent.allow_delegation ?? false,
+        max_iter: agent.max_iter ?? 15,
         max_rpm: agent.max_rpm,
         config_crewai: agent.config_crewai || {},
-        version: agent.version,
-        est_public: agent.est_public,
-        usage_type: agent.usage_type || "both",
-        icon_name: agent.icon_name,
+        version: agent.version || "1.0",
+        est_public: agent.est_public ?? true,
+        usage_type: (agent.usage_type as "internal" | "client" | "both") || "both",
+        icon_name: agent.icon_name || "Bot",
       });
     } else {
       setEditingAgent(null);
@@ -348,8 +355,9 @@ export default function AdminAgentsLibrary() {
 
   // Filtered agents
   const filteredAgents = agents.filter((agent) => {
+    const agentName = agent.nom_agent || agent.nom || "";
     const matchesSearch =
-      agent.nom_agent.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      agentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       agent.description?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = categoryFilter === "all" || agent.categorie === categoryFilter;
     const matchesUsage = usageFilter === "all" || agent.usage_type === usageFilter;
@@ -998,7 +1006,11 @@ export default function AdminAgentsLibrary() {
         onOpenChange={setShowAIDesigner}
         onAgentCreated={handleAgentFromDesigner}
         teams={[]}
-        editingAgent={editingAgent}
+        editingAgent={editingAgent ? {
+          ...editingAgent,
+          nom_agent: editingAgent.nom_agent || editingAgent.nom,
+          usage_type: (editingAgent.usage_type as "internal" | "client" | "both") || "both"
+        } : null}
       />
     </div>
   );

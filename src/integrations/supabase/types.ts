@@ -609,6 +609,7 @@ export type Database = {
           max_rpm: number | null
           mission: string | null
           nom: string
+          nom_agent: string | null
           prenom: string | null
           role_crewai: string | null
           sources_donnees: string | null
@@ -637,6 +638,7 @@ export type Database = {
           max_rpm?: number | null
           mission?: string | null
           nom: string
+          nom_agent?: string | null
           prenom?: string | null
           role_crewai?: string | null
           sources_donnees?: string | null
@@ -665,6 +667,7 @@ export type Database = {
           max_rpm?: number | null
           mission?: string | null
           nom?: string
+          nom_agent?: string | null
           prenom?: string | null
           role_crewai?: string | null
           sources_donnees?: string | null
@@ -776,87 +779,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      agents_library: {
-        Row: {
-          allow_delegation: boolean | null
-          backstory_crewai: string | null
-          categorie: string | null
-          config_crewai: Json | null
-          created_at: string
-          created_by: string | null
-          description: string | null
-          est_public: boolean | null
-          goal_crewai: string | null
-          icon_name: string | null
-          id: string
-          instructions: string | null
-          limites: string | null
-          max_iter: number | null
-          max_rpm: number | null
-          mission: string | null
-          nom_agent: string
-          prenom: string | null
-          role_crewai: string | null
-          sources_donnees: string | null
-          tools_crewai: Json | null
-          updated_at: string
-          usage_type: string | null
-          version: string | null
-        }
-        Insert: {
-          allow_delegation?: boolean | null
-          backstory_crewai?: string | null
-          categorie?: string | null
-          config_crewai?: Json | null
-          created_at?: string
-          created_by?: string | null
-          description?: string | null
-          est_public?: boolean | null
-          goal_crewai?: string | null
-          icon_name?: string | null
-          id?: string
-          instructions?: string | null
-          limites?: string | null
-          max_iter?: number | null
-          max_rpm?: number | null
-          mission?: string | null
-          nom_agent: string
-          prenom?: string | null
-          role_crewai?: string | null
-          sources_donnees?: string | null
-          tools_crewai?: Json | null
-          updated_at?: string
-          usage_type?: string | null
-          version?: string | null
-        }
-        Update: {
-          allow_delegation?: boolean | null
-          backstory_crewai?: string | null
-          categorie?: string | null
-          config_crewai?: Json | null
-          created_at?: string
-          created_by?: string | null
-          description?: string | null
-          est_public?: boolean | null
-          goal_crewai?: string | null
-          icon_name?: string | null
-          id?: string
-          instructions?: string | null
-          limites?: string | null
-          max_iter?: number | null
-          max_rpm?: number | null
-          mission?: string | null
-          nom_agent?: string
-          prenom?: string | null
-          role_crewai?: string | null
-          sources_donnees?: string | null
-          tools_crewai?: Json | null
-          updated_at?: string
-          usage_type?: string | null
-          version?: string | null
-        }
-        Relationships: []
       }
       aides_documents: {
         Row: {
@@ -1610,7 +1532,7 @@ export type Database = {
             foreignKeyName: "client_deployed_agents_library_agent_id_fkey"
             columns: ["library_agent_id"]
             isOneToOne: false
-            referencedRelation: "agents_library"
+            referencedRelation: "agents"
             referencedColumns: ["id"]
           },
           {
@@ -2152,6 +2074,7 @@ export type Database = {
           id: string
           is_verbose: boolean | null
           nom: string
+          nom_crew: string | null
           objectif: string | null
           ollama_endpoint: string | null
           ollama_model: string | null
@@ -2169,6 +2092,7 @@ export type Database = {
           id?: string
           is_verbose?: boolean | null
           nom: string
+          nom_crew?: string | null
           objectif?: string | null
           ollama_endpoint?: string | null
           ollama_model?: string | null
@@ -2186,6 +2110,7 @@ export type Database = {
           id?: string
           is_verbose?: boolean | null
           nom?: string
+          nom_crew?: string | null
           objectif?: string | null
           ollama_endpoint?: string | null
           ollama_model?: string | null
@@ -3881,13 +3806,6 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: [
-          {
-            foreignKeyName: "internal_agents_library_agent_id_fkey"
-            columns: ["library_agent_id"]
-            isOneToOne: false
-            referencedRelation: "agents_library"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "internal_agents_team_id_fkey"
             columns: ["team_id"]

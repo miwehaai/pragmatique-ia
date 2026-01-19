@@ -45,22 +45,19 @@ export function DashboardIA() {
         crewsRes, 
         executionsRes,
         teamsRes,
-        internalTeamsRes,
       ] = await Promise.all([
         supabase.from("agents_ia").select("id, actif"),
-        supabase.from("agents_library").select("id, usage_type"),
-        supabase.from("crews_crewai").select("id, actif"),
+        supabase.from("agents").select("id, usage_type"),
+        supabase.from("crews").select("id, actif"),
         supabase.from("executions_crewai").select("id, status, duration_ms, created_at").limit(100),
         supabase.from("client_agent_teams").select("id, actif"),
-        supabase.from("internal_agent_teams").select("id, actif"),
       ]);
 
       const agents = agentsRes.data || [];
-      const library = libraryRes.data || [];
-      const crews = crewsRes.data || [];
+      const library = (libraryRes.data || []) as { id: string; usage_type: string | null }[];
+      const crews = (crewsRes.data || []) as { id: string; actif: boolean | null }[];
       const executions = executionsRes.data || [];
       const teams = teamsRes.data || [];
-      const internalTeams = internalTeamsRes.data || [];
       
 
       const successfulExec = executions.filter(e => e.status === "completed");
@@ -112,8 +109,8 @@ export function DashboardIA() {
         teams: {
           client: teams.length,
           clientActifs: teams.filter(t => t.actif).length,
-          internal: internalTeams.length,
-          internalActifs: internalTeams.filter(t => t.actif).length,
+          internal: 0,
+          internalActifs: 0,
         },
         workflows: {
           total: 0,
@@ -139,12 +136,15 @@ export function DashboardIA() {
           status,
           duration_ms,
           created_at,
-          crews_crewai(nom_crew),
+          crews(nom, nom_crew),
           clients(nom_entreprise)
         `)
         .order("created_at", { ascending: false })
         .limit(6);
-      return data || [];
+      return (data || []).map(d => ({
+        ...d,
+        crews_crewai: d.crews ? { nom_crew: (d.crews as any).nom_crew || (d.crews as any).nom } : undefined
+      }));
     },
   });
 
@@ -155,11 +155,14 @@ export function DashboardIA() {
     queryKey: ["dashboard-ia-recent-agents"],
     queryFn: async () => {
       const { data } = await supabase
-        .from("agents_library")
-        .select("id, nom_agent, usage_type, categorie, created_at")
+        .from("agents")
+        .select("id, nom, nom_agent, usage_type, categorie, created_at")
         .order("created_at", { ascending: false })
         .limit(5);
-      return data || [];
+      return (data || []).map(a => ({
+        ...a,
+        nom_agent: a.nom_agent || a.nom
+      }));
     },
   });
 
