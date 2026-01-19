@@ -289,6 +289,7 @@ export default function AdminAIStudioUnified() {
   // Form states
   const [agentForm, setAgentForm] = useState(DEFAULT_AGENT);
   const [crewForm, setCrewForm] = useState(DEFAULT_CREW);
+  const [crewSelectedAgents, setCrewSelectedAgents] = useState<string[]>([]); // Agents to add when creating crew
   const [taskForm, setTaskForm] = useState(DEFAULT_TASK);
   const [deployForm, setDeployForm] = useState({
     client_id: "",
@@ -509,7 +510,7 @@ export default function AdminAIStudioUnified() {
   });
 
   const saveCrewMutation = useMutation({
-    mutationFn: async (data: typeof crewForm & { id?: string }) => {
+    mutationFn: async (data: typeof crewForm & { id?: string; selectedAgentIds?: string[] }) => {
       const payload = {
         nom: data.nom,
         description: data.description || null,
@@ -526,14 +527,35 @@ export default function AdminAIStudioUnified() {
         const { error } = await supabase.from("crews").update(payload).eq("id", data.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("crews").insert(payload);
-        if (error) throw error;
+        // Create the crew and get its ID
+        const { data: newCrew, error: crewError } = await supabase
+          .from("crews")
+          .insert(payload)
+          .select()
+          .single();
+        if (crewError) throw crewError;
+
+        // If agents were selected, add them as crew members
+        if (data.selectedAgentIds && data.selectedAgentIds.length > 0 && newCrew) {
+          const membersToInsert = data.selectedAgentIds.map((agentId, index) => ({
+            crew_id: newCrew.id,
+            agent_id: agentId,
+            ordre: index,
+          }));
+
+          const { error: membersError } = await supabase
+            .from("crew_members")
+            .insert(membersToInsert);
+          if (membersError) throw membersError;
+        }
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["unified-crews"] });
+      queryClient.invalidateQueries({ queryKey: ["unified-crew-members"] });
       setShowCrewDialog(false);
       resetCrewForm();
+      setCrewSelectedAgents([]);
       toast.success(editingCrew ? "Équipe mise à jour" : "Équipe créée");
     },
     onError: (error: Error) => toast.error(error.message),
@@ -887,6 +909,7 @@ export default function AdminAIStudioUnified() {
   const resetCrewForm = () => {
     setCrewForm(DEFAULT_CREW);
     setEditingCrew(null);
+    setCrewSelectedAgents([]);
   };
 
   const resetTaskForm = () => {
@@ -1158,10 +1181,26 @@ export default function AdminAIStudioUnified() {
                     : "Tout sélectionner"}
                 </span>
               </div>
-              <Button onClick={() => { resetAgentForm(); setShowAgentDialog(true); }}>
-                <Plus className="w-4 h-4 mr-2" />
-                Nouvel Agent
-              </Button>
+              <div className="flex gap-2">
+                {selectedAgents.length >= 2 && (
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      resetCrewForm();
+                      setCrewSelectedAgents(selectedAgents);
+                      setShowCrewDialog(true);
+                    }}
+                    className="border-primary/50"
+                  >
+                    <Users className="w-4 h-4 mr-2" />
+                    Créer une équipe ({selectedAgents.length} agents)
+                  </Button>
+                )}
+                <Button onClick={() => { resetAgentForm(); setShowAgentDialog(true); }}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Nouvel Agent
+                </Button>
+              </div>
             </div>
             <AdvancedFilters
               filters={agentFilters}
@@ -2612,77 +2651,169 @@ Réponds de manière professionnelle et structurée.`;
 
       {/* ==================== CREW DIALOG ==================== */}
       <Dialog open={showCrewDialog} onOpenChange={(open) => { setShowCrewDialog(open); if (!open) resetCrewForm(); }}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>{editingCrew ? "Modifier l'équipe" : "Nouvelle équipe"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Nom *</Label>
-              <Input value={crewForm.nom} onChange={(e) => setCrewForm({ ...crewForm, nom: e.target.value })} required />
-            </div>
-            <div className="space-y-2">
-              <Label>Description</Label>
-              <Textarea value={crewForm.description} onChange={(e) => setCrewForm({ ...crewForm, description: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>Objectif</Label>
-              <Textarea value={crewForm.objectif} onChange={(e) => setCrewForm({ ...crewForm, objectif: e.target.value })} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
+          <ScrollArea className="flex-1 pr-4">
+            <div className="space-y-4">
               <div className="space-y-2">
-                <Label>Processus</Label>
-                <Select value={crewForm.process} onValueChange={(v: any) => setCrewForm({ ...crewForm, process: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="sequential">Séquentiel</SelectItem>
-                    <SelectItem value="hierarchical">Hiérarchique</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Nom *</Label>
+                <Input value={crewForm.nom} onChange={(e) => setCrewForm({ ...crewForm, nom: e.target.value })} required />
               </div>
               <div className="space-y-2">
-                <Label>Type d'usage *</Label>
-                <Select value={crewForm.usage_type} onValueChange={(v: any) => setCrewForm({ ...crewForm, usage_type: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {USAGE_TYPES.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label>Description</Label>
+                <Textarea value={crewForm.description} onChange={(e) => setCrewForm({ ...crewForm, description: e.target.value })} />
               </div>
-            </div>
-            {(crewForm.usage_type === "externe" || crewForm.usage_type === "mixte") && (
               <div className="space-y-2">
-                <Label>Client associé</Label>
-                <Select value={crewForm.client_id || ""} onValueChange={(v) => setCrewForm({ ...crewForm, client_id: v || null })}>
-                  <SelectTrigger><SelectValue placeholder="Sélectionner un client" /></SelectTrigger>
-                  <SelectContent>
-                    {clients.map((client) => (
-                      <SelectItem key={client.id} value={client.id}>{client.nom_entreprise}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label>Objectif</Label>
+                <Textarea value={crewForm.objectif} onChange={(e) => setCrewForm({ ...crewForm, objectif: e.target.value })} />
               </div>
-            )}
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <Switch checked={crewForm.use_memory} onCheckedChange={(v) => setCrewForm({ ...crewForm, use_memory: v })} />
-                <Label>Mémoire</Label>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Processus</Label>
+                  <Select value={crewForm.process} onValueChange={(v: any) => setCrewForm({ ...crewForm, process: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="sequential">Séquentiel</SelectItem>
+                      <SelectItem value="hierarchical">Hiérarchique</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Type d'usage *</Label>
+                  <Select value={crewForm.usage_type} onValueChange={(v: any) => setCrewForm({ ...crewForm, usage_type: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {USAGE_TYPES.map((type) => (
+                        <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Switch checked={crewForm.is_verbose} onCheckedChange={(v) => setCrewForm({ ...crewForm, is_verbose: v })} />
-                <Label>Mode verbeux</Label>
+              {(crewForm.usage_type === "externe" || crewForm.usage_type === "mixte") && (
+                <div className="space-y-2">
+                  <Label>Client associé</Label>
+                  <Select value={crewForm.client_id || ""} onValueChange={(v) => setCrewForm({ ...crewForm, client_id: v || null })}>
+                    <SelectTrigger><SelectValue placeholder="Sélectionner un client" /></SelectTrigger>
+                    <SelectContent>
+                      {clients.map((client) => (
+                        <SelectItem key={client.id} value={client.id}>{client.nom_entreprise}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="flex items-center gap-6">
+                <div className="flex items-center gap-2">
+                  <Switch checked={crewForm.use_memory} onCheckedChange={(v) => setCrewForm({ ...crewForm, use_memory: v })} />
+                  <Label>Mémoire</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch checked={crewForm.is_verbose} onCheckedChange={(v) => setCrewForm({ ...crewForm, is_verbose: v })} />
+                  <Label>Mode verbeux</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch checked={crewForm.actif} onCheckedChange={(v) => setCrewForm({ ...crewForm, actif: v })} />
+                  <Label>Actif</Label>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Switch checked={crewForm.actif} onCheckedChange={(v) => setCrewForm({ ...crewForm, actif: v })} />
-                <Label>Actif</Label>
-              </div>
+
+              {/* Agent Selection - only for new crews */}
+              {!editingCrew && (
+                <div className="space-y-3 pt-2 border-t">
+                  <div className="flex items-center justify-between">
+                    <Label className="flex items-center gap-2">
+                      <Bot className="w-4 h-4 text-primary" />
+                      Ajouter des agents existants
+                    </Label>
+                    {crewSelectedAgents.length > 0 && (
+                      <Badge variant="secondary">{crewSelectedAgents.length} sélectionné(s)</Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Sélectionnez les agents à inclure dans cette équipe. Vous pourrez en ajouter d'autres plus tard.
+                  </p>
+                  <div className="grid gap-2 max-h-[200px] overflow-y-auto border rounded-lg p-2">
+                    {agents.filter(a => a.actif).length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">Aucun agent actif disponible</p>
+                    ) : (
+                      agents.filter(a => a.actif).map((agent) => (
+                        <div
+                          key={agent.id}
+                          className={cn(
+                            "flex items-center gap-3 p-2 rounded-lg border cursor-pointer transition-colors",
+                            crewSelectedAgents.includes(agent.id) 
+                              ? "border-primary bg-primary/5" 
+                              : "hover:bg-muted/50"
+                          )}
+                          onClick={() => {
+                            setCrewSelectedAgents(prev =>
+                              prev.includes(agent.id)
+                                ? prev.filter(id => id !== agent.id)
+                                : [...prev, agent.id]
+                            );
+                          }}
+                        >
+                          <Checkbox
+                            checked={crewSelectedAgents.includes(agent.id)}
+                            onCheckedChange={(checked) => {
+                              setCrewSelectedAgents(prev =>
+                                checked
+                                  ? [...prev, agent.id]
+                                  : prev.filter(id => id !== agent.id)
+                              );
+                            }}
+                          />
+                          <Bot className="w-4 h-4 text-primary" />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm truncate">
+                              {agent.prenom && <span className="text-muted-foreground">{agent.prenom} • </span>}
+                              {agent.nom}
+                            </p>
+                            <p className="text-xs text-muted-foreground truncate">
+                              {agent.role_crewai || agent.description || "Pas de description"}
+                            </p>
+                          </div>
+                          {getUsageBadge(agent.usage_type)}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  
+                  {crewSelectedAgents.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {crewSelectedAgents.map(agentId => {
+                        const agent = agents.find(a => a.id === agentId);
+                        return agent ? (
+                          <Badge 
+                            key={agentId} 
+                            variant="outline" 
+                            className="gap-1 cursor-pointer hover:bg-destructive/10"
+                            onClick={() => setCrewSelectedAgents(prev => prev.filter(id => id !== agentId))}
+                          >
+                            {agent.prenom || agent.nom}
+                            <XCircle className="w-3 h-3" />
+                          </Badge>
+                        ) : null;
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          </div>
-          <DialogFooter>
+          </ScrollArea>
+          <DialogFooter className="mt-4">
             <Button variant="outline" onClick={() => setShowCrewDialog(false)}>Annuler</Button>
-            <Button onClick={() => saveCrewMutation.mutate({ ...crewForm, id: editingCrew?.id })} disabled={saveCrewMutation.isPending}>
+            <Button 
+              onClick={() => saveCrewMutation.mutate({ 
+                ...crewForm, 
+                id: editingCrew?.id,
+                selectedAgentIds: editingCrew ? undefined : crewSelectedAgents
+              })} 
+              disabled={saveCrewMutation.isPending}
+            >
               {saveCrewMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {editingCrew ? "Mettre à jour" : "Créer"}
             </Button>
