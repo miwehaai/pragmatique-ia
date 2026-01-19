@@ -77,7 +77,8 @@ interface DeployedAgent {
 
 interface LibraryAgent {
   id: string;
-  nom_agent: string;
+  nom: string;
+  nom_agent: string | null;
   description: string | null;
   categorie: string | null;
   mission: string | null;
@@ -128,11 +129,19 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("client_deployed_agents")
-        .select("*, library_agent:agents_library(nom_agent, description, categorie, mission)")
+        .select("*, library_agent:agents(nom, nom_agent, description, categorie, mission)")
         .eq("client_id", clientId)
         .order("ordre", { ascending: true });
       if (error) throw error;
-      return data as DeployedAgent[];
+      return (data || []).map(d => ({
+        ...d,
+        library_agent: d.library_agent ? {
+          nom_agent: (d.library_agent as any).nom_agent || (d.library_agent as any).nom,
+          description: (d.library_agent as any).description,
+          categorie: (d.library_agent as any).categorie,
+          mission: (d.library_agent as any).mission,
+        } : undefined
+      })) as DeployedAgent[];
     },
   });
 
@@ -141,12 +150,15 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     queryKey: ["agents-library-public"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("agents_library")
-        .select("id, nom_agent, description, categorie, mission")
+        .from("agents")
+        .select("id, nom, nom_agent, description, categorie, mission")
         .eq("est_public", true)
-        .order("nom_agent");
+        .order("nom");
       if (error) throw error;
-      return data as LibraryAgent[];
+      return (data || []).map(a => ({
+        ...a,
+        nom_agent: a.nom_agent || a.nom
+      })) as LibraryAgent[];
     },
   });
 
