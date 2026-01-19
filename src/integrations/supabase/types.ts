@@ -2154,6 +2154,7 @@ export type Database = {
       company_settings: {
         Row: {
           adresse: string | null
+          ai_provider: string | null
           capital_social: number | null
           code_ape: string | null
           code_postal: string | null
@@ -2170,6 +2171,7 @@ export type Database = {
           ollama_central_enabled: boolean | null
           ollama_central_endpoint: string | null
           ollama_central_model: string | null
+          ollama_vision_model: string | null
           pays: string | null
           raison_sociale: string
           rcs_ville: string | null
@@ -2184,6 +2186,7 @@ export type Database = {
         }
         Insert: {
           adresse?: string | null
+          ai_provider?: string | null
           capital_social?: number | null
           code_ape?: string | null
           code_postal?: string | null
@@ -2200,6 +2203,7 @@ export type Database = {
           ollama_central_enabled?: boolean | null
           ollama_central_endpoint?: string | null
           ollama_central_model?: string | null
+          ollama_vision_model?: string | null
           pays?: string | null
           raison_sociale?: string
           rcs_ville?: string | null
@@ -2214,6 +2218,7 @@ export type Database = {
         }
         Update: {
           adresse?: string | null
+          ai_provider?: string | null
           capital_social?: number | null
           code_ape?: string | null
           code_postal?: string | null
@@ -2230,6 +2235,7 @@ export type Database = {
           ollama_central_enabled?: boolean | null
           ollama_central_endpoint?: string | null
           ollama_central_model?: string | null
+          ollama_vision_model?: string | null
           pays?: string | null
           raison_sociale?: string
           rcs_ville?: string | null

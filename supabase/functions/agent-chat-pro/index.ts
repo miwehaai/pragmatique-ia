@@ -6,6 +6,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const DEFAULT_OLLAMA_ENDPOINT = "https://ollama.i-a.partners";
+
 interface MessageContent {
   type: "text" | "image_url" | "file";
   text?: string;
@@ -16,6 +18,12 @@ interface MessageContent {
 interface Message {
   role: "user" | "assistant" | "system";
   content: string | MessageContent[];
+}
+
+interface OllamaMessage {
+  role: "user" | "assistant" | "system";
+  content: string;
+  images?: string[]; // base64 images for vision models
 }
 
 interface AgentQuestion {
@@ -43,6 +51,47 @@ interface ChatRequest {
   mode?: "chat" | "execute" | "analyze";
 }
 
+interface AISettings {
+  ai_provider: "ollama" | "lovable" | "hybrid";
+  ollama_central_endpoint: string;
+  ollama_central_model: string;
+  ollama_vision_model: string;
+  ollama_central_enabled: boolean;
+}
+
+// Ensure Ollama server is running before making requests
+async function ensureServerRunning(supabaseUrl: string, serviceKey: string): Promise<{ ready: boolean; error?: string; message?: string }> {
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/ensure-running`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+    });
+    return await response.json();
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error("Error ensuring server running:", error);
+    return { ready: false, error: errorMessage };
+  }
+}
+
+// Update last activity timestamp for Ollama
+async function updateActivity(supabaseUrl: string, serviceKey: string): Promise<void> {
+  try {
+    await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/update-activity`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+    });
+  } catch (error) {
+    console.error("Error updating activity:", error);
+  }
+}
+
 // Build a rich system prompt for professional-level agents
 function buildProfessionalSystemPrompt(
   basePrompt: string,
@@ -53,7 +102,6 @@ function buildProfessionalSystemPrompt(
   const canRequestFiles = agentConfig?.can_request_files || false;
   const canGenerateImages = agentConfig?.can_generate_images || false;
   const deliverableTypes = agentConfig?.deliverable_types || ["text"];
-  const qualityStandards = agentConfig?.quality_standards || {};
 
   let enhancedPrompt = basePrompt;
 
@@ -178,10 +226,13 @@ function parseAgentResponse(response: string): {
   };
 }
 
-// Generate image using Lovable AI
+// Generate image using Lovable AI (fallback for Ollama which doesn't generate images)
 async function generateImage(prompt: string): Promise<string | null> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  if (!LOVABLE_API_KEY) return null;
+  if (!LOVABLE_API_KEY) {
+    console.log("LOVABLE_API_KEY not available for image generation");
+    return null;
+  }
 
   try {
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -191,7 +242,7 @@ async function generateImage(prompt: string): Promise<string | null> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image-preview",
+        model: "google/gemini-3-pro-image-preview",
         messages: [{ role: "user", content: prompt }],
         modalities: ["image", "text"],
       }),
@@ -206,6 +257,189 @@ async function generateImage(prompt: string): Promise<string | null> {
     console.error("Image generation error:", e);
     return null;
   }
+}
+
+// Call Ollama API
+async function callOllama(
+  endpoint: string,
+  model: string,
+  messages: OllamaMessage[],
+  basicAuth: string
+): Promise<{ content: string; error?: string }> {
+  try {
+    const response = await fetch(`${endpoint}/api/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Basic ${basicAuth}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: false,
+        options: {
+          temperature: 0.7,
+          num_predict: 2000,
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Ollama error: ${response.status} - ${errorText}`);
+      return { content: "", error: `Ollama error: ${response.status}` };
+    }
+
+    const data = await response.json();
+    return { content: data.message?.content || "" };
+  } catch (error) {
+    console.error("Ollama call error:", error);
+    return { content: "", error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+
+// Call Lovable AI API (fallback)
+async function callLovableAI(
+  messages: any[],
+  apiKey: string
+): Promise<{ content: string; error?: string }> {
+  try {
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages,
+        max_tokens: 2000,
+        temperature: 0.7,
+      }),
+    });
+
+    if (!response.ok) {
+      if (response.status === 429) {
+        return { content: "", error: "rate_limit" };
+      }
+      if (response.status === 402) {
+        return { content: "", error: "payment_required" };
+      }
+      return { content: "", error: `Lovable AI error: ${response.status}` };
+    }
+
+    const data = await response.json();
+    return { content: data.choices?.[0]?.message?.content || "" };
+  } catch (error) {
+    console.error("Lovable AI call error:", error);
+    return { content: "", error: error instanceof Error ? error.message : "Unknown error" };
+  }
+}
+
+// Convert messages to Ollama format
+function convertToOllamaMessages(
+  systemPrompt: string,
+  history: Message[],
+  prompt: string,
+  attachments: Array<{ name: string; content: string; mime_type: string }>
+): { messages: OllamaMessage[]; hasImages: boolean } {
+  const messages: OllamaMessage[] = [];
+  let hasImages = false;
+
+  // Add system prompt
+  messages.push({ role: "system", content: systemPrompt });
+
+  // Add history
+  for (const msg of history) {
+    if (typeof msg.content === "string") {
+      messages.push({ role: msg.role, content: msg.content });
+    } else {
+      // Extract text from multimodal content
+      const textContent = msg.content
+        .filter((c) => c.type === "text")
+        .map((c) => c.text)
+        .join("\n");
+      messages.push({ role: msg.role, content: textContent });
+    }
+  }
+
+  // Build user message with attachments
+  const images: string[] = [];
+  let textContent = prompt;
+
+  for (const attachment of attachments) {
+    if (attachment.mime_type.startsWith("image/")) {
+      // Add image as base64 (without data URL prefix for Ollama)
+      images.push(attachment.content);
+      hasImages = true;
+    } else {
+      // For documents, add as text context
+      try {
+        const decodedContent = atob(attachment.content);
+        textContent += `\n\n[Fichier joint: ${attachment.name}]\nContenu: ${decodedContent}`;
+      } catch {
+        textContent += `\n\n[Fichier joint: ${attachment.name}] (contenu non lisible)`;
+      }
+    }
+  }
+
+  if (images.length > 0) {
+    messages.push({ role: "user", content: textContent, images });
+  } else {
+    messages.push({ role: "user", content: textContent });
+  }
+
+  return { messages, hasImages };
+}
+
+// Convert messages to Lovable AI format
+function convertToLovableMessages(
+  systemPrompt: string,
+  history: Message[],
+  prompt: string,
+  attachments: Array<{ name: string; content: string; mime_type: string }>
+): any[] {
+  const messages: any[] = [{ role: "system", content: systemPrompt }];
+
+  // Add history
+  for (const msg of history) {
+    messages.push({ role: msg.role, content: msg.content });
+  }
+
+  // Build user message with attachments
+  if (attachments.length > 0) {
+    const userContent: MessageContent[] = [{ type: "text", text: prompt }];
+
+    for (const attachment of attachments) {
+      if (attachment.mime_type.startsWith("image/")) {
+        userContent.push({
+          type: "image_url",
+          image_url: {
+            url: `data:${attachment.mime_type};base64,${attachment.content}`,
+          },
+        });
+      } else {
+        try {
+          const decodedContent = atob(attachment.content);
+          userContent.push({
+            type: "text",
+            text: `\n\n[Fichier joint: ${attachment.name}]\nContenu: ${decodedContent}`,
+          });
+        } catch {
+          userContent.push({
+            type: "text",
+            text: `\n\n[Fichier joint: ${attachment.name}] (contenu non lisible)`,
+          });
+        }
+      }
+    }
+
+    messages.push({ role: "user", content: userContent });
+  } else {
+    messages.push({ role: "user", content: prompt });
+  }
+
+  return messages;
 }
 
 serve(async (req) => {
@@ -224,17 +458,23 @@ serve(async (req) => {
       );
     }
 
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      return new Response(
-        JSON.stringify({ error: "LOVABLE_API_KEY not configured" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Load AI settings
+    const { data: settings } = await supabase
+      .from("company_settings")
+      .select("ai_provider, ollama_central_endpoint, ollama_central_model, ollama_vision_model, ollama_central_enabled")
+      .single();
+
+    const aiSettings: AISettings = {
+      ai_provider: settings?.ai_provider || "hybrid",
+      ollama_central_endpoint: settings?.ollama_central_endpoint || DEFAULT_OLLAMA_ENDPOINT,
+      ollama_central_model: settings?.ollama_central_model || "mistral:latest",
+      ollama_vision_model: settings?.ollama_vision_model || "llava:13b",
+      ollama_central_enabled: settings?.ollama_central_enabled ?? true,
+    };
 
     // Load agent configuration if agentId provided
     let agentConfig: any = null;
@@ -254,96 +494,190 @@ serve(async (req) => {
       context
     );
 
-    // Build messages array with multimodal support
-    const messages: any[] = [
-      { role: "system", content: enhancedSystemPrompt },
-    ];
+    const startTime = Date.now();
+    let rawReply = "";
+    let modelUsed = "";
+    let provider = "";
 
-    // Add history
-    for (const msg of history) {
-      messages.push({
-        role: msg.role,
-        content: msg.content,
-      });
-    }
+    // Determine which provider to use
+    const useOllama = aiSettings.ai_provider === "ollama" || aiSettings.ai_provider === "hybrid";
+    const useLovable = aiSettings.ai_provider === "lovable";
 
-    // Build user message with attachments
-    if (attachments.length > 0) {
-      const userContent: MessageContent[] = [{ type: "text", text: prompt }];
+    if (useOllama && aiSettings.ollama_central_enabled) {
+      // Ollama mode or Hybrid mode
+      const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
+      const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
 
-      for (const attachment of attachments) {
-        if (attachment.mime_type.startsWith("image/")) {
-          userContent.push({
-            type: "image_url",
-            image_url: {
-              url: `data:${attachment.mime_type};base64,${attachment.content}`,
-            },
-          });
+      if (!OLLAMA_USER || !OLLAMA_PASSWORD) {
+        console.error("OLLAMA_USER or OLLAMA_PASSWORD not configured");
+        // Fallback to Lovable AI if available
+        const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+        if (LOVABLE_API_KEY) {
+          console.log("Falling back to Lovable AI due to missing Ollama credentials");
+          const lovableMessages = convertToLovableMessages(enhancedSystemPrompt, history, prompt, attachments);
+          const result = await callLovableAI(lovableMessages, LOVABLE_API_KEY);
+          
+          if (result.error === "rate_limit") {
+            return new Response(
+              JSON.stringify({ error: "Rate limit exceeded", reply: "Trop de requêtes. Veuillez réessayer dans quelques instants." }),
+              { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+          if (result.error === "payment_required") {
+            return new Response(
+              JSON.stringify({ error: "Payment required", reply: "Crédits épuisés. Veuillez recharger votre compte." }),
+              { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+          
+          rawReply = result.content || "Aucune réponse générée.";
+          modelUsed = "google/gemini-2.5-flash";
+          provider = "lovable-ai-fallback";
         } else {
-          // For documents, add as text context
-          userContent.push({
-            type: "text",
-            text: `\n\n[Fichier joint: ${attachment.name}]\nContenu: ${atob(attachment.content)}`,
-          });
+          return new Response(
+            JSON.stringify({ error: "AI not configured", reply: "Aucun service IA configuré." }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      } else {
+        // Ensure Ollama server is running
+        console.log("Ensuring Ollama server is running...");
+        const serverStatus = await ensureServerRunning(supabaseUrl, supabaseServiceKey);
+        
+        if (!serverStatus.ready) {
+          console.error("Ollama server not ready:", serverStatus);
+          
+          // Fallback to Lovable AI in hybrid mode
+          if (aiSettings.ai_provider === "hybrid") {
+            const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+            if (LOVABLE_API_KEY) {
+              console.log("Falling back to Lovable AI due to Ollama server unavailable");
+              const lovableMessages = convertToLovableMessages(enhancedSystemPrompt, history, prompt, attachments);
+              const result = await callLovableAI(lovableMessages, LOVABLE_API_KEY);
+              rawReply = result.content || "Aucune réponse générée.";
+              modelUsed = "google/gemini-2.5-flash";
+              provider = "lovable-ai-fallback";
+            }
+          }
+          
+          if (!rawReply) {
+            return new Response(
+              JSON.stringify({ 
+                error: "Server not ready", 
+                reply: serverStatus.message || "Le serveur IA démarre, veuillez réessayer dans quelques instants.",
+                serverStatus: "starting",
+              }),
+              { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        } else {
+          // Convert messages to Ollama format
+          const { messages: ollamaMessages, hasImages } = convertToOllamaMessages(
+            enhancedSystemPrompt,
+            history,
+            prompt,
+            attachments
+          );
+
+          // Select appropriate model (vision model if images present)
+          const selectedModel = hasImages 
+            ? aiSettings.ollama_vision_model 
+            : aiSettings.ollama_central_model;
+
+          const basicAuth = btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`);
+
+          console.log(`Calling Ollama with model: ${selectedModel}, hasImages: ${hasImages}`);
+          
+          const result = await callOllama(
+            aiSettings.ollama_central_endpoint,
+            selectedModel,
+            ollamaMessages,
+            basicAuth
+          );
+
+          if (result.error) {
+            console.error("Ollama error:", result.error);
+            
+            // Fallback to Lovable AI in hybrid mode
+            if (aiSettings.ai_provider === "hybrid") {
+              const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+              if (LOVABLE_API_KEY) {
+                console.log("Falling back to Lovable AI due to Ollama error");
+                const lovableMessages = convertToLovableMessages(enhancedSystemPrompt, history, prompt, attachments);
+                const fallbackResult = await callLovableAI(lovableMessages, LOVABLE_API_KEY);
+                rawReply = fallbackResult.content || "Aucune réponse générée.";
+                modelUsed = "google/gemini-2.5-flash";
+                provider = "lovable-ai-fallback";
+              }
+            }
+            
+            if (!rawReply) {
+              return new Response(
+                JSON.stringify({ error: result.error, reply: "Erreur du service IA." }),
+                { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+              );
+            }
+          } else {
+            rawReply = result.content || "Aucune réponse générée.";
+            modelUsed = selectedModel;
+            provider = "ollama";
+            
+            // Update activity timestamp
+            await updateActivity(supabaseUrl, supabaseServiceKey);
+          }
         }
       }
+    } else if (useLovable) {
+      // Pure Lovable AI mode
+      const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+      if (!LOVABLE_API_KEY) {
+        return new Response(
+          JSON.stringify({ error: "LOVABLE_API_KEY not configured" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
-      messages.push({ role: "user", content: userContent });
-    } else {
-      messages.push({ role: "user", content: prompt });
-    }
+      const lovableMessages = convertToLovableMessages(enhancedSystemPrompt, history, prompt, attachments);
+      const result = await callLovableAI(lovableMessages, LOVABLE_API_KEY);
 
-    const startTime = Date.now();
-
-    // Call Lovable AI with multimodal support
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages,
-        max_tokens: 2000,
-        temperature: 0.7,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("Lovable AI error:", response.status, errorText);
-      
-      if (response.status === 429) {
+      if (result.error === "rate_limit") {
         return new Response(
           JSON.stringify({ error: "Rate limit exceeded", reply: "Trop de requêtes. Veuillez réessayer dans quelques instants." }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      
-      if (response.status === 402) {
+      if (result.error === "payment_required") {
         return new Response(
           JSON.stringify({ error: "Payment required", reply: "Crédits épuisés. Veuillez recharger votre compte." }),
           { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+      if (result.error) {
+        return new Response(
+          JSON.stringify({ error: result.error, reply: "Service IA temporairement indisponible." }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
+      rawReply = result.content || "Aucune réponse générée.";
+      modelUsed = "google/gemini-2.5-flash";
+      provider = "lovable-ai";
+    } else {
       return new Response(
-        JSON.stringify({ error: "AI service error", reply: "Service IA temporairement indisponible." }),
-        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ error: "No AI provider configured" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const data = await response.json();
-    const rawReply = data.choices?.[0]?.message?.content || "Aucune réponse générée.";
     const latencyMs = Date.now() - startTime;
 
     // Parse agent response for special commands
     const parsedResponse = parseAgentResponse(rawReply);
 
-    // Generate requested images
+    // Generate requested images (always via Lovable AI since Ollama can't generate images)
     const generatedImages: string[] = [];
     for (const imagePrompt of parsedResponse.imageGenerations) {
+      console.log(`Generating image via Lovable AI: ${imagePrompt.slice(0, 50)}...`);
       const imageUrl = await generateImage(imagePrompt);
       if (imageUrl) {
         generatedImages.push(imageUrl);
@@ -368,11 +702,12 @@ serve(async (req) => {
           file_requests: parsedResponse.fileRequests.length,
           image_generations: generatedImages.length,
           deliverables: parsedResponse.deliverables.length,
+          provider,
         },
         started_at: new Date(startTime).toISOString(),
         completed_at: new Date().toISOString(),
         duration_ms: latencyMs,
-        model_used: "google/gemini-2.5-flash",
+        model_used: modelUsed,
       });
     }
 
@@ -384,8 +719,8 @@ serve(async (req) => {
         deliverables: parsedResponse.deliverables,
         questions: parsedResponse.questions,
         _meta: {
-          source: "lovable-ai",
-          model: "google/gemini-2.5-flash",
+          source: provider,
+          model: modelUsed,
           latencyMs,
           attachmentsProcessed: attachments.length,
         },
