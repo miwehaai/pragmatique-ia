@@ -58,13 +58,13 @@ export default function ClientCrews() {
     queryFn: async () => {
       if (!clientUser?.client_id) return [];
       const { data, error } = await supabase
-        .from("crews_crewai")
+        .from("crew_deployments")
         .select("*")
         .eq("client_id", clientUser.client_id)
         .eq("actif", true)
-        .order("nom_crew");
+        .order("nom");
       if (error) throw error;
-      return data as Crew[];
+      return (data || []).map(c => ({ ...c, nom_crew: c.nom })) as Crew[];
     },
     enabled: !!clientUser?.client_id,
   });
@@ -76,12 +76,12 @@ export default function ClientCrews() {
       if (!clientUser?.client_id) return [];
       const { data, error } = await supabase
         .from("executions_crewai")
-        .select("*, crews_crewai(nom_crew)")
+        .select("*")
         .eq("client_id", clientUser.client_id)
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
-      return data as Execution[];
+      return (data || []).map(e => ({ ...e, crews_crewai: { nom_crew: 'Équipe' } })) as Execution[];
     },
     enabled: !!clientUser?.client_id,
   });

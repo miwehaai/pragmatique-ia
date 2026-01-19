@@ -88,13 +88,14 @@ export default function ClientSandbox() {
       if (!clientUser?.client_id) return [];
       
       const { data, error } = await supabase
-        .from("crews_crewai")
-        .select("*, crew_agents(agent_id, agents_ia(nom_agent, role_crewai))")
+        .from("crew_deployments")
+        .select("id, nom, description, process, is_verbose, use_memory, config, actif")
         .eq("client_id", clientUser.client_id)
         .eq("actif", true);
       
       if (error) throw error;
-      return data || [];
+      // Map to expected format with crew_agents placeholder
+      return (data || []).map(c => ({ ...c, nom_crew: c.nom, crew_agents: [] }));
     },
   });
 
