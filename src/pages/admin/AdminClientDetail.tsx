@@ -36,6 +36,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ProjetAvancementManager } from "@/components/admin/ProjetAvancementManager";
 import { ClientEtapesConfig } from "@/components/admin/ClientEtapesConfig";
 import { AIServerConfig } from "@/components/admin/AIServerConfig";
+import { ClientIntegrationsManager } from "@/components/admin/ClientIntegrationsManager";
 import {
   ArrowLeft,
   Building,
@@ -534,6 +535,7 @@ export default function AdminClientDetail() {
           <TabsTrigger value="projets">Projets</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="agents">Agents IA</TabsTrigger>
+          <TabsTrigger value="integrations">Intégrations</TabsTrigger>
           <TabsTrigger value="api">API & Licences</TabsTrigger>
           <TabsTrigger value="tickets">Support</TabsTrigger>
           <TabsTrigger value="configuration">Configuration</TabsTrigger>
@@ -942,6 +944,14 @@ export default function AdminClientDetail() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Integrations Tab */}
+        <TabsContent value="integrations">
+          <ClientIntegrationsManager 
+            clientId={clientId!} 
+            clientName={client?.nom_entreprise || "Client"} 
+          />
         </TabsContent>
 
         {/* Configuration Tab */}
