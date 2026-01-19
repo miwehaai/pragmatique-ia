@@ -117,12 +117,12 @@ export default function AdminApiLicences() {
     queryKey: ["crews-for-api"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("crews_crewai")
-        .select("id, nom_crew, client_id")
+        .from("crew_deployments")
+        .select("id, nom, client_id")
         .eq("actif", true)
-        .order("nom_crew");
+        .order("nom");
       if (error) throw error;
-      return data;
+      return (data || []).map(c => ({ ...c, nom_crew: c.nom }));
     },
   });
 

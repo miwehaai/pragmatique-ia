@@ -44,20 +44,20 @@ export function DashboardIA() {
         libraryRes, 
         crewsRes, 
         executionsRes,
-        teamsRes,
+        crewDeploymentsRes,
       ] = await Promise.all([
-        supabase.from("agents_ia").select("id, actif"),
-        supabase.from("agents").select("id, usage_type"),
+        supabase.from("agent_deployments").select("id, actif"),
+        supabase.from("agents").select("id, usage_type, actif"),
         supabase.from("crews").select("id, actif"),
         supabase.from("executions_crewai").select("id, status, duration_ms, created_at").limit(100),
-        supabase.from("client_agent_teams").select("id, actif"),
+        supabase.from("crew_deployments").select("id, actif"),
       ]);
 
       const agents = agentsRes.data || [];
-      const library = (libraryRes.data || []) as { id: string; usage_type: string | null }[];
+      const library = (libraryRes.data || []) as { id: string; usage_type: string | null; actif: boolean | null }[];
       const crews = (crewsRes.data || []) as { id: string; actif: boolean | null }[];
       const executions = executionsRes.data || [];
-      const teams = teamsRes.data || [];
+      const crewDeployments = (crewDeploymentsRes.data || []) as { id: string; actif: boolean | null }[];
       
 
       const successfulExec = executions.filter(e => e.status === "completed");
@@ -107,10 +107,10 @@ export function DashboardIA() {
           avgDuration: Math.round(avgDuration / 1000),
         },
         teams: {
-          client: teams.length,
-          clientActifs: teams.filter(t => t.actif).length,
-          internal: 0,
-          internalActifs: 0,
+          client: crewDeployments.length,
+          clientActifs: crewDeployments.filter(t => t.actif).length,
+          internal: crews.length,
+          internalActifs: crews.filter(c => c.actif).length,
         },
         workflows: {
           total: 0,

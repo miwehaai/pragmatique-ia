@@ -311,18 +311,20 @@ export function ClientCrewAIWizard({
           currentTeam: team.nom,
         });
 
-        // 1. Create crew deployment for client (crews_crewai is for client instances)
+        // 1. Create crew deployment for client
         const { data: crewDeployment, error: crewError } = await supabase
-          .from("crews_crewai")
+          .from("crew_deployments")
           .insert({
-            nom_crew: team.nom,
+            nom: team.nom,
             description: team.description,
             process: team.process,
             is_verbose: team.is_verbose,
             use_memory: team.use_memory,
             config: team.config,
             client_id: formData.selected_client_id,
-            usage_type: "client_instance",
+            source_crew_id: team.id,
+            status: "deployed",
+            deployed_at: new Date().toISOString(),
             actif: true,
           })
           .select()

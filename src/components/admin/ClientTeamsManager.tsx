@@ -49,30 +49,28 @@ interface ClientTeamsManagerProps {
   clientId: string;
 }
 
-interface Team {
+interface CrewDeployment {
   id: string;
   nom: string;
   description: string | null;
   actif: boolean;
   created_at: string;
+  source_crew_id: string | null;
 }
 
-interface DeployedAgent {
+interface AgentDeployment {
   id: string;
-  team_id: string;
-  library_agent_id: string;
-  nom_personnalise: string | null;
-  instructions_supplementaires: string | null;
-  tools_assignes: string[];
-  ordre: number;
+  crew_deployment_id: string | null;
+  source_agent_id: string;
+  nom: string;
+  prenom: string | null;
+  description: string | null;
+  mission: string | null;
+  instructions: string | null;
+  tools_crewai: unknown;
+  ordre_dans_parent: number;
   actif: boolean;
   deployed_at: string | null;
-  library_agent?: {
-    nom_agent: string;
-    description: string | null;
-    categorie: string | null;
-    mission: string | null;
-  };
 }
 
 interface LibraryAgent {
@@ -82,6 +80,8 @@ interface LibraryAgent {
   description: string | null;
   categorie: string | null;
   mission: string | null;
+  parent_agent_id: string | null;
+  niveau: number;
 }
 
 interface ClientTool {
@@ -96,63 +96,56 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
   const queryClient = useQueryClient();
   const [showTeamDialog, setShowTeamDialog] = useState(false);
   const [showAgentDialog, setShowAgentDialog] = useState(false);
-  const [editingTeam, setEditingTeam] = useState<Team | null>(null);
+  const [editingTeam, setEditingTeam] = useState<CrewDeployment | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
-  const [editingAgent, setEditingAgent] = useState<DeployedAgent | null>(null);
+  const [editingAgent, setEditingAgent] = useState<AgentDeployment | null>(null);
   
   const [teamForm, setTeamForm] = useState({ nom: "", description: "", actif: true });
   const [agentForm, setAgentForm] = useState({
-    library_agent_id: "",
+    source_agent_id: "",
     nom_personnalise: "",
     instructions_supplementaires: "",
     tools_assignes: [] as string[],
     actif: true,
   });
 
-  // Fetch teams
+  // Fetch crew deployments for this client
   const { data: teams = [], isLoading: loadingTeams } = useQuery({
-    queryKey: ["client-teams", clientId],
+    queryKey: ["client-crew-deployments", clientId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("client_agent_teams")
+        .from("crew_deployments")
         .select("*")
         .eq("client_id", clientId)
         .order("created_at", { ascending: true });
       if (error) throw error;
-      return data as Team[];
+      return data as CrewDeployment[];
     },
   });
 
-  // Fetch deployed agents for all teams
+  // Fetch agent deployments for this client
   const { data: deployedAgents = [] } = useQuery({
-    queryKey: ["client-deployed-agents", clientId],
+    queryKey: ["client-agent-deployments", clientId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("client_deployed_agents")
-        .select("*, library_agent:agents(nom, nom_agent, description, categorie, mission)")
+        .from("agent_deployments")
+        .select("*")
         .eq("client_id", clientId)
-        .order("ordre", { ascending: true });
+        .order("ordre_dans_parent", { ascending: true });
       if (error) throw error;
-      return (data || []).map(d => ({
-        ...d,
-        library_agent: d.library_agent ? {
-          nom_agent: (d.library_agent as any).nom_agent || (d.library_agent as any).nom,
-          description: (d.library_agent as any).description,
-          categorie: (d.library_agent as any).categorie,
-          mission: (d.library_agent as any).mission,
-        } : undefined
-      })) as DeployedAgent[];
+      return data as AgentDeployment[];
     },
   });
 
-  // Fetch library agents
+  // Fetch library agents (templates)
   const { data: libraryAgents = [] } = useQuery({
     queryKey: ["agents-library-public"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("agents")
-        .select("id, nom, nom_agent, description, categorie, mission")
-        .eq("est_public", true)
+        .select("id, nom, nom_agent, description, categorie, mission, parent_agent_id, niveau")
+        .or("est_public.eq.true,usage_type.eq.client")
+        .is("parent_agent_id", null) // Only root agents
         .order("nom");
       if (error) throw error;
       return (data || []).map(a => ({
@@ -177,24 +170,31 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     },
   });
 
-  // Create/Update team
+  // Create/Update crew deployment
   const saveTeamMutation = useMutation({
     mutationFn: async (data: typeof teamForm) => {
       if (editingTeam) {
         const { error } = await supabase
-          .from("client_agent_teams")
-          .update({ ...data, updated_at: new Date().toISOString() })
+          .from("crew_deployments")
+          .update({ nom: data.nom, description: data.description, actif: data.actif })
           .eq("id", editingTeam.id);
         if (error) throw error;
       } else {
         const { error } = await supabase
-          .from("client_agent_teams")
-          .insert({ ...data, client_id: clientId });
+          .from("crew_deployments")
+          .insert({ 
+            nom: data.nom, 
+            description: data.description, 
+            actif: data.actif, 
+            client_id: clientId,
+            status: 'deployed',
+            deployed_at: new Date().toISOString()
+          });
         if (error) throw error;
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["client-teams", clientId] });
+      queryClient.invalidateQueries({ queryKey: ["client-crew-deployments", clientId] });
       toast.success(editingTeam ? "Équipe mise à jour" : "Équipe créée");
       handleCloseTeamDialog();
     },
@@ -203,14 +203,14 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     },
   });
 
-  // Delete team
+  // Delete crew deployment
   const deleteTeamMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("client_agent_teams").delete().eq("id", id);
+      const { error } = await supabase.from("crew_deployments").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["client-teams", clientId] });
+      queryClient.invalidateQueries({ queryKey: ["client-crew-deployments", clientId] });
       toast.success("Équipe supprimée");
     },
     onError: (error: any) => {
@@ -218,42 +218,47 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     },
   });
 
-  // Create/Update deployed agent
+  // Create/Update agent deployment
   const saveAgentMutation = useMutation({
-    mutationFn: async (data: typeof agentForm & { team_id: string }) => {
+    mutationFn: async (data: typeof agentForm & { crew_deployment_id: string }) => {
+      const sourceAgent = libraryAgents.find(a => a.id === data.source_agent_id);
+      
       if (editingAgent) {
         const { error } = await supabase
-          .from("client_deployed_agents")
+          .from("agent_deployments")
           .update({
-            nom_personnalise: data.nom_personnalise || null,
-            instructions_supplementaires: data.instructions_supplementaires || null,
-            tools_assignes: data.tools_assignes,
+            nom: data.nom_personnalise || sourceAgent?.nom || "Agent",
+            instructions: data.instructions_supplementaires || null,
             actif: data.actif,
-            updated_at: new Date().toISOString(),
           })
           .eq("id", editingAgent.id);
         if (error) throw error;
       } else {
-        // Get max ordre
-        const existingAgents = deployedAgents.filter((a) => a.team_id === data.team_id);
-        const maxOrdre = existingAgents.length > 0 ? Math.max(...existingAgents.map((a) => a.ordre)) : -1;
+        if (!sourceAgent) throw new Error("Agent source non trouvé");
         
-        const { error } = await supabase.from("client_deployed_agents").insert({
-          team_id: data.team_id,
+        // Get max ordre
+        const existingAgents = deployedAgents.filter((a) => a.crew_deployment_id === data.crew_deployment_id);
+        const maxOrdre = existingAgents.length > 0 ? Math.max(...existingAgents.map((a) => a.ordre_dans_parent)) : -1;
+        
+        const { error } = await supabase.from("agent_deployments").insert({
+          source_agent_id: data.source_agent_id,
           client_id: clientId,
-          library_agent_id: data.library_agent_id,
-          nom_personnalise: data.nom_personnalise || null,
-          instructions_supplementaires: data.instructions_supplementaires || null,
-          tools_assignes: data.tools_assignes,
+          crew_deployment_id: data.crew_deployment_id,
+          nom: data.nom_personnalise || sourceAgent.nom,
+          prenom: null,
+          description: sourceAgent.description,
+          mission: sourceAgent.mission,
+          instructions: data.instructions_supplementaires || null,
           actif: data.actif,
-          ordre: maxOrdre + 1,
+          ordre_dans_parent: maxOrdre + 1,
           deployed_at: new Date().toISOString(),
+          status: 'deployed',
         });
         if (error) throw error;
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["client-deployed-agents", clientId] });
+      queryClient.invalidateQueries({ queryKey: ["client-agent-deployments", clientId] });
       toast.success(editingAgent ? "Agent mis à jour" : "Agent déployé");
       handleCloseAgentDialog();
     },
@@ -262,14 +267,14 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     },
   });
 
-  // Delete deployed agent
+  // Delete agent deployment
   const deleteAgentMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("client_deployed_agents").delete().eq("id", id);
+      const { error } = await supabase.from("agent_deployments").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["client-deployed-agents", clientId] });
+      queryClient.invalidateQueries({ queryKey: ["client-agent-deployments", clientId] });
       toast.success("Agent retiré de l'équipe");
     },
     onError: (error: any) => {
@@ -277,7 +282,7 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     },
   });
 
-  const handleOpenTeamDialog = (team?: Team) => {
+  const handleOpenTeamDialog = (team?: CrewDeployment) => {
     if (team) {
       setEditingTeam(team);
       setTeamForm({ nom: team.nom, description: team.description || "", actif: team.actif });
@@ -294,21 +299,21 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     setTeamForm({ nom: "", description: "", actif: true });
   };
 
-  const handleOpenAgentDialog = (teamId: string, agent?: DeployedAgent) => {
+  const handleOpenAgentDialog = (teamId: string, agent?: AgentDeployment) => {
     setSelectedTeamId(teamId);
     if (agent) {
       setEditingAgent(agent);
       setAgentForm({
-        library_agent_id: agent.library_agent_id,
-        nom_personnalise: agent.nom_personnalise || "",
-        instructions_supplementaires: agent.instructions_supplementaires || "",
-        tools_assignes: agent.tools_assignes || [],
+        source_agent_id: agent.source_agent_id,
+        nom_personnalise: agent.nom || "",
+        instructions_supplementaires: agent.instructions || "",
+        tools_assignes: [],
         actif: agent.actif,
       });
     } else {
       setEditingAgent(null);
       setAgentForm({
-        library_agent_id: "",
+        source_agent_id: "",
         nom_personnalise: "",
         instructions_supplementaires: "",
         tools_assignes: [],
@@ -323,7 +328,7 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     setEditingAgent(null);
     setSelectedTeamId(null);
     setAgentForm({
-      library_agent_id: "",
+      source_agent_id: "",
       nom_personnalise: "",
       instructions_supplementaires: "",
       tools_assignes: [],
@@ -331,24 +336,7 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     });
   };
 
-  const getTeamAgents = (teamId: string) => deployedAgents.filter((a) => a.team_id === teamId);
-
-  const getCategoryLabel = (cat: string) => {
-    const labels: Record<string, string> = {
-      crm: "CRM",
-      email: "Email",
-      website: "Site Web",
-      social: "Réseaux Sociaux",
-      ai: "IA",
-      banking: "Banque",
-      erp: "ERP",
-      storage: "Stockage",
-      communication: "Communication",
-      analytics: "Analytics",
-      other: "Autre",
-    };
-    return labels[cat] || cat;
-  };
+  const getTeamAgents = (teamId: string) => deployedAgents.filter((a) => a.crew_deployment_id === teamId);
 
   if (loadingTeams) {
     return (
@@ -362,9 +350,9 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold">Équipes IA</h3>
+          <h3 className="text-lg font-semibold">Équipes IA déployées</h3>
           <p className="text-sm text-muted-foreground">
-            Composez des équipes d'agents à partir de la bibliothèque
+            Gérez les équipes d'agents déployées pour ce client
           </p>
         </div>
         <Button onClick={() => handleOpenTeamDialog()}>
@@ -377,7 +365,7 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground">
             <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>Aucune équipe IA configurée</p>
+            <p>Aucune équipe IA déployée</p>
             <Button variant="outline" className="mt-4" onClick={() => handleOpenTeamDialog()}>
               <Plus className="w-4 h-4 mr-2" />
               Créer une équipe
@@ -444,7 +432,7 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        {teamAgents.map((agent, index) => (
+                        {teamAgents.map((agent) => (
                           <div
                             key={agent.id}
                             className="flex items-center gap-3 p-3 border rounded-lg bg-card"
@@ -455,28 +443,11 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="font-medium">
-                                {agent.nom_personnalise || agent.library_agent?.nom_agent}
+                                {agent.prenom ? `${agent.prenom} - ` : ""}{agent.nom}
                               </p>
                               <p className="text-sm text-muted-foreground truncate">
-                                {agent.library_agent?.mission || agent.library_agent?.description}
+                                {agent.mission || agent.description}
                               </p>
-                              {agent.tools_assignes?.length > 0 && (
-                                <div className="flex gap-1 mt-1 flex-wrap">
-                                  {agent.tools_assignes.slice(0, 3).map((toolId) => {
-                                    const tool = clientTools.find((t) => t.id === toolId);
-                                    return tool ? (
-                                      <Badge key={toolId} variant="outline" className="text-xs">
-                                        {tool.nom}
-                                      </Badge>
-                                    ) : null;
-                                  })}
-                                  {agent.tools_assignes.length > 3 && (
-                                    <Badge variant="outline" className="text-xs">
-                                      +{agent.tools_assignes.length - 3}
-                                    </Badge>
-                                  )}
-                                </div>
-                              )}
                             </div>
                             <Badge variant={agent.actif ? "default" : "secondary"}>
                               {agent.actif ? "Actif" : "Inactif"}
@@ -518,7 +489,9 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
       <Dialog open={showTeamDialog} onOpenChange={setShowTeamDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingTeam ? "Modifier l'équipe" : "Créer une équipe"}</DialogTitle>
+            <DialogTitle>
+              {editingTeam ? "Modifier l'équipe" : "Nouvelle équipe"}
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -552,7 +525,7 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
             </Button>
             <Button
               onClick={() => saveTeamMutation.mutate(teamForm)}
-              disabled={saveTeamMutation.isPending || !teamForm.nom.trim()}
+              disabled={!teamForm.nom || saveTeamMutation.isPending}
             >
               {saveTeamMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {editingTeam ? "Enregistrer" : "Créer"}
@@ -563,28 +536,33 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
 
       {/* Agent Dialog */}
       <Dialog open={showAgentDialog} onOpenChange={setShowAgentDialog}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editingAgent ? "Configurer l'agent" : "Ajouter un agent"}</DialogTitle>
+            <DialogTitle>
+              {editingAgent ? "Configurer l'agent" : "Ajouter un agent"}
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             {!editingAgent && (
               <div className="space-y-2">
-                <Label>Agent de la bibliothèque *</Label>
+                <Label>Agent source (template) *</Label>
                 <Select
-                  value={agentForm.library_agent_id}
-                  onValueChange={(value) => setAgentForm({ ...agentForm, library_agent_id: value })}
+                  value={agentForm.source_agent_id}
+                  onValueChange={(value) => setAgentForm({ ...agentForm, source_agent_id: value })}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner un agent" />
+                    <SelectValue placeholder="Sélectionner un agent..." />
                   </SelectTrigger>
                   <SelectContent>
                     {libraryAgents.map((agent) => (
                       <SelectItem key={agent.id} value={agent.id}>
-                        <div>
-                          <span className="font-medium">{agent.nom_agent}</span>
+                        <div className="flex items-center gap-2">
+                          <Bot className="w-4 h-4" />
+                          <span>{agent.nom_agent || agent.nom}</span>
                           {agent.categorie && (
-                            <span className="text-muted-foreground ml-2">({agent.categorie})</span>
+                            <Badge variant="outline" className="text-xs">
+                              {agent.categorie}
+                            </Badge>
                           )}
                         </div>
                       </SelectItem>
@@ -593,16 +571,14 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
                 </Select>
               </div>
             )}
-
             <div className="space-y-2">
-              <Label>Nom personnalisé (optionnel)</Label>
+              <Label>Nom personnalisé</Label>
               <Input
                 value={agentForm.nom_personnalise}
                 onChange={(e) => setAgentForm({ ...agentForm, nom_personnalise: e.target.value })}
-                placeholder="Nom affiché pour ce client..."
+                placeholder="Laisser vide pour utiliser le nom par défaut"
               />
             </div>
-
             <div className="space-y-2">
               <Label>Instructions supplémentaires</Label>
               <Textarea
@@ -611,55 +587,9 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
                   setAgentForm({ ...agentForm, instructions_supplementaires: e.target.value })
                 }
                 placeholder="Instructions spécifiques pour ce client..."
-                rows={3}
+                rows={4}
               />
             </div>
-
-            {/* Tools selection */}
-            <div className="space-y-2">
-              <Label>Outils assignés</Label>
-              {clientTools.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Aucun outil configuré pour ce client. Ajoutez des outils dans l'onglet "Outils Métier".
-                </p>
-              ) : (
-                <div className="grid grid-cols-2 gap-2 p-3 border rounded-lg max-h-48 overflow-y-auto">
-                  {clientTools.map((tool) => (
-                    <div key={tool.id} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`tool-${tool.id}`}
-                        checked={agentForm.tools_assignes.includes(tool.id)}
-                        onCheckedChange={(checked) => {
-                          if (checked) {
-                            setAgentForm({
-                              ...agentForm,
-                              tools_assignes: [...agentForm.tools_assignes, tool.id],
-                            });
-                          } else {
-                            setAgentForm({
-                              ...agentForm,
-                              tools_assignes: agentForm.tools_assignes.filter((id) => id !== tool.id),
-                            });
-                          }
-                        }}
-                      />
-                      <label htmlFor={`tool-${tool.id}`} className="text-sm cursor-pointer flex-1">
-                        <span>{tool.nom}</span>
-                        <Badge variant="outline" className="ml-2 text-xs">
-                          {getCategoryLabel(tool.categorie)}
-                        </Badge>
-                        {!tool.is_configured && (
-                          <Badge variant="destructive" className="ml-1 text-xs">
-                            Non configuré
-                          </Badge>
-                        )}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
             <div className="flex items-center gap-2">
               <Switch
                 checked={agentForm.actif}
@@ -673,13 +603,15 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
               Annuler
             </Button>
             <Button
-              onClick={() =>
-                saveAgentMutation.mutate({ ...agentForm, team_id: selectedTeamId! })
-              }
-              disabled={
-                saveAgentMutation.isPending ||
-                (!editingAgent && !agentForm.library_agent_id)
-              }
+              onClick={() => {
+                if (selectedTeamId) {
+                  saveAgentMutation.mutate({
+                    ...agentForm,
+                    crew_deployment_id: selectedTeamId,
+                  });
+                }
+              }}
+              disabled={(!editingAgent && !agentForm.source_agent_id) || saveAgentMutation.isPending}
             >
               {saveAgentMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {editingAgent ? "Enregistrer" : "Ajouter"}
