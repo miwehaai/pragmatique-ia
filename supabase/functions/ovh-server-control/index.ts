@@ -478,6 +478,39 @@ serve(async (req) => {
         );
       }
 
+      // Check for ongoing agent operations (running or pending status)
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      const { data: ongoingOps, error: opsError } = await supabase
+        .from('agent_operations')
+        .select('id, status, operation_type, started_at')
+        .or('status.eq.running,status.eq.pending')
+        .gte('started_at', fiveMinutesAgo)
+        .limit(10);
+
+      if (!opsError && ongoingOps && ongoingOps.length > 0) {
+        console.log(`Found ${ongoingOps.length} ongoing operations, updating activity and skipping shutdown`);
+        
+        // Update last activity to prevent shutdown while operations are running
+        await supabase
+          .from('server_control')
+          .update({ last_activity_at: new Date().toISOString() })
+          .eq('id', config.id);
+
+        return new Response(
+          JSON.stringify({ 
+            action: "none", 
+            reason: `${ongoingOps.length} operations in progress`,
+            ongoing_operations: ongoingOps.map(op => ({
+              id: op.id,
+              type: op.operation_type,
+              status: op.status,
+              started_at: op.started_at
+            }))
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
       // Check if idle
       const lastActivity = new Date(config.last_activity_at);
       const idleThreshold = new Date(Date.now() - config.idle_minutes * 60 * 1000);
