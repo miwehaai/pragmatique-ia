@@ -127,6 +127,128 @@ export type Database = {
           },
         ]
       }
+      agent_deliverables: {
+        Row: {
+          agent_id: string | null
+          approved_at: string | null
+          approved_by: string | null
+          client_id: string | null
+          content: string | null
+          content_json: Json | null
+          created_at: string | null
+          crew_id: string | null
+          deliverable_type: string
+          file_name: string | null
+          id: string
+          is_approved: boolean | null
+          metadata: Json | null
+          mime_type: string | null
+          operation_id: string | null
+          parent_deliverable_id: string | null
+          quality_score: number | null
+          revision_count: number | null
+          storage_path: string | null
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          client_id?: string | null
+          content?: string | null
+          content_json?: Json | null
+          created_at?: string | null
+          crew_id?: string | null
+          deliverable_type: string
+          file_name?: string | null
+          id?: string
+          is_approved?: boolean | null
+          metadata?: Json | null
+          mime_type?: string | null
+          operation_id?: string | null
+          parent_deliverable_id?: string | null
+          quality_score?: number | null
+          revision_count?: number | null
+          storage_path?: string | null
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          client_id?: string | null
+          content?: string | null
+          content_json?: Json | null
+          created_at?: string | null
+          crew_id?: string | null
+          deliverable_type?: string
+          file_name?: string | null
+          id?: string
+          is_approved?: boolean | null
+          metadata?: Json | null
+          mime_type?: string | null
+          operation_id?: string | null
+          parent_deliverable_id?: string | null
+          quality_score?: number | null
+          revision_count?: number | null
+          storage_path?: string | null
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_deliverables_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deliverables_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deliverables_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deliverables_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deliverables_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deliverables_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "agent_operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deliverables_parent_deliverable_id_fkey"
+            columns: ["parent_deliverable_id"]
+            isOneToOne: false
+            referencedRelation: "agent_deliverables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_deployments: {
         Row: {
           actif: boolean | null
@@ -134,17 +256,22 @@ export type Database = {
           api_key_id: string | null
           auth_config: Json | null
           auth_type: string | null
+          autonomous_actions: string[] | null
           backstory_crewai: string | null
+          can_generate_images: boolean | null
+          can_request_files: boolean | null
           client_id: string
           config_crewai: Json | null
           config_hash: string | null
           created_at: string | null
           crew_deployment_id: string | null
+          deliverable_types: string[] | null
           deployed_at: string | null
           deployment_target: string | null
           description: string | null
           domaine_fonctionnel: string | null
           endpoint_url: string | null
+          expertise_level: string | null
           goal_crewai: string | null
           id: string
           instructions: string | null
@@ -156,13 +283,17 @@ export type Database = {
           max_iter: number | null
           max_rpm: number | null
           mission: string | null
+          modalities: string[] | null
           niveau: number | null
           nom: string
           notes: string | null
           ordre_dans_parent: number | null
+          output_format: string | null
           parent_deployment_id: string | null
           prenom: string | null
           projet_id: string | null
+          quality_standards: Json | null
+          required_context: string[] | null
           role_crewai: string | null
           source_agent_id: string
           source_version: string | null
@@ -179,17 +310,22 @@ export type Database = {
           api_key_id?: string | null
           auth_config?: Json | null
           auth_type?: string | null
+          autonomous_actions?: string[] | null
           backstory_crewai?: string | null
+          can_generate_images?: boolean | null
+          can_request_files?: boolean | null
           client_id: string
           config_crewai?: Json | null
           config_hash?: string | null
           created_at?: string | null
           crew_deployment_id?: string | null
+          deliverable_types?: string[] | null
           deployed_at?: string | null
           deployment_target?: string | null
           description?: string | null
           domaine_fonctionnel?: string | null
           endpoint_url?: string | null
+          expertise_level?: string | null
           goal_crewai?: string | null
           id?: string
           instructions?: string | null
@@ -201,13 +337,17 @@ export type Database = {
           max_iter?: number | null
           max_rpm?: number | null
           mission?: string | null
+          modalities?: string[] | null
           niveau?: number | null
           nom: string
           notes?: string | null
           ordre_dans_parent?: number | null
+          output_format?: string | null
           parent_deployment_id?: string | null
           prenom?: string | null
           projet_id?: string | null
+          quality_standards?: Json | null
+          required_context?: string[] | null
           role_crewai?: string | null
           source_agent_id: string
           source_version?: string | null
@@ -224,17 +364,22 @@ export type Database = {
           api_key_id?: string | null
           auth_config?: Json | null
           auth_type?: string | null
+          autonomous_actions?: string[] | null
           backstory_crewai?: string | null
+          can_generate_images?: boolean | null
+          can_request_files?: boolean | null
           client_id?: string
           config_crewai?: Json | null
           config_hash?: string | null
           created_at?: string | null
           crew_deployment_id?: string | null
+          deliverable_types?: string[] | null
           deployed_at?: string | null
           deployment_target?: string | null
           description?: string | null
           domaine_fonctionnel?: string | null
           endpoint_url?: string | null
+          expertise_level?: string | null
           goal_crewai?: string | null
           id?: string
           instructions?: string | null
@@ -246,13 +391,17 @@ export type Database = {
           max_iter?: number | null
           max_rpm?: number | null
           mission?: string | null
+          modalities?: string[] | null
           niveau?: number | null
           nom?: string
           notes?: string | null
           ordre_dans_parent?: number | null
+          output_format?: string | null
           parent_deployment_id?: string | null
           prenom?: string | null
           projet_id?: string | null
+          quality_standards?: Json | null
+          required_context?: string[] | null
           role_crewai?: string | null
           source_agent_id?: string
           source_version?: string | null
@@ -552,6 +701,137 @@ export type Database = {
           },
         ]
       }
+      agent_question_templates: {
+        Row: {
+          actif: boolean | null
+          agent_id: string | null
+          category: string
+          created_at: string | null
+          id: string
+          options: Json | null
+          ordre: number | null
+          question_text: string
+          question_type: string | null
+          required: boolean | null
+          trigger_context: string | null
+        }
+        Insert: {
+          actif?: boolean | null
+          agent_id?: string | null
+          category: string
+          created_at?: string | null
+          id?: string
+          options?: Json | null
+          ordre?: number | null
+          question_text: string
+          question_type?: string | null
+          required?: boolean | null
+          trigger_context?: string | null
+        }
+        Update: {
+          actif?: boolean | null
+          agent_id?: string | null
+          category?: string
+          created_at?: string | null
+          id?: string
+          options?: Json | null
+          ordre?: number | null
+          question_text?: string
+          question_type?: string | null
+          required?: boolean | null
+          trigger_context?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_question_templates_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_question_templates_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_questions: {
+        Row: {
+          agent_id: string | null
+          answered_at: string | null
+          context_key: string | null
+          created_at: string | null
+          id: string
+          operation_id: string | null
+          options: Json | null
+          question_text: string
+          question_type: string | null
+          required: boolean | null
+          response_file_id: string | null
+          response_text: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          answered_at?: string | null
+          context_key?: string | null
+          created_at?: string | null
+          id?: string
+          operation_id?: string | null
+          options?: Json | null
+          question_text: string
+          question_type?: string | null
+          required?: boolean | null
+          response_file_id?: string | null
+          response_text?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          answered_at?: string | null
+          context_key?: string | null
+          created_at?: string | null
+          id?: string
+          operation_id?: string | null
+          options?: Json | null
+          question_text?: string
+          question_type?: string | null
+          required?: boolean | null
+          response_file_id?: string | null
+          response_text?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_questions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_questions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_questions_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "agent_operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_questions_response_file_id_fkey"
+            columns: ["response_file_id"]
+            isOneToOne: false
+            referencedRelation: "conversation_attachments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_status: {
         Row: {
           agent_id: string | null
@@ -649,15 +929,20 @@ export type Database = {
         Row: {
           actif: boolean | null
           allow_delegation: boolean | null
+          autonomous_actions: string[] | null
           backstory_crewai: string | null
+          can_generate_images: boolean | null
+          can_request_files: boolean | null
           categorie: string | null
           config_crewai: Json | null
           created_at: string
           created_by: string | null
+          deliverable_types: string[] | null
           description: string | null
           domaine_fonctionnel: string | null
           est_public: boolean | null
           est_template: boolean | null
+          expertise_level: string | null
           goal_crewai: string | null
           icon_name: string | null
           id: string
@@ -666,12 +951,16 @@ export type Database = {
           max_iter: number | null
           max_rpm: number | null
           mission: string | null
+          modalities: string[] | null
           niveau: number | null
           nom: string
           nom_agent: string | null
           ordre_dans_parent: number | null
+          output_format: string | null
           parent_agent_id: string | null
           prenom: string | null
+          quality_standards: Json | null
+          required_context: string[] | null
           role_crewai: string | null
           sources_donnees: string | null
           tools_crewai: Json | null
@@ -682,15 +971,20 @@ export type Database = {
         Insert: {
           actif?: boolean | null
           allow_delegation?: boolean | null
+          autonomous_actions?: string[] | null
           backstory_crewai?: string | null
+          can_generate_images?: boolean | null
+          can_request_files?: boolean | null
           categorie?: string | null
           config_crewai?: Json | null
           created_at?: string
           created_by?: string | null
+          deliverable_types?: string[] | null
           description?: string | null
           domaine_fonctionnel?: string | null
           est_public?: boolean | null
           est_template?: boolean | null
+          expertise_level?: string | null
           goal_crewai?: string | null
           icon_name?: string | null
           id?: string
@@ -699,12 +993,16 @@ export type Database = {
           max_iter?: number | null
           max_rpm?: number | null
           mission?: string | null
+          modalities?: string[] | null
           niveau?: number | null
           nom: string
           nom_agent?: string | null
           ordre_dans_parent?: number | null
+          output_format?: string | null
           parent_agent_id?: string | null
           prenom?: string | null
+          quality_standards?: Json | null
+          required_context?: string[] | null
           role_crewai?: string | null
           sources_donnees?: string | null
           tools_crewai?: Json | null
@@ -715,15 +1013,20 @@ export type Database = {
         Update: {
           actif?: boolean | null
           allow_delegation?: boolean | null
+          autonomous_actions?: string[] | null
           backstory_crewai?: string | null
+          can_generate_images?: boolean | null
+          can_request_files?: boolean | null
           categorie?: string | null
           config_crewai?: Json | null
           created_at?: string
           created_by?: string | null
+          deliverable_types?: string[] | null
           description?: string | null
           domaine_fonctionnel?: string | null
           est_public?: boolean | null
           est_template?: boolean | null
+          expertise_level?: string | null
           goal_crewai?: string | null
           icon_name?: string | null
           id?: string
@@ -732,12 +1035,16 @@ export type Database = {
           max_iter?: number | null
           max_rpm?: number | null
           mission?: string | null
+          modalities?: string[] | null
           niveau?: number | null
           nom?: string
           nom_agent?: string | null
           ordre_dans_parent?: number | null
+          output_format?: string | null
           parent_agent_id?: string | null
           prenom?: string | null
+          quality_standards?: Json | null
+          required_context?: string[] | null
           role_crewai?: string | null
           sources_donnees?: string | null
           tools_crewai?: Json | null
@@ -1936,6 +2243,103 @@ export type Database = {
           ville?: string | null
         }
         Relationships: []
+      }
+      conversation_attachments: {
+        Row: {
+          agent_id: string | null
+          analysis_result: Json | null
+          client_id: string | null
+          conversation_id: string | null
+          created_at: string | null
+          crew_id: string | null
+          extracted_text: string | null
+          file_name: string
+          file_size: number
+          file_type: string
+          id: string
+          metadata: Json | null
+          mime_type: string | null
+          storage_path: string
+          updated_at: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          analysis_result?: Json | null
+          client_id?: string | null
+          conversation_id?: string | null
+          created_at?: string | null
+          crew_id?: string | null
+          extracted_text?: string | null
+          file_name: string
+          file_size: number
+          file_type: string
+          id?: string
+          metadata?: Json | null
+          mime_type?: string | null
+          storage_path: string
+          updated_at?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          analysis_result?: Json | null
+          client_id?: string | null
+          conversation_id?: string | null
+          created_at?: string | null
+          crew_id?: string | null
+          extracted_text?: string | null
+          file_name?: string
+          file_size?: number
+          file_type?: string
+          id?: string
+          metadata?: Json | null
+          mime_type?: string | null
+          storage_path?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversation_attachments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_attachments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_attachments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_attachments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_attachments_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "agent_operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_attachments_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       crew_agents: {
         Row: {
@@ -6213,6 +6617,13 @@ export type Database = {
       }
     }
     Enums: {
+      agent_modality:
+        | "text"
+        | "image_input"
+        | "image_generation"
+        | "document_analysis"
+        | "audio_input"
+        | "audio_output"
       app_role: "admin" | "user" | "apporteur_affaires" | "consultant_bpi"
       auth_mode: "email" | "telephone" | "google"
       categorie_ressource: "prompts" | "modeles" | "scripts" | "workflows"
@@ -6264,6 +6675,12 @@ export type Database = {
       plan_type: "essentiel" | "pro" | "entreprise" | "sur_mesure"
       priorite: "basse" | "normale" | "haute"
       projet_statut: "en_preparation" | "en_cours" | "suspendu" | "termine"
+      question_type:
+        | "text"
+        | "choice"
+        | "file_request"
+        | "confirmation"
+        | "rating"
       suggestion_type: "performance" | "qualite" | "securite"
       taille_entreprise: "TPE" | "PME" | "ETI" | "grand_groupe"
       ticket_categorie: "bug" | "amelioration" | "question" | "formation"
@@ -6409,6 +6826,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      agent_modality: [
+        "text",
+        "image_input",
+        "image_generation",
+        "document_analysis",
+        "audio_input",
+        "audio_output",
+      ],
       app_role: ["admin", "user", "apporteur_affaires", "consultant_bpi"],
       auth_mode: ["email", "telephone", "google"],
       categorie_ressource: ["prompts", "modeles", "scripts", "workflows"],
@@ -6465,6 +6890,13 @@ export const Constants = {
       plan_type: ["essentiel", "pro", "entreprise", "sur_mesure"],
       priorite: ["basse", "normale", "haute"],
       projet_statut: ["en_preparation", "en_cours", "suspendu", "termine"],
+      question_type: [
+        "text",
+        "choice",
+        "file_request",
+        "confirmation",
+        "rating",
+      ],
       suggestion_type: ["performance", "qualite", "securite"],
       taille_entreprise: ["TPE", "PME", "ETI", "grand_groupe"],
       ticket_categorie: ["bug", "amelioration", "question", "formation"],
