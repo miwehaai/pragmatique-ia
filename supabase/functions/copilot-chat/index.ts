@@ -17,6 +17,14 @@ interface Attachment {
   content: string; // base64
 }
 
+interface ClientContext {
+  isIdentified: boolean;
+  clientName?: string;
+  userName?: string;
+  role?: string;
+  source: "user" | "client" | "unknown";
+}
+
 interface ChatRequest {
   conversationId?: string;
   source: "app" | "whatsapp" | "api";
@@ -24,6 +32,7 @@ interface ChatRequest {
   text: string;
   attachments?: Attachment[];
   clientId?: string;
+  clientContext?: ClientContext;
 }
 
 interface ToolCall {
@@ -434,7 +443,7 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     const body: ChatRequest = await req.json();
-    const { conversationId, source, externalId, text, attachments, clientId } = body;
+    const { conversationId, source, externalId, text, attachments, clientId, clientContext } = body;
 
     // Get user from auth header if present
     const authHeader = req.headers.get("Authorization");
@@ -444,6 +453,11 @@ serve(async (req) => {
       const token = authHeader.replace("Bearer ", "");
       const { data: { user } } = await supabase.auth.getUser(token);
       userId = user?.id || null;
+    }
+    
+    // Log client context for audit
+    if (clientContext) {
+      console.log(`Client context: identified=${clientContext.isIdentified}, source=${clientContext.source}, client=${clientContext.clientName}`);
     }
 
     // Get or create conversation
@@ -537,10 +551,30 @@ serve(async (req) => {
       contextInfo += `\n[L'utilisateur a joint ${pdfAttachments.length} PDF(s)]`;
     }
 
+    // Build client context for system prompt
+    let clientContextPrompt = "";
+    if (clientContext?.isIdentified) {
+      clientContextPrompt = `
+
+CONTEXTE CLIENT IDENTIFIÉ:
+- Entreprise: ${clientContext.clientName || "Non spécifié"}
+- Interlocuteur: ${clientContext.userName || "Non spécifié"}
+- Rôle: ${clientContext.role || "Non spécifié"}
+- Source d'identification: ${clientContext.source === "user" ? "Utilisateur enregistré" : "Contact entreprise"}
+
+Tu peux accéder aux données spécifiques de ce client et personnaliser tes réponses.`;
+    } else if (source === "whatsapp") {
+      // Should not happen as webhook filters unidentified users, but safety check
+      clientContextPrompt = `
+
+ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sensibles.`;
+    }
+
+    const enrichedSystemPrompt = COPILOT_SYSTEM_PROMPT + clientContextPrompt;
     const copilotPrompt = `${historyContext}\n\nUser: ${text}${contextInfo}\n\nAssistant:`;
 
     // Call copilot (Mistral)
-    const copilotRawResponse = await callOllama(copilotPrompt, COPILOT_SYSTEM_PROMPT);
+    const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt);
     const copilotResponse = parseCopilotResponse(copilotRawResponse);
 
     // Execute tool calls

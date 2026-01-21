@@ -1,10 +1,108 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+// deno-lint-ignore no-explicit-any
+type AnySupabaseClient = SupabaseClient<any, any, any>;
+
+// Client lookup result interface
+interface ClientLookupResult {
+  found: boolean;
+  userId?: string;
+  clientId?: string;
+  clientName?: string;
+  userName?: string;
+  role?: string;
+  source: "user" | "client" | "unknown";
+}
+
+// Normalize phone number for comparison
+function normalizePhone(phone: string): string {
+  let normalized = phone
+    .replace("whatsapp:", "")
+    .replace(/[\s\-\.]/g, "")
+    .trim();
+  
+  // Handle French international format: +33 → 0
+  if (normalized.startsWith("+33")) {
+    normalized = "0" + normalized.substring(3);
+  }
+  // Handle 33 without + prefix
+  if (normalized.startsWith("33") && normalized.length === 11) {
+    normalized = "0" + normalized.substring(2);
+  }
+  
+  return normalized;
+}
+
+// Lookup client by phone number
+async function lookupClientByPhone(
+  supabase: AnySupabaseClient,
+  phone: string
+): Promise<ClientLookupResult> {
+  const normalizedPhone = normalizePhone(phone);
+  
+  console.log(`Looking up client for phone: ${normalizedPhone} (original: ${phone})`);
+  
+  // Priority 1: Search in utilisateurs_client by telephone
+  const { data: userMatch, error: userError } = await supabase
+    .from("utilisateurs_client")
+    .select(`
+      id,
+      user_id,
+      client_id,
+      nom_complet,
+      role_client,
+      clients(nom_entreprise)
+    `)
+    .or(`telephone.eq.${normalizedPhone},telephone.eq.${phone},telephone.eq.+33${normalizedPhone.substring(1)}`)
+    .limit(1)
+    .maybeSingle();
+  
+  if (!userError && userMatch) {
+    // Handle joined clients data - can be array or object
+    const clientData = Array.isArray(userMatch.clients) ? userMatch.clients[0] : userMatch.clients;
+    console.log(`Found user match: ${userMatch.nom_complet} (client: ${clientData?.nom_entreprise})`);
+    return {
+      found: true,
+      userId: userMatch.user_id,
+      clientId: userMatch.client_id,
+      clientName: clientData?.nom_entreprise,
+      userName: userMatch.nom_complet,
+      role: userMatch.role_client,
+      source: "user",
+    };
+  }
+  
+  // Priority 2: Search in clients by telephone_contact
+  const { data: clientMatch, error: clientError } = await supabase
+    .from("clients")
+    .select("id, nom_entreprise, contact_principal")
+    .or(`telephone_contact.eq.${normalizedPhone},telephone_contact.eq.${phone},telephone_contact.eq.+33${normalizedPhone.substring(1)}`)
+    .limit(1)
+    .maybeSingle();
+  
+  if (!clientError && clientMatch) {
+    console.log(`Found client match: ${clientMatch.nom_entreprise}`);
+    return {
+      found: true,
+      clientId: clientMatch.id,
+      clientName: clientMatch.nom_entreprise,
+      userName: clientMatch.contact_principal,
+      source: "client",
+    };
+  }
+  
+  console.log(`No client found for phone: ${normalizedPhone}`);
+  return {
+    found: false,
+    source: "unknown",
+  };
+}
 
 // Twilio WhatsApp integration
 async function sendWhatsAppMessage(to: string, message: string): Promise<boolean> {
@@ -51,12 +149,13 @@ async function sendWhatsAppMessage(to: string, message: string): Promise<boolean
   }
 }
 
-// Call the copilot-chat function
+// Call the copilot-chat function with client context
 async function callCopilot(
   supabaseUrl: string,
   serviceKey: string,
   phone: string,
   message: string,
+  clientContext: ClientLookupResult,
   mediaUrl?: string
 ): Promise<string> {
   const response = await fetch(`${supabaseUrl}/functions/v1/copilot-chat`, {
@@ -69,6 +168,14 @@ async function callCopilot(
       source: "whatsapp",
       externalId: phone,
       text: message,
+      clientId: clientContext.clientId,
+      clientContext: {
+        isIdentified: clientContext.found,
+        clientName: clientContext.clientName,
+        userName: clientContext.userName,
+        role: clientContext.role,
+        source: clientContext.source,
+      },
       attachments: mediaUrl
         ? [
             {
@@ -163,8 +270,35 @@ serve(async (req) => {
       // Clean phone number (remove whatsapp: prefix if present)
       const phone = from.replace("whatsapp:", "");
 
-      // Call copilot
-      const reply = await callCopilot(supabaseUrl, serviceKey, phone, messageBody, mediaUrl);
+      // Lookup client by phone number
+      const clientContext = await lookupClientByPhone(supabase, phone);
+      
+      // Log the lookup attempt for audit
+      console.log(`Client lookup result for ${phone.substring(0, 6)}****: found=${clientContext.found}, source=${clientContext.source}`);
+
+      // Handle unidentified users
+      if (!clientContext.found) {
+        const refusalMessage = `Bonjour ! Ce numéro n'est pas encore enregistré dans notre système IA Partners.
+
+Pour accéder à votre espace personnel, veuillez :
+1. Contacter votre administrateur pour ajouter votre numéro
+2. Ou vous connecter sur pragmatique-ia.lovable.app
+
+À bientôt ! 🤖`;
+        
+        await sendWhatsAppMessage(phone, refusalMessage);
+        
+        return new Response(
+          '<?xml version="1.0" encoding="UTF-8"?><Response></Response>',
+          {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "text/xml" },
+          }
+        );
+      }
+
+      // Call copilot with client context
+      const reply = await callCopilot(supabaseUrl, serviceKey, phone, messageBody, clientContext, mediaUrl);
 
       // Send reply via WhatsApp
       await sendWhatsAppMessage(phone, reply);
