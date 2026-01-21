@@ -4936,6 +4936,7 @@ export type Database = {
       kpi_definitions: {
         Row: {
           actif: boolean | null
+          admin_visibility: boolean | null
           client_id: string | null
           color: string | null
           created_at: string
@@ -4954,6 +4955,7 @@ export type Database = {
         }
         Insert: {
           actif?: boolean | null
+          admin_visibility?: boolean | null
           client_id?: string | null
           color?: string | null
           created_at?: string
@@ -4972,6 +4974,7 @@ export type Database = {
         }
         Update: {
           actif?: boolean | null
+          admin_visibility?: boolean | null
           client_id?: string | null
           color?: string | null
           created_at?: string
@@ -7514,6 +7517,22 @@ export type Database = {
         }
         Returns: undefined
       }
+      get_admin_client_kpi_detail: {
+        Args: {
+          p_client_id: string
+          p_end_date?: string
+          p_start_date?: string
+        }
+        Returns: Json
+      }
+      get_admin_kpi_overview: {
+        Args: {
+          p_client_ids?: string[]
+          p_end_date?: string
+          p_start_date?: string
+        }
+        Returns: Json
+      }
       get_client_api_keys: {
         Args: never
         Returns: {
@@ -7549,6 +7568,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_kpi_benchmarks: {
+        Args: { p_end_date?: string; p_sector?: string; p_start_date?: string }
+        Returns: Json
+      }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
       get_next_document_number: { Args: { doc_type: string }; Returns: string }
       get_or_create_whatsapp_conversation: {
@@ -7581,6 +7604,7 @@ export type Database = {
         Args: { p_client_id: string; p_user_role: string }
         Returns: {
           actif: boolean | null
+          admin_visibility: boolean | null
           client_id: string | null
           color: string | null
           created_at: string

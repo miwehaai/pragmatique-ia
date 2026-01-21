@@ -38,6 +38,7 @@ import {
   Receipt,
   Sparkles,
   PenSquare,
+  BarChart3,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -83,6 +84,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "IA",
     items: [
       { title: "AI Studio", href: "/admin/ai-studio", icon: Sparkles },
+      { title: "KPI Clients", href: "/admin/kpi-clients", icon: BarChart3 },
       { title: "Workflows IA", href: "/admin/workflows", icon: Workflow },
       { title: "Monitoring IA", href: "/admin/monitoring", icon: Activity },
       { title: "Performances Ollama", href: "/admin/monitoring-ollama", icon: Cpu },
