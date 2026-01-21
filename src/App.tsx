@@ -49,6 +49,7 @@ const AdminOllamaConfig = lazy(() => import("./pages/admin/AdminOllamaConfig"));
 const AdminCharges = lazy(() => import("./pages/admin/AdminCharges"));
 const AdminAIStudioUnified = lazy(() => import("./pages/admin/AdminAIStudioUnified"));
 const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
+const AdminKpiClients = lazy(() => import("./pages/admin/AdminKpiClients"));
 
 // Blog pages - lazy loaded
 const Blog = lazy(() => import("./pages/Blog"));
@@ -146,6 +147,7 @@ const App = () => (
               <Route path="ollama-config" element={<AdminOllamaConfig />} />
               <Route path="charges" element={<AdminCharges />} />
               <Route path="blog" element={<AdminBlog />} />
+              <Route path="kpi-clients" element={<AdminKpiClients />} />
             </Route>
             
             {/* Client Portal Routes */}
