@@ -7517,6 +7517,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      estimate_hours_saved: {
+        Args: { p_duration_ms: number; p_operation_type: string }
+        Returns: number
+      }
+      estimate_value_saved: {
+        Args: { p_duration_ms: number; p_operation_type: string }
+        Returns: number
+      }
       get_admin_client_kpi_detail: {
         Args: {
           p_client_id: string
