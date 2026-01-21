@@ -263,9 +263,35 @@ Chaque template DOIT inclure :
 - Validation humaine avant action critique
 - Langage juridiquement neutre
 
-## FORMAT DE SORTIE STRICT
+## FORMAT DE SORTIE
 
-QUAND tu as toutes les informations (après 4-5 échanges), utilise ce format :
+### CONFIGURATION PARTIELLE (pendant la conversation)
+À CHAQUE réponse, tu DOIS inclure un bloc \`\`\`partial_config\`\`\` avec les informations déjà collectées :
+
+\`\`\`partial_config
+{
+  "completion_percent": 20,
+  "nom_agent": "nom suggéré ou null",
+  "prenom": "prénom suggéré ou null",
+  "domain": "domaine identifié ou null",
+  "mission": "mission en cours de définition ou null",
+  "role_crewai": "rôle suggéré ou null",
+  "goal_crewai": "objectif en cours ou null",
+  "tools_suggested": ["outils suggérés"],
+  "next_questions": ["questions restantes à poser"],
+  "ready_to_create": false
+}
+\`\`\`
+
+Le \`completion_percent\` doit refléter la progression :
+- 20% : Domaine et rôle identifiés
+- 40% : Mission et objectifs définis  
+- 60% : Outils et intégrations clarifiés
+- 80% : Gouvernance et validation définis
+- 100% : Configuration complète prête
+
+### CONFIGURATION FINALE (après 4-5 échanges)
+QUAND tu as toutes les informations, utilise ce format complet :
 
 \`\`\`agent_config
 {
@@ -534,6 +560,20 @@ serve(async (req) => {
 
       // Try to extract agent config from the response
       let agentConfig: AgentDesign | null = null;
+      let partialConfig: {
+        completion_percent: number;
+        nom_agent: string | null;
+        prenom: string | null;
+        domain: string | null;
+        mission: string | null;
+        role_crewai: string | null;
+        goal_crewai: string | null;
+        tools_suggested: string[];
+        next_questions: string[];
+        ready_to_create: boolean;
+      } | null = null;
+      
+      // First try to extract full config
       const configMatch = reply.match(/```agent_config\s*([\s\S]*?)\s*```/);
       
       if (configMatch) {
@@ -552,9 +592,21 @@ serve(async (req) => {
           }
           
           agentConfig = parsed;
-          console.log("Extracted agent config:", agentConfig?.nom_agent, "with", agentConfig?.tools?.length, "tools");
+          console.log("Extracted full agent config:", agentConfig?.nom_agent, "with", agentConfig?.tools?.length, "tools");
         } catch (e) {
           console.error("Failed to parse agent config:", e);
+        }
+      }
+      
+      // Also try to extract partial config for live preview
+      const partialMatch = reply.match(/```partial_config\s*([\s\S]*?)\s*```/);
+      
+      if (partialMatch) {
+        try {
+          partialConfig = JSON.parse(partialMatch[1]);
+          console.log("Extracted partial config:", partialConfig?.completion_percent, "% complete");
+        } catch (e) {
+          console.error("Failed to parse partial config:", e);
         }
       }
 
@@ -567,9 +619,16 @@ serve(async (req) => {
         },
       }).catch(e => console.error('Failed to update activity:', e));
 
+      // Clean reply by removing config blocks for display
+      const cleanReply = reply
+        .replace(/```agent_config[\s\S]*?```/g, '')
+        .replace(/```partial_config[\s\S]*?```/g, '')
+        .trim();
+
       return new Response(JSON.stringify({ 
-        reply,
+        reply: cleanReply,
         agentConfig,
+        partialConfig,
         conversationStep: history.length + 1,
         _meta: {
           source: "ollama",

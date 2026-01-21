@@ -90,6 +90,19 @@ interface AgentDesign {
   tasks: AgentTask[];
 }
 
+interface PartialAgentConfig {
+  completion_percent: number;
+  nom_agent: string | null;
+  prenom: string | null;
+  domain: string | null;
+  mission: string | null;
+  role_crewai: string | null;
+  goal_crewai: string | null;
+  tools_suggested: string[];
+  next_questions: string[];
+  ready_to_create: boolean;
+}
+
 interface ExistingAgent {
   id: string;
   nom_agent: string;
@@ -199,6 +212,7 @@ export function AIAgentDesignerDialog({
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [agentConfig, setAgentConfig] = useState<AgentDesign | null>(null);
+  const [partialConfig, setPartialConfig] = useState<PartialAgentConfig | null>(null);
   const [editedTasks, setEditedTasks] = useState<AgentTask[]>([]);
   const [editedTools, setEditedTools] = useState<AgentTool[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<string>("");
@@ -207,6 +221,7 @@ export function AIAgentDesignerDialog({
   const [startupMessage, setStartupMessage] = useState("");
   const [showManualEdit, setShowManualEdit] = useState(false);
   const [conversationStep, setConversationStep] = useState(0);
+  const [showLivePreview, setShowLivePreview] = useState(true);
   
   // Manual edit form state
   const [manualForm, setManualForm] = useState({
@@ -390,7 +405,13 @@ export function AIAgentDesignerDialog({
         // If agent config was extracted, save it
         if (data.agentConfig) {
           setAgentConfig(data.agentConfig);
-          toast.success("Configuration d'agent détectée ! Vérifiez et modifiez si nécessaire.");
+          setPartialConfig(null); // Clear partial when full config is ready
+          toast.success("Configuration d'agent complète ! Vous pouvez créer l'agent.");
+        }
+        
+        // If partial config was extracted, update live preview
+        if (data.partialConfig && !data.agentConfig) {
+          setPartialConfig(data.partialConfig);
         }
       }
 
@@ -500,11 +521,13 @@ export function AIAgentDesignerDialog({
   const handleReset = () => {
     setMessages([]);
     setAgentConfig(null);
+    setPartialConfig(null);
     setEditedTasks([]);
     setEditedTools([]);
     setInput("");
     setSelectedTeamId("");
     setShowManualEdit(false);
+    setShowLivePreview(true);
     setConversationStep(0);
     setManualForm({
       nom_agent: "",
@@ -581,12 +604,18 @@ export function AIAgentDesignerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="px-6 py-4 border-b">
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex items-center gap-2 flex-wrap">
             <Sparkles className="w-5 h-5 text-primary" />
             {editingAgent ? `Modifier l'agent : ${editingAgent.nom_agent}` : "Créer un agent avec l'IA"}
-            {conversationStep > 0 && !agentConfig && (
+            {partialConfig && !agentConfig && (
               <Badge variant="secondary" className="ml-2">
-                Étape {conversationStep}/5
+                {partialConfig.completion_percent}% complété
+              </Badge>
+            )}
+            {agentConfig && (
+              <Badge variant="default" className="ml-2 bg-green-600">
+                <CheckCircle2 className="w-3 h-3 mr-1" />
+                Prêt à créer
               </Badge>
             )}
           </DialogTitle>
@@ -596,7 +625,7 @@ export function AIAgentDesignerDialog({
           {/* Chat Section */}
           <div className={cn(
             "flex flex-col transition-all duration-300",
-            (agentConfig || showManualEdit) ? "w-1/2 border-r" : "w-full"
+            (agentConfig || showManualEdit || (partialConfig && showLivePreview)) ? "w-1/2 border-r" : "w-full"
           )}>
             {/* Mode toggle for editing */}
             {!editingAgent && messages.length <= 1 && (
@@ -1089,6 +1118,189 @@ export function AIAgentDesignerDialog({
             </div>
           )}
 
+          {/* Live Preview Panel - Shows partial config during conversation */}
+          {partialConfig && !agentConfig && !showManualEdit && showLivePreview && (
+            <div className="w-1/2 flex flex-col overflow-hidden">
+              <div className="px-4 py-3 border-b bg-blue-50 dark:bg-blue-950/20 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-blue-600 animate-pulse" />
+                <span className="text-sm font-medium text-blue-700 dark:text-blue-400">
+                  Template en construction
+                </span>
+                <Badge variant="outline" className="ml-2">
+                  {partialConfig.completion_percent}%
+                </Badge>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="ml-auto"
+                  onClick={() => setShowLivePreview(false)}
+                >
+                  <X className="w-3 h-3" />
+                </Button>
+              </div>
+
+              <ScrollArea className="flex-1 p-4">
+                <div className="space-y-4">
+                  {/* Progress */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Progress value={partialConfig.completion_percent} className="flex-1 h-2" />
+                        <span className="text-xs text-muted-foreground">
+                          {partialConfig.completion_percent}%
+                        </span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2 text-xs text-muted-foreground">
+                      <p>
+                        {partialConfig.completion_percent < 40 && "📋 Définition du rôle et de la mission..."}
+                        {partialConfig.completion_percent >= 40 && partialConfig.completion_percent < 60 && "🔧 Configuration des outils et intégrations..."}
+                        {partialConfig.completion_percent >= 60 && partialConfig.completion_percent < 80 && "🛡️ Définition de la gouvernance..."}
+                        {partialConfig.completion_percent >= 80 && "✅ Finalisation de la configuration..."}
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  {/* Collected Info */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Bot className="w-4 h-4" />
+                        Informations collectées
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {partialConfig.nom_agent && (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3 h-3 text-green-500" />
+                          <span className="text-xs">
+                            <span className="text-muted-foreground">Nom :</span> {partialConfig.prenom} {partialConfig.nom_agent}
+                          </span>
+                        </div>
+                      )}
+                      {partialConfig.domain && (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3 h-3 text-green-500" />
+                          <span className="text-xs">
+                            <span className="text-muted-foreground">Domaine :</span> 
+                            <Badge variant="secondary" className="ml-1">{partialConfig.domain}</Badge>
+                          </span>
+                        </div>
+                      )}
+                      {partialConfig.mission && (
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3 h-3 text-green-500 mt-0.5" />
+                          <span className="text-xs">
+                            <span className="text-muted-foreground">Mission :</span> {partialConfig.mission}
+                          </span>
+                        </div>
+                      )}
+                      {partialConfig.role_crewai && (
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3 h-3 text-green-500 mt-0.5" />
+                          <span className="text-xs">
+                            <span className="text-muted-foreground">Rôle :</span> {partialConfig.role_crewai}
+                          </span>
+                        </div>
+                      )}
+                      {partialConfig.goal_crewai && (
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3 h-3 text-green-500 mt-0.5" />
+                          <span className="text-xs">
+                            <span className="text-muted-foreground">Objectif :</span> {partialConfig.goal_crewai}
+                          </span>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* Suggested Tools */}
+                  {partialConfig.tools_suggested && partialConfig.tools_suggested.length > 0 && (
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm flex items-center gap-2">
+                          <Plug className="w-4 h-4" />
+                          Outils suggérés
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="flex flex-wrap gap-1">
+                          {partialConfig.tools_suggested.map((toolId, idx) => {
+                            const tool = AVAILABLE_TOOLS.find(t => t.id === toolId);
+                            return (
+                              <Badge key={idx} variant="outline" className="text-xs">
+                                {getToolIcon(toolId)}
+                                <span className="ml-1">{tool?.nom || toolId}</span>
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Next Questions */}
+                  {partialConfig.next_questions && partialConfig.next_questions.length > 0 && (
+                    <Card className="bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm flex items-center gap-2 text-amber-700 dark:text-amber-400">
+                          <ListChecks className="w-4 h-4" />
+                          Questions restantes
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ul className="space-y-1">
+                          {partialConfig.next_questions.map((q, idx) => (
+                            <li key={idx} className="text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                              <span className="text-amber-500">•</span>
+                              {q}
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              </ScrollArea>
+
+              {/* Early Create Button - visible when ready_to_create is true */}
+              {partialConfig.ready_to_create && (
+                <div className="p-4 border-t bg-green-50 dark:bg-green-950/20">
+                  <p className="text-xs text-green-700 dark:text-green-400 mb-2 text-center">
+                    ✨ Vous avez fourni assez d'informations pour créer l'agent
+                  </p>
+                  <Button 
+                    className="w-full" 
+                    onClick={() => {
+                      // Create agent from partial config
+                      const quickConfig: AgentDesign = {
+                        nom_agent: partialConfig.nom_agent || "Nouvel Agent",
+                        prenom: partialConfig.prenom || undefined,
+                        mission: partialConfig.mission || "",
+                        role_crewai: partialConfig.role_crewai || "",
+                        goal_crewai: partialConfig.goal_crewai || "",
+                        backstory_crewai: "",
+                        instructions: "",
+                        allow_delegation: true,
+                        tools: partialConfig.tools_suggested?.map(id => {
+                          const tool = AVAILABLE_TOOLS.find(t => t.id === id);
+                          return tool || { id, nom: id, type: "interne" as const, requires_config: false };
+                        }) || [],
+                        tasks: [],
+                      };
+                      onAgentCreated(quickConfig);
+                      handleReset();
+                      onOpenChange(false);
+                    }}
+                  >
+                    <Save className="w-4 h-4 mr-2" />
+                    Créer maintenant (version rapide)
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Agent Config Preview from AI */}
           {agentConfig && !showManualEdit && (
             <div className="w-1/2 flex flex-col overflow-hidden">
@@ -1270,7 +1482,7 @@ export function AIAgentDesignerDialog({
           )}
         </div>
 
-        {!agentConfig && !showManualEdit && (
+        {!agentConfig && !showManualEdit && !partialConfig && (
           <DialogFooter className="px-6 py-4 border-t">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Fermer
