@@ -149,7 +149,24 @@ const PRENOMS_AGENTS = [
 ];
 
 // Smart extraction of partial config from natural language response
-function extractInfoFromText(reply: string, userMessage: string, history: Message[]): {
+// Now accepts previousConfig to preserve progress (never go backwards)
+function extractInfoFromText(
+  reply: string, 
+  userMessage: string, 
+  history: Message[],
+  previousConfig?: {
+    completion_percent?: number;
+    nom_agent?: string | null;
+    prenom?: string | null;
+    domain?: string | null;
+    mission?: string | null;
+    role_crewai?: string | null;
+    goal_crewai?: string | null;
+    backstory_crewai?: string | null;
+    instructions?: string | null;
+    tools_suggested?: string[];
+  } | null
+): {
   completion_percent: number;
   nom_agent: string | null;
   prenom: string | null;
@@ -199,7 +216,7 @@ function extractInfoFromText(reply: string, userMessage: string, history: Messag
   };
   
   // Detect domain
-  let detectedDomain: string | null = null;
+  let detectedDomain: string | null = previousConfig?.domain || null;
   for (const [domain, keywords] of Object.entries(domains)) {
     if (keywords.some(kw => allText.includes(kw))) {
       detectedDomain = domain;
@@ -207,11 +224,11 @@ function extractInfoFromText(reply: string, userMessage: string, history: Messag
     }
   }
   
-  // Detect suggested tools
-  const suggestedTools: string[] = [];
+  // Detect suggested tools - merge with previous
+  const suggestedTools: Set<string> = new Set(previousConfig?.tools_suggested || []);
   for (const [tool, keywords] of Object.entries(toolMappings)) {
     if (keywords.some(kw => allText.includes(kw))) {
-      suggestedTools.push(tool);
+      suggestedTools.add(tool);
     }
   }
   
@@ -240,40 +257,48 @@ function extractInfoFromText(reply: string, userMessage: string, history: Messag
   // Calculate completion based on available info
   let completionScore = 10; // Base for having started
   if (detectedDomain) completionScore += 15;
-  if (extractedRole) completionScore += 15;
-  if (suggestedTools.length > 0) completionScore += 10;
+  if (extractedRole || previousConfig?.nom_agent) completionScore += 15;
+  if (suggestedTools.size > 0) completionScore += 10;
   if (history.length > 0) completionScore += Math.min(history.length * 10, 30);
+  // Bonus for previous enrichment - conversation progressing
+  if (previousConfig?.backstory_crewai) completionScore += 10;
+  if (previousConfig?.instructions) completionScore += 10;
+  
+  // CRITICAL: Never decrease completion - take max with previous
+  const previousPercent = previousConfig?.completion_percent || 0;
+  completionScore = Math.max(completionScore, previousPercent);
   
   // Generate partial mission from context
-  let mission: string | null = null;
-  if (detectedDomain && extractedRole) {
+  let mission: string | null = previousConfig?.mission || null;
+  if (!mission && detectedDomain && extractedRole) {
     mission = `Agent ${extractedRole} spécialisé en ${detectedDomain}`;
-  } else if (detectedDomain) {
+  } else if (!mission && detectedDomain) {
     mission = `Agent spécialisé en ${detectedDomain}`;
   }
   
   // Generate role_crewai
-  let roleCrew: string | null = null;
-  if (extractedRole) {
+  let roleCrew: string | null = previousConfig?.role_crewai || null;
+  if (!roleCrew && extractedRole) {
     roleCrew = `Expert ${extractedRole}`;
-  } else if (detectedDomain) {
+  } else if (!roleCrew && detectedDomain) {
     roleCrew = `Spécialiste ${detectedDomain}`;
   }
   
-  // Auto-assign random name
-  const randomPrenom = PRENOMS_AGENTS[Math.floor(Math.random() * PRENOMS_AGENTS.length)];
+  // Auto-assign random name only if not already set
+  const prenom = previousConfig?.prenom || PRENOMS_AGENTS[Math.floor(Math.random() * PRENOMS_AGENTS.length)];
+  const nomAgent = previousConfig?.nom_agent || (extractedRole ? `Agent ${extractedRole}` : (detectedDomain ? `Agent ${detectedDomain}` : null));
   
   return {
-    completion_percent: Math.min(completionScore, 80),
-    nom_agent: extractedRole ? `Agent ${extractedRole}` : (detectedDomain ? `Agent ${detectedDomain}` : null),
-    prenom: randomPrenom,
+    completion_percent: Math.min(completionScore, 95), // Cap at 95% for fallback
+    nom_agent: nomAgent,
+    prenom,
     domain: detectedDomain,
     mission,
     role_crewai: roleCrew,
-    goal_crewai: mission,
-    backstory_crewai: null,
-    instructions: null,
-    tools_suggested: suggestedTools.slice(0, 6),
+    goal_crewai: previousConfig?.goal_crewai || mission,
+    backstory_crewai: previousConfig?.backstory_crewai || null,
+    instructions: previousConfig?.instructions || null,
+    tools_suggested: Array.from(suggestedTools).slice(0, 6),
     next_questions: nextQuestions,
     ready_to_create: completionScore >= 60
   };
@@ -517,187 +542,204 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { message, history = [] } = await req.json() as { 
-      message: string; 
-      history: Message[];
-    };
+      const { message, history = [], previousPartialConfig = null } = await req.json() as { 
+        message: string; 
+        history: Message[];
+        previousPartialConfig?: {
+          completion_percent?: number;
+          nom_agent?: string | null;
+          prenom?: string | null;
+          domain?: string | null;
+          mission?: string | null;
+          role_crewai?: string | null;
+          goal_crewai?: string | null;
+          backstory_crewai?: string | null;
+          instructions?: string | null;
+          tools_suggested?: string[];
+        } | null;
+      };
 
-    if (!message || message.trim().length === 0) {
-      return new Response(
-        JSON.stringify({ error: "Message requis" }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
+      if (!message || message.trim().length === 0) {
+        return new Response(
+          JSON.stringify({ error: "Message requis" }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
 
-    // Get central Ollama configuration
-    const ollamaConfig = await getOllamaCentralConfig(supabase);
+      // Get central Ollama configuration
+      const ollamaConfig = await getOllamaCentralConfig(supabase);
 
-    if (!ollamaConfig || !ollamaConfig.enabled) {
-      return new Response(
-        JSON.stringify({ 
-          error: "Service IA non disponible",
-          reply: "Le service IA n'est pas configuré." 
-        }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Ensure Ollama server is running
-    const serverStatus = await ensureOllamaRunning(supabaseUrl, supabaseServiceKey);
-    
-    if (!serverStatus.ready) {
-      if (serverStatus.starting) {
-        return new Response(JSON.stringify({ 
-          serverStarting: true,
-          message: serverStatus.message || 'Le serveur IA démarre...',
-          reply: null
-        }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      } else {
+      if (!ollamaConfig || !ollamaConfig.enabled) {
         return new Response(
           JSON.stringify({ 
-            error: serverStatus.error || "Impossible de démarrer le serveur IA",
-            reply: "Le serveur IA n'a pas pu démarrer. Veuillez réessayer plus tard." 
+            error: "Service IA non disponible",
+            reply: "Le service IA n'est pas configuré." 
           }),
           { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-    }
 
-    console.log(`AI Agent Designer: Using ${ollamaConfig.endpoint} with model ${ollamaConfig.model}`);
-
-    // Build messages for Ollama
-    const ollamaMessages = [
-      { role: "system", content: SYSTEM_PROMPT },
-      ...history.map(m => ({ role: m.role, content: m.content })),
-      { role: "user", content: message }
-    ];
-
-    // Get Ollama credentials
-    const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
-    const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
-    const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
-
-    const startTime = Date.now();
-
-    // Create AbortController for timeout
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 90000); // 90 second timeout for longer conversations
-
-    try {
-      const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
-        },
-        body: JSON.stringify({
-          model: ollamaConfig.model,
-          messages: ollamaMessages,
-          stream: false,
-          options: {
-            temperature: 0.7,
-            num_predict: 3000, // More tokens for detailed configs with tools
-          }
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-      const latencyMs = Date.now() - startTime;
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`Ollama error: ${response.status}`, errorText);
-        
-        if (response.status === 401 || response.status === 403) {
+      // Ensure Ollama server is running
+      const serverStatus = await ensureOllamaRunning(supabaseUrl, supabaseServiceKey);
+      
+      if (!serverStatus.ready) {
+        if (serverStatus.starting) {
+          return new Response(JSON.stringify({ 
+            serverStarting: true,
+            message: serverStatus.message || 'Le serveur IA démarre...',
+            reply: null
+          }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        } else {
           return new Response(
             JSON.stringify({ 
-              error: "Authentification Ollama échouée",
-              reply: "Le serveur IA refuse la connexion." 
+              error: serverStatus.error || "Impossible de démarrer le serveur IA",
+              reply: "Le serveur IA n'a pas pu démarrer. Veuillez réessayer plus tard." 
             }),
             { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           );
         }
-        
-        return new Response(
-          JSON.stringify({ 
-            error: "Serveur Ollama indisponible",
-            reply: "Le serveur IA est temporairement indisponible." 
+      }
+
+      console.log(`AI Agent Designer: Using ${ollamaConfig.endpoint} with model ${ollamaConfig.model}`);
+
+      // Build messages for Ollama
+      const ollamaMessages = [
+        { role: "system", content: SYSTEM_PROMPT },
+        ...history.map(m => ({ role: m.role, content: m.content })),
+        { role: "user", content: message }
+      ];
+
+      // Get Ollama credentials
+      const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
+      const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
+      const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
+
+      const startTime = Date.now();
+
+      // Create AbortController for timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 90000); // 90 second timeout for longer conversations
+
+      try {
+        const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
+          },
+          body: JSON.stringify({
+            model: ollamaConfig.model,
+            messages: ollamaMessages,
+            stream: false,
+            options: {
+              temperature: 0.7,
+              num_predict: 3000, // More tokens for detailed configs with tools
+            }
           }),
-          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-      }
+          signal: controller.signal,
+        });
 
-      const data = await response.json();
-      const reply = data.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
+        clearTimeout(timeoutId);
+        const latencyMs = Date.now() - startTime;
 
-      console.log(`AI Agent Designer: Response in ${latencyMs}ms`);
-
-      // Try to extract agent config from the response
-      let agentConfig: AgentDesign | null = null;
-      let partialConfig: {
-        completion_percent: number;
-        nom_agent: string | null;
-        prenom: string | null;
-        domain: string | null;
-        mission: string | null;
-        role_crewai: string | null;
-        goal_crewai: string | null;
-        backstory_crewai: string | null;
-        instructions: string | null;
-        tools_suggested: string[];
-        next_questions: string[];
-        ready_to_create: boolean;
-      } | null = null;
-      
-      // First try to extract full config
-      const configMatch = reply.match(/```agent_config\s*([\s\S]*?)\s*```/);
-      
-      if (configMatch) {
-        try {
-          const parsed = JSON.parse(configMatch[1]);
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error(`Ollama error: ${response.status}`, errorText);
           
-          // Ajouter un prénom automatique si non fourni
-          if (!parsed.prenom) {
-            const randomIndex = Math.floor(Math.random() * PRENOMS_AGENTS.length);
-            parsed.prenom = PRENOMS_AGENTS[randomIndex];
+          if (response.status === 401 || response.status === 403) {
+            return new Response(
+              JSON.stringify({ 
+                error: "Authentification Ollama échouée",
+                reply: "Le serveur IA refuse la connexion." 
+              }),
+              { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
           }
           
-          // S'assurer que tools existe
-          if (!parsed.tools) {
-            parsed.tools = [];
+          return new Response(
+            JSON.stringify({ 
+              error: "Serveur Ollama indisponible",
+              reply: "Le serveur IA est temporairement indisponible." 
+            }),
+            { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const data = await response.json();
+        const reply = data.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
+
+        console.log(`AI Agent Designer: Response in ${latencyMs}ms`);
+
+        // Try to extract agent config from the response
+        let agentConfig: AgentDesign | null = null;
+        let partialConfig: {
+          completion_percent: number;
+          nom_agent: string | null;
+          prenom: string | null;
+          domain: string | null;
+          mission: string | null;
+          role_crewai: string | null;
+          goal_crewai: string | null;
+          backstory_crewai: string | null;
+          instructions: string | null;
+          tools_suggested: string[];
+          next_questions: string[];
+          ready_to_create: boolean;
+        } | null = null;
+        
+        // First try to extract full config
+        const configMatch = reply.match(/```agent_config\s*([\s\S]*?)\s*```/);
+        
+        if (configMatch) {
+          try {
+            const parsed = JSON.parse(configMatch[1]);
+            
+            // Ajouter un prénom automatique si non fourni
+            if (!parsed.prenom) {
+              const randomIndex = Math.floor(Math.random() * PRENOMS_AGENTS.length);
+              parsed.prenom = PRENOMS_AGENTS[randomIndex];
+            }
+            
+            // S'assurer que tools existe
+            if (!parsed.tools) {
+              parsed.tools = [];
+            }
+            
+            agentConfig = parsed;
+            console.log("Extracted full agent config:", agentConfig?.nom_agent, "with", agentConfig?.tools?.length, "tools");
+          } catch (e) {
+            console.error("Failed to parse agent config:", e);
           }
-          
-          agentConfig = parsed;
-          console.log("Extracted full agent config:", agentConfig?.nom_agent, "with", agentConfig?.tools?.length, "tools");
-        } catch (e) {
-          console.error("Failed to parse agent config:", e);
         }
-      }
-      
-      // Also try to extract partial config for live preview
-      const partialMatch = reply.match(/```partial_config\s*([\s\S]*?)\s*```/);
-      
-      if (partialMatch) {
-        try {
-          partialConfig = JSON.parse(partialMatch[1]);
-          console.log("Extracted partial config:", partialConfig?.completion_percent, "% complete");
-        } catch (e) {
-          console.error("Failed to parse partial config:", e);
+        
+        // Also try to extract partial config for live preview
+        const partialMatch = reply.match(/```partial_config\s*([\s\S]*?)\s*```/);
+        
+        if (partialMatch) {
+          try {
+            const parsedPartial = JSON.parse(partialMatch[1]);
+            // CRITICAL: Never decrease completion - take max with previous
+            const previousPercent = previousPartialConfig?.completion_percent || 0;
+            parsedPartial.completion_percent = Math.max(parsedPartial.completion_percent || 0, previousPercent);
+            partialConfig = parsedPartial;
+            console.log("Extracted partial config:", partialConfig?.completion_percent, "% complete (previous was", previousPercent, "%)");
+          } catch (e) {
+            console.error("Failed to parse partial config:", e);
+          }
         }
-      }
-      
-      // FALLBACK: If no partial config but no full agent config either,
-      // intelligently extract information from the response text
-      if (!partialConfig && !agentConfig) {
-        const extractedInfo = extractInfoFromText(reply, message, history);
-        if (extractedInfo) {
-          partialConfig = extractedInfo;
-          console.log("Generated partial config from text analysis:", extractedInfo.completion_percent, "% complete");
+        
+        // FALLBACK: If no partial config but no full agent config either,
+        // intelligently extract information from the response text
+        // Now passes previousPartialConfig to preserve progress
+        if (!partialConfig && !agentConfig) {
+          const extractedInfo = extractInfoFromText(reply, message, history, previousPartialConfig);
+          if (extractedInfo) {
+            partialConfig = extractedInfo;
+            console.log("Generated partial config from text analysis:", extractedInfo.completion_percent, "% complete");
+          }
         }
-      }
 
       // Update activity to keep server alive
       fetch(`${supabaseUrl}/functions/v1/ovh-server-control/update-activity`, {
