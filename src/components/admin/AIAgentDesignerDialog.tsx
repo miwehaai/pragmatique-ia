@@ -358,7 +358,9 @@ export function AIAgentDesignerDialog({
       const { data, error } = await supabase.functions.invoke("ai-agent-designer", {
         body: {
           message: userMessage,
-          history: currentHistory
+          history: currentHistory,
+          // Send previous partial config to preserve progress
+          previousPartialConfig: partialConfig
         }
       });
 
