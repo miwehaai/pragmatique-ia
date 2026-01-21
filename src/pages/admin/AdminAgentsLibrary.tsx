@@ -199,6 +199,11 @@ export default function AdminAgentsLibrary() {
   // Handle agent created/updated from AI Designer
   const handleAgentFromDesigner = async (agentDesign: any) => {
     const agentName = agentDesign.nom_agent || agentDesign.nom;
+    if (!agentName?.trim()) {
+      toast.error("Le nom de l'agent est requis");
+      return;
+    }
+    
     const dataToSave = {
       nom: agentName,
       nom_agent: agentName,
@@ -218,19 +223,23 @@ export default function AdminAgentsLibrary() {
       version: agentDesign.version || "1.0",
       usage_type: agentDesign.usage_type || "both",
       config_crewai: agentDesign.personality || {},
+      tools_crewai: agentDesign.tools?.map((t: any) => t.id || t) || [],
     };
 
     try {
       if (agentDesign.id) {
-        await supabase.from("agents").update({ ...dataToSave, updated_at: new Date().toISOString() }).eq("id", agentDesign.id);
+        const { error } = await supabase.from("agents").update({ ...dataToSave, updated_at: new Date().toISOString() }).eq("id", agentDesign.id);
+        if (error) throw error;
         toast.success("Agent mis à jour");
       } else {
-        await supabase.from("agents").insert(dataToSave);
-        toast.success("Agent créé");
+        const { error } = await supabase.from("agents").insert(dataToSave);
+        if (error) throw error;
+        toast.success("Agent créé avec succès !");
       }
       queryClient.invalidateQueries({ queryKey: ["agents-library"] });
     } catch (error: any) {
-      toast.error(error.message || "Erreur");
+      console.error("Erreur sauvegarde agent:", error);
+      toast.error(error.message || "Erreur lors de la sauvegarde");
     }
   };
 
