@@ -558,7 +558,7 @@ serve(async (req) => {
                 supabase,
                 action.args as { prompt: string; negative_prompt?: string; style?: string },
                 userId!,
-                convId,
+                convId!,
                 userMessage.id
               );
               createdArtifacts.push({
@@ -576,7 +576,7 @@ serve(async (req) => {
                   supabase,
                   { image: imageToAnalyze, prompt: (action.args as { prompt?: string }).prompt },
                   userId!,
-                  convId,
+                  convId!,
                   userMessage.id
                 );
                 createdArtifacts.push({
@@ -594,7 +594,7 @@ serve(async (req) => {
                   supabase,
                   { pdf: pdfToAnalyze, instructions: (action.args as { instructions?: string }).instructions },
                   userId!,
-                  convId,
+                  convId!,
                   userMessage.id
                 );
                 createdArtifacts.push({
