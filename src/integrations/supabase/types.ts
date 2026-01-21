@@ -112,6 +112,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "activations_integration_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "activations_integration_integration_id_fkey"
             columns: ["integration_id"]
             isOneToOne: false
@@ -225,6 +232,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_deliverables_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "agent_deliverables_crew_id_fkey"
@@ -462,6 +476,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "agent_deployments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "agent_deployments_crew_deployment_id_fkey"
             columns: ["crew_deployment_id"]
             isOneToOne: false
@@ -592,6 +613,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "agent_missions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "agent_missions_crew_id_fkey"
             columns: ["crew_id"]
             isOneToOne: false
@@ -711,6 +739,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_operations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "agent_operations_crew_id_fkey"
@@ -942,6 +977,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_status_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "agent_status_deployment_id_fkey"
@@ -1320,6 +1362,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_artifacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "ai_artifacts_conversation_id_fkey"
@@ -1998,6 +2047,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "cles_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "cles_api_original_key_id_fkey"
             columns: ["original_key_id"]
             isOneToOne: false
@@ -2081,6 +2137,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "client_integrations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "client_integrations_template_id_fkey"
             columns: ["template_id"]
             isOneToOne: false
@@ -2134,6 +2197,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tool_secrets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_tool_secrets_tool_id_fkey"
@@ -2201,6 +2271,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tools_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "client_tools_template_id_fkey"
@@ -2345,6 +2422,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "commissions_document_id_fkey"
@@ -2564,6 +2648,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "conversation_attachments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "conversation_attachments_conversation_id_fkey"
             columns: ["conversation_id"]
             isOneToOne: false
@@ -2630,6 +2721,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "copilot_conversations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
         ]
       }
@@ -2858,6 +2956,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "crew_deployments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "crew_deployments_projet_id_fkey"
             columns: ["projet_id"]
             isOneToOne: false
@@ -2995,6 +3100,13 @@ export type Database = {
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "crews_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
         ]
       }
       demandes_inscription: {
@@ -3125,6 +3237,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "demandes_paiement_partenaire_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "demandes_paiement_partenaire_commission_id_fkey"
             columns: ["commission_id"]
             isOneToOne: false
@@ -3252,6 +3371,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "demandes_signature_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "demandes_signature_document_id_fkey"
             columns: ["document_id"]
             isOneToOne: false
@@ -3370,6 +3496,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "documents_document_parent_id_fkey"
             columns: ["document_parent_id"]
             isOneToOne: false
@@ -3446,6 +3579,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "documents_client_projet_id_fkey"
@@ -3569,6 +3709,13 @@ export type Database = {
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "equipes_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
         ]
       }
       etapes_accompagnement: {
@@ -3634,6 +3781,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "etapes_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "etapes_client_etape_id_fkey"
@@ -3835,6 +3989,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "executions_crewai_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "executions_crewai_utilisateur_id_fkey"
@@ -4140,6 +4301,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "generated_images_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "generated_images_crew_id_fkey"
             columns: ["crew_id"]
             isOneToOne: false
@@ -4204,6 +4372,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historique_blocages_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
         ]
       }
@@ -4300,6 +4475,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historique_renouvellements_api_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
         ]
       }
@@ -4751,6 +4933,229 @@ export type Database = {
         }
         Relationships: []
       }
+      kpi_definitions: {
+        Row: {
+          actif: boolean | null
+          client_id: string | null
+          color: string | null
+          created_at: string
+          description: string | null
+          formula: Json | null
+          icon_name: string | null
+          id: string
+          key: string
+          label: string
+          ordre: number | null
+          unit: string | null
+          updated_at: string
+          visibility: string
+        }
+        Insert: {
+          actif?: boolean | null
+          client_id?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          formula?: Json | null
+          icon_name?: string | null
+          id?: string
+          key: string
+          label: string
+          ordre?: number | null
+          unit?: string | null
+          updated_at?: string
+          visibility?: string
+        }
+        Update: {
+          actif?: boolean | null
+          client_id?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          formula?: Json | null
+          icon_name?: string | null
+          id?: string
+          key?: string
+          label?: string
+          ordre?: number | null
+          unit?: string | null
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kpi_definitions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_definitions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_definitions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
+      kpi_events: {
+        Row: {
+          agent_id: string | null
+          client_id: string | null
+          created_at: string
+          crew_id: string | null
+          event_scope: string | null
+          event_type: string
+          id: string
+          meta: Json | null
+          projet_id: string | null
+          user_id: string | null
+          value: number | null
+        }
+        Insert: {
+          agent_id?: string | null
+          client_id?: string | null
+          created_at?: string
+          crew_id?: string | null
+          event_scope?: string | null
+          event_type: string
+          id?: string
+          meta?: Json | null
+          projet_id?: string | null
+          user_id?: string | null
+          value?: number | null
+        }
+        Update: {
+          agent_id?: string | null
+          client_id?: string | null
+          created_at?: string
+          crew_id?: string | null
+          event_scope?: string | null
+          event_type?: string
+          id?: string
+          meta?: Json | null
+          projet_id?: string | null
+          user_id?: string | null
+          value?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kpi_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "kpi_events_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_events_projet_id_fkey"
+            columns: ["projet_id"]
+            isOneToOne: false
+            referencedRelation: "projets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kpi_snapshots: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          id: string
+          kpi_key: string
+          meta: Json | null
+          period_end: string
+          period_start: string
+          period_type: string
+          value: number
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          kpi_key: string
+          meta?: Json | null
+          period_end: string
+          period_start: string
+          period_type?: string
+          value?: number
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          kpi_key?: string
+          meta?: Json | null
+          period_end?: string
+          period_start?: string
+          period_type?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kpi_snapshots_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_snapshots_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kpi_snapshots_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           annual_revenue: string | null
@@ -4846,6 +5251,13 @@ export type Database = {
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "leads_converted_client_id_fkey"
+            columns: ["converted_client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
         ]
       }
       licences: {
@@ -4920,6 +5332,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "licences_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "licences_projet_id_fkey"
@@ -5113,6 +5532,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mission_executions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "mission_executions_mission_id_fkey"
@@ -5523,6 +5949,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "notifications_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "notifications_client_utilisateur_id_fkey"
             columns: ["utilisateur_id"]
             isOneToOne: false
@@ -5696,6 +6129,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ollama_metrics_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "ollama_metrics_execution_id_fkey"
@@ -5923,6 +6363,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "projets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "projets_etape_actuelle_id_fkey"
             columns: ["etape_actuelle_id"]
             isOneToOne: false
@@ -6089,6 +6536,13 @@ export type Database = {
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "session_tokens_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
         ]
       }
       suggestions_ia_ops: {
@@ -6230,6 +6684,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sync_logs_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
         ]
       }
@@ -6526,6 +6987,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tickets_support_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "tickets_support_projet_id_fkey"
             columns: ["projet_id"]
             isOneToOne: false
@@ -6701,6 +7169,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "utilisateurs_client_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
             foreignKeyName: "utilisateurs_client_equipe_id_fkey"
             columns: ["equipe_id"]
             isOneToOne: false
@@ -6856,6 +7331,39 @@ export type Database = {
           },
         ]
       }
+      kpi_calculated: {
+        Row: {
+          avg_processing_time_ms: number | null
+          client_id: string | null
+          contents_approved: number | null
+          contents_reviewed: number | null
+          documents_analyzed: number | null
+          images_generated: number | null
+          total_operations: number | null
+          total_tokens_used: number | null
+        }
+        Insert: {
+          avg_processing_time_ms?: never
+          client_id?: string | null
+          contents_approved?: never
+          contents_reviewed?: never
+          documents_analyzed?: never
+          images_generated?: never
+          total_operations?: never
+          total_tokens_used?: never
+        }
+        Update: {
+          avg_processing_time_ms?: never
+          client_id?: string | null
+          contents_approved?: never
+          contents_reviewed?: never
+          documents_analyzed?: never
+          images_generated?: never
+          total_operations?: never
+          total_tokens_used?: never
+        }
+        Relationships: []
+      }
       ollama_client_stats: {
         Row: {
           avg_latency_ms: number | null
@@ -6883,6 +7391,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "clients_vue_partenaires"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ollama_metrics_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
           },
         ]
       }
@@ -6912,6 +7427,22 @@ export type Database = {
       activate_deployment_killswitch: {
         Args: { p_deployment_id: string; p_reason?: string }
         Returns: boolean
+      }
+      calculate_hours_saved: {
+        Args: {
+          p_client_id: string
+          p_end_date?: string
+          p_start_date?: string
+        }
+        Returns: number
+      }
+      calculate_value_saved: {
+        Args: {
+          p_client_id: string
+          p_end_date?: string
+          p_start_date?: string
+        }
+        Returns: number
       }
       check_api_rate_limit: {
         Args: { p_api_key_id: string; p_rate_limit: number }
@@ -6990,6 +7521,15 @@ export type Database = {
           projet_id: string
         }[]
       }
+      get_client_kpi_dashboard: {
+        Args: {
+          p_client_id: string
+          p_end_date?: string
+          p_start_date?: string
+          p_user_role: string
+        }
+        Returns: Json
+      }
       get_deposit_total_for_quote: {
         Args: { quote_id: string }
         Returns: number
@@ -7022,6 +7562,31 @@ export type Database = {
         }[]
       }
       get_user_client_id: { Args: never; Returns: string }
+      get_visible_kpi_definitions: {
+        Args: { p_client_id: string; p_user_role: string }
+        Returns: {
+          actif: boolean | null
+          client_id: string | null
+          color: string | null
+          created_at: string
+          description: string | null
+          formula: Json | null
+          icon_name: string | null
+          id: string
+          key: string
+          label: string
+          ordre: number | null
+          unit: string | null
+          updated_at: string
+          visibility: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "kpi_definitions"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -7039,6 +7604,19 @@ export type Database = {
       is_finance: { Args: never; Returns: boolean }
       is_login_blocked: { Args: { check_email: string }; Returns: boolean }
       is_referent_ia: { Args: never; Returns: boolean }
+      log_kpi_event: {
+        Args: {
+          p_agent_id?: string
+          p_client_id: string
+          p_crew_id?: string
+          p_event_type: string
+          p_meta?: Json
+          p_projet_id?: string
+          p_user_id?: string
+          p_value?: number
+        }
+        Returns: string
+      }
       mark_key_pending_renewal: { Args: { p_key_id: string }; Returns: boolean }
       preview_next_document_number: {
         Args: { doc_type: string }

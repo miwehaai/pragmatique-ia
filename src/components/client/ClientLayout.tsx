@@ -59,6 +59,7 @@ const URL_TO_ONBOARDING_CODE: Record<string, string> = {
   "/portail/workflows": "workflow_ia",
   "/portail/monitoring": "monitoring_ia",
   "/portail/impact": "kpis_ia",
+  "/portail/kpi": "kpis_ia",
   "/portail/sandbox": "sandbox",
 };
 
@@ -85,7 +86,7 @@ const navGroups: { titleKey: string; items: NavItem[] }[] = [
       { titleKey: "portal.nav.aiWorkflows", href: "/portail/workflows", icon: GitBranch, roles: ["admin_client", "referent_ia"] },
       { titleKey: "portal.nav.sandbox", href: "/portail/sandbox", icon: FlaskConical, roles: ["admin_client", "referent_ia"] },
       { titleKey: "portal.nav.aiMonitoring", href: "/portail/monitoring", icon: Activity, roles: ["admin_client", "referent_ia"] },
-      { titleKey: "portal.nav.aiKpis", href: "/portail/impact", icon: TrendingUp, roles: ["admin_client", "referent_ia", "finance"] },
+      { titleKey: "portal.nav.aiKpis", href: "/portail/kpi", icon: TrendingUp },
     ],
   },
   {
