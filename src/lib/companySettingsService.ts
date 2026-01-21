@@ -28,6 +28,14 @@ export interface CompanySettings {
   mention_penalites: string | null;
   mention_escompte: string | null;
   mention_mediateur: string | null;
+  // Configuration multimodale
+  comfyui_endpoint: string | null;
+  comfyui_enabled: boolean | null;
+  comfyui_workflow_default: string | null;
+  blackllava_model: string | null;
+  orchestrator_endpoint: string | null;
+  orchestrator_enabled: boolean | null;
+  multimodal_enabled: boolean | null;
 }
 
 // Cache pour éviter les appels répétés

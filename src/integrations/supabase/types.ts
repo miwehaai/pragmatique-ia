@@ -2155,9 +2155,13 @@ export type Database = {
         Row: {
           adresse: string | null
           ai_provider: string | null
+          blackllava_model: string | null
           capital_social: number | null
           code_ape: string | null
           code_postal: string | null
+          comfyui_enabled: boolean | null
+          comfyui_endpoint: string | null
+          comfyui_workflow_default: string | null
           created_at: string
           delai_paiement_jours: number | null
           email: string | null
@@ -2167,11 +2171,14 @@ export type Database = {
           mention_escompte: string | null
           mention_mediateur: string | null
           mention_penalites: string | null
+          multimodal_enabled: boolean | null
           numero_tva: string | null
           ollama_central_enabled: boolean | null
           ollama_central_endpoint: string | null
           ollama_central_model: string | null
           ollama_vision_model: string | null
+          orchestrator_enabled: boolean | null
+          orchestrator_endpoint: string | null
           pays: string | null
           raison_sociale: string
           rcs_ville: string | null
@@ -2187,9 +2194,13 @@ export type Database = {
         Insert: {
           adresse?: string | null
           ai_provider?: string | null
+          blackllava_model?: string | null
           capital_social?: number | null
           code_ape?: string | null
           code_postal?: string | null
+          comfyui_enabled?: boolean | null
+          comfyui_endpoint?: string | null
+          comfyui_workflow_default?: string | null
           created_at?: string
           delai_paiement_jours?: number | null
           email?: string | null
@@ -2199,11 +2210,14 @@ export type Database = {
           mention_escompte?: string | null
           mention_mediateur?: string | null
           mention_penalites?: string | null
+          multimodal_enabled?: boolean | null
           numero_tva?: string | null
           ollama_central_enabled?: boolean | null
           ollama_central_endpoint?: string | null
           ollama_central_model?: string | null
           ollama_vision_model?: string | null
+          orchestrator_enabled?: boolean | null
+          orchestrator_endpoint?: string | null
           pays?: string | null
           raison_sociale?: string
           rcs_ville?: string | null
@@ -2219,9 +2233,13 @@ export type Database = {
         Update: {
           adresse?: string | null
           ai_provider?: string | null
+          blackllava_model?: string | null
           capital_social?: number | null
           code_ape?: string | null
           code_postal?: string | null
+          comfyui_enabled?: boolean | null
+          comfyui_endpoint?: string | null
+          comfyui_workflow_default?: string | null
           created_at?: string
           delai_paiement_jours?: number | null
           email?: string | null
@@ -2231,11 +2249,14 @@ export type Database = {
           mention_escompte?: string | null
           mention_mediateur?: string | null
           mention_penalites?: string | null
+          multimodal_enabled?: boolean | null
           numero_tva?: string | null
           ollama_central_enabled?: boolean | null
           ollama_central_endpoint?: string | null
           ollama_central_model?: string | null
           ollama_vision_model?: string | null
+          orchestrator_enabled?: boolean | null
+          orchestrator_endpoint?: string | null
           pays?: string | null
           raison_sociale?: string
           rcs_ville?: string | null
