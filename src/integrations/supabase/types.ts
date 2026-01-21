@@ -261,10 +261,12 @@ export type Database = {
           can_generate_images: boolean | null
           can_request_files: boolean | null
           client_id: string
+          comfyui_workflows: string[] | null
           config_crewai: Json | null
           config_hash: string | null
           created_at: string | null
           crew_deployment_id: string | null
+          default_image_style: string | null
           deliverable_types: string[] | null
           deployed_at: string | null
           deployment_target: string | null
@@ -274,6 +276,8 @@ export type Database = {
           expertise_level: string | null
           goal_crewai: string | null
           id: string
+          image_generation_enabled: boolean | null
+          image_quality_preset: string | null
           instructions: string | null
           killswitch_activated: boolean | null
           killswitch_activated_at: string | null
@@ -294,6 +298,7 @@ export type Database = {
           projet_id: string | null
           quality_standards: Json | null
           required_context: string[] | null
+          requires_human_validation: boolean | null
           role_crewai: string | null
           source_agent_id: string
           source_version: string | null
@@ -303,6 +308,10 @@ export type Database = {
           sync_status: string | null
           tools_crewai: Json | null
           updated_at: string | null
+          validation_types: string[] | null
+          vision_enabled: boolean | null
+          vision_instructions: string | null
+          vision_model: string | null
         }
         Insert: {
           actif?: boolean | null
@@ -315,10 +324,12 @@ export type Database = {
           can_generate_images?: boolean | null
           can_request_files?: boolean | null
           client_id: string
+          comfyui_workflows?: string[] | null
           config_crewai?: Json | null
           config_hash?: string | null
           created_at?: string | null
           crew_deployment_id?: string | null
+          default_image_style?: string | null
           deliverable_types?: string[] | null
           deployed_at?: string | null
           deployment_target?: string | null
@@ -328,6 +339,8 @@ export type Database = {
           expertise_level?: string | null
           goal_crewai?: string | null
           id?: string
+          image_generation_enabled?: boolean | null
+          image_quality_preset?: string | null
           instructions?: string | null
           killswitch_activated?: boolean | null
           killswitch_activated_at?: string | null
@@ -348,6 +361,7 @@ export type Database = {
           projet_id?: string | null
           quality_standards?: Json | null
           required_context?: string[] | null
+          requires_human_validation?: boolean | null
           role_crewai?: string | null
           source_agent_id: string
           source_version?: string | null
@@ -357,6 +371,10 @@ export type Database = {
           sync_status?: string | null
           tools_crewai?: Json | null
           updated_at?: string | null
+          validation_types?: string[] | null
+          vision_enabled?: boolean | null
+          vision_instructions?: string | null
+          vision_model?: string | null
         }
         Update: {
           actif?: boolean | null
@@ -369,10 +387,12 @@ export type Database = {
           can_generate_images?: boolean | null
           can_request_files?: boolean | null
           client_id?: string
+          comfyui_workflows?: string[] | null
           config_crewai?: Json | null
           config_hash?: string | null
           created_at?: string | null
           crew_deployment_id?: string | null
+          default_image_style?: string | null
           deliverable_types?: string[] | null
           deployed_at?: string | null
           deployment_target?: string | null
@@ -382,6 +402,8 @@ export type Database = {
           expertise_level?: string | null
           goal_crewai?: string | null
           id?: string
+          image_generation_enabled?: boolean | null
+          image_quality_preset?: string | null
           instructions?: string | null
           killswitch_activated?: boolean | null
           killswitch_activated_at?: string | null
@@ -402,6 +424,7 @@ export type Database = {
           projet_id?: string | null
           quality_standards?: Json | null
           required_context?: string[] | null
+          requires_human_validation?: boolean | null
           role_crewai?: string | null
           source_agent_id?: string
           source_version?: string | null
@@ -411,6 +434,10 @@ export type Database = {
           sync_status?: string | null
           tools_crewai?: Json | null
           updated_at?: string | null
+          validation_types?: string[] | null
+          vision_enabled?: boolean | null
+          vision_instructions?: string | null
+          vision_model?: string | null
         }
         Relationships: [
           {
@@ -934,9 +961,11 @@ export type Database = {
           can_generate_images: boolean | null
           can_request_files: boolean | null
           categorie: string | null
+          comfyui_workflows: string[] | null
           config_crewai: Json | null
           created_at: string
           created_by: string | null
+          default_image_style: string | null
           deliverable_types: string[] | null
           description: string | null
           domaine_fonctionnel: string | null
@@ -946,6 +975,8 @@ export type Database = {
           goal_crewai: string | null
           icon_name: string | null
           id: string
+          image_generation_enabled: boolean | null
+          image_quality_preset: string | null
           instructions: string | null
           limites: string | null
           max_iter: number | null
@@ -961,12 +992,17 @@ export type Database = {
           prenom: string | null
           quality_standards: Json | null
           required_context: string[] | null
+          requires_human_validation: boolean | null
           role_crewai: string | null
           sources_donnees: string | null
           tools_crewai: Json | null
           updated_at: string
           usage_type: string
+          validation_types: string[] | null
           version: string | null
+          vision_enabled: boolean | null
+          vision_instructions: string | null
+          vision_model: string | null
         }
         Insert: {
           actif?: boolean | null
@@ -976,9 +1012,11 @@ export type Database = {
           can_generate_images?: boolean | null
           can_request_files?: boolean | null
           categorie?: string | null
+          comfyui_workflows?: string[] | null
           config_crewai?: Json | null
           created_at?: string
           created_by?: string | null
+          default_image_style?: string | null
           deliverable_types?: string[] | null
           description?: string | null
           domaine_fonctionnel?: string | null
@@ -988,6 +1026,8 @@ export type Database = {
           goal_crewai?: string | null
           icon_name?: string | null
           id?: string
+          image_generation_enabled?: boolean | null
+          image_quality_preset?: string | null
           instructions?: string | null
           limites?: string | null
           max_iter?: number | null
@@ -1003,12 +1043,17 @@ export type Database = {
           prenom?: string | null
           quality_standards?: Json | null
           required_context?: string[] | null
+          requires_human_validation?: boolean | null
           role_crewai?: string | null
           sources_donnees?: string | null
           tools_crewai?: Json | null
           updated_at?: string
           usage_type?: string
+          validation_types?: string[] | null
           version?: string | null
+          vision_enabled?: boolean | null
+          vision_instructions?: string | null
+          vision_model?: string | null
         }
         Update: {
           actif?: boolean | null
@@ -1018,9 +1063,11 @@ export type Database = {
           can_generate_images?: boolean | null
           can_request_files?: boolean | null
           categorie?: string | null
+          comfyui_workflows?: string[] | null
           config_crewai?: Json | null
           created_at?: string
           created_by?: string | null
+          default_image_style?: string | null
           deliverable_types?: string[] | null
           description?: string | null
           domaine_fonctionnel?: string | null
@@ -1030,6 +1077,8 @@ export type Database = {
           goal_crewai?: string | null
           icon_name?: string | null
           id?: string
+          image_generation_enabled?: boolean | null
+          image_quality_preset?: string | null
           instructions?: string | null
           limites?: string | null
           max_iter?: number | null
@@ -1045,12 +1094,17 @@ export type Database = {
           prenom?: string | null
           quality_standards?: Json | null
           required_context?: string[] | null
+          requires_human_validation?: boolean | null
           role_crewai?: string | null
           sources_donnees?: string | null
           tools_crewai?: Json | null
           updated_at?: string
           usage_type?: string
+          validation_types?: string[] | null
           version?: string | null
+          vision_enabled?: boolean | null
+          vision_instructions?: string | null
+          vision_model?: string | null
         }
         Relationships: [
           {
@@ -3715,6 +3769,130 @@ export type Database = {
           sent_at?: string
         }
         Relationships: []
+      }
+      generated_images: {
+        Row: {
+          agent_id: string | null
+          client_id: string | null
+          created_at: string | null
+          crew_id: string | null
+          generation_params: Json | null
+          generation_time_ms: number | null
+          height: number | null
+          id: string
+          image_url: string | null
+          negative_prompt: string | null
+          operation_id: string | null
+          prompt: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision_count: number | null
+          revision_notes: string | null
+          seed: number | null
+          status: string | null
+          storage_path: string | null
+          thumbnail_url: string | null
+          updated_at: string | null
+          width: number | null
+          workflow_name: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          client_id?: string | null
+          created_at?: string | null
+          crew_id?: string | null
+          generation_params?: Json | null
+          generation_time_ms?: number | null
+          height?: number | null
+          id?: string
+          image_url?: string | null
+          negative_prompt?: string | null
+          operation_id?: string | null
+          prompt: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision_count?: number | null
+          revision_notes?: string | null
+          seed?: number | null
+          status?: string | null
+          storage_path?: string | null
+          thumbnail_url?: string | null
+          updated_at?: string | null
+          width?: number | null
+          workflow_name?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          client_id?: string | null
+          created_at?: string | null
+          crew_id?: string | null
+          generation_params?: Json | null
+          generation_time_ms?: number | null
+          height?: number | null
+          id?: string
+          image_url?: string | null
+          negative_prompt?: string | null
+          operation_id?: string | null
+          prompt?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision_count?: number | null
+          revision_notes?: string | null
+          seed?: number | null
+          status?: string | null
+          storage_path?: string | null
+          thumbnail_url?: string | null
+          updated_at?: string | null
+          width?: number | null
+          workflow_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "generated_images_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_images_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_images_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_images_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_images_crew_id_fkey"
+            columns: ["crew_id"]
+            isOneToOne: false
+            referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generated_images_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "agent_operations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       historique_blocages_api: {
         Row: {

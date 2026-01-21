@@ -57,6 +57,26 @@ interface AISettings {
   ollama_central_model: string;
   ollama_vision_model: string;
   ollama_central_enabled: boolean;
+  // Multimodal settings
+  blackllava_model: string;
+  comfyui_endpoint: string;
+  comfyui_enabled: boolean;
+  comfyui_workflow_default: string;
+  orchestrator_endpoint: string;
+  orchestrator_enabled: boolean;
+  multimodal_enabled: boolean;
+}
+
+interface AgentMultimodalConfig {
+  vision_enabled?: boolean;
+  vision_model?: string;
+  vision_instructions?: string;
+  image_generation_enabled?: boolean;
+  comfyui_workflows?: string[];
+  default_image_style?: string;
+  image_quality_preset?: string;
+  requires_human_validation?: boolean;
+  validation_types?: string[];
 }
 
 // Ensure Ollama server is running before making requests
@@ -462,10 +482,14 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Load AI settings
+    // Load AI settings including multimodal configuration
     const { data: settings } = await supabase
       .from("company_settings")
-      .select("ai_provider, ollama_central_endpoint, ollama_central_model, ollama_vision_model, ollama_central_enabled")
+      .select(`
+        ai_provider, ollama_central_endpoint, ollama_central_model, ollama_vision_model, ollama_central_enabled,
+        blackllava_model, comfyui_endpoint, comfyui_enabled, comfyui_workflow_default,
+        orchestrator_endpoint, orchestrator_enabled, multimodal_enabled
+      `)
       .single();
 
     const aiSettings: AISettings = {
@@ -474,6 +498,14 @@ serve(async (req) => {
       ollama_central_model: settings?.ollama_central_model || "mistral:latest",
       ollama_vision_model: settings?.ollama_vision_model || "llava:13b",
       ollama_central_enabled: settings?.ollama_central_enabled ?? true,
+      // Multimodal settings
+      blackllava_model: settings?.blackllava_model || "blackllava:latest",
+      comfyui_endpoint: settings?.comfyui_endpoint || "https://comfyui.i-a.partners",
+      comfyui_enabled: settings?.comfyui_enabled ?? true,
+      comfyui_workflow_default: settings?.comfyui_workflow_default || "txt2img",
+      orchestrator_endpoint: settings?.orchestrator_endpoint || "https://orchestrator.i-a.partners",
+      orchestrator_enabled: settings?.orchestrator_enabled ?? true,
+      multimodal_enabled: settings?.multimodal_enabled ?? true,
     };
 
     // Load agent configuration if agentId provided
@@ -674,13 +706,77 @@ serve(async (req) => {
     // Parse agent response for special commands
     const parsedResponse = parseAgentResponse(rawReply);
 
-    // Generate requested images (always via Lovable AI since Ollama can't generate images)
+    // Extract multimodal config from agent
+    const multimodalConfig: AgentMultimodalConfig = {
+      vision_enabled: agentConfig?.vision_enabled ?? false,
+      vision_model: agentConfig?.vision_model || aiSettings.blackllava_model,
+      vision_instructions: agentConfig?.vision_instructions,
+      image_generation_enabled: agentConfig?.image_generation_enabled ?? false,
+      comfyui_workflows: agentConfig?.comfyui_workflows || [aiSettings.comfyui_workflow_default],
+      default_image_style: agentConfig?.default_image_style,
+      image_quality_preset: agentConfig?.image_quality_preset || "balanced",
+      requires_human_validation: agentConfig?.requires_human_validation ?? false,
+      validation_types: agentConfig?.validation_types || [],
+    };
+
+    // Generate requested images
     const generatedImages: string[] = [];
+    const pendingValidationImages: Array<{ prompt: string; imageUrl: string }> = [];
+
     for (const imagePrompt of parsedResponse.imageGenerations) {
-      console.log(`Generating image via Lovable AI: ${imagePrompt.slice(0, 50)}...`);
-      const imageUrl = await generateImage(imagePrompt);
+      // Check if agent can generate images
+      if (!multimodalConfig.image_generation_enabled && !aiSettings.multimodal_enabled) {
+        console.log("Image generation disabled for this agent");
+        continue;
+      }
+
+      // Apply default style if configured
+      const enhancedPrompt = multimodalConfig.default_image_style
+        ? `${imagePrompt}, ${multimodalConfig.default_image_style}`
+        : imagePrompt;
+
+      console.log(`Generating image: ${enhancedPrompt.slice(0, 50)}...`);
+      
+      // Try ComfyUI first if enabled, fallback to Lovable AI
+      let imageUrl: string | null = null;
+      
+      if (aiSettings.comfyui_enabled && aiSettings.multimodal_enabled) {
+        // ComfyUI integration would go here
+        // For now, fallback to Lovable AI
+        console.log("ComfyUI enabled but using Lovable AI for image generation");
+      }
+      
+      // Use Lovable AI for image generation
+      imageUrl = await generateImage(enhancedPrompt);
+      
       if (imageUrl) {
-        generatedImages.push(imageUrl);
+        // Check if human validation is required
+        if (multimodalConfig.requires_human_validation && 
+            (multimodalConfig.validation_types?.includes("image_generation") || multimodalConfig.validation_types?.length === 0)) {
+          // Save to generated_images table with pending status
+          const { data: savedImage, error: saveError } = await supabase
+            .from("generated_images")
+            .insert({
+              agent_id: agentId || null,
+              client_id: clientId || null,
+              crew_id: crewId || null,
+              prompt: enhancedPrompt,
+              workflow_name: multimodalConfig.comfyui_workflows?.[0] || "txt2img",
+              image_url: imageUrl,
+              status: "pending",
+              generation_time_ms: Date.now() - startTime,
+            })
+            .select()
+            .single();
+
+          if (!saveError && savedImage) {
+            pendingValidationImages.push({ prompt: enhancedPrompt, imageUrl });
+            console.log(`Image saved for validation: ${savedImage.id}`);
+          }
+        } else {
+          // No validation required, add directly to response
+          generatedImages.push(imageUrl);
+        }
       }
     }
 
@@ -716,13 +812,20 @@ serve(async (req) => {
         reply: parsedResponse.reply,
         fileRequests: parsedResponse.fileRequests,
         generatedImages,
+        pendingValidationImages,
         deliverables: parsedResponse.deliverables,
         questions: parsedResponse.questions,
+        multimodalConfig: {
+          visionEnabled: multimodalConfig.vision_enabled,
+          imageGenerationEnabled: multimodalConfig.image_generation_enabled,
+          requiresValidation: multimodalConfig.requires_human_validation,
+        },
         _meta: {
           source: provider,
           model: modelUsed,
           latencyMs,
           attachmentsProcessed: attachments.length,
+          multimodalEnabled: aiSettings.multimodal_enabled,
         },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
