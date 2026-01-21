@@ -49,6 +49,10 @@ import {
   Search,
   Building,
   Globe,
+  Eye,
+  Image as ImageIcon,
+  UserCheck,
+  Wand2,
 } from "lucide-react";
 import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
 
@@ -137,7 +141,44 @@ const DEFAULT_FORM = {
   est_public: true,
   usage_type: "both" as "internal" | "client" | "both",
   icon_name: "Bot",
+  // Multimodal capabilities
+  vision_enabled: false,
+  vision_model: "blackllava:latest",
+  vision_instructions: "",
+  image_generation_enabled: false,
+  comfyui_workflows: ["txt2img"] as string[],
+  default_image_style: "",
+  image_quality_preset: "balanced",
+  requires_human_validation: false,
+  validation_types: [] as string[],
 };
+
+const VISION_MODELS = [
+  { value: "blackllava:latest", label: "BlackLLaVa (recommandé)" },
+  { value: "llava:13b", label: "LLaVa 13B" },
+  { value: "moondream", label: "Moondream (léger)" },
+  { value: "bakllava", label: "BakLLaVa" },
+];
+
+const COMFYUI_WORKFLOWS = [
+  { value: "txt2img", label: "Text to Image" },
+  { value: "img2img", label: "Image to Image" },
+  { value: "inpainting", label: "Inpainting" },
+  { value: "upscale", label: "Upscale" },
+];
+
+const IMAGE_QUALITY_PRESETS = [
+  { value: "draft", label: "Brouillon (rapide)" },
+  { value: "balanced", label: "Équilibré" },
+  { value: "high", label: "Haute qualité" },
+  { value: "ultra", label: "Ultra (lent)" },
+];
+
+const VALIDATION_TYPES = [
+  { value: "image_generation", label: "Images générées" },
+  { value: "document_creation", label: "Documents" },
+  { value: "external_action", label: "Actions externes" },
+];
 
 export default function AdminAgentsLibrary() {
   const queryClient = useQueryClient();
@@ -302,6 +343,16 @@ export default function AdminAgentsLibrary() {
         est_public: agent.est_public ?? true,
         usage_type: (agent.usage_type as "internal" | "client" | "both") || "both",
         icon_name: agent.icon_name || "Bot",
+        // Multimodal fields - extract from agent or config
+        vision_enabled: (agent as any).vision_enabled ?? false,
+        vision_model: (agent as any).vision_model || "blackllava:latest",
+        vision_instructions: (agent as any).vision_instructions || "",
+        image_generation_enabled: (agent as any).image_generation_enabled ?? false,
+        comfyui_workflows: (agent as any).comfyui_workflows || ["txt2img"],
+        default_image_style: (agent as any).default_image_style || "",
+        image_quality_preset: (agent as any).image_quality_preset || "balanced",
+        requires_human_validation: (agent as any).requires_human_validation ?? false,
+        validation_types: (agent as any).validation_types || [],
       });
     } else {
       setEditingAgent(null);
@@ -349,8 +400,18 @@ export default function AdminAgentsLibrary() {
       est_public: form.est_public,
       usage_type: form.usage_type,
       icon_name: form.icon_name,
+      // Multimodal fields
+      vision_enabled: form.vision_enabled,
+      vision_model: form.vision_model,
+      vision_instructions: form.vision_instructions,
+      image_generation_enabled: form.image_generation_enabled,
+      comfyui_workflows: form.comfyui_workflows,
+      default_image_style: form.default_image_style,
+      image_quality_preset: form.image_quality_preset,
+      requires_human_validation: form.requires_human_validation,
+      validation_types: form.validation_types,
     };
-    saveMutation.mutate(dataToSave);
+    saveMutation.mutate(dataToSave as any);
   };
 
   // Filtered agents
@@ -628,10 +689,14 @@ export default function AdminAgentsLibrary() {
           </DialogHeader>
 
           <Tabs defaultValue="general" className="mt-4">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="general">Général</TabsTrigger>
               <TabsTrigger value="personality">Personnalité IA</TabsTrigger>
-              <TabsTrigger value="crewai">Configuration CrewAI</TabsTrigger>
+              <TabsTrigger value="multimodal" className="gap-1">
+                <Wand2 className="w-3 h-3" />
+                Multimodal
+              </TabsTrigger>
+              <TabsTrigger value="crewai">CrewAI</TabsTrigger>
               <TabsTrigger value="advanced">Avancé</TabsTrigger>
             </TabsList>
 
@@ -851,6 +916,252 @@ export default function AdminAgentsLibrary() {
                       <p>✨ Traits : {form.personality_traits.join(", ")}</p>
                     )}
                     {form.communication_style && <p>💬 Style : {form.communication_style}</p>}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+
+            {/* Nouvel onglet Multimodal */}
+            <TabsContent value="multimodal" className="space-y-4 mt-4">
+              <div className="bg-gradient-to-r from-pink-50 to-purple-50 dark:from-pink-950/30 dark:to-purple-950/30 p-4 rounded-lg border border-pink-100 dark:border-pink-900">
+                <h3 className="font-medium flex items-center gap-2 mb-2">
+                  <Wand2 className="w-4 h-4 text-pink-600" />
+                  Capacités Multimodales
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Activez l'analyse d'images (vision) et la génération d'images pour cet agent.
+                </p>
+              </div>
+
+              {/* Vision / Analyse d'images */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-blue-500" />
+                    Analyse d'images (Vision)
+                  </CardTitle>
+                  <CardDescription>
+                    Permet à l'agent d'analyser et comprendre les images
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label>Activer la vision</Label>
+                    <Switch
+                      checked={form.vision_enabled}
+                      onCheckedChange={(checked) => setForm({ ...form, vision_enabled: checked })}
+                    />
+                  </div>
+
+                  {form.vision_enabled && (
+                    <>
+                      <div className="space-y-2">
+                        <Label>Modèle de vision</Label>
+                        <Select
+                          value={form.vision_model}
+                          onValueChange={(value) => setForm({ ...form, vision_model: value })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {VISION_MODELS.map((model) => (
+                              <SelectItem key={model.value} value={model.value}>
+                                {model.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Instructions spécifiques pour la vision</Label>
+                        <Textarea
+                          value={form.vision_instructions}
+                          onChange={(e) => setForm({ ...form, vision_instructions: e.target.value })}
+                          placeholder="Ex: Analyse les graphiques et extrais les données clés, identifie les éléments visuels importants..."
+                          rows={3}
+                        />
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Génération d'images */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4 text-pink-500" />
+                    Génération d'images
+                  </CardTitle>
+                  <CardDescription>
+                    Permet à l'agent de créer des images via ComfyUI
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label>Activer la génération</Label>
+                    <Switch
+                      checked={form.image_generation_enabled}
+                      onCheckedChange={(checked) => setForm({ ...form, image_generation_enabled: checked })}
+                    />
+                  </div>
+
+                  {form.image_generation_enabled && (
+                    <>
+                      <div className="space-y-2">
+                        <Label>Workflows disponibles</Label>
+                        <div className="flex flex-wrap gap-2">
+                          {COMFYUI_WORKFLOWS.map((wf) => {
+                            const isSelected = form.comfyui_workflows.includes(wf.value);
+                            return (
+                              <Badge
+                                key={wf.value}
+                                variant={isSelected ? "default" : "outline"}
+                                className="cursor-pointer"
+                                onClick={() => {
+                                  if (isSelected) {
+                                    setForm({
+                                      ...form,
+                                      comfyui_workflows: form.comfyui_workflows.filter((w) => w !== wf.value),
+                                    });
+                                  } else {
+                                    setForm({
+                                      ...form,
+                                      comfyui_workflows: [...form.comfyui_workflows, wf.value],
+                                    });
+                                  }
+                                }}
+                              >
+                                {isSelected && "✓ "}
+                                {wf.label}
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label>Style par défaut</Label>
+                          <Input
+                            value={form.default_image_style}
+                            onChange={(e) => setForm({ ...form, default_image_style: e.target.value })}
+                            placeholder="Ex: style professionnel, minimaliste..."
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Qualité</Label>
+                          <Select
+                            value={form.image_quality_preset}
+                            onValueChange={(value) => setForm({ ...form, image_quality_preset: value })}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {IMAGE_QUALITY_PRESETS.map((preset) => (
+                                <SelectItem key={preset.value} value={preset.value}>
+                                  {preset.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Validation humaine */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 text-green-500" />
+                    Validation humaine
+                  </CardTitle>
+                  <CardDescription>
+                    Requiert une approbation avant l'envoi du contenu généré
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Requiert validation</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Les contenus générés devront être approuvés
+                      </p>
+                    </div>
+                    <Switch
+                      checked={form.requires_human_validation}
+                      onCheckedChange={(checked) => setForm({ ...form, requires_human_validation: checked })}
+                    />
+                  </div>
+
+                  {form.requires_human_validation && (
+                    <div className="space-y-2">
+                      <Label>Types à valider</Label>
+                      <div className="flex flex-wrap gap-2">
+                        {VALIDATION_TYPES.map((type) => {
+                          const isSelected = form.validation_types.includes(type.value);
+                          return (
+                            <Badge
+                              key={type.value}
+                              variant={isSelected ? "default" : "outline"}
+                              className="cursor-pointer"
+                              onClick={() => {
+                                if (isSelected) {
+                                  setForm({
+                                    ...form,
+                                    validation_types: form.validation_types.filter((t) => t !== type.value),
+                                  });
+                                } else {
+                                  setForm({
+                                    ...form,
+                                    validation_types: [...form.validation_types, type.value],
+                                  });
+                                }
+                              }}
+                            >
+                              {isSelected && "✓ "}
+                              {type.label}
+                            </Badge>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Si aucun type n'est sélectionné, tous seront validés
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Aperçu des capacités */}
+              {(form.vision_enabled || form.image_generation_enabled) && (
+                <div className="bg-muted/50 p-4 rounded-lg space-y-2">
+                  <h4 className="text-sm font-medium">Capacités multimodales actives</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {form.vision_enabled && (
+                      <Badge variant="secondary" className="gap-1">
+                        <Eye className="w-3 h-3" />
+                        Vision ({form.vision_model.split(":")[0]})
+                      </Badge>
+                    )}
+                    {form.image_generation_enabled && (
+                      <Badge variant="secondary" className="gap-1">
+                        <ImageIcon className="w-3 h-3" />
+                        Génération ({form.comfyui_workflows.join(", ")})
+                      </Badge>
+                    )}
+                    {form.requires_human_validation && (
+                      <Badge variant="secondary" className="gap-1">
+                        <UserCheck className="w-3 h-3" />
+                        Validation requise
+                      </Badge>
+                    )}
                   </div>
                 </div>
               )}
