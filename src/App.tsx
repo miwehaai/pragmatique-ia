@@ -73,6 +73,7 @@ const ClientAccomplissements = lazy(() => import("./pages/client/ClientAccomplis
 const ClientEquipe = lazy(() => import("./pages/client/ClientEquipe"));
 const ClientCrews = lazy(() => import("./pages/client/ClientCrews"));
 const ClientToolsSecrets = lazy(() => import("./pages/client/ClientToolsSecrets"));
+const ClientKpi = lazy(() => import("./pages/client/ClientKpi"));
 
 // Partner imports - lazy loaded
 const PartnerLayout = lazy(() => import("./components/partner/PartnerLayout").then(m => ({ default: m.PartnerLayout })));
@@ -164,6 +165,7 @@ const App = () => (
               <Route path="equipe" element={<ClientEquipe />} />
               <Route path="crews" element={<ClientCrews />} />
               <Route path="outils-secrets" element={<ClientToolsSecrets />} />
+              <Route path="kpi" element={<ClientKpi />} />
               <Route path="support" element={<ClientSupport />} />
               <Route path="profil" element={<ClientProfil />} />
             </Route>
