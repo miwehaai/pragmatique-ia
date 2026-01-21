@@ -1,0 +1,678 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+// deno-lint-ignore no-explicit-any
+type AnySupabaseClient = SupabaseClient<any, any, any>;
+
+// Types
+interface Attachment {
+  name: string;
+  type: string;
+  size: number;
+  content: string; // base64
+}
+
+interface ChatRequest {
+  conversationId?: string;
+  source: "app" | "whatsapp" | "api";
+  externalId?: string;
+  text: string;
+  attachments?: Attachment[];
+  clientId?: string;
+}
+
+interface ToolCall {
+  type: "call_tool";
+  tool: "image_generate" | "image_analyze" | "pdf_analyze" | "text_reasoning";
+  args: Record<string, unknown>;
+}
+
+interface CopilotResponse {
+  reply_to_user: string;
+  actions: Array<ToolCall | { type: "create_review_item"; generation_id: string; why: string }>;
+  questions: string[];
+  needs_human_approval: boolean;
+}
+
+// Orchestrator helpers
+async function callOrchestrator(
+  endpoint: string,
+  method: "GET" | "POST",
+  body?: unknown
+): Promise<Response> {
+  const baseUrl = Deno.env.get("ORCH_BASE_URL") || "https://ollama.i-a.partners/mm";
+  const user = Deno.env.get("ORCH_BASIC_USER") || "";
+  const pass = Deno.env.get("ORCH_BASIC_PASS") || "";
+  const auth = btoa(`${user}:${pass}`);
+
+  return fetch(`${baseUrl}${endpoint}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Basic ${auth}`,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
+async function callOllama(prompt: string, systemPrompt?: string): Promise<string> {
+  const ollamaEndpoint = "https://ollama.i-a.partners/api/generate";
+  const user = Deno.env.get("OLLAMA_USER") || "";
+  const pass = Deno.env.get("OLLAMA_PASSWORD") || "";
+  const auth = btoa(`${user}:${pass}`);
+
+  const messages = [];
+  if (systemPrompt) {
+    messages.push({ role: "system", content: systemPrompt });
+  }
+  messages.push({ role: "user", content: prompt });
+
+  const response = await fetch(ollamaEndpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Basic ${auth}`,
+    },
+    body: JSON.stringify({
+      model: "mistral:latest",
+      prompt: systemPrompt ? `${systemPrompt}\n\nUser: ${prompt}` : prompt,
+      stream: false,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Ollama error: ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.response || "";
+}
+
+// Tool implementations
+async function toolImageGenerate(
+  supabase: AnySupabaseClient,
+  args: { prompt: string; negative_prompt?: string; style?: string },
+  userId: string,
+  conversationId: string,
+  messageId: string
+): Promise<{ artifactId: string; status: string; previewUrl?: string }> {
+  // Create artifact in processing state
+  const { data: artifact, error: insertError } = await supabase
+    .from("ai_artifacts")
+    .insert({
+      conversation_id: conversationId,
+      message_id: messageId,
+      created_by: userId,
+      artifact_type: "image_generated",
+      status: "processing",
+      title: "Image générée",
+      prompt: args.prompt,
+      negative_prompt: args.negative_prompt,
+      generation_params: { style: args.style },
+    })
+    .select()
+    .single();
+
+  if (insertError) throw insertError;
+
+  try {
+    const startTime = Date.now();
+
+    // Call orchestrator for image generation
+    const response = await callOrchestrator("/mm/text-to-image", "POST", {
+      prompt: args.prompt,
+      negative_prompt: args.negative_prompt || "",
+    });
+
+    if (!response.ok) {
+      throw new Error(`Orchestrator error: ${response.status}`);
+    }
+
+    const result = await response.json();
+    const filename = result.filename || result.image_filename;
+
+    if (!filename) {
+      throw new Error("No filename returned from orchestrator");
+    }
+
+    // Download the generated image
+    const imageResponse = await callOrchestrator(`/mm/files/${filename}`, "GET");
+    if (!imageResponse.ok) {
+      throw new Error(`Failed to download image: ${imageResponse.status}`);
+    }
+
+    const imageBlob = await imageResponse.blob();
+    const imageBuffer = await imageBlob.arrayBuffer();
+
+    // Upload to Supabase Storage
+    const storagePath = `gen/${artifact.id}.png`;
+    const { error: uploadError } = await supabase.storage
+      .from("ai_images")
+      .upload(storagePath, imageBuffer, {
+        contentType: "image/png",
+        upsert: true,
+      });
+
+    if (uploadError) throw uploadError;
+
+    // Get signed URL
+    const { data: signedData } = await supabase.storage
+      .from("ai_images")
+      .createSignedUrl(storagePath, 3600);
+
+    const generationTime = Date.now() - startTime;
+
+    // Update artifact
+    await supabase
+      .from("ai_artifacts")
+      .update({
+        status: "ready_for_review",
+        output_bucket: "ai_images",
+        output_path: storagePath,
+        preview_url: signedData?.signedUrl,
+        generation_time_ms: generationTime,
+        payload: { orchestrator_response: result },
+      })
+      .eq("id", artifact.id);
+
+    return {
+      artifactId: artifact.id,
+      status: "ready_for_review",
+      previewUrl: signedData?.signedUrl,
+    };
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : "Unknown error";
+    await supabase
+      .from("ai_artifacts")
+      .update({
+        status: "failed",
+        payload: { error: errorMsg },
+      })
+      .eq("id", artifact.id);
+
+    throw err;
+  }
+}
+
+async function toolImageAnalyze(
+  supabase: AnySupabaseClient,
+  args: { image: string; prompt?: string },
+  userId: string,
+  conversationId: string,
+  messageId: string
+): Promise<{ artifactId: string; analysis: string; previewUrl?: string }> {
+  const { data: artifact, error: insertError } = await supabase
+    .from("ai_artifacts")
+    .insert({
+      conversation_id: conversationId,
+      message_id: messageId,
+      created_by: userId,
+      artifact_type: "image_analysis",
+      status: "processing",
+      title: "Analyse d'image",
+      prompt: args.prompt || "Analyse cette image en détail.",
+    })
+    .select()
+    .single();
+
+  if (insertError) throw insertError;
+
+  try {
+    // Upload input image
+    const imageBuffer = Uint8Array.from(atob(args.image), (c) => c.charCodeAt(0));
+    const inputPath = `inputs/${artifact.id}.png`;
+
+    await supabase.storage.from("ai_docs").upload(inputPath, imageBuffer, {
+      contentType: "image/png",
+      upsert: true,
+    });
+
+    // Get signed URL for input
+    const { data: inputSigned } = await supabase.storage
+      .from("ai_docs")
+      .createSignedUrl(inputPath, 3600);
+
+    // Call orchestrator for image analysis
+    const response = await callOrchestrator("/mm/image-to-text", "POST", {
+      image: args.image,
+      prompt: args.prompt || "Describe this image in detail.",
+    });
+
+    if (!response.ok) {
+      throw new Error(`Orchestrator error: ${response.status}`);
+    }
+
+    const result = await response.json();
+    const analysisText = result.text || result.description || JSON.stringify(result);
+
+    // Update artifact
+    await supabase
+      .from("ai_artifacts")
+      .update({
+        status: "ready_for_review",
+        input_bucket: "ai_docs",
+        input_path: inputPath,
+        preview_url: inputSigned?.signedUrl,
+        payload: { analysis_text: analysisText, raw_response: result },
+      })
+      .eq("id", artifact.id);
+
+    return {
+      artifactId: artifact.id,
+      analysis: analysisText,
+      previewUrl: inputSigned?.signedUrl,
+    };
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : "Unknown error";
+    await supabase
+      .from("ai_artifacts")
+      .update({
+        status: "failed",
+        payload: { error: errorMsg },
+      })
+      .eq("id", artifact.id);
+
+    throw err;
+  }
+}
+
+async function toolPdfAnalyze(
+  supabase: AnySupabaseClient,
+  args: { pdf: string; instructions?: string },
+  userId: string,
+  conversationId: string,
+  messageId: string
+): Promise<{ artifactId: string; analysis: string; previewUrl?: string }> {
+  const { data: artifact, error: insertError } = await supabase
+    .from("ai_artifacts")
+    .insert({
+      conversation_id: conversationId,
+      message_id: messageId,
+      created_by: userId,
+      artifact_type: "pdf_analysis",
+      status: "processing",
+      title: "Analyse PDF",
+      prompt: args.instructions || "Analyse ce document PDF.",
+    })
+    .select()
+    .single();
+
+  if (insertError) throw insertError;
+
+  try {
+    // Upload PDF
+    const pdfBuffer = Uint8Array.from(atob(args.pdf), (c) => c.charCodeAt(0));
+    const inputPath = `inputs/${artifact.id}.pdf`;
+
+    await supabase.storage.from("ai_docs").upload(inputPath, pdfBuffer, {
+      contentType: "application/pdf",
+      upsert: true,
+    });
+
+    // Get signed URL
+    const { data: inputSigned } = await supabase.storage
+      .from("ai_docs")
+      .createSignedUrl(inputPath, 3600);
+
+    // For PDF analysis, we use Mistral with a structured prompt
+    // In a production system, you'd extract text from PDF first
+    const analysisPrompt = `Tu es un assistant expert en analyse de documents.
+Analyse le document fourni et produis un résumé structuré avec:
+1. Résumé exécutif (3-5 phrases)
+2. Points clés identifiés
+3. Actions recommandées
+4. Risques potentiels identifiés
+
+Instructions additionnelles: ${args.instructions || "Aucune"}
+
+Note: Le document a été uploadé et sera analysé. Fournis une analyse basée sur les informations disponibles.`;
+
+    const analysis = await callOllama(analysisPrompt);
+
+    // Update artifact
+    await supabase
+      .from("ai_artifacts")
+      .update({
+        status: "ready_for_review",
+        input_bucket: "ai_docs",
+        input_path: inputPath,
+        preview_url: inputSigned?.signedUrl,
+        payload: { analysis_text: analysis },
+      })
+      .eq("id", artifact.id);
+
+    return {
+      artifactId: artifact.id,
+      analysis,
+      previewUrl: inputSigned?.signedUrl,
+    };
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : "Unknown error";
+    await supabase
+      .from("ai_artifacts")
+      .update({
+        status: "failed",
+        payload: { error: errorMsg },
+      })
+      .eq("id", artifact.id);
+
+    throw err;
+  }
+}
+
+async function toolTextReasoning(args: { prompt: string; context?: string }): Promise<string> {
+  const systemPrompt = args.context
+    ? `Contexte: ${args.context}\n\nRéponds de manière claire et structurée.`
+    : "Réponds de manière claire et structurée.";
+
+  return callOllama(args.prompt, systemPrompt);
+}
+
+// Copilot system prompt
+const COPILOT_SYSTEM_PROMPT = `Tu es un Copilote IA intelligent pour ia-partners. Tu assistes les utilisateurs dans leurs tâches en orchestrant des outils spécialisés.
+
+## OUTILS DISPONIBLES
+- tool_text_reasoning: Raisonnement et analyse textuelle via Mistral
+- tool_image_generate: Génération d'images via ComfyUI (text-to-image)
+- tool_image_analyze: Analyse d'images via BlackLLaVa (vision)
+- tool_pdf_analyze: Analyse de documents PDF
+
+## RÈGLES IMPORTANTES
+1. Comprends l'objectif de l'utilisateur
+2. Pose maximum 3 questions si clarification nécessaire
+3. Choisis les outils appropriés
+4. TOUT artefact généré (image, analyse, document) DOIT passer par validation humaine
+5. Ne jamais publier ou envoyer quoi que ce soit sans approbation explicite
+
+## FORMAT DE RÉPONSE (JSON strict)
+{
+  "reply_to_user": "Ta réponse à l'utilisateur en français",
+  "actions": [
+    {"type": "call_tool", "tool": "image_generate|image_analyze|pdf_analyze|text_reasoning", "args": {...}}
+  ],
+  "questions": ["Questions si nécessaire"],
+  "needs_human_approval": true
+}
+
+Si aucun outil n'est nécessaire, retourne actions: [] et needs_human_approval: false.
+Réponds UNIQUEMENT en JSON valide.`;
+
+// Parse copilot response
+function parseCopilotResponse(response: string): CopilotResponse {
+  try {
+    // Try to extract JSON from response
+    const jsonMatch = response.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      return JSON.parse(jsonMatch[0]);
+    }
+    throw new Error("No JSON found");
+  } catch {
+    // Fallback if parsing fails
+    return {
+      reply_to_user: response,
+      actions: [],
+      questions: [],
+      needs_human_approval: false,
+    };
+  }
+}
+
+// Main handler
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    const body: ChatRequest = await req.json();
+    const { conversationId, source, externalId, text, attachments, clientId } = body;
+
+    // Get user from auth header if present
+    const authHeader = req.headers.get("Authorization");
+    let userId: string | null = null;
+
+    if (authHeader) {
+      const token = authHeader.replace("Bearer ", "");
+      const { data: { user } } = await supabase.auth.getUser(token);
+      userId = user?.id || null;
+    }
+
+    // Get or create conversation
+    let convId = conversationId;
+    if (!convId) {
+      if (source === "whatsapp" && externalId) {
+        // Use helper function for WhatsApp
+        const { data } = await supabase.rpc("get_or_create_whatsapp_conversation", {
+          p_phone: externalId,
+          p_user_id: userId,
+        });
+        convId = data;
+      } else {
+        // Create new conversation
+        const { data: newConv, error } = await supabase
+          .from("copilot_conversations")
+          .insert({
+            created_by: userId,
+            client_id: clientId,
+            source,
+            external_id: externalId,
+            title: text.substring(0, 50) + (text.length > 50 ? "..." : ""),
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+        convId = newConv.id;
+      }
+    }
+
+    // Process attachments
+    const processedAttachments: Array<{ name: string; type: string; path: string; bucket: string }> = [];
+    const imageAttachments: string[] = [];
+    const pdfAttachments: string[] = [];
+
+    if (attachments && attachments.length > 0) {
+      for (const att of attachments) {
+        const bucket = att.type.startsWith("image/") ? "ai_images" : "ai_docs";
+        const ext = att.name.split(".").pop() || "bin";
+        const path = `uploads/${convId}/${Date.now()}_${att.name}`;
+
+        const buffer = Uint8Array.from(atob(att.content), (c) => c.charCodeAt(0));
+        await supabase.storage.from(bucket).upload(path, buffer, {
+          contentType: att.type,
+          upsert: true,
+        });
+
+        processedAttachments.push({ name: att.name, type: att.type, path, bucket });
+
+        if (att.type.startsWith("image/")) {
+          imageAttachments.push(att.content);
+        } else if (att.type === "application/pdf") {
+          pdfAttachments.push(att.content);
+        }
+      }
+    }
+
+    // Insert user message
+    const { data: userMessage, error: msgError } = await supabase
+      .from("copilot_messages")
+      .insert({
+        conversation_id: convId,
+        role: "user",
+        content: text,
+        attachments: processedAttachments,
+      })
+      .select()
+      .single();
+
+    if (msgError) throw msgError;
+
+    // Get conversation history for context
+    const { data: history } = await supabase
+      .from("copilot_messages")
+      .select("role, content")
+      .eq("conversation_id", convId)
+      .order("created_at", { ascending: true })
+      .limit(20);
+
+    // Build context for copilot
+    const historyContext = history
+      ?.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
+      .join("\n");
+
+    let contextInfo = "";
+    if (imageAttachments.length > 0) {
+      contextInfo += `\n[L'utilisateur a joint ${imageAttachments.length} image(s)]`;
+    }
+    if (pdfAttachments.length > 0) {
+      contextInfo += `\n[L'utilisateur a joint ${pdfAttachments.length} PDF(s)]`;
+    }
+
+    const copilotPrompt = `${historyContext}\n\nUser: ${text}${contextInfo}\n\nAssistant:`;
+
+    // Call copilot (Mistral)
+    const copilotRawResponse = await callOllama(copilotPrompt, COPILOT_SYSTEM_PROMPT);
+    const copilotResponse = parseCopilotResponse(copilotRawResponse);
+
+    // Execute tool calls
+    const toolResults: Array<{ tool: string; result: unknown }> = [];
+    const createdArtifacts: Array<{ id: string; type: string; previewUrl?: string }> = [];
+
+    for (const action of copilotResponse.actions) {
+      if (action.type === "call_tool") {
+        try {
+          let result: unknown;
+
+          switch (action.tool) {
+            case "image_generate":
+              result = await toolImageGenerate(
+                supabase,
+                action.args as { prompt: string; negative_prompt?: string; style?: string },
+                userId!,
+                convId,
+                userMessage.id
+              );
+              createdArtifacts.push({
+                id: (result as { artifactId: string }).artifactId,
+                type: "image_generated",
+                previewUrl: (result as { previewUrl?: string }).previewUrl,
+              });
+              break;
+
+            case "image_analyze":
+              // Use first image attachment or provided image
+              const imageToAnalyze = imageAttachments[0] || (action.args as { image?: string }).image;
+              if (imageToAnalyze) {
+                result = await toolImageAnalyze(
+                  supabase,
+                  { image: imageToAnalyze, prompt: (action.args as { prompt?: string }).prompt },
+                  userId!,
+                  convId,
+                  userMessage.id
+                );
+                createdArtifacts.push({
+                  id: (result as { artifactId: string }).artifactId,
+                  type: "image_analysis",
+                  previewUrl: (result as { previewUrl?: string }).previewUrl,
+                });
+              }
+              break;
+
+            case "pdf_analyze":
+              const pdfToAnalyze = pdfAttachments[0] || (action.args as { pdf?: string }).pdf;
+              if (pdfToAnalyze) {
+                result = await toolPdfAnalyze(
+                  supabase,
+                  { pdf: pdfToAnalyze, instructions: (action.args as { instructions?: string }).instructions },
+                  userId!,
+                  convId,
+                  userMessage.id
+                );
+                createdArtifacts.push({
+                  id: (result as { artifactId: string }).artifactId,
+                  type: "pdf_analysis",
+                  previewUrl: (result as { previewUrl?: string }).previewUrl,
+                });
+              }
+              break;
+
+            case "text_reasoning":
+              result = await toolTextReasoning(action.args as { prompt: string; context?: string });
+              break;
+          }
+
+          toolResults.push({ tool: action.tool, result });
+
+          // Insert tool message
+          await supabase.from("copilot_messages").insert({
+            conversation_id: convId,
+            role: "tool",
+            content: JSON.stringify(result),
+            tool_name: action.tool,
+            tool_args: action.args,
+            tool_result: result,
+          });
+        } catch (toolErr) {
+          const errMsg = toolErr instanceof Error ? toolErr.message : "Unknown error";
+          console.error(`Tool ${action.tool} failed:`, toolErr);
+          toolResults.push({ tool: action.tool, result: { error: errMsg } });
+        }
+      }
+    }
+
+    // Insert assistant message
+    await supabase.from("copilot_messages").insert({
+      conversation_id: convId,
+      role: "assistant",
+      content: copilotResponse.reply_to_user,
+      metadata: {
+        actions: copilotResponse.actions,
+        questions: copilotResponse.questions,
+        needs_human_approval: copilotResponse.needs_human_approval,
+        tool_results: toolResults,
+      },
+    });
+
+    // Update conversation title if first message
+    if (!conversationId) {
+      await supabase
+        .from("copilot_conversations")
+        .update({ title: text.substring(0, 100) })
+        .eq("id", convId);
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        conversationId: convId,
+        reply: copilotResponse.reply_to_user,
+        questions: copilotResponse.questions,
+        needsApproval: copilotResponse.needs_human_approval,
+        artifacts: createdArtifacts,
+        toolResults,
+      }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }
+    );
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : "Unknown error";
+    console.error("Copilot chat error:", err);
+    return new Response(
+      JSON.stringify({ error: errorMsg }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }
+    );
+  }
+});

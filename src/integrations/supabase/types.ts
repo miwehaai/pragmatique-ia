@@ -1218,6 +1218,163 @@ export type Database = {
           },
         ]
       }
+      ai_artifacts: {
+        Row: {
+          artifact_type: string
+          client_id: string | null
+          conversation_id: string | null
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          generation_params: Json | null
+          generation_time_ms: number | null
+          id: string
+          input_bucket: string | null
+          input_path: string | null
+          message_id: string | null
+          negative_prompt: string | null
+          output_bucket: string | null
+          output_path: string | null
+          payload: Json | null
+          preview_url: string | null
+          prompt: string | null
+          review_comment: string | null
+          review_decision: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision_count: number | null
+          status: string
+          thumbnail_url: string | null
+          title: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          artifact_type: string
+          client_id?: string | null
+          conversation_id?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          generation_params?: Json | null
+          generation_time_ms?: number | null
+          id?: string
+          input_bucket?: string | null
+          input_path?: string | null
+          message_id?: string | null
+          negative_prompt?: string | null
+          output_bucket?: string | null
+          output_path?: string | null
+          payload?: Json | null
+          preview_url?: string | null
+          prompt?: string | null
+          review_comment?: string | null
+          review_decision?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision_count?: number | null
+          status?: string
+          thumbnail_url?: string | null
+          title?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          artifact_type?: string
+          client_id?: string | null
+          conversation_id?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          generation_params?: Json | null
+          generation_time_ms?: number | null
+          id?: string
+          input_bucket?: string | null
+          input_path?: string | null
+          message_id?: string | null
+          negative_prompt?: string | null
+          output_bucket?: string | null
+          output_path?: string | null
+          payload?: Json | null
+          preview_url?: string | null
+          prompt?: string | null
+          review_comment?: string | null
+          review_decision?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision_count?: number | null
+          status?: string
+          thumbnail_url?: string | null
+          title?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_artifacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_artifacts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_artifacts_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "copilot_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_artifacts_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "copilot_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_reviews: {
+        Row: {
+          artifact_id: string
+          comment: string | null
+          created_at: string | null
+          decision: string
+          id: string
+          metadata: Json | null
+          reviewer_id: string
+        }
+        Insert: {
+          artifact_id: string
+          comment?: string | null
+          created_at?: string | null
+          decision: string
+          id?: string
+          metadata?: Json | null
+          reviewer_id: string
+        }
+        Update: {
+          artifact_id?: string
+          comment?: string | null
+          created_at?: string | null
+          decision?: string
+          id?: string
+          metadata?: Json | null
+          reviewer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_reviews_artifact_id_fkey"
+            columns: ["artifact_id"]
+            isOneToOne: false
+            referencedRelation: "ai_artifacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       aides_documents: {
         Row: {
           aide_id: string
@@ -2418,6 +2575,110 @@ export type Database = {
             columns: ["crew_id"]
             isOneToOne: false
             referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      copilot_conversations: {
+        Row: {
+          client_id: string | null
+          created_at: string | null
+          created_by: string | null
+          external_id: string | null
+          id: string
+          is_active: boolean | null
+          metadata: Json | null
+          source: string
+          title: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          external_id?: string | null
+          id?: string
+          is_active?: boolean | null
+          metadata?: Json | null
+          source?: string
+          title?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          external_id?: string | null
+          id?: string
+          is_active?: boolean | null
+          metadata?: Json | null
+          source?: string
+          title?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "copilot_conversations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "copilot_conversations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      copilot_messages: {
+        Row: {
+          attachments: Json | null
+          content: string
+          conversation_id: string
+          created_at: string | null
+          id: string
+          metadata: Json | null
+          role: string
+          tokens_used: number | null
+          tool_args: Json | null
+          tool_name: string | null
+          tool_result: Json | null
+        }
+        Insert: {
+          attachments?: Json | null
+          content: string
+          conversation_id: string
+          created_at?: string | null
+          id?: string
+          metadata?: Json | null
+          role: string
+          tokens_used?: number | null
+          tool_args?: Json | null
+          tool_name?: string | null
+          tool_result?: Json | null
+        }
+        Update: {
+          attachments?: Json | null
+          content?: string
+          conversation_id?: string
+          created_at?: string | null
+          id?: string
+          metadata?: Json | null
+          role?: string
+          tokens_used?: number | null
+          tool_args?: Json | null
+          tool_name?: string | null
+          tool_result?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "copilot_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "copilot_conversations"
             referencedColumns: ["id"]
           },
         ]
@@ -6735,6 +6996,10 @@ export type Database = {
       }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
       get_next_document_number: { Args: { doc_type: string }; Returns: string }
+      get_or_create_whatsapp_conversation: {
+        Args: { p_phone: string; p_user_id?: string }
+        Returns: string
+      }
       get_partner_id: { Args: never; Returns: string }
       get_signature_request_by_token: {
         Args: { p_token: string }
