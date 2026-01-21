@@ -4940,12 +4940,14 @@ export type Database = {
           color: string | null
           created_at: string
           description: string | null
+          enabled: boolean | null
           formula: Json | null
           icon_name: string | null
           id: string
           key: string
           label: string
           ordre: number | null
+          threshold: Json | null
           unit: string | null
           updated_at: string
           visibility: string
@@ -4956,12 +4958,14 @@ export type Database = {
           color?: string | null
           created_at?: string
           description?: string | null
+          enabled?: boolean | null
           formula?: Json | null
           icon_name?: string | null
           id?: string
           key: string
           label: string
           ordre?: number | null
+          threshold?: Json | null
           unit?: string | null
           updated_at?: string
           visibility?: string
@@ -4972,12 +4976,14 @@ export type Database = {
           color?: string | null
           created_at?: string
           description?: string | null
+          enabled?: boolean | null
           formula?: Json | null
           icon_name?: string | null
           id?: string
           key?: string
           label?: string
           ordre?: number | null
+          threshold?: Json | null
           unit?: string | null
           updated_at?: string
           visibility?: string
@@ -7534,6 +7540,15 @@ export type Database = {
         Args: { quote_id: string }
         Returns: number
       }
+      get_enhanced_kpi_dashboard: {
+        Args: {
+          p_client_id: string
+          p_end_date?: string
+          p_start_date?: string
+          p_user_role: string
+        }
+        Returns: Json
+      }
       get_lockout_remaining: { Args: { check_email: string }; Returns: number }
       get_next_document_number: { Args: { doc_type: string }; Returns: string }
       get_or_create_whatsapp_conversation: {
@@ -7570,12 +7585,14 @@ export type Database = {
           color: string | null
           created_at: string
           description: string | null
+          enabled: boolean | null
           formula: Json | null
           icon_name: string | null
           id: string
           key: string
           label: string
           ordre: number | null
+          threshold: Json | null
           unit: string | null
           updated_at: string
           visibility: string
@@ -7633,6 +7650,14 @@ export type Database = {
           new_key: string
           success: boolean
         }[]
+      }
+      toggle_kpi_enabled: {
+        Args: { p_client_id: string; p_enabled: boolean; p_kpi_key: string }
+        Returns: boolean
+      }
+      update_kpi_threshold: {
+        Args: { p_client_id: string; p_kpi_key: string; p_threshold: Json }
+        Returns: boolean
       }
       validate_agent_deployment: {
         Args: { p_api_key: string }

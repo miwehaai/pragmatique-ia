@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KpiDashboard } from "@/components/client/kpi";
+import { EnhancedKpiDashboard } from "@/components/client/kpi";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -26,7 +26,7 @@ export default function ClientKpi() {
           // Map role to visibility level
           const role = utilisateur.role_client as string;
           if (role === "admin_client" || role === "owner") {
-            setUserRole("admin_client");
+            setUserRole(role as "admin_client" | "owner");
           } else if (role === "referent_ia") {
             setUserRole("referent_ia");
           } else {
@@ -49,7 +49,7 @@ export default function ClientKpi() {
         <Skeleton className="h-10 w-64" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-32" />
+            <Skeleton key={i} className="h-36" />
           ))}
         </div>
         <Skeleton className="h-[300px]" />
@@ -69,7 +69,7 @@ export default function ClientKpi() {
 
   return (
     <div className="p-6">
-      <KpiDashboard clientId={clientId} userRole={userRole} />
+      <EnhancedKpiDashboard clientId={clientId} userRole={userRole} />
     </div>
   );
 }
