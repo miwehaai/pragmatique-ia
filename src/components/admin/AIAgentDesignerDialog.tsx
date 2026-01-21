@@ -98,6 +98,8 @@ interface PartialAgentConfig {
   mission: string | null;
   role_crewai: string | null;
   goal_crewai: string | null;
+  backstory_crewai?: string | null;
+  instructions?: string | null;
   tools_suggested: string[];
   next_questions: string[];
   ready_to_create: boolean;
@@ -1279,8 +1281,8 @@ export function AIAgentDesignerDialog({
                         mission: partialConfig.mission || "",
                         role_crewai: partialConfig.role_crewai || "",
                         goal_crewai: partialConfig.goal_crewai || "",
-                        backstory_crewai: "",
-                        instructions: "",
+                        backstory_crewai: partialConfig.backstory_crewai || `Agent spécialisé en ${partialConfig.domain || "assistance"}, configuré pour accomplir la mission: ${partialConfig.mission || "aide générale"}.`,
+                        instructions: partialConfig.instructions || `Tu es ${partialConfig.prenom || "un assistant"}, ${partialConfig.role_crewai || "expert"}. Ta mission est de ${partialConfig.goal_crewai || "aider l'utilisateur"}.`,
                         allow_delegation: true,
                         tools: partialConfig.tools_suggested?.map(id => {
                           const tool = AVAILABLE_TOOLS.find(t => t.id === id);
