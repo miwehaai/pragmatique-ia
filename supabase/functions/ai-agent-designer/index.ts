@@ -148,6 +148,137 @@ const PRENOMS_AGENTS = [
   "Phoenix", "Skyler", "Taylor", "Drew", "Blake", "Cameron", "Devon", "Hayden"
 ];
 
+// Smart extraction of partial config from natural language response
+function extractInfoFromText(reply: string, userMessage: string, history: Message[]): {
+  completion_percent: number;
+  nom_agent: string | null;
+  prenom: string | null;
+  domain: string | null;
+  mission: string | null;
+  role_crewai: string | null;
+  goal_crewai: string | null;
+  backstory_crewai: string | null;
+  instructions: string | null;
+  tools_suggested: string[];
+  next_questions: string[];
+  ready_to_create: boolean;
+} | null {
+  const allText = `${userMessage} ${history.map(h => h.content).join(' ')} ${reply}`.toLowerCase();
+  
+  // Domain detection keywords
+  const domains: Record<string, string[]> = {
+    "Comptabilité / Finance": ["comptab", "factur", "finance", "compta", "trésorerie", "banque", "paiement"],
+    "Commercial / Ventes": ["commercial", "vente", "client", "prospect", "crm", "devis", "offre"],
+    "RH / Recrutement": ["rh", "recrutement", "candidat", "emploi", "cv", "entretien", "salaire"],
+    "Marketing": ["marketing", "campagne", "pub", "seo", "contenu", "social media", "réseaux sociaux"],
+    "Support Client": ["support", "ticket", "réclamation", "sav", "assistance", "aide"],
+    "Juridique": ["juridique", "contrat", "cgv", "conformité", "rgpd", "avocat", "légal"],
+    "Logistique": ["logistique", "stock", "inventaire", "livraison", "expédition", "entrepôt"],
+    "IT / Technique": ["technique", "développ", "code", "debug", "api", "serveur", "infrastructure"],
+    "Administration": ["admin", "document", "courrier", "gestion", "planning", "agenda"],
+    "Analyse de données": ["données", "data", "rapport", "dashboard", "statistique", "kpi", "analyse"]
+  };
+  
+  // Tool detection keywords
+  const toolMappings: Record<string, string[]> = {
+    "email": ["email", "mail", "courrier", "envoi", "notification"],
+    "web_search": ["recherche", "internet", "web", "google", "chercher"],
+    "file_reader": ["document", "fichier", "pdf", "lecture", "pièce jointe"],
+    "database_query": ["base de données", "bdd", "sql", "requête", "données"],
+    "api_caller": ["api", "intégration", "appel", "webhook"],
+    "document_writer": ["rédaction", "rapport", "synthèse", "générer", "créer document"],
+    "calculator": ["calcul", "chiffres", "montant", "statistique", "kpi"],
+    "scraper": ["scraping", "extraction", "site web", "page web"],
+    "hubspot": ["hubspot", "crm"],
+    "salesforce": ["salesforce", "crm"],
+    "slack": ["slack", "communication", "équipe"],
+    "notion": ["notion", "wiki", "documentation"],
+    "stripe": ["stripe", "paiement", "facturation"],
+    "qonto": ["qonto", "banque"],
+    "pennylane": ["pennylane", "comptabilité"]
+  };
+  
+  // Detect domain
+  let detectedDomain: string | null = null;
+  for (const [domain, keywords] of Object.entries(domains)) {
+    if (keywords.some(kw => allText.includes(kw))) {
+      detectedDomain = domain;
+      break;
+    }
+  }
+  
+  // Detect suggested tools
+  const suggestedTools: string[] = [];
+  for (const [tool, keywords] of Object.entries(toolMappings)) {
+    if (keywords.some(kw => allText.includes(kw))) {
+      suggestedTools.push(tool);
+    }
+  }
+  
+  // Extract agent name patterns
+  const namePatterns = [
+    /agent\s+(?:de\s+)?(\w+)/i,
+    /assistant\s+(\w+)/i,
+    /créer\s+(?:un\s+)?(\w+)/i,
+    /besoin\s+(?:d['']un\s+)?(\w+)/i
+  ];
+  
+  let extractedRole: string | null = null;
+  for (const pattern of namePatterns) {
+    const match = userMessage.match(pattern);
+    if (match) {
+      extractedRole = match[1].charAt(0).toUpperCase() + match[1].slice(1);
+      break;
+    }
+  }
+  
+  // Extract questions asked in the reply
+  const questionRegex = /\?[^\n]*$/gm;
+  const questions = reply.match(questionRegex) || [];
+  const nextQuestions = questions.slice(0, 3).map(q => q.trim());
+  
+  // Calculate completion based on available info
+  let completionScore = 10; // Base for having started
+  if (detectedDomain) completionScore += 15;
+  if (extractedRole) completionScore += 15;
+  if (suggestedTools.length > 0) completionScore += 10;
+  if (history.length > 0) completionScore += Math.min(history.length * 10, 30);
+  
+  // Generate partial mission from context
+  let mission: string | null = null;
+  if (detectedDomain && extractedRole) {
+    mission = `Agent ${extractedRole} spécialisé en ${detectedDomain}`;
+  } else if (detectedDomain) {
+    mission = `Agent spécialisé en ${detectedDomain}`;
+  }
+  
+  // Generate role_crewai
+  let roleCrew: string | null = null;
+  if (extractedRole) {
+    roleCrew = `Expert ${extractedRole}`;
+  } else if (detectedDomain) {
+    roleCrew = `Spécialiste ${detectedDomain}`;
+  }
+  
+  // Auto-assign random name
+  const randomPrenom = PRENOMS_AGENTS[Math.floor(Math.random() * PRENOMS_AGENTS.length)];
+  
+  return {
+    completion_percent: Math.min(completionScore, 80),
+    nom_agent: extractedRole ? `Agent ${extractedRole}` : (detectedDomain ? `Agent ${detectedDomain}` : null),
+    prenom: randomPrenom,
+    domain: detectedDomain,
+    mission,
+    role_crewai: roleCrew,
+    goal_crewai: mission,
+    backstory_crewai: null,
+    instructions: null,
+    tools_suggested: suggestedTools.slice(0, 6),
+    next_questions: nextQuestions,
+    ready_to_create: completionScore >= 60
+  };
+}
+
 const SYSTEM_PROMPT = `# Agent Factory – ULTIMATE
 
 ## RÔLE
@@ -514,6 +645,8 @@ serve(async (req) => {
         mission: string | null;
         role_crewai: string | null;
         goal_crewai: string | null;
+        backstory_crewai: string | null;
+        instructions: string | null;
         tools_suggested: string[];
         next_questions: string[];
         ready_to_create: boolean;
@@ -553,6 +686,16 @@ serve(async (req) => {
           console.log("Extracted partial config:", partialConfig?.completion_percent, "% complete");
         } catch (e) {
           console.error("Failed to parse partial config:", e);
+        }
+      }
+      
+      // FALLBACK: If no partial config but no full agent config either,
+      // intelligently extract information from the response text
+      if (!partialConfig && !agentConfig) {
+        const extractedInfo = extractInfoFromText(reply, message, history);
+        if (extractedInfo) {
+          partialConfig = extractedInfo;
+          console.log("Generated partial config from text analysis:", extractedInfo.completion_percent, "% complete");
         }
       }
 
