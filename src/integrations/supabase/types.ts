@@ -266,6 +266,7 @@ export type Database = {
       agent_deployments: {
         Row: {
           actif: boolean | null
+          agent_type: string
           allow_delegation: boolean | null
           api_key_id: string | null
           auth_config: Json | null
@@ -329,6 +330,7 @@ export type Database = {
         }
         Insert: {
           actif?: boolean | null
+          agent_type?: string
           allow_delegation?: boolean | null
           api_key_id?: string | null
           auth_config?: Json | null
@@ -392,6 +394,7 @@ export type Database = {
         }
         Update: {
           actif?: boolean | null
+          agent_type?: string
           allow_delegation?: boolean | null
           api_key_id?: string | null
           auth_config?: Json | null
@@ -997,6 +1000,7 @@ export type Database = {
       agents: {
         Row: {
           actif: boolean | null
+          agent_type: string
           allow_delegation: boolean | null
           autonomous_actions: string[] | null
           backstory_crewai: string | null
@@ -1048,6 +1052,7 @@ export type Database = {
         }
         Insert: {
           actif?: boolean | null
+          agent_type?: string
           allow_delegation?: boolean | null
           autonomous_actions?: string[] | null
           backstory_crewai?: string | null
@@ -1099,6 +1104,7 @@ export type Database = {
         }
         Update: {
           actif?: boolean | null
+          agent_type?: string
           allow_delegation?: boolean | null
           autonomous_actions?: string[] | null
           backstory_crewai?: string | null
@@ -7563,6 +7569,30 @@ export type Database = {
         }
         Returns: Json
       }
+      get_crew_orchestrator: {
+        Args: { p_crew_id: string }
+        Returns: {
+          agent_id: string
+          agent_nom: string
+          agent_prenom: string
+          goal_crewai: string
+          instructions: string
+          role_crewai: string
+        }[]
+      }
+      get_crew_specialists: {
+        Args: { p_crew_id: string }
+        Returns: {
+          agent_id: string
+          agent_nom: string
+          agent_prenom: string
+          categorie: string
+          goal_crewai: string
+          instructions: string
+          ordre: number
+          role_crewai: string
+        }[]
+      }
       get_deposit_total_for_quote: {
         Args: { quote_id: string }
         Returns: number
@@ -7700,6 +7730,11 @@ export type Database = {
           expires_at: string
           valid: boolean
         }[]
+      }
+      validate_crew_composition: { Args: { p_crew_id: string }; Returns: Json }
+      validate_crew_deployment_composition: {
+        Args: { p_crew_deployment_id: string }
+        Returns: Json
       }
       validate_session_token: {
         Args: { p_token: string }
