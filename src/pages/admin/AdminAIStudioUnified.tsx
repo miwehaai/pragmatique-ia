@@ -28,6 +28,7 @@ import { EntityHistoryDialog } from "@/components/admin/EntityHistoryDialog";
 import { CrewAIServersMonitoring } from "@/components/admin/CrewAIServersMonitoring";
 import { ClientCrewAIWizard } from "@/components/admin/ClientCrewAIWizard";
 import { OrchestratorDelegationsPanel } from "@/components/admin/OrchestratorDelegationsPanel";
+import { AgentHealthPanel } from "@/components/admin/AgentHealthPanel";
 import {
   Bot,
   Plus,
@@ -63,6 +64,7 @@ import {
   History,
   AlertTriangle,
   Crown,
+  Heart,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -275,7 +277,7 @@ export default function AdminAIStudioUnified() {
   const [showMergeDialog, setShowMergeDialog] = useState(false);
   const [showTeamChatDialog, setShowTeamChatDialog] = useState(false);
   const [showClientWizard, setShowClientWizard] = useState(false);
-  const [monitoringSubTab, setMonitoringSubTab] = useState<"agents" | "servers">("agents");
+  const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "agents" | "servers">("health");
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
   const [mergedCrewName, setMergedCrewName] = useState("");
   const [mergedCrewDescription, setMergedCrewDescription] = useState("");
@@ -1572,13 +1574,22 @@ export default function AdminAIStudioUnified() {
           {/* Sub-tabs for monitoring */}
           <div className="flex items-center gap-2 p-1 bg-muted rounded-lg w-fit">
             <Button
+              variant={monitoringSubTab === "health" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setMonitoringSubTab("health")}
+              className="gap-2"
+            >
+              <Heart className="w-4 h-4" />
+              Santé
+            </Button>
+            <Button
               variant={monitoringSubTab === "agents" ? "default" : "ghost"}
               size="sm"
               onClick={() => setMonitoringSubTab("agents")}
               className="gap-2"
             >
               <Bot className="w-4 h-4" />
-              Agents
+              Opérations
             </Button>
             <Button
               variant={monitoringSubTab === "servers" ? "default" : "ghost"}
@@ -1591,7 +1602,9 @@ export default function AdminAIStudioUnified() {
             </Button>
           </div>
           
-          {monitoringSubTab === "agents" ? (
+          {monitoringSubTab === "health" ? (
+            <AgentHealthPanel />
+          ) : monitoringSubTab === "agents" ? (
             <AgentMonitoringPanel isAdmin={true} />
           ) : (
             <CrewAIServersMonitoring />
