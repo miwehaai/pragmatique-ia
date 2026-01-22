@@ -27,6 +27,7 @@ import { AdvancedFilters, FilterConfig } from "@/components/admin/AdvancedFilter
 import { EntityHistoryDialog } from "@/components/admin/EntityHistoryDialog";
 import { CrewAIServersMonitoring } from "@/components/admin/CrewAIServersMonitoring";
 import { ClientCrewAIWizard } from "@/components/admin/ClientCrewAIWizard";
+import { OrchestratorDelegationsPanel } from "@/components/admin/OrchestratorDelegationsPanel";
 import {
   Bot,
   Plus,
@@ -61,6 +62,7 @@ import {
   MessagesSquare,
   History,
   AlertTriangle,
+  Crown,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -1129,7 +1131,7 @@ export default function AdminAIStudioUnified() {
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); clearSelection(); }}>
-        <TabsList className="grid w-full grid-cols-8">
+        <TabsList className="grid w-full grid-cols-9">
           <TabsTrigger value="agents" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
             Agents ({filteredAgents.length})
@@ -1137,6 +1139,10 @@ export default function AdminAIStudioUnified() {
           <TabsTrigger value="crews" className="flex items-center gap-2">
             <Users className="w-4 h-4" />
             Équipes ({filteredCrews.length})
+          </TabsTrigger>
+          <TabsTrigger value="delegations" className="flex items-center gap-2">
+            <Crown className="w-4 h-4" />
+            Délégations
           </TabsTrigger>
           <TabsTrigger value="chat" className="flex items-center gap-2">
             <MessagesSquare className="w-4 h-4" />
@@ -1420,6 +1426,11 @@ export default function AdminAIStudioUnified() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        {/* ==================== DELEGATIONS TAB ==================== */}
+        <TabsContent value="delegations" className="space-y-4">
+          <OrchestratorDelegationsPanel />
         </TabsContent>
 
         {/* ==================== CHAT TAB ==================== */}

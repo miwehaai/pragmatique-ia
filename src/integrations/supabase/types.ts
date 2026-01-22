@@ -6161,6 +6161,68 @@ export type Database = {
           },
         ]
       }
+      orchestrator_delegations: {
+        Row: {
+          created_at: string | null
+          enabled: boolean | null
+          id: string
+          notes: string | null
+          orchestrator_id: string
+          priority: number | null
+          specialist_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          enabled?: boolean | null
+          id?: string
+          notes?: string | null
+          orchestrator_id: string
+          priority?: number | null
+          specialist_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          enabled?: boolean | null
+          id?: string
+          notes?: string | null
+          orchestrator_id?: string
+          priority?: number | null
+          specialist_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orchestrator_delegations_orchestrator_id_fkey"
+            columns: ["orchestrator_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orchestrator_delegations_orchestrator_id_fkey"
+            columns: ["orchestrator_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orchestrator_delegations_specialist_id_fkey"
+            columns: ["specialist_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orchestrator_delegations_specialist_id_fkey"
+            columns: ["specialist_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       partenaires: {
         Row: {
           adresse: string | null
