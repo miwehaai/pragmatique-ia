@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
 import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
+import { useTeamComposition, canRemoveAgent } from "@/hooks/useTeamComposition";
+import { AgentTypeSelector, AgentTypeBadge } from "@/components/admin/AgentTypeSelector";
+import { TeamCompositionValidator } from "@/components/admin/TeamCompositionValidator";
 import { 
   Bot, 
   Send, 
@@ -43,7 +46,8 @@ import {
   ChevronUp,
   Settings2,
   Plus,
-  Trash2
+  Trash2,
+  Crown
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +81,7 @@ interface TeamAgent {
   allow_delegation: boolean;
   tools?: AgentTool[];
   tasks: AgentTask[];
+  agent_type: "orchestrator" | "specialist";
 }
 
 interface TeamDesign {
@@ -182,20 +187,26 @@ export function AITeamDesignerDialog({
   });
   
   const [manualAgents, setManualAgents] = useState<TeamAgent[]>([{
-    nom_agent: "Agent 1",
+    nom_agent: "Orchestrateur",
     prenom: "",
-    role_crewai: "",
-    goal_crewai: "",
+    role_crewai: "Coordinateur d'équipe",
+    goal_crewai: "Analyser les demandes et coordonner les spécialistes",
     backstory_crewai: "",
     instructions: "",
     allow_delegation: true,
     tools: [],
-    tasks: []
+    tasks: [],
+    agent_type: "orchestrator"
   }]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
+
+  // Team composition validation
+  const teamComposition = useTeamComposition(
+    manualAgents.map(a => ({ nom_agent: a.nom_agent, agent_type: a.agent_type }))
+  );
 
   // Voice to text hook (ElevenLabs)
   const { isListening, isSupported, isConnecting, toggleListening, resetTranscript } = useElevenLabsSTT({
@@ -436,27 +447,36 @@ export function AITeamDesignerDialog({
     }));
   };
 
-  const addManualAgent = () => {
+  const addManualAgent = (type: "orchestrator" | "specialist" = "specialist") => {
     const newIndex = manualAgents.length;
+    const isOrchestrator = type === "orchestrator";
     setManualAgents(prev => [...prev, {
-      nom_agent: `Agent ${newIndex + 1}`,
+      nom_agent: isOrchestrator ? "Orchestrateur" : `Spécialiste ${prev.filter(a => a.agent_type === "specialist").length + 1}`,
       prenom: "",
-      role_crewai: "",
-      goal_crewai: "",
+      role_crewai: isOrchestrator ? "Coordinateur d'équipe" : "",
+      goal_crewai: isOrchestrator ? "Analyser les demandes et coordonner les spécialistes" : "",
       backstory_crewai: "",
       instructions: "",
-      allow_delegation: true,
+      allow_delegation: isOrchestrator,
       tools: [],
-      tasks: []
+      tasks: [],
+      agent_type: type
     }]);
     setSelectedAgentIndex(newIndex);
   };
 
   const removeManualAgent = (index: number) => {
-    if (manualAgents.length <= 1) {
-      toast.error("L'équipe doit avoir au moins un agent");
+    const agentToRemove = manualAgents[index];
+    const { canRemove, reason } = canRemoveAgent(
+      manualAgents.map(a => ({ nom_agent: a.nom_agent, agent_type: a.agent_type })),
+      { nom_agent: agentToRemove.nom_agent, agent_type: agentToRemove.agent_type }
+    );
+    
+    if (!canRemove) {
+      toast.error(reason || "Impossible de retirer cet agent");
       return;
     }
+    
     setManualAgents(prev => prev.filter((_, i) => i !== index));
     if (selectedAgentIndex >= index && selectedAgentIndex > 0) {
       setSelectedAgentIndex(selectedAgentIndex - 1);
@@ -509,6 +529,12 @@ export function AITeamDesignerDialog({
   const handleSaveTeam = () => {
     // If using manual edit mode
     if (showManualEdit) {
+      // Validate composition before saving
+      if (!teamComposition.isValid) {
+        toast.error(teamComposition.errors[0] || "Composition d'équipe invalide");
+        return;
+      }
+      
       const finalConfig: TeamDesign = {
         id: editingTeam?.id,
         nom: manualForm.nom,
@@ -557,15 +583,16 @@ export function AITeamDesignerDialog({
       usage_type: "interne",
     });
     setManualAgents([{
-      nom_agent: "Agent 1",
+      nom_agent: "Orchestrateur",
       prenom: "",
-      role_crewai: "",
-      goal_crewai: "",
+      role_crewai: "Coordinateur d'équipe",
+      goal_crewai: "Analyser les demandes et coordonner les spécialistes",
       backstory_crewai: "",
       instructions: "",
       allow_delegation: true,
       tools: [],
-      tasks: []
+      tasks: [],
+      agent_type: "orchestrator"
     }]);
     resetTranscript();
   };
@@ -833,6 +860,19 @@ export function AITeamDesignerDialog({
                         </CardContent>
                       </Card>
 
+                      {/* Team Composition Validator */}
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Users className="w-4 h-4 text-muted-foreground" />
+                            Composition de l'équipe
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <TeamCompositionValidator composition={teamComposition} />
+                        </CardContent>
+                      </Card>
+
                       <Card>
                         <CardHeader className="pb-2">
                           <CardTitle className="text-sm flex items-center gap-2">
@@ -912,7 +952,11 @@ export function AITeamDesignerDialog({
                             className="cursor-pointer gap-1"
                             onClick={() => setSelectedAgentIndex(index)}
                           >
-                            <Bot className="w-3 h-3" />
+                            {agent.agent_type === "orchestrator" ? (
+                              <Crown className="w-3 h-3 text-purple-600" />
+                            ) : (
+                              <Wrench className="w-3 h-3 text-blue-600" />
+                            )}
                             {agent.prenom || agent.nom_agent}
                             {manualAgents.length > 1 && (
                               <X 
@@ -925,9 +969,9 @@ export function AITeamDesignerDialog({
                             )}
                           </Badge>
                         ))}
-                        <Button variant="ghost" size="sm" onClick={addManualAgent} className="h-6 text-xs">
+                        <Button variant="ghost" size="sm" onClick={() => addManualAgent("specialist")} className="h-6 text-xs text-blue-600">
                           <Plus className="w-3 h-3 mr-1" />
-                          Ajouter
+                          + Spécialiste
                         </Button>
                       </div>
                     </div>
@@ -938,9 +982,24 @@ export function AITeamDesignerDialog({
                         <div className="space-y-4">
                           <Card>
                             <CardHeader className="pb-2">
-                              <CardTitle className="text-sm">Identité de l'agent</CardTitle>
+                              <CardTitle className="text-sm flex items-center justify-between">
+                                <span>Identité de l'agent</span>
+                                <AgentTypeBadge type={currentAgent.agent_type} size="sm" />
+                              </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-3">
+                              {/* Agent Type Selector */}
+                              <div className="space-y-1">
+                                <Label className="text-xs">Type d'agent *</Label>
+                                <AgentTypeSelector
+                                  value={currentAgent.agent_type}
+                                  onChange={(type) => updateManualAgent(selectedAgentIndex, "agent_type", type)}
+                                  showDescriptions={false}
+                                />
+                              </div>
+                              
+                              <Separator />
+                              
                               <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1">
                                   <Label className="text-xs">Prénom</Label>
@@ -956,7 +1015,7 @@ export function AITeamDesignerDialog({
                                   <Input
                                     value={currentAgent.nom_agent}
                                     onChange={(e) => updateManualAgent(selectedAgentIndex, "nom_agent", e.target.value)}
-                                    placeholder="Ex: Analyste"
+                                    placeholder={currentAgent.agent_type === "orchestrator" ? "Ex: Coordinateur" : "Ex: Analyste"}
                                     className="h-8 text-sm"
                                   />
                                 </div>
@@ -966,7 +1025,7 @@ export function AITeamDesignerDialog({
                                 <Input
                                   value={currentAgent.role_crewai}
                                   onChange={(e) => updateManualAgent(selectedAgentIndex, "role_crewai", e.target.value)}
-                                  placeholder="Ex: Senior Data Analyst"
+                                  placeholder={currentAgent.agent_type === "orchestrator" ? "Ex: Team Coordinator" : "Ex: Senior Data Analyst"}
                                   className="h-8 text-sm"
                                 />
                               </div>
@@ -975,7 +1034,7 @@ export function AITeamDesignerDialog({
                                 <Input
                                   value={currentAgent.goal_crewai}
                                   onChange={(e) => updateManualAgent(selectedAgentIndex, "goal_crewai", e.target.value)}
-                                  placeholder="Objectif principal..."
+                                  placeholder={currentAgent.agent_type === "orchestrator" ? "Coordonner l'équipe..." : "Objectif principal..."}
                                   className="h-8 text-sm"
                                 />
                               </div>
