@@ -382,27 +382,171 @@ async function toolTextReasoning(args: { prompt: string; context?: string }): Pr
   return callOllama(args.prompt, systemPrompt);
 }
 
-// Copilot system prompt
-const COPILOT_SYSTEM_PROMPT = `Tu es un Copilote IA intelligent pour ia-partners. Tu assistes les utilisateurs dans leurs tâches en orchestrant des outils spécialisés.
+// Load delegated specialists for orchestrator
+async function loadDelegatedSpecialists(
+  supabase: AnySupabaseClient,
+  orchestratorId?: string
+): Promise<string> {
+  // Find the orchestrator (or use provided ID)
+  let orchId = orchestratorId;
+  if (!orchId) {
+    const { data: orchestrator } = await supabase
+      .from("agents")
+      .select("id")
+      .eq("agent_type", "orchestrator")
+      .eq("actif", true)
+      .limit(1)
+      .single();
+    orchId = orchestrator?.id;
+  }
 
-## OUTILS DISPONIBLES
-- tool_text_reasoning: Raisonnement et analyse textuelle via Mistral
-- tool_image_generate: Génération d'images via ComfyUI (text-to-image)
-- tool_image_analyze: Analyse d'images via BlackLLaVa (vision)
+  if (!orchId) return "";
+
+  // Load enabled delegations
+  const { data: delegations } = await supabase
+    .from("orchestrator_delegations")
+    .select("priority, specialist_id")
+    .eq("orchestrator_id", orchId)
+    .eq("enabled", true)
+    .order("priority");
+
+  if (!delegations || delegations.length === 0) {
+    return "\n## AUCUN SPÉCIALISTE DISPONIBLE\nTu n'as pas de spécialistes configurés pour délégation.";
+  }
+
+  // Fetch specialist details separately
+  const specialistIds = delegations.map((d) => d.specialist_id);
+  const { data: specialists } = await supabase
+    .from("agents")
+    .select("id, nom, prenom, categorie, mission, vision_enabled, image_generation_enabled, modalities")
+    .in("id", specialistIds);
+
+  const specialistsMap = new Map(
+    (specialists || []).map((s) => [s.id, s])
+  );
+
+  let specialistList = "\n## SPÉCIALISTES DISPONIBLES POUR DÉLÉGATION\n";
+  specialistList += "Tu peux déléguer des tâches à ces agents via call_agent(agent_id, task):\n\n";
+
+  for (const d of delegations) {
+    const s = specialistsMap.get(d.specialist_id);
+    if (!s) continue;
+
+    const capabilities: string[] = [];
+    if (s.vision_enabled) capabilities.push("👁️ Vision");
+    if (s.image_generation_enabled) capabilities.push("🎨 Génération d'images");
+    if (s.modalities?.includes("audio")) capabilities.push("🎤 Audio");
+
+    specialistList += `- **${s.prenom || ""} ${s.nom}** (${s.categorie || "général"})`;
+    if (capabilities.length > 0) specialistList += ` [${capabilities.join(", ")}]`;
+    specialistList += `\n  ID: ${s.id}\n`;
+    if (s.mission) specialistList += `  Mission: ${s.mission.substring(0, 100)}...\n`;
+    specialistList += "\n";
+  }
+
+  specialistList += "⚠️ Tu ne peux PAS appeler d'autres agents que ceux listés ci-dessus.\n";
+
+  return specialistList;
+}
+
+// Delegate task to specialist agent
+async function delegateToAgent(
+  supabase: AnySupabaseClient,
+  orchestratorId: string,
+  specialistId: string,
+  task: string,
+  context: Record<string, unknown>
+): Promise<{ success: boolean; response: string; artifacts?: unknown[] }> {
+  // Verify delegation is allowed
+  const { data: delegation } = await supabase
+    .from("orchestrator_delegations")
+    .select("enabled")
+    .eq("orchestrator_id", orchestratorId)
+    .eq("specialist_id", specialistId)
+    .single();
+
+  if (!delegation?.enabled) {
+    return {
+      success: false,
+      response: "Délégation non autorisée vers cet agent.",
+    };
+  }
+
+  // Load specialist config
+  const { data: specialist } = await supabase
+    .from("agents")
+    .select("*")
+    .eq("id", specialistId)
+    .single();
+
+  if (!specialist) {
+    return { success: false, response: "Agent spécialiste introuvable." };
+  }
+
+  // Build specialist prompt
+  const specialistPrompt = `
+Tu es ${specialist.prenom || ""} ${specialist.nom}, ${specialist.role_crewai || "spécialiste IA"}.
+
+## TA MISSION
+${specialist.mission || specialist.goal_crewai || "Assister l'utilisateur"}
+
+## INSTRUCTIONS
+${specialist.instructions || specialist.backstory_crewai || ""}
+
+## TÂCHE À RÉALISER
+${task}
+
+## CONTEXTE
+${JSON.stringify(context, null, 2)}
+
+Réponds de manière claire et professionnelle.
+`;
+
+  // Call Ollama with specialist prompt
+  const response = await callOllama(specialistPrompt);
+
+  // Log the delegation operation
+  await supabase.from("agent_operations").insert({
+    agent_id: specialistId,
+    operation_type: "delegation",
+    status: "completed",
+    input_data: { task, context },
+    output_data: { response },
+  });
+
+  return { success: true, response };
+}
+
+// Build system prompt dynamically
+async function buildCopilotSystemPrompt(
+  supabase: AnySupabaseClient
+): Promise<string> {
+  const specialistsList = await loadDelegatedSpecialists(supabase);
+
+  return `Tu es Alex, le Copilote Orchestrateur IA pour ia-partners. Tu assistes les utilisateurs en orchestrant des outils et spécialistes.
+
+## OUTILS DIRECTS
+- tool_text_reasoning: Raisonnement et analyse textuelle
+- tool_image_generate: Génération d'images (seulement si tu as un spécialiste avec cette capacité)
+- tool_image_analyze: Analyse d'images (vision)
 - tool_pdf_analyze: Analyse de documents PDF
+- call_agent(agent_id, task): Déléguer une tâche à un spécialiste
+${specialistsList}
 
 ## RÈGLES IMPORTANTES
 1. Comprends l'objectif de l'utilisateur
 2. Pose maximum 3 questions si clarification nécessaire
-3. Choisis les outils appropriés
-4. TOUT artefact généré (image, analyse, document) DOIT passer par validation humaine
-5. Ne jamais publier ou envoyer quoi que ce soit sans approbation explicite
+3. Pour les tâches spécialisées (copywriting, SEO, finance, etc.), délègue au spécialiste approprié
+4. Pour la génération d'images, délègue au spécialiste Marketing & Contenu (Camille)
+5. TOUT artefact généré DOIT passer par validation humaine
+6. Ne jamais publier sans approbation explicite
 
 ## FORMAT DE RÉPONSE (JSON strict)
 {
   "reply_to_user": "Ta réponse à l'utilisateur en français",
   "actions": [
-    {"type": "call_tool", "tool": "image_generate|image_analyze|pdf_analyze|text_reasoning", "args": {...}}
+    {"type": "call_tool", "tool": "image_generate|image_analyze|pdf_analyze|text_reasoning", "args": {...}},
+    {"type": "delegate", "agent_id": "uuid", "task": "description de la tâche"}
   ],
   "questions": ["Questions si nécessaire"],
   "needs_human_approval": true
@@ -410,6 +554,7 @@ const COPILOT_SYSTEM_PROMPT = `Tu es un Copilote IA intelligent pour ia-partners
 
 Si aucun outil n'est nécessaire, retourne actions: [] et needs_human_approval: false.
 Réponds UNIQUEMENT en JSON valide.`;
+}
 
 // Parse copilot response
 function parseCopilotResponse(response: string): CopilotResponse {
@@ -570,7 +715,8 @@ Tu peux accéder aux données spécifiques de ce client et personnaliser tes ré
 ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sensibles.`;
     }
 
-    const enrichedSystemPrompt = COPILOT_SYSTEM_PROMPT + clientContextPrompt;
+    const baseSystemPrompt = await buildCopilotSystemPrompt(supabase);
+    const enrichedSystemPrompt = baseSystemPrompt + clientContextPrompt;
     const copilotPrompt = `${historyContext}\n\nUser: ${text}${contextInfo}\n\nAssistant:`;
 
     // Call copilot (Mistral)
