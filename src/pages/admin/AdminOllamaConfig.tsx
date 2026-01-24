@@ -671,17 +671,56 @@ export default function AdminOllamaConfig() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="model">Modèle par défaut</Label>
+                  <Label htmlFor="model">Modèle texte par défaut</Label>
                   <Input
                     id="model"
-                    placeholder="mistral"
+                    placeholder="mistral:latest"
                     value={formData.ollama_central_model}
                     onChange={(e) => 
                       setFormData(prev => ({ ...prev, ollama_central_model: e.target.value }))
                     }
                   />
                   <p className="text-xs text-muted-foreground">
-                    Nom du modèle à utiliser (ex: mistral, llama3.1, mixtral)
+                    Modèle principal pour les conversations (ex: mistral:latest)
+                  </p>
+                </div>
+
+                <Separator />
+
+                {/* Models Summary */}
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">Modèles configurés sur ce serveur</Label>
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
+                      <div className="flex items-center gap-2">
+                        <Cpu className="w-4 h-4 text-blue-600" />
+                        <span className="font-medium text-sm">Texte (LLM)</span>
+                      </div>
+                      <Badge variant="secondary" className="font-mono text-xs">
+                        {formData.ollama_central_model || "mistral:latest"}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-purple-50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800">
+                      <div className="flex items-center gap-2">
+                        <Eye className="w-4 h-4 text-purple-600" />
+                        <span className="font-medium text-sm">Vision (Analyse)</span>
+                      </div>
+                      <Badge variant="secondary" className="font-mono text-xs">
+                        {multimodalData.blackllava_model || "blackllava:latest"}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-pink-50 dark:bg-pink-950/20 border border-pink-200 dark:border-pink-800">
+                      <div className="flex items-center gap-2">
+                        <Palette className="w-4 h-4 text-pink-600" />
+                        <span className="font-medium text-sm">Génération Images</span>
+                      </div>
+                      <Badge variant="secondary" className="font-mono text-xs">
+                        ComfyUI ({multimodalData.comfyui_workflow_default || "txt2img"})
+                      </Badge>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Les modèles Vision et Génération sont configurés dans leurs onglets respectifs
                   </p>
                 </div>
 
