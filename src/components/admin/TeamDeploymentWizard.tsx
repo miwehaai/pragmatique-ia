@@ -21,6 +21,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2,
   XCircle,
@@ -44,6 +45,10 @@ import {
   Crown,
   Bot,
   Activity,
+  Sparkles,
+  ChevronRight,
+  CircleDot,
+  Radio,
 } from "lucide-react";
 import { useTeamComposition, type TeamCompositionAgent } from "@/hooks/useTeamComposition";
 import { TeamCompositionValidator } from "./TeamCompositionValidator";
@@ -120,10 +125,10 @@ interface TeamDeploymentWizardProps {
 }
 
 const STEPS = [
-  { id: 1, title: "Composition", icon: Users, description: "Validation équipe" },
-  { id: 2, title: "Agents", icon: Bot, description: "Configuration membres" },
-  { id: 3, title: "Cible", icon: Target, description: "Destination déploiement" },
-  { id: 4, title: "Santé", icon: Activity, description: "Tests fonctionnels" },
+  { id: 1, title: "Composition", icon: Users, description: "Validation équipe", color: "from-violet-500 to-purple-600" },
+  { id: 2, title: "Agents", icon: Bot, description: "Configuration membres", color: "from-blue-500 to-cyan-600" },
+  { id: 3, title: "Cible", icon: Target, description: "Destination", color: "from-emerald-500 to-teal-600" },
+  { id: 4, title: "Santé", icon: Activity, description: "Tests", color: "from-orange-500 to-amber-600" },
 ];
 
 export function TeamDeploymentWizard({
@@ -221,7 +226,6 @@ export function TeamDeploymentWizard({
 
     const checks: StepValidation["checks"] = [];
 
-    // Crew name
     checks.push({
       label: "Nom de l'équipe",
       result: crew.nom?.trim()
@@ -229,7 +233,6 @@ export function TeamDeploymentWizard({
         : { valid: false, message: "Nom manquant", severity: "error" },
     });
 
-    // Description
     checks.push({
       label: "Description",
       result: crew.description?.trim()
@@ -237,7 +240,6 @@ export function TeamDeploymentWizard({
         : { valid: false, message: "Description recommandée", severity: "warning" },
     });
 
-    // Orchestrator check
     checks.push({
       label: "Orchestrateur",
       result: composition.orchestratorCount === 1
@@ -247,7 +249,6 @@ export function TeamDeploymentWizard({
         : { valid: false, message: "Trop d'orchestrateurs", severity: "error" },
     });
 
-    // Specialists check
     checks.push({
       label: "Spécialistes",
       result: composition.specialistCount >= 1
@@ -255,7 +256,6 @@ export function TeamDeploymentWizard({
         : { valid: false, message: "Au moins 1 spécialiste requis", severity: "error" },
     });
 
-    // Process type
     checks.push({
       label: "Mode d'exécution",
       result: crew.process
@@ -310,7 +310,6 @@ export function TeamDeploymentWizard({
   const validateDeploymentTarget = useCallback((): StepValidation => {
     const checks: StepValidation["checks"] = [];
 
-    // Usage type
     checks.push({
       label: "Type de déploiement",
       result: {
@@ -320,7 +319,6 @@ export function TeamDeploymentWizard({
       },
     });
 
-    // Deployment target
     checks.push({
       label: "Cible de déploiement",
       result: {
@@ -330,7 +328,6 @@ export function TeamDeploymentWizard({
       },
     });
 
-    // External endpoint
     if (deploymentTarget === "external") {
       const isValidUrl = externalEndpoint.startsWith("http://") || externalEndpoint.startsWith("https://");
       checks.push({
@@ -341,7 +338,6 @@ export function TeamDeploymentWizard({
       });
     }
 
-    // Client selection (only required if client usage)
     if (usageType === "client") {
       const selectedClient = clients.find(c => c.id === selectedClientId);
       checks.push({
@@ -352,7 +348,6 @@ export function TeamDeploymentWizard({
       });
     }
 
-    // Auto activation
     checks.push({
       label: "Activation automatique",
       result: {
@@ -432,7 +427,6 @@ export function TeamDeploymentWizard({
     setAgentTestResults([]);
 
     try {
-      // Test each agent in the crew
       const results: AgentHealthResult[] = [];
       
       for (const member of crewMembers) {
@@ -497,7 +491,6 @@ export function TeamDeploymentWizard({
   const deployTeam = async () => {
     if (!crew) return;
     
-    // For client deployment, require client selection
     const clientId = usageType === "client" ? selectedClientId : null;
     if (usageType === "client" && !clientId) {
       toast.error("Veuillez sélectionner un client");
@@ -506,7 +499,6 @@ export function TeamDeploymentWizard({
     
     setIsDeploying(true);
 
-    // Internal context for IA Partners agents
     const internalContext = usageType === "internal" ? {
       company: "IA Partners",
       website: "https://pragmatique-ia.lovable.app",
@@ -515,12 +507,11 @@ export function TeamDeploymentWizard({
     } : null;
 
     try {
-      // Create crew deployment
       const { data: crewDeployment, error: crewError } = await (supabase
         .from("crew_deployments") as any)
         .insert({
           source_crew_id: crew.id,
-          client_id: clientId || "00000000-0000-0000-0000-000000000000", // Internal UUID for internal use
+          client_id: clientId || "00000000-0000-0000-0000-000000000000",
           nom: crew.nom,
           description: usageType === "internal" 
             ? `${crew.description || ""} [INTERNE IA Partners - Accès complet site + admin]`.trim()
@@ -538,12 +529,10 @@ export function TeamDeploymentWizard({
 
       if (crewError) throw crewError;
 
-      // Create agent deployments for each member
       for (const member of crewMembers) {
         const agent = member.agents;
         if (!agent) continue;
 
-        // Enrich agent backstory for internal deployment
         const enrichedBackstory = usageType === "internal" && agent.backstory_crewai
           ? `${agent.backstory_crewai}\n\n[CONTEXTE INTERNE] Tu travailles pour IA Partners. Tu as accès au site web (pragmatique-ia.lovable.app), à l'interface d'administration (/admin), à la base de données clients, et à l'AI Studio pour consulter/modifier les agents et équipes.`
           : agent.backstory_crewai;
@@ -590,550 +579,761 @@ export function TeamDeploymentWizard({
   const canProceed = currentValidation.isComplete;
   const isLastStep = currentStep === STEPS.length;
   const overallProgress = (currentStep / STEPS.length) * 100;
+  const currentStepData = STEPS.find(s => s.id === currentStep);
 
   if (!crew) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-primary" />
-            Déploiement de l'équipe : {crew.nom}
-          </DialogTitle>
-          <DialogDescription>
-            Assistant guidé pour déployer une équipe complète chez un client
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0">
+        {/* Enhanced Header with Gradient */}
+        <div className={cn(
+          "relative px-6 pt-6 pb-4 bg-gradient-to-r",
+          currentStepData?.color || "from-primary to-primary/80"
+        )}>
+          <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0wIDBoNDBMNDAgNDBIMHoiLz48cGF0aCBkPSJNMjAgMjBjMC01LjUyMyA0LjQ3Ny0xMCAxMC0xMHMxMCA0LjQ3NyAxMCAxMC00LjQ3NyAxMC0xMCAxMC0xMC00LjQ3Ny0xMC0xMHoiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wNSkiLz48L2c+PC9zdmc+')] opacity-30" />
+          <div className="relative">
+            <DialogHeader className="space-y-1">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-white/20 backdrop-blur-sm">
+                  <Users className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-bold text-white flex items-center gap-2">
+                    {crew.nom}
+                    <Sparkles className="w-4 h-4 opacity-75" />
+                  </DialogTitle>
+                  <DialogDescription className="text-white/80 text-sm">
+                    Assistant de déploiement d'équipe IA
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+          </div>
+        </div>
 
-        {/* Progress bar */}
-        <div className="space-y-2">
-          <Progress value={overallProgress} className="h-2" />
-          <div className="flex justify-between">
-            {STEPS.map((step) => {
+        {/* Progress Steps - Redesigned */}
+        <div className="px-6 py-4 bg-muted/30 border-b">
+          <div className="flex items-center justify-between">
+            {STEPS.map((step, index) => {
               const stepValidation = getStepValidation(step.id);
               const isCurrent = currentStep === step.id;
               const isPast = currentStep > step.id;
               const StepIcon = step.icon;
 
               return (
-                <button
-                  key={step.id}
-                  onClick={() => setCurrentStep(step.id)}
-                  className={cn(
-                    "flex flex-col items-center gap-1 px-2 py-1 rounded-lg transition-colors",
-                    isCurrent && "bg-primary/10",
-                    !isCurrent && "hover:bg-muted"
-                  )}
-                >
-                  <div className={cn(
-                    "w-8 h-8 rounded-full flex items-center justify-center",
-                    isCurrent && "bg-primary text-primary-foreground",
-                    isPast && stepValidation.isComplete && "bg-green-500 text-white",
-                    isPast && !stepValidation.isComplete && "bg-amber-500 text-white",
-                    !isCurrent && !isPast && "bg-muted text-muted-foreground"
-                  )}>
-                    {isPast && stepValidation.isComplete ? (
-                      <CheckCircle2 className="w-4 h-4" />
-                    ) : (
-                      <StepIcon className="w-4 h-4" />
+                <div key={step.id} className="flex items-center">
+                  <motion.button
+                    onClick={() => setCurrentStep(step.id)}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className={cn(
+                      "flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-300",
+                      isCurrent && "bg-primary text-primary-foreground shadow-lg shadow-primary/25",
+                      isPast && stepValidation.isComplete && "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300",
+                      isPast && !stepValidation.isComplete && "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
+                      !isCurrent && !isPast && "bg-background text-muted-foreground hover:bg-muted"
                     )}
-                  </div>
-                  <span className={cn(
-                    "text-xs font-medium",
-                    isCurrent ? "text-primary" : "text-muted-foreground"
-                  )}>
-                    {step.title}
-                  </span>
-                </button>
+                  >
+                    <div className={cn(
+                      "relative w-9 h-9 rounded-full flex items-center justify-center transition-all",
+                      isCurrent && "bg-white/20",
+                      isPast && stepValidation.isComplete && "bg-emerald-500 text-white",
+                      isPast && !stepValidation.isComplete && "bg-amber-500 text-white",
+                      !isCurrent && !isPast && "bg-muted"
+                    )}>
+                      {isPast && stepValidation.isComplete ? (
+                        <motion.div
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          transition={{ type: "spring", stiffness: 500 }}
+                        >
+                          <CheckCircle2 className="w-5 h-5" />
+                        </motion.div>
+                      ) : isPast && !stepValidation.isComplete ? (
+                        <AlertTriangle className="w-5 h-5" />
+                      ) : (
+                        <StepIcon className="w-5 h-5" />
+                      )}
+                      {isCurrent && (
+                        <motion.div
+                          className="absolute inset-0 rounded-full border-2 border-white/50"
+                          animate={{ scale: [1, 1.2, 1] }}
+                          transition={{ duration: 2, repeat: Infinity }}
+                        />
+                      )}
+                    </div>
+                    <div className="text-left hidden md:block">
+                      <div className="font-semibold text-sm">{step.title}</div>
+                      <div className={cn(
+                        "text-xs",
+                        isCurrent ? "text-primary-foreground/70" : "text-muted-foreground"
+                      )}>
+                        {step.description}
+                      </div>
+                    </div>
+                  </motion.button>
+                  
+                  {index < STEPS.length - 1 && (
+                    <div className="hidden sm:flex items-center mx-2">
+                      <motion.div
+                        className={cn(
+                          "w-8 h-0.5 rounded-full transition-all duration-500",
+                          currentStep > step.id ? "bg-emerald-500" : "bg-muted"
+                        )}
+                        initial={false}
+                        animate={{ 
+                          backgroundColor: currentStep > step.id ? "rgb(16, 185, 129)" : "hsl(var(--muted))" 
+                        }}
+                      />
+                      <ChevronRight className={cn(
+                        "w-4 h-4 -ml-1",
+                        currentStep > step.id ? "text-emerald-500" : "text-muted-foreground/50"
+                      )} />
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
+          
+          {/* Mini Progress Bar */}
+          <div className="mt-3">
+            <Progress value={overallProgress} className="h-1.5" />
+          </div>
         </div>
 
-        <Separator />
-
         {/* Step content */}
-        <ScrollArea className="flex-1 pr-4">
-          <div className="space-y-4 py-4">
-            {/* Step 1: Team Composition */}
-            {currentStep === 1 && (
-              <div className="space-y-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Users className="w-4 h-4" />
-                      Validation de la composition
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {loadingMembers ? (
-                      <div className="flex items-center justify-center py-8">
-                        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                      </div>
-                    ) : (
-                      <>
-                        <TeamCompositionValidator composition={composition} />
-                        
-                        <Separator />
+        <ScrollArea className="flex-1 px-6">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentStep}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-4 py-6"
+            >
+              {/* Step 1: Team Composition */}
+              {currentStep === 1 && (
+                <div className="space-y-4">
+                  {/* Team Members Visual */}
+                  <Card className="overflow-hidden border-2">
+                    <CardHeader className="bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-950/20 dark:to-purple-950/20 pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-violet-500/10">
+                          <Users className="w-4 h-4 text-violet-600" />
+                        </div>
+                        Composition de l'équipe
+                        <Badge variant="secondary" className="ml-auto">
+                          {crewMembers.length} membre{crewMembers.length > 1 ? "s" : ""}
+                        </Badge>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-4">
+                      {loadingMembers ? (
+                        <div className="flex items-center justify-center py-12">
+                          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                        </div>
+                      ) : (
+                        <>
+                          <TeamCompositionValidator composition={composition} />
+                          
+                          <Separator className="my-4" />
 
-                        <div className="space-y-2">
-                          <Label className="text-sm text-muted-foreground">Membres de l'équipe</Label>
-                          <div className="space-y-2">
-                            {crewMembers.map((member) => {
+                          <div className="grid gap-3">
+                            {crewMembers.map((member, index) => {
                               const agent = member.agents;
                               if (!agent) return null;
+                              const isOrchestrator = agent.agent_type === "orchestrator";
 
                               return (
-                                <div 
+                                <motion.div
                                   key={member.id}
+                                  initial={{ opacity: 0, y: 10 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ delay: index * 0.1 }}
                                   className={cn(
-                                    "flex items-center gap-3 p-3 rounded-lg border",
-                                    agent.agent_type === "orchestrator" 
-                                      ? "bg-purple-50 border-purple-200 dark:bg-purple-950/20 dark:border-purple-800"
-                                      : "bg-blue-50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-800"
+                                    "group flex items-center gap-4 p-4 rounded-xl border-2 transition-all hover:shadow-md",
+                                    isOrchestrator 
+                                      ? "bg-gradient-to-r from-purple-50 to-violet-50 border-purple-200 dark:from-purple-950/20 dark:to-violet-950/20 dark:border-purple-800"
+                                      : "bg-gradient-to-r from-blue-50 to-cyan-50 border-blue-200 dark:from-blue-950/20 dark:to-cyan-950/20 dark:border-blue-800"
                                   )}
                                 >
-                                  {agent.agent_type === "orchestrator" ? (
-                                    <Crown className="w-5 h-5 text-purple-600" />
-                                  ) : (
-                                    <Wrench className="w-5 h-5 text-blue-600" />
-                                  )}
-                                  <div className="flex-1">
-                                    <div className="font-medium">{agent.prenom || agent.nom}</div>
-                                    <div className="text-xs text-muted-foreground">
-                                      {agent.mission?.substring(0, 60) || agent.role_crewai?.substring(0, 60) || "Pas de mission définie"}...
+                                  <div className={cn(
+                                    "p-3 rounded-xl transition-transform group-hover:scale-110",
+                                    isOrchestrator 
+                                      ? "bg-purple-500/10 text-purple-600"
+                                      : "bg-blue-500/10 text-blue-600"
+                                  )}>
+                                    {isOrchestrator ? (
+                                      <Crown className="w-6 h-6" />
+                                    ) : (
+                                      <Wrench className="w-6 h-6" />
+                                    )}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-semibold text-base">{agent.prenom || agent.nom}</div>
+                                    <div className="text-sm text-muted-foreground truncate">
+                                      {agent.mission?.substring(0, 80) || agent.role_crewai?.substring(0, 80) || "Pas de mission définie"}
                                     </div>
                                   </div>
-                                  <Badge variant="outline" className="text-xs">
-                                    {agent.agent_type === "orchestrator" ? "Orchestrateur" : "Spécialiste"}
+                                  <Badge 
+                                    variant="outline" 
+                                    className={cn(
+                                      "shrink-0",
+                                      isOrchestrator ? "border-purple-300 text-purple-700" : "border-blue-300 text-blue-700"
+                                    )}
+                                  >
+                                    {isOrchestrator ? "Orchestrateur" : "Spécialiste"}
                                   </Badge>
-                                </div>
+                                </motion.div>
                               );
                             })}
                           </div>
-                        </div>
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Validation checklist */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <FileCheck className="w-4 h-4" />
-                      Points de vérification
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      {currentValidation.checks.map((check, i) => (
-                        <div key={i} className="flex items-center justify-between py-2 border-b last:border-0">
-                          <span className="text-sm">{check.label}</span>
-                          <div className="flex items-center gap-2">
-                            <span className={cn(
-                              "text-xs",
-                              check.result.severity === "success" && "text-green-600",
-                              check.result.severity === "warning" && "text-amber-600",
-                              check.result.severity === "error" && "text-red-600"
-                            )}>
-                              {check.result.message}
-                            </span>
-                            {check.result.severity === "success" && <CheckCircle2 className="w-4 h-4 text-green-500" />}
-                            {check.result.severity === "warning" && <AlertTriangle className="w-4 h-4 text-amber-500" />}
-                            {check.result.severity === "error" && <XCircle className="w-4 h-4 text-red-500" />}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-
-            {/* Step 2: Agent Configuration */}
-            {currentStep === 2 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Bot className="w-4 h-4" />
-                    Configuration CrewAI des agents
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {currentValidation.checks.map((check, i) => (
-                      <div key={i} className="flex items-center justify-between py-3 border-b last:border-0">
-                        <div className="flex items-center gap-3">
-                          {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-green-500" />}
-                          {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-amber-500" />}
-                          {check.result.severity === "error" && <XCircle className="w-5 h-5 text-red-500" />}
-                          <span className="font-medium">{check.label}</span>
-                        </div>
-                        <Badge variant={
-                          check.result.severity === "success" ? "default" :
-                          check.result.severity === "warning" ? "secondary" : "destructive"
-                        }>
-                          {check.result.message}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Step 3: Deployment Target */}
-            {currentStep === 3 && (
-              <div className="space-y-4">
-                {/* Usage Type Selection */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Target className="w-4 h-4" />
-                      Type de déploiement
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <button
-                        onClick={() => setUsageType("internal")}
-                        className={cn(
-                          "p-4 rounded-lg border-2 text-left transition-colors",
-                          usageType === "internal"
-                            ? "border-green-500 bg-green-50 dark:bg-green-950/20"
-                            : "border-muted hover:border-muted-foreground/50"
-                        )}
-                      >
-                        <Shield className="w-6 h-6 mb-2 text-green-600" />
-                        <div className="font-medium">Usage Interne</div>
-                        <div className="text-xs text-muted-foreground">
-                          Équipe IA Partners / tests internes
-                        </div>
-                      </button>
-
-                      <button
-                        onClick={() => setUsageType("client")}
-                        className={cn(
-                          "p-4 rounded-lg border-2 text-left transition-colors",
-                          usageType === "client"
-                            ? "border-blue-500 bg-blue-50 dark:bg-blue-950/20"
-                            : "border-muted hover:border-muted-foreground/50"
-                        )}
-                      >
-                        <Building className="w-6 h-6 mb-2 text-blue-600" />
-                        <div className="font-medium">Pour un Client</div>
-                        <div className="text-xs text-muted-foreground">
-                          Déployer chez un client spécifique
-                        </div>
-                      </button>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Server Selection */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Server className="w-4 h-4" />
-                      Serveur de déploiement
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <button
-                        onClick={() => setDeploymentTarget("central")}
-                        className={cn(
-                          "p-4 rounded-lg border-2 text-left transition-colors",
-                          deploymentTarget === "central"
-                            ? "border-primary bg-primary/5"
-                            : "border-muted hover:border-muted-foreground/50"
-                        )}
-                      >
-                        <Cloud className="w-6 h-6 mb-2 text-primary" />
-                        <div className="font-medium">Serveur Central</div>
-                        <div className="text-xs text-muted-foreground">
-                          Infrastructure Ollama managée
-                        </div>
-                      </button>
-
-                      <button
-                        onClick={() => setDeploymentTarget("external")}
-                        className={cn(
-                          "p-4 rounded-lg border-2 text-left transition-colors",
-                          deploymentTarget === "external"
-                            ? "border-primary bg-primary/5"
-                            : "border-muted hover:border-muted-foreground/50"
-                        )}
-                      >
-                        <Server className="w-6 h-6 mb-2 text-blue-600" />
-                        <div className="font-medium">Serveur Externe</div>
-                        <div className="text-xs text-muted-foreground">
-                          Endpoint personnalisé
-                        </div>
-                      </button>
-                    </div>
-
-                    {deploymentTarget === "external" && (
-                      <div className="space-y-2">
-                        <Label>URL du serveur Ollama</Label>
-                        <Input
-                          value={externalEndpoint}
-                          onChange={(e) => setExternalEndpoint(e.target.value)}
-                          placeholder="https://ollama.client.com"
-                        />
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Client Selection (only if client usage) */}
-                {usageType === "client" && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-base flex items-center gap-2">
-                        <Building className="w-4 h-4" />
-                        Client cible
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="space-y-2">
-                        <Label>Sélectionner un client</Label>
-                        <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Choisir un client..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {clients.map((client) => (
-                              <SelectItem key={client.id} value={client.id}>
-                                {client.nom_entreprise}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Internal usage info - enriched */}
-                {usageType === "internal" && (
-                  <Card className="border-green-200 bg-green-50 dark:bg-green-950/20">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-base flex items-center gap-2 text-green-700 dark:text-green-300">
-                        <Shield className="w-4 h-4" />
-                        Équipe interne IA Partners
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <p className="text-sm text-green-700 dark:text-green-300">
-                        Les agents de cette équipe travaillent pour IA Partners et disposent des accès suivants :
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="flex items-center gap-2 p-2 bg-white/60 dark:bg-green-900/30 rounded-lg">
-                          <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
-                            <Cloud className="w-4 h-4 text-green-600" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-medium text-green-800 dark:text-green-200">Site Web</div>
-                            <div className="text-[10px] text-green-600 dark:text-green-400">pragmatique-ia.lovable.app</div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 p-2 bg-white/60 dark:bg-green-900/30 rounded-lg">
-                          <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
-                            <Settings className="w-4 h-4 text-green-600" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-medium text-green-800 dark:text-green-200">Admin</div>
-                            <div className="text-[10px] text-green-600 dark:text-green-400">Accès complet /admin</div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 p-2 bg-white/60 dark:bg-green-900/30 rounded-lg">
-                          <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
-                            <Users className="w-4 h-4 text-green-600" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-medium text-green-800 dark:text-green-200">Clients</div>
-                            <div className="text-[10px] text-green-600 dark:text-green-400">Base de données clients</div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 p-2 bg-white/60 dark:bg-green-900/30 rounded-lg">
-                          <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
-                            <Bot className="w-4 h-4 text-green-600" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-medium text-green-800 dark:text-green-200">AI Studio</div>
-                            <div className="text-[10px] text-green-600 dark:text-green-400">Bibliothèque agents/crews</div>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Auto activation */}
-                <Card>
-                  <CardContent className="pt-6">
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <Label>Activation automatique</Label>
-                        <p className="text-xs text-muted-foreground">
-                          Activer l'équipe immédiatement après déploiement
-                        </p>
-                      </div>
-                      <Switch checked={autoActivate} onCheckedChange={setAutoActivate} />
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-
-            {/* Step 4: Health Tests */}
-            {currentStep === 4 && (
-              <div className="space-y-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Activity className="w-4 h-4" />
-                      Tests de santé des agents
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <Button 
-                      onClick={runHealthTests}
-                      disabled={isTesting}
-                      className="w-full"
-                    >
-                      {isTesting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Tests en cours...
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-4 h-4 mr-2" />
-                          Lancer les tests de santé
                         </>
                       )}
-                    </Button>
+                    </CardContent>
+                  </Card>
 
-                    {agentTestResults.length > 0 && (
+                  {/* Validation Checklist - Enhanced */}
+                  <Card className="border-2">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-primary/10">
+                          <FileCheck className="w-4 h-4 text-primary" />
+                        </div>
+                        Points de vérification
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
                       <div className="space-y-2">
-                        {agentTestResults.map((result) => (
-                          <div 
-                            key={result.agentId}
+                        {currentValidation.checks.map((check, i) => (
+                          <motion.div
+                            key={i}
+                            initial={{ opacity: 0, x: -10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: i * 0.05 }}
                             className={cn(
-                              "flex items-center justify-between p-3 rounded-lg border",
-                              result.status === "operational" && "bg-green-50 border-green-200 dark:bg-green-950/20",
-                              result.status === "degraded" && "bg-amber-50 border-amber-200 dark:bg-amber-950/20",
-                              result.status === "offline" && "bg-red-50 border-red-200 dark:bg-red-950/20"
+                              "flex items-center justify-between p-3 rounded-lg transition-colors",
+                              check.result.severity === "success" && "bg-emerald-50 dark:bg-emerald-950/20",
+                              check.result.severity === "warning" && "bg-amber-50 dark:bg-amber-950/20",
+                              check.result.severity === "error" && "bg-red-50 dark:bg-red-950/20"
                             )}
                           >
                             <div className="flex items-center gap-3">
-                              <AgentStatusIndicator status={result.status} />
-                              <div>
-                                <div className="font-medium">{result.agentName}</div>
-                                <div className="text-xs text-muted-foreground">
-                                  {result.message || result.status}
-                                </div>
-                              </div>
+                              {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
+                              {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-amber-500" />}
+                              {check.result.severity === "error" && <XCircle className="w-5 h-5 text-red-500" />}
+                              <span className="font-medium">{check.label}</span>
                             </div>
-                            {result.latencyMs && (
-                              <Badge variant="outline">{result.latencyMs}ms</Badge>
-                            )}
-                          </div>
+                            <Badge variant={
+                              check.result.severity === "success" ? "default" :
+                              check.result.severity === "warning" ? "secondary" : "destructive"
+                            }>
+                              {check.result.message}
+                            </Badge>
+                          </motion.div>
                         ))}
                       </div>
-                    )}
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
 
-                    {agentTestResults.length === 0 && !isTesting && (
-                      <Alert>
-                        <AlertTriangle className="w-4 h-4" />
-                        <AlertDescription>
-                          Lancez les tests pour vérifier que tous les agents sont opérationnels avant le déploiement.
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Final validation checklist */}
-                <Card>
-                  <CardHeader>
+              {/* Step 2: Agent Configuration */}
+              {currentStep === 2 && (
+                <Card className="border-2 overflow-hidden">
+                  <CardHeader className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/20 dark:to-cyan-950/20 pb-3">
                     <CardTitle className="text-base flex items-center gap-2">
-                      <Shield className="w-4 h-4" />
-                      Récapitulatif final
+                      <div className="p-1.5 rounded-lg bg-blue-500/10">
+                        <Bot className="w-4 h-4 text-blue-600" />
+                      </div>
+                      Configuration CrewAI des agents
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
+                  <CardContent className="pt-4">
+                    <div className="space-y-3">
                       {currentValidation.checks.map((check, i) => (
-                        <div key={i} className="flex items-center justify-between py-2 border-b last:border-0">
-                          <span className="text-sm">{check.label}</span>
-                          <div className="flex items-center gap-2">
+                        <motion.div
+                          key={i}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.1 }}
+                          className={cn(
+                            "flex items-center justify-between p-4 rounded-xl border-2 transition-all",
+                            check.result.severity === "success" && "bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800",
+                            check.result.severity === "warning" && "bg-amber-50/50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800",
+                            check.result.severity === "error" && "bg-red-50/50 border-red-200 dark:bg-red-950/20 dark:border-red-800"
+                          )}
+                        >
+                          <div className="flex items-center gap-4">
+                            <div className={cn(
+                              "p-2.5 rounded-xl",
+                              check.result.severity === "success" && "bg-emerald-500/10",
+                              check.result.severity === "warning" && "bg-amber-500/10",
+                              check.result.severity === "error" && "bg-red-500/10"
+                            )}>
+                              {check.result.severity === "success" && <CheckCircle2 className="w-6 h-6 text-emerald-500" />}
+                              {check.result.severity === "warning" && <AlertTriangle className="w-6 h-6 text-amber-500" />}
+                              {check.result.severity === "error" && <XCircle className="w-6 h-6 text-red-500" />}
+                            </div>
+                            <div>
+                              <span className="font-semibold">{check.label}</span>
+                            </div>
+                          </div>
+                          <Badge 
+                            variant="outline"
+                            className={cn(
+                              "text-sm",
+                              check.result.severity === "success" && "border-emerald-300 text-emerald-700 bg-emerald-50",
+                              check.result.severity === "warning" && "border-amber-300 text-amber-700 bg-amber-50",
+                              check.result.severity === "error" && "border-red-300 text-red-700 bg-red-50"
+                            )}
+                          >
+                            {check.result.message}
+                          </Badge>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Step 3: Deployment Target */}
+              {currentStep === 3 && (
+                <div className="space-y-4">
+                  {/* Usage Type Selection - Enhanced */}
+                  <Card className="border-2 overflow-hidden">
+                    <CardHeader className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20 pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-emerald-500/10">
+                          <Target className="w-4 h-4 text-emerald-600" />
+                        </div>
+                        Type de déploiement
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <motion.button
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => setUsageType("internal")}
+                          className={cn(
+                            "relative p-5 rounded-xl border-2 text-left transition-all overflow-hidden",
+                            usageType === "internal"
+                              ? "border-emerald-500 bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30 shadow-lg shadow-emerald-500/20"
+                              : "border-muted hover:border-muted-foreground/50 hover:bg-muted/50"
+                          )}
+                        >
+                          {usageType === "internal" && (
+                            <div className="absolute top-2 right-2">
+                              <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                            </div>
+                          )}
+                          <div className="p-3 rounded-xl bg-emerald-500/10 w-fit mb-3">
+                            <Shield className="w-7 h-7 text-emerald-600" />
+                          </div>
+                          <div className="font-semibold text-lg">Usage Interne</div>
+                          <div className="text-sm text-muted-foreground mt-1">
+                            Équipe IA Partners / tests internes
+                          </div>
+                        </motion.button>
+
+                        <motion.button
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => setUsageType("client")}
+                          className={cn(
+                            "relative p-5 rounded-xl border-2 text-left transition-all overflow-hidden",
+                            usageType === "client"
+                              ? "border-blue-500 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 shadow-lg shadow-blue-500/20"
+                              : "border-muted hover:border-muted-foreground/50 hover:bg-muted/50"
+                          )}
+                        >
+                          {usageType === "client" && (
+                            <div className="absolute top-2 right-2">
+                              <CheckCircle2 className="w-5 h-5 text-blue-500" />
+                            </div>
+                          )}
+                          <div className="p-3 rounded-xl bg-blue-500/10 w-fit mb-3">
+                            <Building className="w-7 h-7 text-blue-600" />
+                          </div>
+                          <div className="font-semibold text-lg">Pour un Client</div>
+                          <div className="text-sm text-muted-foreground mt-1">
+                            Déployer chez un client spécifique
+                          </div>
+                        </motion.button>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Server Selection - Enhanced */}
+                  <Card className="border-2">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-primary/10">
+                          <Server className="w-4 h-4 text-primary" />
+                        </div>
+                        Serveur de déploiement
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <motion.button
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => setDeploymentTarget("central")}
+                          className={cn(
+                            "relative p-5 rounded-xl border-2 text-left transition-all",
+                            deploymentTarget === "central"
+                              ? "border-primary bg-primary/5 shadow-lg shadow-primary/10"
+                              : "border-muted hover:border-muted-foreground/50 hover:bg-muted/50"
+                          )}
+                        >
+                          {deploymentTarget === "central" && (
+                            <div className="absolute top-2 right-2">
+                              <Radio className="w-5 h-5 text-primary" />
+                            </div>
+                          )}
+                          <div className="p-3 rounded-xl bg-primary/10 w-fit mb-3">
+                            <Cloud className="w-7 h-7 text-primary" />
+                          </div>
+                          <div className="font-semibold text-lg">Serveur Central</div>
+                          <div className="text-sm text-muted-foreground mt-1">
+                            Infrastructure Ollama managée
+                          </div>
+                        </motion.button>
+
+                        <motion.button
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => setDeploymentTarget("external")}
+                          className={cn(
+                            "relative p-5 rounded-xl border-2 text-left transition-all",
+                            deploymentTarget === "external"
+                              ? "border-violet-500 bg-violet-500/5 shadow-lg shadow-violet-500/10"
+                              : "border-muted hover:border-muted-foreground/50 hover:bg-muted/50"
+                          )}
+                        >
+                          {deploymentTarget === "external" && (
+                            <div className="absolute top-2 right-2">
+                              <Radio className="w-5 h-5 text-violet-500" />
+                            </div>
+                          )}
+                          <div className="p-3 rounded-xl bg-violet-500/10 w-fit mb-3">
+                            <Server className="w-7 h-7 text-violet-600" />
+                          </div>
+                          <div className="font-semibold text-lg">Serveur Externe</div>
+                          <div className="text-sm text-muted-foreground mt-1">
+                            Endpoint personnalisé
+                          </div>
+                        </motion.button>
+                      </div>
+
+                      <AnimatePresence>
+                        {deploymentTarget === "external" && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="space-y-2 overflow-hidden"
+                          >
+                            <Label className="text-sm font-medium">URL du serveur Ollama</Label>
+                            <Input
+                              value={externalEndpoint}
+                              onChange={(e) => setExternalEndpoint(e.target.value)}
+                              placeholder="https://ollama.client.com"
+                              className="h-11"
+                            />
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </CardContent>
+                  </Card>
+
+                  {/* Client Selection */}
+                  <AnimatePresence>
+                    {usageType === "client" && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                      >
+                        <Card className="border-2 border-blue-200 dark:border-blue-800">
+                          <CardHeader className="pb-3">
+                            <CardTitle className="text-base flex items-center gap-2">
+                              <div className="p-1.5 rounded-lg bg-blue-500/10">
+                                <Building className="w-4 h-4 text-blue-600" />
+                              </div>
+                              Client cible
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                              <SelectTrigger className="h-11">
+                                <SelectValue placeholder="Choisir un client..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {clients.map((client) => (
+                                  <SelectItem key={client.id} value={client.id}>
+                                    {client.nom_entreprise}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </CardContent>
+                        </Card>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Internal Usage Info */}
+                  <AnimatePresence>
+                    {usageType === "internal" && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                      >
+                        <Card className="border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20 dark:border-emerald-800">
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-base flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
+                              <Shield className="w-5 h-5" />
+                              Équipe interne IA Partners
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-3">
+                            <p className="text-sm text-emerald-700 dark:text-emerald-300">
+                              Les agents disposent des accès suivants :
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              {[
+                                { icon: Cloud, title: "Site Web", desc: "pragmatique-ia.lovable.app" },
+                                { icon: Settings, title: "Admin", desc: "Accès complet /admin" },
+                                { icon: Users, title: "Clients", desc: "Base de données clients" },
+                                { icon: Bot, title: "AI Studio", desc: "Bibliothèque agents" },
+                              ].map((item, i) => (
+                                <motion.div
+                                  key={item.title}
+                                  initial={{ opacity: 0, scale: 0.9 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  transition={{ delay: i * 0.1 }}
+                                  className="flex items-center gap-3 p-3 bg-white/60 dark:bg-emerald-900/30 rounded-xl"
+                                >
+                                  <div className="w-9 h-9 rounded-full bg-emerald-500/20 flex items-center justify-center">
+                                    <item.icon className="w-5 h-5 text-emerald-600" />
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">{item.title}</div>
+                                    <div className="text-[10px] text-emerald-600 dark:text-emerald-400">{item.desc}</div>
+                                  </div>
+                                </motion.div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Auto Activation */}
+                  <Card className="border-2">
+                    <CardContent className="pt-6">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 rounded-lg bg-primary/10">
+                            <Zap className="w-5 h-5 text-primary" />
+                          </div>
+                          <div>
+                            <Label className="text-base font-medium">Activation automatique</Label>
+                            <p className="text-sm text-muted-foreground">
+                              Activer l'équipe immédiatement après déploiement
+                            </p>
+                          </div>
+                        </div>
+                        <Switch checked={autoActivate} onCheckedChange={setAutoActivate} />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+
+              {/* Step 4: Health Tests */}
+              {currentStep === 4 && (
+                <div className="space-y-4">
+                  <Card className="border-2 overflow-hidden">
+                    <CardHeader className="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/20 dark:to-amber-950/20 pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-orange-500/10">
+                          <Activity className="w-4 h-4 text-orange-600" />
+                        </div>
+                        Tests de santé des agents
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-4 space-y-4">
+                      <Button 
+                        onClick={runHealthTests}
+                        disabled={isTesting}
+                        size="lg"
+                        className="w-full h-12 text-base font-semibold"
+                      >
+                        {isTesting ? (
+                          <>
+                            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                            Tests en cours...
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-5 h-5 mr-2" />
+                            Lancer les tests de santé
+                          </>
+                        )}
+                      </Button>
+
+                      {agentTestResults.length > 0 && (
+                        <div className="space-y-3">
+                          {agentTestResults.map((result, i) => (
+                            <motion.div
+                              key={result.agentId}
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: i * 0.1 }}
+                              className={cn(
+                                "flex items-center justify-between p-4 rounded-xl border-2 transition-all",
+                                result.status === "operational" && "bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800",
+                                result.status === "degraded" && "bg-amber-50/50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800",
+                                result.status === "offline" && "bg-red-50/50 border-red-200 dark:bg-red-950/20 dark:border-red-800"
+                              )}
+                            >
+                              <div className="flex items-center gap-4">
+                                <AgentStatusIndicator status={result.status} />
+                                <div>
+                                  <div className="font-semibold">{result.agentName}</div>
+                                  <div className="text-sm text-muted-foreground">
+                                    {result.message || result.status}
+                                  </div>
+                                </div>
+                              </div>
+                              {result.latencyMs && (
+                                <Badge variant="outline" className="text-sm font-mono">
+                                  {result.latencyMs}ms
+                                </Badge>
+                              )}
+                            </motion.div>
+                          ))}
+                        </div>
+                      )}
+
+                      {agentTestResults.length === 0 && !isTesting && (
+                        <Alert className="border-2 border-amber-200 bg-amber-50/50 dark:bg-amber-950/20">
+                          <AlertTriangle className="w-5 h-5 text-amber-500" />
+                          <AlertDescription className="text-amber-700 dark:text-amber-300">
+                            Lancez les tests pour vérifier que tous les agents sont opérationnels avant le déploiement.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* Final Summary */}
+                  <Card className="border-2">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-primary/10">
+                          <FileCheck className="w-4 h-4 text-primary" />
+                        </div>
+                        Récapitulatif final
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        {currentValidation.checks.map((check, i) => (
+                          <motion.div
+                            key={i}
+                            initial={{ opacity: 0, x: -10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: i * 0.05 }}
+                            className={cn(
+                              "flex items-center justify-between p-3 rounded-lg",
+                              check.result.severity === "success" && "bg-emerald-50 dark:bg-emerald-950/20",
+                              check.result.severity === "warning" && "bg-amber-50 dark:bg-amber-950/20",
+                              check.result.severity === "error" && "bg-red-50 dark:bg-red-950/20"
+                            )}
+                          >
+                            <div className="flex items-center gap-3">
+                              {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
+                              {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-amber-500" />}
+                              {check.result.severity === "error" && <XCircle className="w-5 h-5 text-red-500" />}
+                              <span className="font-medium">{check.label}</span>
+                            </div>
                             <span className={cn(
-                              "text-xs",
-                              check.result.severity === "success" && "text-green-600",
+                              "text-sm font-medium",
+                              check.result.severity === "success" && "text-emerald-600",
                               check.result.severity === "warning" && "text-amber-600",
                               check.result.severity === "error" && "text-red-600"
                             )}>
                               {check.result.message}
                             </span>
-                            {check.result.severity === "success" && <CheckCircle2 className="w-4 h-4 text-green-500" />}
-                            {check.result.severity === "warning" && <AlertTriangle className="w-4 h-4 text-amber-500" />}
-                            {check.result.severity === "error" && <XCircle className="w-4 h-4 text-red-500" />}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-          </div>
+                          </motion.div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
         </ScrollArea>
 
-        <Separator />
-
-        {/* Navigation */}
-        <div className="flex justify-between pt-2">
-          <Button
-            variant="outline"
-            onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
-            disabled={currentStep === 1}
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Précédent
-          </Button>
-
-          {isLastStep ? (
+        {/* Navigation - Enhanced */}
+        <div className="px-6 py-4 border-t bg-muted/30">
+          <div className="flex justify-between items-center">
             <Button
-              onClick={deployTeam}
-              disabled={!canProceed || isDeploying}
-              className="bg-green-600 hover:bg-green-700"
+              variant="outline"
+              onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
+              disabled={currentStep === 1}
+              className="h-11 px-5"
             >
-              {isDeploying ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Déploiement...
-                </>
-              ) : (
-                <>
-                  <Rocket className="w-4 h-4 mr-2" />
-                  Déployer l'équipe
-                </>
-              )}
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Précédent
             </Button>
-          ) : (
-            <Button
-              onClick={() => setCurrentStep(Math.min(STEPS.length, currentStep + 1))}
-              disabled={!canProceed}
-            >
-              Suivant
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          )}
+
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CircleDot className="w-4 h-4" />
+              Étape {currentStep} sur {STEPS.length}
+            </div>
+
+            {isLastStep ? (
+              <Button
+                onClick={deployTeam}
+                disabled={!canProceed || isDeploying}
+                size="lg"
+                className="h-11 px-6 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-lg shadow-emerald-500/25"
+              >
+                {isDeploying ? (
+                  <>
+                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                    Déploiement...
+                  </>
+                ) : (
+                  <>
+                    <Rocket className="w-5 h-5 mr-2" />
+                    Déployer l'équipe
+                  </>
+                )}
+              </Button>
+            ) : (
+              <Button
+                onClick={() => setCurrentStep(Math.min(STEPS.length, currentStep + 1))}
+                disabled={!canProceed}
+                className="h-11 px-6"
+              >
+                Suivant
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
