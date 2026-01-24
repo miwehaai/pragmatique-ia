@@ -341,7 +341,7 @@ export function CrewAIServersMonitoring() {
               </TableHeader>
               <TableBody>
                 {clients.map((client) => {
-                  const serverStatus = serverStatuses.get(client.id);
+                  const serverStatus = serverStatuses.get(client.id) || null;
                   return (
                     <TableRow key={client.id}>
                       <TableCell className="font-medium">
