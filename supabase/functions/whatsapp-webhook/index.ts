@@ -151,7 +151,7 @@ async function sendWhatsAppMessage(to: string, message: string): Promise<boolean
   }
 }
 
-// Call the copilot-chat function with client context
+// Call the copilot-chat function with client context - returns multiple messages
 async function callCopilot(
   supabaseUrl: string,
   serviceKey: string,
@@ -159,7 +159,7 @@ async function callCopilot(
   message: string,
   clientContext: ClientLookupResult,
   mediaUrl?: string
-): Promise<string> {
+): Promise<{ messages: string[]; reply: string }> {
   const response = await fetch(`${supabaseUrl}/functions/v1/copilot-chat`, {
     method: "POST",
     headers: {
@@ -196,7 +196,14 @@ async function callCopilot(
   }
 
   const data = await response.json();
-  return data.reply || "Désolé, je n'ai pas pu traiter votre message.";
+  
+  // Return array of messages (orchestrator + specialists) or fallback to single reply
+  const messages = data.messages || [data.reply || "Désolé, je n'ai pas pu traiter votre message."];
+  
+  return {
+    messages,
+    reply: data.reply || messages[0] || "Désolé, je n'ai pas pu traiter votre message.",
+  };
 }
 
 // Fetch media from URL and convert to base64
@@ -301,10 +308,18 @@ Pour accéder à votre espace personnel, veuillez :
       }
 
       // Call copilot with client context
-      const reply = await callCopilot(supabaseUrl, serviceKey, phone, messageBody, clientContext, mediaUrl);
+      const { messages } = await callCopilot(supabaseUrl, serviceKey, phone, messageBody, clientContext, mediaUrl);
 
-      // Send reply via WhatsApp
-      await sendWhatsAppMessage(phone, reply);
+      // Send all messages sequentially (orchestrator + specialists)
+      for (const msg of messages) {
+        if (msg && msg.trim()) {
+          await sendWhatsAppMessage(phone, msg);
+          // Small delay between messages to ensure order
+          if (messages.length > 1) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+          }
+        }
+      }
 
       // Twilio expects TwiML response or empty 200
       return new Response(

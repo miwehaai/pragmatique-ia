@@ -55,9 +55,21 @@ interface ToolCall {
   args: Record<string, unknown>;
 }
 
+interface DelegateAction {
+  type: "delegate";
+  agent_id: string;
+  task: string;
+}
+
+interface SpecialistContribution {
+  agentName: string;
+  agentRole: string;
+  response: string;
+}
+
 interface CopilotResponse {
   reply_to_user: string;
-  actions: Array<ToolCall | { type: "create_review_item"; generation_id: string; why: string }>;
+  actions: Array<ToolCall | DelegateAction | { type: "create_review_item"; generation_id: string; why: string }>;
   questions: string[];
   needs_human_approval: boolean;
 }
@@ -960,9 +972,10 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
     const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt);
     const copilotResponse = parseCopilotResponse(copilotRawResponse, source);
 
-    // Execute tool calls
+    // Execute tool calls and delegations
     const toolResults: Array<{ tool: string; result: unknown }> = [];
     const createdArtifacts: Array<{ id: string; type: string; previewUrl?: string }> = [];
+    const specialistContributions: SpecialistContribution[] = [];
 
     for (const action of copilotResponse.actions) {
       if (action.type === "call_tool") {
@@ -1043,10 +1056,107 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
           console.error(`Tool ${action.tool} failed:`, toolErr);
           toolResults.push({ tool: action.tool, result: { error: errMsg } });
         }
+      } else if (action.type === "delegate") {
+        // Handle delegation to specialist agent
+        const delegateAction = action as DelegateAction;
+        
+        // Find the specialist in deployed agents or global library
+        let specialist = deployedAgents.find(a => a.id === delegateAction.agent_id || a.deploymentId === delegateAction.agent_id);
+        
+        if (!specialist) {
+          // Try to find in the agents library
+          const { data: agentData } = await supabase
+            .from("agents")
+            .select("id, nom, prenom, role_crewai, mission, instructions, backstory_crewai")
+            .eq("id", delegateAction.agent_id)
+            .single();
+          
+          if (agentData) {
+            specialist = {
+              id: agentData.id,
+              deploymentId: agentData.id,
+              nom: agentData.nom,
+              prenom: agentData.prenom || undefined,
+              categorie: agentData.role_crewai || undefined,
+              mission: agentData.mission || undefined,
+              agentType: "specialist",
+              capabilities: [],
+            };
+          }
+        }
+
+        if (specialist) {
+          try {
+            // Build specialist-specific prompt
+            const specialistPrompt = `Tu es ${specialist.prenom || ""} ${specialist.nom}, spécialiste ${specialist.categorie || "IA"}.
+
+## TA MISSION
+${specialist.mission || "Assister l'utilisateur avec ton expertise"}
+
+## TÂCHE DÉLÉGUÉE PAR L'ORCHESTRATEUR
+${delegateAction.task}
+
+## CONTEXTE CLIENT
+Entreprise: ${enrichedClientContext?.clientName || "Non spécifié"}
+Interlocuteur: ${enrichedClientContext?.userName || "Non spécifié"}
+
+## RÈGLES
+- Réponds de manière COMPLÈTE et professionnelle
+- Fournis des conseils concrets et actionnables
+- Utilise ton expertise pour apporter une vraie valeur ajoutée
+- Sois proactif et anticipe les besoins
+
+Réponds directement, de manière claire et détaillée.`;
+
+            const specialistResponse = await callOllama(specialistPrompt);
+            
+            // Clean response for WhatsApp if needed
+            const cleanedResponse = source === "whatsapp" 
+              ? cleanTextForWhatsApp(specialistResponse)
+              : specialistResponse;
+
+            specialistContributions.push({
+              agentName: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
+              agentRole: specialist.categorie || "Spécialiste",
+              response: cleanedResponse,
+            });
+
+            // Log the delegation
+            await supabase.from("agent_operations").insert({
+              agent_id: specialist.id,
+              client_id: clientId,
+              operation_type: "delegation",
+              status: "completed",
+              input_data: { task: delegateAction.task },
+              output_data: { response: cleanedResponse.substring(0, 500) },
+            });
+
+            // Insert specialist message in conversation
+            await supabase.from("copilot_messages").insert({
+              conversation_id: convId,
+              role: "assistant",
+              content: cleanedResponse,
+              metadata: {
+                delegated_from: "orchestrator",
+                specialist_id: specialist.id,
+                specialist_name: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
+                specialist_role: specialist.categorie,
+              },
+            });
+
+          } catch (delegateErr) {
+            console.error(`Delegation to ${specialist.nom} failed:`, delegateErr);
+            specialistContributions.push({
+              agentName: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
+              agentRole: specialist.categorie || "Spécialiste",
+              response: "Je n'ai pas pu traiter cette demande pour le moment.",
+            });
+          }
+        }
       }
     }
 
-    // Insert assistant message
+    // Insert orchestrator message
     await supabase.from("copilot_messages").insert({
       conversation_id: convId,
       role: "assistant",
@@ -1056,6 +1166,7 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
         questions: copilotResponse.questions,
         needs_human_approval: copilotResponse.needs_human_approval,
         tool_results: toolResults,
+        specialist_contributions: specialistContributions.length,
       },
     });
 
@@ -1067,11 +1178,21 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
         .eq("id", convId);
     }
 
+    // Build response with all contributions
+    const responseMessages: string[] = [copilotResponse.reply_to_user];
+    
+    // Add specialist contributions as separate messages
+    for (const contrib of specialistContributions) {
+      responseMessages.push(`💬 *${contrib.agentName}* (${contrib.agentRole}):\n\n${contrib.response}`);
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
         conversationId: convId,
         reply: copilotResponse.reply_to_user,
+        messages: responseMessages, // Array of all messages to send
+        specialistContributions,
         questions: copilotResponse.questions,
         needsApproval: copilotResponse.needs_human_approval,
         artifacts: createdArtifacts,
