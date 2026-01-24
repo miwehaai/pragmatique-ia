@@ -50,6 +50,7 @@ const AdminCharges = lazy(() => import("./pages/admin/AdminCharges"));
 const AdminAIStudioUnified = lazy(() => import("./pages/admin/AdminAIStudioUnified"));
 const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
 const AdminKpiClients = lazy(() => import("./pages/admin/AdminKpiClients"));
+const AdminWhatsApp = lazy(() => import("./pages/admin/AdminWhatsApp"));
 
 // Blog pages - lazy loaded
 const Blog = lazy(() => import("./pages/Blog"));
@@ -148,6 +149,7 @@ const App = () => (
               <Route path="charges" element={<AdminCharges />} />
               <Route path="blog" element={<AdminBlog />} />
               <Route path="kpi-clients" element={<AdminKpiClients />} />
+              <Route path="whatsapp" element={<AdminWhatsApp />} />
             </Route>
             
             {/* Client Portal Routes */}
