@@ -6,5 +6,5 @@ export { CrewAIServersMonitoring } from "./CrewAIServersMonitoring";
 export { AgentHealthBadge, AgentHealthDot, AgentStatusIndicator } from "./AgentHealthBadge";
 export { AgentHealthPanel } from "./AgentHealthPanel";
 export { AgentDeploymentWizard } from "./AgentDeploymentWizard";
-export { TeamDeploymentWizard } from "./TeamDeploymentWizard";
+export { UnifiedDeploymentWizard } from "./UnifiedDeploymentWizard";
 export { TeamCompositionValidator, TeamCompositionBadge } from "./TeamCompositionValidator";

@@ -26,11 +26,10 @@ import { TeamChatDialog } from "@/components/admin/TeamChatDialog";
 import { AdvancedFilters, FilterConfig } from "@/components/admin/AdvancedFilters";
 import { EntityHistoryDialog } from "@/components/admin/EntityHistoryDialog";
 import { CrewAIServersMonitoring } from "@/components/admin/CrewAIServersMonitoring";
-import { ClientCrewAIWizard } from "@/components/admin/ClientCrewAIWizard";
 import { OrchestratorDelegationsPanel } from "@/components/admin/OrchestratorDelegationsPanel";
 import { AgentHealthPanel } from "@/components/admin/AgentHealthPanel";
 import { AgentDeploymentWizard } from "@/components/admin/AgentDeploymentWizard";
-import { TeamDeploymentWizard } from "@/components/admin/TeamDeploymentWizard";
+import { UnifiedDeploymentWizard } from "@/components/admin/UnifiedDeploymentWizard";
 import { DeploymentsDashboard } from "@/components/admin/DeploymentsDashboard";
 import {
   Bot,
@@ -280,10 +279,9 @@ export default function AdminAIStudioUnified() {
   const [showCrewDetail, setShowCrewDetail] = useState(false);
   const [showMergeDialog, setShowMergeDialog] = useState(false);
   const [showTeamChatDialog, setShowTeamChatDialog] = useState(false);
-  const [showClientWizard, setShowClientWizard] = useState(false);
   const [showDeploymentWizard, setShowDeploymentWizard] = useState(false);
   const [wizardAgent, setWizardAgent] = useState<Agent | null>(null);
-  const [showTeamDeploymentWizard, setShowTeamDeploymentWizard] = useState(false);
+  const [showUnifiedDeploymentWizard, setShowUnifiedDeploymentWizard] = useState(false);
   const [wizardCrew, setWizardCrew] = useState<Crew | null>(null);
   const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "agents" | "servers">("health");
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
@@ -1093,9 +1091,9 @@ export default function AdminAIStudioUnified() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowClientWizard(true)} className="border-amber-400 hover:bg-amber-50">
+          <Button variant="outline" onClick={() => setShowUnifiedDeploymentWizard(true)} className="border-amber-400 hover:bg-amber-50">
             <Sparkles className="w-4 h-4 mr-2 text-amber-600" />
-            Configurer un client
+            Déployer une équipe
           </Button>
           <Button variant="outline" onClick={() => setShowAIAgentDesigner(true)}>
             <Bot className="w-4 h-4 mr-2" />
@@ -1444,9 +1442,9 @@ export default function AdminAIStudioUnified() {
                             <Button 
                               variant="outline" 
                               size="sm" 
-                              onClick={() => {
+                            onClick={() => {
                                 setWizardCrew(crew);
-                                setShowTeamDeploymentWizard(true);
+                                setShowUnifiedDeploymentWizard(true);
                               }}
                               title="Assistant de déploiement"
                             >
@@ -3264,15 +3262,6 @@ Réponds de manière professionnelle et structurée.`;
         entityName={historyEntityName}
       />
 
-      {/* Client CrewAI Wizard */}
-      <ClientCrewAIWizard
-        open={showClientWizard}
-        onOpenChange={setShowClientWizard}
-        onComplete={(clientId) => {
-          navigate(`/admin/clients/${clientId}?tab=configuration`);
-        }}
-      />
-
       {/* Agent Deployment Wizard */}
       <AgentDeploymentWizard
         open={showDeploymentWizard}
@@ -3304,10 +3293,10 @@ Réponds de manière professionnelle et structurée.`;
         }}
       />
 
-      {/* Team Deployment Wizard */}
-      <TeamDeploymentWizard
-        open={showTeamDeploymentWizard}
-        onOpenChange={setShowTeamDeploymentWizard}
+      {/* Unified Team Deployment Wizard */}
+      <UnifiedDeploymentWizard
+        open={showUnifiedDeploymentWizard}
+        onOpenChange={setShowUnifiedDeploymentWizard}
         crew={wizardCrew ? {
           id: wizardCrew.id,
           nom: wizardCrew.nom,
@@ -3318,6 +3307,7 @@ Réponds de manière professionnelle et structurée.`;
           verbose: wizardCrew.is_verbose,
           max_rpm: null,
         } : null}
+        mode={wizardCrew ? "team" : "select"}
         onDeploymentComplete={() => {
           queryClient.invalidateQueries({ queryKey: ["crews"] });
           queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
