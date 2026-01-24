@@ -387,11 +387,28 @@ export function UnifiedDeploymentWizard({
 
       if (error) throw error;
 
+      // Handle server starting case
+      if (data?.serverStarting) {
+        toast.info(data.message || "Le serveur IA démarre, veuillez réessayer dans quelques instants...", {
+          duration: 5000,
+        });
+        setIsTesting(false);
+        return;
+      }
+
       const results: AgentHealthResult[] = data?.results || [];
       
       // If no individual results, check central server status
       if (results.length === 0 && data?.summary?.centralServerStatus) {
         const central = data.summary.centralServerStatus;
+        
+        // Handle server starting from summary
+        if (central.status === "starting") {
+          toast.info(central.message || "Le serveur IA démarre...", { duration: 5000 });
+          setIsTesting(false);
+          return;
+        }
+        
         // Create a summary result for all agents
         for (const member of crewMembers) {
           const agent = member.agent;
