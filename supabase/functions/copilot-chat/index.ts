@@ -17,12 +17,26 @@ interface Attachment {
   content: string; // base64
 }
 
+interface DeployedAgent {
+  id: string;
+  deploymentId: string;
+  nom: string;
+  prenom?: string;
+  categorie?: string;
+  mission?: string;
+  agentType: string;
+  capabilities: string[];
+}
+
 interface ClientContext {
   isIdentified: boolean;
   clientName?: string;
   userName?: string;
+  userId?: string;
   role?: string;
   source: "user" | "client" | "unknown";
+  isActive?: boolean;
+  deployedAgents?: DeployedAgent[];
 }
 
 interface ChatRequest {
@@ -382,12 +396,139 @@ async function toolTextReasoning(args: { prompt: string; context?: string }): Pr
   return callOllama(args.prompt, systemPrompt);
 }
 
-// Load delegated specialists for orchestrator
+// Load deployed agents for a specific client
+async function loadClientDeployedAgents(
+  supabase: AnySupabaseClient,
+  clientId: string
+): Promise<DeployedAgent[]> {
+  const { data: deployments, error } = await supabase
+    .from("agent_deployments")
+    .select(`
+      id,
+      source_agent_id,
+      nom,
+      prenom,
+      agent_type,
+      domaine_fonctionnel,
+      mission,
+      actif,
+      killswitch_activated,
+      vision_enabled,
+      image_generation_enabled,
+      modalities
+    `)
+    .eq("client_id", clientId)
+    .eq("actif", true)
+    .or("killswitch_activated.is.null,killswitch_activated.eq.false");
+
+  if (error || !deployments) {
+    console.log(`No deployments found for client ${clientId}`);
+    return [];
+  }
+
+  return deployments.map((d) => {
+    const capabilities: string[] = [];
+    if (d.vision_enabled) capabilities.push("vision");
+    if (d.image_generation_enabled) capabilities.push("image_generation");
+    if (d.modalities?.includes("audio")) capabilities.push("audio");
+
+    return {
+      id: d.source_agent_id,
+      deploymentId: d.id,
+      nom: d.nom,
+      prenom: d.prenom || undefined,
+      categorie: d.domaine_fonctionnel || undefined,
+      mission: d.mission || undefined,
+      agentType: d.agent_type,
+      capabilities,
+    };
+  });
+}
+
+// Verify user is active and functional
+async function verifyUserAccess(
+  supabase: AnySupabaseClient,
+  clientId: string,
+  userId?: string
+): Promise<{ isActive: boolean; reason?: string }> {
+  // Check client status
+  const { data: client, error: clientError } = await supabase
+    .from("clients")
+    .select("id, nom_entreprise, statut")
+    .eq("id", clientId)
+    .single();
+
+  if (clientError || !client) {
+    return { isActive: false, reason: "Client introuvable" };
+  }
+
+  // Check if client is active (adjust based on your statut values)
+  const activeStatuses = ["actif", "en_cours", "prospect"];
+  if (client.statut && !activeStatuses.includes(client.statut)) {
+    return { isActive: false, reason: "Compte client suspendu" };
+  }
+
+  // If we have a userId, verify the user is active
+  if (userId) {
+    const { data: user, error: userError } = await supabase
+      .from("utilisateurs_client")
+      .select("id, actif, client_id")
+      .eq("user_id", userId)
+      .single();
+
+    if (userError || !user) {
+      return { isActive: false, reason: "Utilisateur non trouvé" };
+    }
+
+    if (!user.actif) {
+      return { isActive: false, reason: "Compte utilisateur désactivé" };
+    }
+
+    if (user.client_id !== clientId) {
+      return { isActive: false, reason: "Utilisateur non autorisé pour ce client" };
+    }
+  }
+
+  return { isActive: true };
+}
+
+// Load delegated specialists for orchestrator - filtered by client deployments
 async function loadDelegatedSpecialists(
   supabase: AnySupabaseClient,
-  orchestratorId?: string
+  orchestratorId?: string,
+  clientDeployedAgents?: DeployedAgent[]
 ): Promise<string> {
-  // Find the orchestrator (or use provided ID)
+  // If client has deployed agents, only show those
+  if (clientDeployedAgents && clientDeployedAgents.length > 0) {
+    let specialistList = "\n## AGENTS DÉPLOYÉS POUR CE CLIENT\n";
+    specialistList += "Tu peux UNIQUEMENT utiliser ces agents (déployés pour ce client):\n\n";
+
+    const specialists = clientDeployedAgents.filter(a => a.agentType === "specialist");
+    
+    if (specialists.length === 0) {
+      return "\n## AUCUN SPÉCIALISTE DÉPLOYÉ\nCe client n'a pas d'agents spécialistes déployés. Tu dois traiter la demande directement.\n";
+    }
+
+    for (const s of specialists) {
+      const caps = s.capabilities.map(c => {
+        if (c === "vision") return "👁️ Vision";
+        if (c === "image_generation") return "🎨 Génération d'images";
+        if (c === "audio") return "🎤 Audio";
+        return c;
+      });
+
+      specialistList += `- **${s.prenom || ""} ${s.nom}** (${s.categorie || "général"})`;
+      if (caps.length > 0) specialistList += ` [${caps.join(", ")}]`;
+      specialistList += `\n  Deployment ID: ${s.deploymentId}\n`;
+      if (s.mission) specialistList += `  Mission: ${s.mission.substring(0, 100)}...\n`;
+      specialistList += "\n";
+    }
+
+    specialistList += "⚠️ INTERDICTION d'utiliser des agents non listés ci-dessus pour ce client.\n";
+    return specialistList;
+  }
+
+  // Fallback: load from global delegations (for admin/internal use)
   let orchId = orchestratorId;
   if (!orchId) {
     const { data: orchestrator } = await supabase
@@ -402,7 +543,6 @@ async function loadDelegatedSpecialists(
 
   if (!orchId) return "";
 
-  // Load enabled delegations
   const { data: delegations } = await supabase
     .from("orchestrator_delegations")
     .select("priority, specialist_id")
@@ -414,7 +554,6 @@ async function loadDelegatedSpecialists(
     return "\n## AUCUN SPÉCIALISTE DISPONIBLE\nTu n'as pas de spécialistes configurés pour délégation.";
   }
 
-  // Fetch specialist details separately
   const specialistIds = delegations.map((d) => d.specialist_id);
   const { data: specialists } = await supabase
     .from("agents")
@@ -519,11 +658,17 @@ Réponds de manière claire et professionnelle.
 
 // Build system prompt dynamically
 async function buildCopilotSystemPrompt(
-  supabase: AnySupabaseClient
+  supabase: AnySupabaseClient,
+  clientDeployedAgents?: DeployedAgent[]
 ): Promise<string> {
-  const specialistsList = await loadDelegatedSpecialists(supabase);
+  const specialistsList = await loadDelegatedSpecialists(supabase, undefined, clientDeployedAgents);
+
+  const securityNote = clientDeployedAgents && clientDeployedAgents.length > 0
+    ? `\n## RESTRICTION DE SÉCURITÉ\n⚠️ Ce client a ${clientDeployedAgents.length} agent(s) déployé(s). Tu ne peux utiliser QUE ces agents.`
+    : "";
 
   return `Tu es Alex, le Copilote Orchestrateur IA pour ia-partners. Tu assistes les utilisateurs en orchestrant des outils et spécialistes.
+${securityNote}
 
 ## OUTILS DIRECTS
 - tool_text_reasoning: Raisonnement et analyse textuelle
@@ -540,6 +685,7 @@ ${specialistsList}
 4. Pour la génération d'images, délègue au spécialiste Marketing & Contenu (Camille)
 5. TOUT artefact généré DOIT passer par validation humaine
 6. Ne jamais publier sans approbation explicite
+7. NE JAMAIS utiliser un agent non listé dans les agents disponibles
 
 ## FORMAT DE RÉPONSE (JSON strict)
 {
@@ -644,6 +790,41 @@ serve(async (req) => {
       console.log(`Client context: identified=${clientContext.isIdentified}, source=${clientContext.source}, client=${clientContext.clientName}`);
     }
 
+    // SECURITY: Verify user access and load deployed agents if clientId is provided
+    let enrichedClientContext = clientContext;
+    let deployedAgents: DeployedAgent[] = [];
+
+    if (clientId) {
+      // Verify user is active
+      const accessCheck = await verifyUserAccess(supabase, clientId, clientContext?.userId);
+      
+      if (!accessCheck.isActive) {
+        console.log(`Access denied for client ${clientId}: ${accessCheck.reason}`);
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: accessCheck.reason || "Accès non autorisé",
+            reply: `Désolé, votre accès est actuellement restreint: ${accessCheck.reason}. Contactez votre administrateur.`,
+          }),
+          {
+            status: 403,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+
+      // Load deployed agents for this client
+      deployedAgents = await loadClientDeployedAgents(supabase, clientId);
+      console.log(`Loaded ${deployedAgents.length} deployed agents for client ${clientId}`);
+
+      // Enrich context with deployed agents
+      enrichedClientContext = {
+        ...clientContext,
+        isActive: true,
+        deployedAgents,
+      } as ClientContext;
+    }
+
     // Get or create conversation
     let convId = conversationId;
     if (!convId) {
@@ -737,16 +918,18 @@ serve(async (req) => {
 
     // Build client context for system prompt
     let clientContextPrompt = "";
-    if (clientContext?.isIdentified) {
+    if (enrichedClientContext?.isIdentified) {
       clientContextPrompt = `
 
 CONTEXTE CLIENT IDENTIFIÉ:
-- Entreprise: ${clientContext.clientName || "Non spécifié"}
-- Interlocuteur: ${clientContext.userName || "Non spécifié"}
-- Rôle: ${clientContext.role || "Non spécifié"}
-- Source d'identification: ${clientContext.source === "user" ? "Utilisateur enregistré" : "Contact entreprise"}
+- Entreprise: ${enrichedClientContext.clientName || "Non spécifié"}
+- Interlocuteur: ${enrichedClientContext.userName || "Non spécifié"}
+- Rôle: ${enrichedClientContext.role || "Non spécifié"}
+- Source d'identification: ${enrichedClientContext.source === "user" ? "Utilisateur enregistré" : "Contact entreprise"}
+- Agents déployés: ${deployedAgents.length > 0 ? deployedAgents.map(a => a.nom).join(", ") : "Aucun"}
 
-Tu peux accéder aux données spécifiques de ce client et personnaliser tes réponses.`;
+Tu peux accéder aux données spécifiques de ce client et personnaliser tes réponses.
+RAPPEL: Tu ne peux utiliser QUE les agents déployés pour ce client.`;
     } else if (source === "whatsapp") {
       // Should not happen as webhook filters unidentified users, but safety check
       clientContextPrompt = `
@@ -754,7 +937,7 @@ Tu peux accéder aux données spécifiques de ce client et personnaliser tes ré
 ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sensibles.`;
     }
 
-    const baseSystemPrompt = await buildCopilotSystemPrompt(supabase);
+    const baseSystemPrompt = await buildCopilotSystemPrompt(supabase, deployedAgents.length > 0 ? deployedAgents : undefined);
     const enrichedSystemPrompt = baseSystemPrompt + clientContextPrompt;
     const copilotPrompt = `${historyContext}\n\nUser: ${text}${contextInfo}\n\nAssistant:`;
 
