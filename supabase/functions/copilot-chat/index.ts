@@ -34,8 +34,9 @@ interface ClientContext {
   userName?: string;
   userId?: string;
   role?: string;
-  source: "user" | "client" | "unknown";
+  source: "user" | "client" | "admin" | "unknown";
   isActive?: boolean;
+  isAdmin?: boolean;
   deployedAgents?: DeployedAgent[];
 }
 
@@ -817,12 +818,46 @@ serve(async (req) => {
       console.log(`Client context: identified=${clientContext.isIdentified}, source=${clientContext.source}, client=${clientContext.clientName}`);
     }
 
-    // SECURITY: Verify user access and load deployed agents if clientId is provided
+    // SECURITY: Verify user access and load deployed agents
     let enrichedClientContext = clientContext;
     let deployedAgents: DeployedAgent[] = [];
+    const isAdmin = clientContext?.isAdmin || clientContext?.source === "admin";
 
-    if (clientId) {
-      // Verify user is active
+    if (isAdmin) {
+      // Admin: load ALL active agents from library
+      console.log("Admin access detected - loading all agents");
+      const { data: allAgents } = await supabase
+        .from("agents")
+        .select("id, nom, prenom, categorie, mission, agent_type, vision_enabled, image_generation_enabled, modalities")
+        .eq("actif", true)
+        .eq("agent_type", "specialist");
+
+      if (allAgents) {
+        deployedAgents = allAgents.map(a => ({
+          id: a.id,
+          deploymentId: a.id,
+          nom: a.nom,
+          prenom: a.prenom || undefined,
+          categorie: a.categorie || undefined,
+          mission: a.mission || undefined,
+          agentType: a.agent_type,
+          capabilities: [
+            ...(a.vision_enabled ? ["vision"] : []),
+            ...(a.image_generation_enabled ? ["image_generation"] : []),
+            ...((a.modalities || []).includes("audio") ? ["audio"] : []),
+          ],
+        }));
+      }
+      console.log(`Admin: loaded ${deployedAgents.length} agents from library`);
+
+      enrichedClientContext = {
+        ...clientContext,
+        isActive: true,
+        isAdmin: true,
+        deployedAgents,
+      } as ClientContext;
+    } else if (clientId) {
+      // Regular client: verify access and load only deployed agents
       const accessCheck = await verifyUserAccess(supabase, clientId, clientContext?.userId);
       
       if (!accessCheck.isActive) {
