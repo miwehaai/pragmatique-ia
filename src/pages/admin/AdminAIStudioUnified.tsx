@@ -29,6 +29,7 @@ import { CrewAIServersMonitoring } from "@/components/admin/CrewAIServersMonitor
 import { ClientCrewAIWizard } from "@/components/admin/ClientCrewAIWizard";
 import { OrchestratorDelegationsPanel } from "@/components/admin/OrchestratorDelegationsPanel";
 import { AgentHealthPanel } from "@/components/admin/AgentHealthPanel";
+import { AgentDeploymentWizard } from "@/components/admin/AgentDeploymentWizard";
 import {
   Bot,
   Plus,
@@ -65,6 +66,7 @@ import {
   AlertTriangle,
   Crown,
   Heart,
+  Rocket,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -277,6 +279,8 @@ export default function AdminAIStudioUnified() {
   const [showMergeDialog, setShowMergeDialog] = useState(false);
   const [showTeamChatDialog, setShowTeamChatDialog] = useState(false);
   const [showClientWizard, setShowClientWizard] = useState(false);
+  const [showDeploymentWizard, setShowDeploymentWizard] = useState(false);
+  const [wizardAgent, setWizardAgent] = useState<Agent | null>(null);
   const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "agents" | "servers">("health");
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
   const [mergedCrewName, setMergedCrewName] = useState("");
@@ -1294,8 +1298,26 @@ export default function AdminAIStudioUnified() {
                         <Button variant="ghost" size="icon" onClick={() => openHistory("agent", agent.id, agent.nom)} title="Historique">
                           <History className="w-4 h-4" />
                         </Button>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                onClick={() => {
+                                  setWizardAgent(agent);
+                                  setShowDeploymentWizard(true);
+                                }} 
+                                title="Assistant de déploiement"
+                              >
+                                <Rocket className="w-4 h-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Assistant de déploiement guidé</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                         {(agent.usage_type === "externe" || agent.usage_type === "mixte") && (
-                          <Button variant="ghost" size="icon" onClick={() => openDeployAgent(agent)} title="Déployer">
+                          <Button variant="ghost" size="icon" onClick={() => openDeployAgent(agent)} title="Déploiement rapide">
                             <Upload className="w-4 h-4" />
                           </Button>
                         )}
@@ -3486,6 +3508,37 @@ Réponds de manière professionnelle et structurée.`;
         onOpenChange={setShowClientWizard}
         onComplete={(clientId) => {
           navigate(`/admin/clients/${clientId}?tab=configuration`);
+        }}
+      />
+
+      {/* Agent Deployment Wizard */}
+      <AgentDeploymentWizard
+        open={showDeploymentWizard}
+        onOpenChange={setShowDeploymentWizard}
+        agent={wizardAgent ? {
+          id: wizardAgent.id,
+          nom: wizardAgent.nom,
+          prenom: wizardAgent.prenom || undefined,
+          description: wizardAgent.description || undefined,
+          mission: undefined,
+          instructions: wizardAgent.instructions || undefined,
+          agent_type: "specialist",
+          role_crewai: wizardAgent.role_crewai || undefined,
+          goal_crewai: wizardAgent.goal_crewai || undefined,
+          backstory_crewai: wizardAgent.backstory_crewai || undefined,
+          tools_crewai: wizardAgent.tools_crewai,
+          config_crewai: undefined,
+          actif: wizardAgent.actif,
+          usage_type: wizardAgent.usage_type === "interne" ? "internal" : 
+                      wizardAgent.usage_type === "externe" ? "client" : "internal",
+          categorie: wizardAgent.categorie || undefined,
+          max_iter: wizardAgent.max_iter,
+          max_rpm: undefined,
+          allow_delegation: wizardAgent.allow_delegation,
+        } : null}
+        onDeploymentComplete={() => {
+          queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+          setWizardAgent(null);
         }}
       />
     </div>
