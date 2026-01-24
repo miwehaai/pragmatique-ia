@@ -79,6 +79,7 @@ interface Agent {
   prenom: string | null;
   description: string | null;
   categorie: string | null;
+  agent_type: "orchestrator" | "specialist";
   role_crewai: string | null;
   goal_crewai: string | null;
   backstory_crewai: string | null;
@@ -125,7 +126,7 @@ interface CrewMember {
   crew_id: string;
   agent_id: string;
   ordre: number;
-  agents?: { nom: string; prenom: string | null; role_crewai: string | null };
+  agents?: { nom: string; prenom: string | null; role_crewai: string | null; agent_type: string | null };
 }
 
 interface Execution {
@@ -2671,20 +2672,38 @@ Réponds de manière professionnelle et structurée.`;
                     </CardHeader>
                     <CardContent>
                       <div className="flex items-center gap-2 overflow-x-auto pb-2">
-                        {crewMembers.map((member, i) => (
-                          <div key={member.id} className="flex items-center gap-2">
-                            <div className="flex flex-col items-center gap-1 min-w-[100px] p-2 rounded-lg bg-muted">
-                              <Bot className="w-5 h-5 text-primary" />
-                              <span className="text-xs font-medium text-center">
-                                {member.agents?.prenom || member.agents?.nom}
-                              </span>
-                              <span className="text-[10px] text-muted-foreground text-center line-clamp-1">
-                                {member.agents?.role_crewai}
-                              </span>
+                        {crewMembers.map((member, i) => {
+                          const isOrchestrator = member.agents?.agent_type === "orchestrator";
+                          return (
+                            <div key={member.id} className="flex items-center gap-2">
+                              <div className={cn(
+                                "flex flex-col items-center gap-1 min-w-[100px] p-2 rounded-lg",
+                                isOrchestrator 
+                                  ? "bg-gradient-to-b from-accent/20 to-accent/5 border border-accent/30"
+                                  : "bg-muted"
+                              )}>
+                                {isOrchestrator ? (
+                                  <Crown className="w-5 h-5 text-accent" />
+                                ) : (
+                                  <Wrench className="w-5 h-5 text-primary" />
+                                )}
+                                <span className="text-xs font-medium text-center">
+                                  {member.agents?.prenom || member.agents?.nom}
+                                </span>
+                                <Badge 
+                                  variant="outline" 
+                                  className={cn(
+                                    "text-[10px] px-1 py-0",
+                                    isOrchestrator ? "border-accent text-accent" : "border-primary text-primary"
+                                  )}
+                                >
+                                  {isOrchestrator ? "Orch." : "Spéc."}
+                                </Badge>
+                              </div>
+                              {i < crewMembers.length - 1 && <ArrowRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
                             </div>
-                            {i < crewMembers.length - 1 && <ArrowRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
-                          </div>
-                        ))}
+                          );
+                        })}
                         {crewMembers.length === 0 && (
                           <p className="text-sm text-muted-foreground">Aucun agent dans cette équipe</p>
                         )}
@@ -2696,26 +2715,106 @@ Réponds de manière professionnelle et structurée.`;
             </TabsContent>
 
             <TabsContent value="agents" className="flex-1 overflow-auto space-y-4 p-2">
-              <div className="space-y-2">
-                {crewMembers.map((member) => (
-                  <div key={member.id} className="flex items-center justify-between p-3 rounded-lg border">
+              {/* Team Composition Validation */}
+              {(() => {
+                const orchestrators = crewMembers.filter(m => m.agents?.agent_type === "orchestrator");
+                const specialists = crewMembers.filter(m => m.agents?.agent_type === "specialist");
+                const isValid = orchestrators.length === 1 && specialists.length >= 1;
+                
+                return (
+                  <div className={cn(
+                    "p-3 rounded-lg border",
+                    isValid ? "bg-green-500/10 border-green-500/30" : "bg-destructive/10 border-destructive/30"
+                  )}>
                     <div className="flex items-center gap-3">
-                      <Bot className="w-5 h-5 text-primary" />
-                      <div>
-                        <span className="font-medium">
-                          {member.agents?.prenom && <span className="text-muted-foreground">{member.agents.prenom} • </span>}
-                          {member.agents?.nom}
-                        </span>
-                        {member.agents?.role_crewai && (
-                          <p className="text-xs text-muted-foreground">{member.agents.role_crewai}</p>
-                        )}
+                      {isValid ? (
+                        <CheckCircle2 className="w-5 h-5 text-green-500" />
+                      ) : (
+                        <AlertTriangle className="w-5 h-5 text-destructive" />
+                      )}
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">
+                          {isValid ? "Composition valide" : "Composition incomplète"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {orchestrators.length} orchestrateur(s) • {specialists.length} spécialiste(s)
+                        </p>
+                      </div>
+                      <div className="flex gap-1">
+                        <Badge variant="outline" className="border-accent text-accent">
+                          <Crown className="w-3 h-3 mr-1" />
+                          {orchestrators.length}O
+                        </Badge>
+                        <Badge variant="outline" className="border-primary text-primary">
+                          <Wrench className="w-3 h-3 mr-1" />
+                          {specialists.length}S
+                        </Badge>
                       </div>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={() => removeCrewMemberMutation.mutate(member.id)}>
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    {!isValid && (
+                      <div className="mt-2 text-xs text-destructive space-y-1">
+                        {orchestrators.length === 0 && <p>• L'équipe doit avoir exactement 1 orchestrateur</p>}
+                        {orchestrators.length > 1 && <p>• L'équipe ne peut avoir qu'un seul orchestrateur</p>}
+                        {specialists.length === 0 && <p>• L'équipe doit avoir au moins 1 spécialiste</p>}
+                      </div>
+                    )}
                   </div>
-                ))}
+                );
+              })()}
+
+              <div className="space-y-2">
+                {crewMembers.map((member) => {
+                  const isOrchestrator = member.agents?.agent_type === "orchestrator";
+                  return (
+                    <div 
+                      key={member.id} 
+                      className={cn(
+                        "flex items-center justify-between p-3 rounded-lg border transition-all",
+                        isOrchestrator 
+                          ? "bg-gradient-to-r from-accent/10 to-primary/5 border-accent/30"
+                          : "bg-card"
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "w-8 h-8 rounded-full flex items-center justify-center",
+                          isOrchestrator ? "bg-accent/20" : "bg-primary/10"
+                        )}>
+                          {isOrchestrator ? (
+                            <Crown className="w-4 h-4 text-accent" />
+                          ) : (
+                            <Wrench className="w-4 h-4 text-primary" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">
+                              {member.agents?.prenom && <span className="text-muted-foreground">{member.agents.prenom} • </span>}
+                              {member.agents?.nom}
+                            </span>
+                            <Badge 
+                              variant="outline" 
+                              className={cn(
+                                "text-xs",
+                                isOrchestrator 
+                                  ? "border-accent text-accent" 
+                                  : "border-primary text-primary"
+                              )}
+                            >
+                              {isOrchestrator ? "Orchestrateur" : "Spécialiste"}
+                            </Badge>
+                          </div>
+                          {member.agents?.role_crewai && (
+                            <p className="text-xs text-muted-foreground">{member.agents.role_crewai}</p>
+                          )}
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => removeCrewMemberMutation.mutate(member.id)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
 
               <Separator />
@@ -2729,11 +2828,38 @@ Réponds de manière professionnelle et structurée.`;
                 }}>
                   <SelectTrigger><SelectValue placeholder="Sélectionner un agent" /></SelectTrigger>
                   <SelectContent>
+                    {/* Orchestrators group */}
+                    {agents.filter(a => a.actif && !crewMembers.some(m => m.agent_id === a.id)).some(a => (a as any).agent_type === "orchestrator") && (
+                      <div className="px-2 py-1.5 text-xs font-semibold text-accent flex items-center gap-1">
+                        <Crown className="w-3 h-3" />
+                        Orchestrateurs
+                      </div>
+                    )}
                     {agents
-                      .filter(a => !crewMembers.some(m => m.agent_id === a.id))
+                      .filter(a => a.actif && !crewMembers.some(m => m.agent_id === a.id) && (a as any).agent_type === "orchestrator")
                       .map((agent) => (
                         <SelectItem key={agent.id} value={agent.id}>
-                          {agent.prenom && `${agent.prenom} • `}{agent.nom}
+                          <div className="flex items-center gap-2">
+                            <Crown className="w-3 h-3 text-accent" />
+                            {agent.prenom && `${agent.prenom} • `}{agent.nom}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    {/* Specialists group */}
+                    {agents.filter(a => a.actif && !crewMembers.some(m => m.agent_id === a.id)).some(a => (a as any).agent_type === "specialist" || !(a as any).agent_type) && (
+                      <div className="px-2 py-1.5 text-xs font-semibold text-primary flex items-center gap-1 mt-1">
+                        <Wrench className="w-3 h-3" />
+                        Spécialistes
+                      </div>
+                    )}
+                    {agents
+                      .filter(a => a.actif && !crewMembers.some(m => m.agent_id === a.id) && ((a as any).agent_type === "specialist" || !(a as any).agent_type))
+                      .map((agent) => (
+                        <SelectItem key={agent.id} value={agent.id}>
+                          <div className="flex items-center gap-2">
+                            <Wrench className="w-3 h-3 text-primary" />
+                            {agent.prenom && `${agent.prenom} • `}{agent.nom}
+                          </div>
                         </SelectItem>
                       ))}
                   </SelectContent>
