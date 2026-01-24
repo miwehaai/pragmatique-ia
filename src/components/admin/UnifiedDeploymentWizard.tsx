@@ -66,25 +66,36 @@ interface Crew {
   max_rpm?: number | null;
 }
 
+interface AgentInfo {
+  id: string;
+  nom: string;
+  prenom?: string | null;
+  agent_type: string;
+  role_crewai?: string | null;
+  goal_crewai?: string | null;
+  backstory_crewai?: string | null;
+  tools_crewai?: any;
+  mission?: string | null;
+  instructions?: string | null;
+  actif?: boolean | null;
+}
+
+interface CrewMemberRaw {
+  id: string;
+  agent_id: string;
+  role_dans_equipe?: string | null;
+  ordre?: number | null;
+  est_coordinateur?: boolean | null;
+  agents?: AgentInfo | AgentInfo[]; // Supabase peut renvoyer un objet OU un tableau
+}
+
 interface CrewMember {
   id: string;
   agent_id: string;
   role_dans_equipe?: string | null;
   ordre?: number | null;
   est_coordinateur?: boolean | null;
-  agents?: {
-    id: string;
-    nom: string;
-    prenom?: string | null;
-    agent_type: string;
-    role_crewai?: string | null;
-    goal_crewai?: string | null;
-    backstory_crewai?: string | null;
-    tools_crewai?: any;
-    mission?: string | null;
-    instructions?: string | null;
-    actif?: boolean | null;
-  };
+  agent: AgentInfo | null; // Normalisé en objet unique
 }
 
 interface Client {
@@ -204,7 +215,27 @@ export function UnifiedDeploymentWizard({
         .order("ordre");
       
       if (error) throw error;
-      return (data || []) as CrewMember[];
+      
+      // Normaliser le format - Supabase peut renvoyer agents comme objet ou tableau
+      const rawData = (data || []) as CrewMemberRaw[];
+      return rawData.map((member): CrewMember => {
+        let agent: AgentInfo | null = null;
+        if (member.agents) {
+          if (Array.isArray(member.agents)) {
+            agent = member.agents[0] || null;
+          } else {
+            agent = member.agents;
+          }
+        }
+        return {
+          id: member.id,
+          agent_id: member.agent_id,
+          role_dans_equipe: member.role_dans_equipe,
+          ordre: member.ordre,
+          est_coordinateur: member.est_coordinateur,
+          agent,
+        };
+      });
     },
     enabled: open && !!crew?.id,
   });
@@ -225,9 +256,9 @@ export function UnifiedDeploymentWizard({
   // Team composition validation
   const teamAgents: TeamCompositionAgent[] = useMemo(() => {
     return crewMembers.map(m => ({
-      id: m.agents?.id,
-      nom_agent: m.agents?.nom,
-      agent_type: (m.agents?.agent_type || "specialist") as "orchestrator" | "specialist",
+      id: m.agent?.id,
+      nom_agent: m.agent?.nom,
+      agent_type: (m.agent?.agent_type || "specialist") as "orchestrator" | "specialist",
     }));
   }, [crewMembers]);
 
@@ -264,7 +295,7 @@ export function UnifiedDeploymentWizard({
 
   const validateStep2 = useCallback(() => {
     const incompleteAgents = crewMembers.filter(m => {
-      const a = m.agents;
+      const a = m.agent;
       return !a?.role_crewai?.trim() || !a?.goal_crewai?.trim();
     });
     if (incompleteAgents.length > 0) {
@@ -345,7 +376,7 @@ export function UnifiedDeploymentWizard({
       const results: AgentHealthResult[] = [];
       
       for (const member of crewMembers) {
-        const agent = member.agents;
+        const agent = member.agent;
         if (!agent) continue;
 
         try {
@@ -442,7 +473,7 @@ export function UnifiedDeploymentWizard({
 
       // Deploy each agent
       for (const member of crewMembers) {
-        const agent = member.agents;
+        const agent = member.agent;
         if (!agent) continue;
 
         const enrichedBackstory = usageType === "internal" && agent.backstory_crewai
@@ -680,7 +711,7 @@ export function UnifiedDeploymentWizard({
                             <Separator className="my-4" />
                             <div className="grid gap-3">
                               {crewMembers.map((member, index) => {
-                                const agent = member.agents;
+                                const agent = member.agent;
                                 if (!agent) return null;
                                 const isOrchestrator = agent.agent_type === "orchestrator";
 
@@ -737,7 +768,7 @@ export function UnifiedDeploymentWizard({
                   </CardHeader>
                   <CardContent className="pt-4 space-y-3">
                     {crewMembers.map((member, i) => {
-                      const agent = member.agents;
+                      const agent = member.agent;
                       if (!agent) return null;
                       const hasCrewAI = agent.role_crewai?.trim() && agent.goal_crewai?.trim();
                       const hasTools = Array.isArray(agent.tools_crewai) && agent.tools_crewai.length > 0;
