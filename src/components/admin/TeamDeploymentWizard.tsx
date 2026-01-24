@@ -506,6 +506,14 @@ export function TeamDeploymentWizard({
     
     setIsDeploying(true);
 
+    // Internal context for IA Partners agents
+    const internalContext = usageType === "internal" ? {
+      company: "IA Partners",
+      website: "https://pragmatique-ia.lovable.app",
+      access: ["site_web", "admin", "clients_db", "ai_studio", "documents"],
+      permissions: ["read_clients", "read_projects", "execute_workflows", "manage_agents"],
+    } : null;
+
     try {
       // Create crew deployment
       const { data: crewDeployment, error: crewError } = await (supabase
@@ -514,13 +522,16 @@ export function TeamDeploymentWizard({
           source_crew_id: crew.id,
           client_id: clientId || "00000000-0000-0000-0000-000000000000", // Internal UUID for internal use
           nom: crew.nom,
-          description: crew.description,
+          description: usageType === "internal" 
+            ? `${crew.description || ""} [INTERNE IA Partners - Accès complet site + admin]`.trim()
+            : crew.description,
           process: crew.process || "sequential",
           actif: autoActivate,
           use_memory: crew.use_memory || false,
           is_verbose: crew.verbose || false,
           status: usageType === "internal" ? "internal" : "deployed",
           deployed_at: new Date().toISOString(),
+          notes: usageType === "internal" ? JSON.stringify(internalContext) : null,
         })
         .select()
         .single();
@@ -531,6 +542,11 @@ export function TeamDeploymentWizard({
       for (const member of crewMembers) {
         const agent = member.agents;
         if (!agent) continue;
+
+        // Enrich agent backstory for internal deployment
+        const enrichedBackstory = usageType === "internal" && agent.backstory_crewai
+          ? `${agent.backstory_crewai}\n\n[CONTEXTE INTERNE] Tu travailles pour IA Partners. Tu as accès au site web (pragmatique-ia.lovable.app), à l'interface d'administration (/admin), à la base de données clients, et à l'AI Studio pour consulter/modifier les agents et équipes.`
+          : agent.backstory_crewai;
 
         const { error: agentError } = await supabase
           .from("agent_deployments")
@@ -543,15 +559,16 @@ export function TeamDeploymentWizard({
             agent_type: agent.agent_type,
             role_crewai: agent.role_crewai,
             goal_crewai: agent.goal_crewai,
-            backstory_crewai: agent.backstory_crewai,
+            backstory_crewai: enrichedBackstory,
             tools_crewai: agent.tools_crewai,
             mission: agent.mission,
             actif: autoActivate,
-            status: "deployed",
+            status: usageType === "internal" ? "internal" : "deployed",
             deployed_at: new Date().toISOString(),
             ordre_dans_parent: member.ordre,
             deployment_target: deploymentTarget,
             endpoint_url: deploymentTarget === "external" ? externalEndpoint : null,
+            notes: usageType === "internal" ? JSON.stringify(internalContext) : null,
           });
 
         if (agentError) {
@@ -900,15 +917,59 @@ export function TeamDeploymentWizard({
                   </Card>
                 )}
 
-                {/* Internal usage info */}
+                {/* Internal usage info - enriched */}
                 {usageType === "internal" && (
-                  <Alert className="border-green-200 bg-green-50 dark:bg-green-950/20">
-                    <Shield className="w-4 h-4 text-green-600" />
-                    <AlertDescription className="text-green-700 dark:text-green-300">
-                      L'équipe sera déployée en mode interne pour l'utilisation par l'équipe IA Partners.
-                      Aucun client ne sera associé.
-                    </AlertDescription>
-                  </Alert>
+                  <Card className="border-green-200 bg-green-50 dark:bg-green-950/20">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base flex items-center gap-2 text-green-700 dark:text-green-300">
+                        <Shield className="w-4 h-4" />
+                        Équipe interne IA Partners
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <p className="text-sm text-green-700 dark:text-green-300">
+                        Les agents de cette équipe travaillent pour IA Partners et disposent des accès suivants :
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="flex items-center gap-2 p-2 bg-white/60 dark:bg-green-900/30 rounded-lg">
+                          <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
+                            <Cloud className="w-4 h-4 text-green-600" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-medium text-green-800 dark:text-green-200">Site Web</div>
+                            <div className="text-[10px] text-green-600 dark:text-green-400">pragmatique-ia.lovable.app</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 p-2 bg-white/60 dark:bg-green-900/30 rounded-lg">
+                          <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
+                            <Settings className="w-4 h-4 text-green-600" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-medium text-green-800 dark:text-green-200">Admin</div>
+                            <div className="text-[10px] text-green-600 dark:text-green-400">Accès complet /admin</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 p-2 bg-white/60 dark:bg-green-900/30 rounded-lg">
+                          <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
+                            <Users className="w-4 h-4 text-green-600" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-medium text-green-800 dark:text-green-200">Clients</div>
+                            <div className="text-[10px] text-green-600 dark:text-green-400">Base de données clients</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 p-2 bg-white/60 dark:bg-green-900/30 rounded-lg">
+                          <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
+                            <Bot className="w-4 h-4 text-green-600" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-medium text-green-800 dark:text-green-200">AI Studio</div>
+                            <div className="text-[10px] text-green-600 dark:text-green-400">Bibliothèque agents/crews</div>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
                 )}
 
                 {/* Auto activation */}
