@@ -98,7 +98,7 @@ const STEPS = [
   { id: 1, title: "Vérification", icon: FileCheck, description: "Configuration de base" },
   { id: 2, title: "CrewAI", icon: Settings, description: "Paramètres IA" },
   { id: 3, title: "Cible", icon: Target, description: "Destination de déploiement" },
-  { id: 4, title: "Test", icon: Play, description: "Validation finale" },
+  { id: 4, title: "Déploiement", icon: Rocket, description: "Lancement et tests" },
 ];
 
 export function AgentDeploymentWizard({
@@ -110,6 +110,8 @@ export function AgentDeploymentWizard({
   const [currentStep, setCurrentStep] = useState(1);
   const [isDeploying, setIsDeploying] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+  const [isDeployed, setIsDeployed] = useState(false);
+  const [deployedId, setDeployedId] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{
     status: string;
     latencyMs?: number;
@@ -152,6 +154,8 @@ export function AgentDeploymentWizard({
     if (open && agent) {
       setCurrentStep(1);
       setTestResult(null);
+      setIsDeployed(false);
+      setDeployedId(null);
       setUsageType(agent.usage_type === "client" ? "client" : "internal");
       setDeploymentTarget("central");
       setExternalEndpoint("");
@@ -488,6 +492,7 @@ export function AgentDeploymentWizard({
       
       if (usageType === "client" && !clientId) {
         toast.error("Veuillez sélectionner un client");
+        setIsDeploying(false);
         return;
       }
 
@@ -530,9 +535,9 @@ export function AgentDeploymentWizard({
           .eq("id", agent.id);
       }
 
+      setDeployedId(deployment.id);
+      setIsDeployed(true);
       toast.success(`Agent "${agent.nom}" déployé avec succès!`);
-      onDeploymentComplete?.(deployment.id);
-      onOpenChange(false);
       
     } catch (err) {
       console.error("Deployment failed:", err);
@@ -540,6 +545,14 @@ export function AgentDeploymentWizard({
     } finally {
       setIsDeploying(false);
     }
+  };
+
+  // Finish and close
+  const finishDeployment = () => {
+    if (deployedId) {
+      onDeploymentComplete?.(deployedId);
+    }
+    onOpenChange(false);
   };
 
   const canProceed = currentValidation.isComplete;
@@ -815,91 +828,144 @@ export function AgentDeploymentWizard({
               </div>
             )}
 
-            {/* Step 4: Health Test */}
+            {/* Step 4: Deployment & Health Test */}
             {currentStep === 4 && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-lg font-medium">
-                  <Play className="w-5 h-5 text-primary" />
-                  Test de validation finale
+                  <Rocket className="w-5 h-5 text-primary" />
+                  Déploiement de l'agent
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Vérifie que l'infrastructure est prête à recevoir cet agent.
+                  {!isDeployed 
+                    ? "Déployez l'agent puis testez sa santé pour vérifier qu'il est opérationnel."
+                    : "Agent déployé. Vous pouvez maintenant tester sa santé."
+                  }
                 </p>
 
-                <Card>
-                  <CardContent className="pt-6">
-                    <div className="flex flex-col items-center gap-4">
-                      {!testResult && !isTesting && (
-                        <>
-                          <Zap className="w-12 h-12 text-muted-foreground" />
-                          <p className="text-center text-muted-foreground">
-                            Cliquez sur le bouton ci-dessous pour tester la connectivité
-                            et la disponibilité du serveur de déploiement.
-                          </p>
-                        </>
-                      )}
-
-                      {isTesting && (
-                        <>
-                          <Loader2 className="w-12 h-12 text-primary animate-spin" />
-                          <p className="text-center">
-                            Test en cours... Vérification de la connectivité et du modèle IA.
-                          </p>
-                        </>
-                      )}
-
-                      {testResult && !isTesting && (
-                        <>
-                          {testResult.status === "operational" ? (
-                            <CheckCircle2 className="w-12 h-12 text-primary" />
-                          ) : testResult.status === "degraded" ? (
-                            <AlertTriangle className="w-12 h-12 text-muted-foreground" />
+                {!isDeployed ? (
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex flex-col items-center gap-4">
+                        <Rocket className="w-12 h-12 text-muted-foreground" />
+                        <p className="text-center text-muted-foreground">
+                          Cliquez sur le bouton ci-dessous pour déployer l'agent.
+                          Une fois déployé, vous pourrez tester sa santé.
+                        </p>
+                        <Button
+                          onClick={deployAgent}
+                          disabled={!canDeploy || isDeploying}
+                          className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90"
+                        >
+                          {isDeploying ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Déploiement en cours...
+                            </>
                           ) : (
-                            <XCircle className="w-12 h-12 text-destructive" />
+                            <>
+                              <Rocket className="w-4 h-4 mr-2" />
+                              Déployer l'agent
+                            </>
                           )}
-                          <p className={cn(
-                            "text-center font-medium",
-                            testResult.status === "operational" && "text-primary",
-                            testResult.status === "degraded" && "text-muted-foreground",
-                            testResult.status === "offline" && "text-destructive"
-                          )}>
-                            {testResult.status === "operational"
-                              ? "Infrastructure prête pour le déploiement!"
-                              : testResult.status === "degraded"
-                              ? "Infrastructure partiellement opérationnelle"
-                              : "Infrastructure indisponible"}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <>
+                    <Card className="border-primary/30 bg-primary/5">
+                      <CardContent className="pt-6">
+                        <div className="flex flex-col items-center gap-4">
+                          <CheckCircle2 className="w-12 h-12 text-primary" />
+                          <p className="text-center font-medium text-primary">
+                            Agent déployé avec succès!
                           </p>
-                        </>
-                      )}
+                          <p className="text-center text-sm text-muted-foreground">
+                            Vous pouvez maintenant vérifier sa santé ou fermer cet assistant.
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
 
-                      <Button
-                        onClick={runHealthTest}
-                        disabled={isTesting}
-                        variant={testResult ? "outline" : "default"}
-                      >
-                        {isTesting ? (
-                          <>
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            Test en cours...
-                          </>
-                        ) : testResult ? (
-                          <>
-                            <RefreshCw className="w-4 h-4 mr-2" />
-                            Relancer le test
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-4 h-4 mr-2" />
-                            Lancer le test de santé
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <Play className="w-4 h-4" />
+                          Test de santé (optionnel)
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="flex flex-col items-center gap-4">
+                          {!testResult && !isTesting && (
+                            <p className="text-center text-sm text-muted-foreground">
+                              Testez la connectivité et la disponibilité du serveur de déploiement.
+                            </p>
+                          )}
 
-                {testResult && (
-                  <ValidationChecklist checks={currentValidation.checks} />
+                          {isTesting && (
+                            <>
+                              <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                              <p className="text-center text-sm">
+                                Test en cours... Vérification de la connectivité et du modèle IA.
+                              </p>
+                            </>
+                          )}
+
+                          {testResult && !isTesting && (
+                            <>
+                              {testResult.status === "operational" ? (
+                                <CheckCircle2 className="w-8 h-8 text-primary" />
+                              ) : testResult.status === "degraded" ? (
+                                <AlertTriangle className="w-8 h-8 text-muted-foreground" />
+                              ) : (
+                                <XCircle className="w-8 h-8 text-destructive" />
+                              )}
+                              <p className={cn(
+                                "text-center text-sm font-medium",
+                                testResult.status === "operational" && "text-primary",
+                                testResult.status === "degraded" && "text-muted-foreground",
+                                testResult.status === "offline" && "text-destructive"
+                              )}>
+                                {testResult.status === "operational"
+                                  ? "Agent opérationnel!"
+                                  : testResult.status === "degraded"
+                                  ? "Agent partiellement opérationnel"
+                                  : "Agent non opérationnel"}
+                              </p>
+                            </>
+                          )}
+
+                          <Button
+                            onClick={runHealthTest}
+                            disabled={isTesting}
+                            variant="outline"
+                            size="sm"
+                          >
+                            {isTesting ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Test en cours...
+                              </>
+                            ) : testResult ? (
+                              <>
+                                <RefreshCw className="w-4 h-4 mr-2" />
+                                Relancer le test
+                              </>
+                            ) : (
+                              <>
+                                <Play className="w-4 h-4 mr-2" />
+                                Vérifier la santé
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {testResult && (
+                      <ValidationChecklist checks={currentValidation.checks} />
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -911,7 +977,7 @@ export function AgentDeploymentWizard({
           <Button
             variant="outline"
             onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
-            disabled={currentStep === 1}
+            disabled={currentStep === 1 || isDeployed}
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
             Précédent
@@ -926,25 +992,15 @@ export function AgentDeploymentWizard({
                 Suivant
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
-            ) : (
+            ) : isDeployed ? (
               <Button
-                onClick={deployAgent}
-                disabled={!canDeploy || isDeploying}
+                onClick={finishDeployment}
                 className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90"
               >
-                {isDeploying ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Déploiement...
-                  </>
-                ) : (
-                  <>
-                    <Rocket className="w-4 h-4 mr-2" />
-                    Déployer l'agent
-                  </>
-                )}
+                <CheckCircle2 className="w-4 h-4 mr-2" />
+                Terminer et fermer
               </Button>
-            )}
+            ) : null}
           </div>
         </div>
       </DialogContent>
