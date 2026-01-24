@@ -326,6 +326,64 @@ async function getOllamaCentralConfig(supabase: any): Promise<{
   }
 }
 
+/**
+ * Ensure Ollama server is running via OVH control
+ */
+async function ensureOllamaRunning(supabaseUrl: string, supabaseServiceKey: string): Promise<{
+  ready: boolean;
+  starting: boolean;
+  message?: string;
+  error?: string;
+}> {
+  try {
+    console.log("Checking Ollama server status via OVH control...");
+    
+    const statusResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/status`, {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${supabaseServiceKey}`,
+        "Content-Type": "application/json",
+      },
+    });
+
+    if (!statusResponse.ok) {
+      const errorText = await statusResponse.text();
+      console.error("OVH server status error:", statusResponse.status, errorText);
+      return { ready: false, starting: false, error: `Erreur serveur: ${statusResponse.status}` };
+    }
+
+    const statusData = await statusResponse.json();
+    console.log("OVH server status:", statusData);
+
+    if (statusData.ollama_ready) {
+      return { ready: true, starting: false, message: "Serveur Ollama prêt" };
+    }
+
+    if (statusData.starting) {
+      return { ready: false, starting: true, message: "Le serveur démarre, veuillez patienter..." };
+    }
+
+    // Start server if not active
+    if (statusData.ovh_status !== "ACTIVE") {
+      console.log("Starting OVH server...");
+      const startResponse = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/start`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${supabaseServiceKey}`,
+          "Content-Type": "application/json",
+        },
+      });
+      await startResponse.text(); // Consume body
+      return { ready: false, starting: true, message: "Démarrage du serveur en cours..." };
+    }
+
+    return { ready: false, starting: true, message: "Ollama en cours d'initialisation..." };
+  } catch (e) {
+    console.error("Error ensuring Ollama running:", e);
+    return { ready: false, starting: false, error: e instanceof Error ? e.message : "Erreur inconnue" };
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -344,12 +402,48 @@ serve(async (req) => {
       deepTest = true 
     }: HealthCheckRequest = await req.json();
 
-    // Get Ollama config from database instead of env variable
+    // Get Ollama config from database
     const ollamaConfig = await getOllamaCentralConfig(supabase);
     const ollamaEndpoint = ollamaConfig?.enabled ? ollamaConfig.endpoint : null;
     const ollamaModel = ollamaConfig?.model || "mistral:latest";
     
     console.log("Ollama config:", { endpoint: ollamaEndpoint, model: ollamaModel, enabled: ollamaConfig?.enabled });
+
+    // IMPORTANT: Ensure server is running before health checks
+    if (ollamaEndpoint) {
+      const serverStatus = await ensureOllamaRunning(supabaseUrl, supabaseServiceKey);
+      
+      if (!serverStatus.ready) {
+        if (serverStatus.starting) {
+          // Return early with server starting status
+          return new Response(
+            JSON.stringify({
+              success: false,
+              serverStarting: true,
+              message: serverStatus.message || "Le serveur IA démarre...",
+              results: [],
+              summary: {
+                total: 0,
+                operational: 0,
+                degraded: 0,
+                offline: 0,
+                notDeployed: 0,
+                avgLatency: 0,
+                availabilityRate: 0,
+                centralServerStatus: {
+                  endpoint: ollamaEndpoint,
+                  status: "starting",
+                  message: serverStatus.message,
+                },
+              },
+            }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        } else {
+          console.error("Server not ready and not starting:", serverStatus.error);
+        }
+      }
+    }
 
     // Pre-check central Ollama if configured
     let centralOllamaStatus: { loaded: boolean; models: string[]; latencyMs: number } | null = null;
