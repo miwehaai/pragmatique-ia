@@ -290,6 +290,42 @@ export default function AdminAIStudioUnified() {
   const [mergedCrewDescription, setMergedCrewDescription] = useState("");
   const [editingTeamData, setEditingTeamData] = useState<Crew | null>(null);
   
+  // Query to fetch agents when editing a team
+  const { data: editingTeamAgents = [] } = useQuery({
+    queryKey: ["editing-team-agents", editingTeamData?.id],
+    queryFn: async () => {
+      if (!editingTeamData?.id) return [];
+      const { data, error } = await supabase
+        .from("crew_members")
+        .select(`
+          agent_id,
+          ordre,
+          agents (
+            id, nom, prenom, role_crewai, goal_crewai, backstory_crewai, 
+            instructions, allow_delegation, agent_type, tools_crewai
+          )
+        `)
+        .eq("crew_id", editingTeamData.id)
+        .order("ordre");
+      if (error) throw error;
+      
+      // Transform to TeamAgent format expected by AITeamDesignerDialog
+      return (data || []).map((m: any) => ({
+        nom_agent: m.agents?.nom || "",
+        prenom: m.agents?.prenom || "",
+        role_crewai: m.agents?.role_crewai || "",
+        goal_crewai: m.agents?.goal_crewai || "",
+        backstory_crewai: m.agents?.backstory_crewai || "",
+        instructions: m.agents?.instructions || "",
+        allow_delegation: m.agents?.allow_delegation ?? false,
+        tools: [],
+        tasks: [],
+        agent_type: (m.agents?.agent_type as "orchestrator" | "specialist") || "specialist",
+      }));
+    },
+    enabled: !!editingTeamData?.id,
+  });
+  
   // Edit states
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
   const [editingCrew, setEditingCrew] = useState<Crew | null>(null);
@@ -3148,6 +3184,7 @@ Réponds de manière professionnelle et structurée.`;
           process: editingTeamData.process,
           use_memory: editingTeamData.use_memory,
           usage_type: editingTeamData.usage_type,
+          agents: editingTeamAgents.length > 0 ? editingTeamAgents : undefined,
         } : undefined}
         onTeamCreated={async (teamDesign) => {
           try {
