@@ -21,6 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
+import { useServerStartupStore } from "@/hooks/useServerStartup";
 import {
   CheckCircle2,
   XCircle,
@@ -366,6 +367,9 @@ export function UnifiedDeploymentWizard({
     }
   };
 
+  // Get server startup trigger
+  const triggerServerStartup = useServerStartupStore((state) => state.triggerShow);
+
   // Run health tests on DEPLOYED agents (not templates)
   const runHealthTests = async () => {
     if (!isDeployed || deployedAgentIds.length === 0) {
@@ -387,11 +391,9 @@ export function UnifiedDeploymentWizard({
 
       if (error) throw error;
 
-      // Handle server starting case
+      // Handle server starting case - show the startup dialog
       if (data?.serverStarting) {
-        toast.info(data.message || "Le serveur IA démarre, veuillez réessayer dans quelques instants...", {
-          duration: 5000,
-        });
+        triggerServerStartup();
         setIsTesting(false);
         return;
       }
@@ -402,9 +404,9 @@ export function UnifiedDeploymentWizard({
       if (results.length === 0 && data?.summary?.centralServerStatus) {
         const central = data.summary.centralServerStatus;
         
-        // Handle server starting from summary
+        // Handle server starting from summary - show the startup dialog
         if (central.status === "starting") {
-          toast.info(central.message || "Le serveur IA démarre...", { duration: 5000 });
+          triggerServerStartup();
           setIsTesting(false);
           return;
         }

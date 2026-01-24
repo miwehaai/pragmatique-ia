@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Power, Loader2, Server, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { useServerStartupStore } from "@/hooks/useServerStartup";
 
 interface ServerControlStatus {
   ovh_status: string;
@@ -28,6 +29,9 @@ export function ServerStartupDialog() {
   const [isOpen, setIsOpen] = useState(false);
   const [hasBeenDismissed, setHasBeenDismissed] = useState(false);
   const [startupProgress, setStartupProgress] = useState<"idle" | "starting" | "waiting" | "ready" | "error">("idle");
+  
+  // Listen for external trigger to show dialog
+  const { shouldShow, hide: hideExternal } = useServerStartupStore();
 
   // Fetch server status
   const { data: serverStatus, refetch } = useQuery({
@@ -62,10 +66,24 @@ export function ServerStartupDialog() {
     },
   });
 
+  // Handle external trigger to show dialog
+  useEffect(() => {
+    if (shouldShow) {
+      setIsOpen(true);
+      setHasBeenDismissed(false);
+      hideExternal();
+      // Auto-start the server when triggered externally
+      if (startupProgress === "idle") {
+        setStartupProgress("starting");
+        startMutation.mutate();
+      }
+    }
+  }, [shouldShow, hideExternal, startupProgress]);
+
   // Show dialog when server is off and not dismissed
   useEffect(() => {
     if (serverStatus) {
-      const isOff = serverStatus.ovh_status === "SHUTOFF" || serverStatus.ovh_status === "STOPPED";
+      const isOff = serverStatus.ovh_status === "SHUTOFF" || serverStatus.ovh_status === "STOPPED" || serverStatus.ovh_status === "SHELVED_OFFLOADED";
       const isBooting = serverStatus.ovh_status === "STARTING" || serverStatus.ovh_status === "BUILD";
       const isActive = serverStatus.ovh_status === "ACTIVE";
       const isReady = isActive && serverStatus.ollama_ready;
