@@ -375,34 +375,41 @@ export default function AdminAIStudioUnified() {
     },
   });
 
-  const { data: tasks = [] } = useQuery({
-    queryKey: ["unified-tasks", selectedCrew?.id],
-    queryFn: async () => {
-      if (!selectedCrew) return [];
-      const { data, error } = await supabase
-        .from("tasks")
-        .select("*, agents(nom)")
-        .eq("crew_id", selectedCrew.id)
-        .order("ordre");
-      if (error) throw error;
-      return data as Task[];
-    },
-    enabled: !!selectedCrew,
-  });
-
+  // Fetch crew members first, then tasks from all member agents
   const { data: crewMembers = [] } = useQuery({
     queryKey: ["unified-crew-members", selectedCrew?.id],
     queryFn: async () => {
       if (!selectedCrew) return [];
       const { data, error } = await supabase
         .from("crew_members")
-        .select("*, agents(nom, prenom, role_crewai)")
+        .select("*, agents(nom, prenom, role_crewai, agent_type)")
         .eq("crew_id", selectedCrew.id)
         .order("ordre");
       if (error) throw error;
       return data as CrewMember[];
     },
     enabled: !!selectedCrew,
+  });
+
+  // Tasks = all tasks from crew's member agents
+  const { data: tasks = [] } = useQuery({
+    queryKey: ["unified-tasks", selectedCrew?.id, crewMembers],
+    queryFn: async () => {
+      if (!selectedCrew || crewMembers.length === 0) return [];
+      
+      // Get agent IDs from crew members
+      const agentIds = crewMembers.map(m => m.agent_id);
+      
+      // Fetch tasks assigned to any of these agents
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("*, agents(nom, prenom)")
+        .in("agent_id", agentIds)
+        .order("ordre");
+      if (error) throw error;
+      return data as Task[];
+    },
+    enabled: !!selectedCrew && crewMembers.length > 0,
   });
 
   const { data: executions = [] } = useQuery({
