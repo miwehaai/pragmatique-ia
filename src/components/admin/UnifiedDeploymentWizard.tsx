@@ -56,6 +56,17 @@ import { TeamCompositionValidator } from "./TeamCompositionValidator";
 import { AgentStatusIndicator, type AgentHealthStatus } from "./AgentHealthBadge";
 
 // ============ Types ============
+interface ValidationResult {
+  valid: boolean;
+  message: string;
+  severity: "success" | "warning" | "error";
+}
+
+interface ValidationCheck {
+  label: string;
+  result: ValidationResult;
+}
+
 interface Crew {
   id: string;
   nom: string;
@@ -288,46 +299,230 @@ export function UnifiedDeploymentWizard({
     }
   }, [open, propCrew, mode]);
 
-  // Validation logic
-  const validateStep1 = useCallback(() => {
-    if (!crew) return { isComplete: false, errors: ["Aucune équipe sélectionnée"] };
-    if (!composition.isValid) return { isComplete: false, errors: composition.errors };
-    return { isComplete: true, errors: [] };
-  }, [crew, composition]);
-
-  const validateStep2 = useCallback(() => {
-    const incompleteAgents = crewMembers.filter(m => {
-      const a = m.agent;
-      return !a?.role_crewai?.trim() || !a?.goal_crewai?.trim();
+  // Enhanced validation logic with detailed checks
+  const validateStep1 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
+    const checks: ValidationCheck[] = [];
+    
+    // Crew selected check
+    checks.push({
+      label: "Équipe sélectionnée",
+      result: crew
+        ? { valid: true, message: crew.nom, severity: "success" }
+        : { valid: false, message: "Aucune équipe sélectionnée", severity: "error" },
     });
-    if (incompleteAgents.length > 0) {
-      return { isComplete: false, errors: [`${incompleteAgents.length} agent(s) sans configuration CrewAI`] };
+
+    if (crew) {
+      // Process type check
+      checks.push({
+        label: "Type de processus",
+        result: {
+          valid: true,
+          message: crew.process === "hierarchical" ? "Hiérarchique" : "Séquentiel",
+          severity: "success",
+        },
+      });
+
+      // Member count check
+      checks.push({
+        label: "Nombre de membres",
+        result: crewMembers.length > 0
+          ? { valid: true, message: `${crewMembers.length} agent(s)`, severity: "success" }
+          : { valid: false, message: "Aucun membre", severity: "error" },
+      });
+
+      // Orchestrator check
+      const hasOrchestrator = composition.orchestratorCount >= 1;
+      checks.push({
+        label: "Orchestrateur présent",
+        result: hasOrchestrator
+          ? { valid: true, message: `${composition.orchestratorCount} orchestrateur(s)`, severity: "success" }
+          : { valid: false, message: "Orchestrateur requis", severity: "error" },
+      });
+
+      // Specialists check
+      checks.push({
+        label: "Spécialistes",
+        result: composition.specialistCount > 0
+          ? { valid: true, message: `${composition.specialistCount} spécialiste(s)`, severity: "success" }
+          : { valid: false, message: "Aucun spécialiste", severity: "warning" },
+      });
     }
-    return { isComplete: true, errors: [] };
+
+    const hasErrors = checks.some(c => !c.result.valid && c.result.severity === "error");
+    return { 
+      isComplete: !hasErrors, 
+      errors: checks.filter(c => !c.result.valid && c.result.severity === "error").map(c => c.result.message),
+      checks 
+    };
+  }, [crew, crewMembers, composition]);
+
+  const validateStep2 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
+    const checks: ValidationCheck[] = [];
+    
+    for (const member of crewMembers) {
+      const agent = member.agent;
+      if (!agent) continue;
+      
+      const hasRole = !!agent.role_crewai?.trim();
+      const hasGoal = !!agent.goal_crewai?.trim();
+      const hasBackstory = !!agent.backstory_crewai?.trim();
+      const toolCount = Array.isArray(agent.tools_crewai) ? agent.tools_crewai.length : 0;
+      const hasCrewAI = hasRole && hasGoal;
+
+      checks.push({
+        label: `${agent.prenom || agent.nom} - Rôle CrewAI`,
+        result: hasRole
+          ? { valid: true, message: agent.role_crewai?.substring(0, 40) + "...", severity: "success" }
+          : { valid: false, message: "Rôle non défini", severity: "error" },
+      });
+
+      checks.push({
+        label: `${agent.prenom || agent.nom} - Objectif`,
+        result: hasGoal
+          ? { valid: true, message: "Défini", severity: "success" }
+          : { valid: false, message: "Objectif requis", severity: "error" },
+      });
+
+      checks.push({
+        label: `${agent.prenom || agent.nom} - Backstory`,
+        result: hasBackstory
+          ? { valid: true, message: "Contexte défini", severity: "success" }
+          : { valid: false, message: "Recommandé", severity: "warning" },
+      });
+
+      checks.push({
+        label: `${agent.prenom || agent.nom} - Outils`,
+        result: toolCount > 0
+          ? { valid: true, message: `${toolCount} outil(s)`, severity: "success" }
+          : { valid: false, message: "Aucun outil", severity: "warning" },
+      });
+    }
+
+    const hasErrors = checks.some(c => !c.result.valid && c.result.severity === "error");
+    return { 
+      isComplete: !hasErrors, 
+      errors: checks.filter(c => !c.result.valid && c.result.severity === "error").map(c => c.result.message),
+      checks 
+    };
   }, [crewMembers]);
 
-  const validateStep3 = useCallback(() => {
-    if (usageType === "client" && !selectedClientId) {
-      return { isComplete: false, errors: ["Veuillez sélectionner un client"] };
-    }
-    if (serverType === "external") {
-      if (!externalEndpoint.startsWith("http://") && !externalEndpoint.startsWith("https://")) {
-        return { isComplete: false, errors: ["URL de serveur externe invalide"] };
-      }
-      if (connectionTest.status !== "success") {
-        return { isComplete: false, errors: ["Test de connexion requis"] };
-      }
-    }
-    return { isComplete: true, errors: [] };
-  }, [usageType, selectedClientId, serverType, externalEndpoint, connectionTest]);
+  const validateStep3 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
+    const checks: ValidationCheck[] = [];
 
-  const getStepValidation = (step: number) => {
+    // Usage type check
+    checks.push({
+      label: "Type d'utilisation",
+      result: {
+        valid: true,
+        message: usageType === "internal" ? "Usage interne IA Partners" : "Déploiement client",
+        severity: "success",
+      },
+    });
+
+    // Client selection check (if client usage)
+    if (usageType === "client") {
+      const selectedClient = clients.find(c => c.id === selectedClientId);
+      checks.push({
+        label: "Client assigné",
+        result: selectedClient
+          ? { valid: true, message: selectedClient.nom_entreprise, severity: "success" }
+          : { valid: false, message: "Veuillez sélectionner un client", severity: "error" },
+      });
+    }
+
+    // Server type check
+    checks.push({
+      label: "Serveur de déploiement",
+      result: {
+        valid: true,
+        message: serverType === "central" ? "Serveur central Ollama" : "Serveur externe",
+        severity: "success",
+      },
+    });
+
+    // External endpoint check (if external)
+    if (serverType === "external") {
+      const isValidUrl = externalEndpoint.startsWith("http://") || externalEndpoint.startsWith("https://");
+      checks.push({
+        label: "URL du serveur externe",
+        result: isValidUrl
+          ? { valid: true, message: externalEndpoint.substring(0, 40), severity: "success" }
+          : { valid: false, message: "URL invalide (http:// ou https://)", severity: "error" },
+      });
+
+      checks.push({
+        label: "Test de connexion",
+        result: connectionTest.status === "success"
+          ? { valid: true, message: `Connecté (${connectionTest.latency}ms)`, severity: "success" }
+          : connectionTest.status === "testing"
+          ? { valid: false, message: "Test en cours...", severity: "warning" }
+          : connectionTest.status === "error"
+          ? { valid: false, message: connectionTest.message || "Échec", severity: "error" }
+          : { valid: false, message: "Test requis", severity: "error" },
+      });
+    }
+
+    // Auto-activation check
+    checks.push({
+      label: "Activation automatique",
+      result: {
+        valid: true,
+        message: autoActivate ? "Activé après déploiement" : "Activation manuelle requise",
+        severity: "success",
+      },
+    });
+
+    const hasErrors = checks.some(c => !c.result.valid && c.result.severity === "error");
+    return { 
+      isComplete: !hasErrors, 
+      errors: checks.filter(c => !c.result.valid && c.result.severity === "error").map(c => c.result.message),
+      checks 
+    };
+  }, [usageType, selectedClientId, clients, serverType, externalEndpoint, connectionTest, autoActivate]);
+
+  const validateStep4 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
+    const checks: ValidationCheck[] = [];
+
+    if (!isDeployed) {
+      checks.push({
+        label: "Déploiement",
+        result: { valid: false, message: "En attente de déploiement", severity: "warning" },
+      });
+      return { isComplete: false, errors: [], checks };
+    }
+
+    checks.push({
+      label: "Crew déployé",
+      result: { valid: true, message: crew?.nom || "Équipe déployée", severity: "success" },
+    });
+
+    checks.push({
+      label: "Agents déployés",
+      result: { valid: true, message: `${deployedAgentIds.length} agent(s)`, severity: "success" },
+    });
+
+    // Add health test results if available
+    for (const result of agentTestResults) {
+      checks.push({
+        label: `${result.agentName} - Santé`,
+        result: result.status === "operational"
+          ? { valid: true, message: `Opérationnel (${result.latencyMs || "-"}ms)`, severity: "success" }
+          : result.status === "degraded"
+          ? { valid: true, message: "Dégradé mais fonctionnel", severity: "warning" }
+          : { valid: false, message: result.message || "Hors ligne", severity: "error" },
+      });
+    }
+
+    return { isComplete: true, errors: [], checks };
+  }, [isDeployed, crew, deployedAgentIds, agentTestResults]);
+
+  const getStepValidation = (step: number): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
     switch (step) {
       case 1: return validateStep1();
       case 2: return validateStep2();
       case 3: return validateStep3();
-      case 4: return { isComplete: true, errors: [] };
-      default: return { isComplete: false, errors: [] };
+      case 4: return validateStep4();
+      default: return { isComplete: false, errors: [], checks: [] };
     }
   };
 
@@ -823,64 +1018,74 @@ export function UnifiedDeploymentWizard({
                       </CardContent>
                     </Card>
                   )}
+                  
+                  {/* Validation Checklist for Step 1 */}
+                  {crew && (
+                    <ValidationChecklist checks={getStepValidation(1).checks || []} />
+                  )}
                 </div>
               )}
 
               {/* Step 2: Agent Configuration */}
               {currentStep === 2 && (
-                <Card className="border-2 overflow-hidden">
-                  <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Bot className="w-4 h-4 text-primary" />
-                      Configuration CrewAI des agents
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-4 space-y-3">
-                    {crewMembers.map((member, i) => {
-                      const agent = member.agent;
-                      if (!agent) return null;
-                      const hasCrewAI = agent.role_crewai?.trim() && agent.goal_crewai?.trim();
-                      const hasTools = Array.isArray(agent.tools_crewai) && agent.tools_crewai.length > 0;
-                      const hasInstructions = !!agent.instructions?.trim();
+                <div className="space-y-4">
+                  <Card className="border-2 overflow-hidden">
+                    <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Bot className="w-4 h-4 text-primary" />
+                        Configuration CrewAI des agents
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-4 space-y-3">
+                      {crewMembers.map((member, i) => {
+                        const agent = member.agent;
+                        if (!agent) return null;
+                        const hasCrewAI = agent.role_crewai?.trim() && agent.goal_crewai?.trim();
+                        const hasTools = Array.isArray(agent.tools_crewai) && agent.tools_crewai.length > 0;
+                        const hasInstructions = !!agent.instructions?.trim();
 
-                      return (
-                        <motion.div
-                          key={member.id}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: i * 0.1 }}
-                          className={cn(
-                            "p-4 rounded-xl border-2 transition-all",
-                            hasCrewAI ? "bg-primary/5 border-primary/30" : "bg-destructive/5 border-destructive/30"
-                          )}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              {hasCrewAI ? (
-                                <CheckCircle2 className="w-5 h-5 text-primary" />
-                              ) : (
-                                <XCircle className="w-5 h-5 text-destructive" />
-                              )}
-                              <div>
-                                <div className="font-semibold">{agent.prenom || agent.nom}</div>
-                                <div className="text-sm text-muted-foreground">
-                                  {agent.agent_type === "orchestrator" ? "Orchestrateur" : "Spécialiste"}
+                        return (
+                          <motion.div
+                            key={member.id}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: i * 0.1 }}
+                            className={cn(
+                              "p-4 rounded-xl border-2 transition-all",
+                              hasCrewAI ? "bg-primary/5 border-primary/30" : "bg-destructive/5 border-destructive/30"
+                            )}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                {hasCrewAI ? (
+                                  <CheckCircle2 className="w-5 h-5 text-primary" />
+                                ) : (
+                                  <XCircle className="w-5 h-5 text-destructive" />
+                                )}
+                                <div>
+                                  <div className="font-semibold">{agent.prenom || agent.nom}</div>
+                                  <div className="text-sm text-muted-foreground">
+                                    {agent.agent_type === "orchestrator" ? "Orchestrateur" : "Spécialiste"}
+                                  </div>
                                 </div>
                               </div>
+                              <div className="flex gap-2">
+                                {hasInstructions && <Badge variant="secondary">Instructions ✓</Badge>}
+                                {hasTools && <Badge variant="secondary">{agent.tools_crewai.length} outils</Badge>}
+                                <Badge variant={hasCrewAI ? "default" : "destructive"}>
+                                  {hasCrewAI ? "CrewAI OK" : "Incomplet"}
+                                </Badge>
+                              </div>
                             </div>
-                            <div className="flex gap-2">
-                              {hasInstructions && <Badge variant="secondary">Instructions ✓</Badge>}
-                              {hasTools && <Badge variant="secondary">{agent.tools_crewai.length} outils</Badge>}
-                              <Badge variant={hasCrewAI ? "default" : "destructive"}>
-                                {hasCrewAI ? "CrewAI OK" : "Incomplet"}
-                              </Badge>
-                            </div>
-                          </div>
-                        </motion.div>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
+                          </motion.div>
+                        );
+                      })}
+                    </CardContent>
+                  </Card>
+                  
+                  {/* Validation Checklist for Step 2 */}
+                  <ValidationChecklist checks={getStepValidation(2).checks || []} />
+                </div>
               )}
 
               {/* Step 3: Destination */}
@@ -1114,6 +1319,9 @@ export function UnifiedDeploymentWizard({
                       </div>
                     </CardContent>
                   </Card>
+                  
+                  {/* Validation Checklist for Step 3 */}
+                  <ValidationChecklist checks={getStepValidation(3).checks} />
                 </div>
               )}
 
@@ -1303,6 +1511,11 @@ export function UnifiedDeploymentWizard({
                           Terminer et fermer
                         </Button>
                       </div>
+                      
+                      {/* Validation Checklist for Step 4 - shows deployment and health status */}
+                      {agentTestResults.length > 0 && (
+                        <ValidationChecklist checks={getStepValidation(4).checks} />
+                      )}
                     </>
                   )}
                 </div>
@@ -1351,5 +1564,60 @@ export function UnifiedDeploymentWizard({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Validation checklist component with detailed checks
+function ValidationChecklist({ checks }: { checks: ValidationCheck[] }) {
+  if (checks.length === 0) return null;
+  
+  return (
+    <Card className="border-2">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm font-medium flex items-center gap-2">
+          <FileCheck className="w-4 h-4 text-primary" />
+          Détail des validations
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {checks.map((check, idx) => {
+          const Icon = check.result.valid
+            ? CheckCircle2
+            : check.result.severity === "warning"
+            ? AlertTriangle
+            : XCircle;
+          
+          return (
+            <div
+              key={idx}
+              className={cn(
+                "flex items-center justify-between p-3 rounded-lg border transition-all",
+                check.result.severity === "success" && "bg-primary/5 border-primary/30",
+                check.result.severity === "warning" && "bg-secondary border-border",
+                check.result.severity === "error" && "bg-destructive/5 border-destructive/30"
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <Icon className={cn(
+                  "w-4 h-4 shrink-0",
+                  check.result.severity === "success" && "text-primary",
+                  check.result.severity === "warning" && "text-muted-foreground",
+                  check.result.severity === "error" && "text-destructive"
+                )} />
+                <span className="font-medium text-sm">{check.label}</span>
+              </div>
+              <span className={cn(
+                "text-sm truncate max-w-[200px]",
+                check.result.severity === "success" && "text-primary",
+                check.result.severity === "warning" && "text-muted-foreground",
+                check.result.severity === "error" && "text-destructive"
+              )}>
+                {check.result.message}
+              </span>
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
   );
 }

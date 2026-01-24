@@ -53,16 +53,35 @@ export function ServerStartupDialog() {
         method: "POST",
       });
       if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || "Erreur inconnue");
+      if (!data?.success) {
+        // Handle 409 Conflict - server already starting
+        const errorMsg = data?.error || "";
+        if (errorMsg.includes("not ready") || errorMsg.includes("409") || errorMsg.includes("Conflict")) {
+          // Server is already starting, just wait for it
+          return { success: true, alreadyStarting: true };
+        }
+        throw new Error(errorMsg || "Erreur inconnue");
+      }
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       setStartupProgress("waiting");
-      toast.success("Démarrage du serveur IA en cours...");
+      if (data?.alreadyStarting) {
+        toast.info("Le serveur est déjà en cours de démarrage...");
+      } else {
+        toast.success("Démarrage du serveur IA en cours...");
+      }
     },
     onError: (error) => {
+      const errorMsg = String(error);
+      // Handle 409 Conflict gracefully - server already starting
+      if (errorMsg.includes("not ready") || errorMsg.includes("409") || errorMsg.includes("Conflict")) {
+        setStartupProgress("waiting");
+        toast.info("Le serveur est déjà en cours de démarrage...");
+        return;
+      }
       setStartupProgress("error");
-      toast.error("Erreur lors du démarrage", { description: String(error) });
+      toast.error("Erreur lors du démarrage", { description: errorMsg });
     },
   });
 
