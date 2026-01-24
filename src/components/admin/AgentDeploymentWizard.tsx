@@ -614,7 +614,7 @@ export function AgentDeploymentWizard({
         </div>
 
         {/* Step Content */}
-        <ScrollArea className="flex-1 pr-4">
+        <ScrollArea className="flex-1 min-h-0 pr-4">
           <div className="space-y-4 py-4">
             {/* Step 1: Basic Configuration */}
             {currentStep === 1 && (

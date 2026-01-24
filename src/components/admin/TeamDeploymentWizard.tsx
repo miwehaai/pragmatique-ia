@@ -704,7 +704,7 @@ export function TeamDeploymentWizard({
         </div>
 
         {/* Step content */}
-        <ScrollArea className="flex-1 px-6">
+        <ScrollArea className="flex-1 min-h-0 px-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentStep}
