@@ -14,18 +14,27 @@ import {
   Cloud,
   Server,
   HelpCircle,
+  Zap,
+  AlertCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-export type AgentHealthStatus = "online" | "offline" | "error" | "not_deployed" | "unknown" | "checking";
+// 4 distinct states + checking + unknown
+export type AgentHealthStatus = 
+  | "operational"    // All tests passed - fully functional
+  | "degraded"       // Partially working (ping ok but model/functional test failed)
+  | "offline"        // Not responding at all
+  | "not_deployed"   // Template only, no deployment
+  | "unknown"        // Status not checked yet
+  | "checking";      // Currently checking
 
 interface AgentHealthBadgeProps {
   agentId: string;
   agentName?: string;
   initialStatus?: AgentHealthStatus;
   showRefresh?: boolean;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   className?: string;
 }
 
@@ -33,52 +42,72 @@ const STATUS_CONFIG: Record<AgentHealthStatus, {
   label: string; 
   color: string; 
   bgColor: string;
+  borderColor: string;
   icon: typeof CheckCircle2;
   description: string;
+  pulse?: boolean;
 }> = {
-  online: { 
+  operational: { 
     label: "Opérationnel", 
-    color: "text-green-600", 
-    bgColor: "bg-green-100 dark:bg-green-900/30",
+    color: "text-green-700 dark:text-green-400", 
+    bgColor: "bg-green-100 dark:bg-green-900/40",
+    borderColor: "border-green-500/40",
     icon: CheckCircle2,
-    description: "L'agent est déployé et répond correctement"
+    description: "Agent déployé, modèle chargé, répond aux tests",
+    pulse: true,
+  },
+  degraded: { 
+    label: "Dégradé", 
+    color: "text-amber-700 dark:text-amber-400", 
+    bgColor: "bg-amber-100 dark:bg-amber-900/40",
+    borderColor: "border-amber-500/40",
+    icon: AlertTriangle,
+    description: "Serveur accessible mais performances réduites ou test fonctionnel échoué",
   },
   offline: { 
     label: "Hors ligne", 
-    color: "text-red-600", 
-    bgColor: "bg-red-100 dark:bg-red-900/30",
+    color: "text-red-700 dark:text-red-400", 
+    bgColor: "bg-red-100 dark:bg-red-900/40",
+    borderColor: "border-red-500/40",
     icon: WifiOff,
-    description: "L'agent est déployé mais ne répond pas"
-  },
-  error: { 
-    label: "Erreur", 
-    color: "text-orange-600", 
-    bgColor: "bg-orange-100 dark:bg-orange-900/30",
-    icon: AlertTriangle,
-    description: "L'agent rencontre une erreur de configuration"
+    description: "Agent déployé mais le serveur ne répond pas",
   },
   not_deployed: { 
     label: "Non déployé", 
-    color: "text-slate-500", 
+    color: "text-slate-600 dark:text-slate-400", 
     bgColor: "bg-slate-100 dark:bg-slate-800",
+    borderColor: "border-slate-300 dark:border-slate-600",
     icon: Cloud,
-    description: "Agent template - pas encore déployé chez un client"
+    description: "Template bibliothèque - pas encore déployé chez un client",
   },
   unknown: { 
     label: "Inconnu", 
-    color: "text-slate-400", 
+    color: "text-slate-500 dark:text-slate-400", 
     bgColor: "bg-slate-50 dark:bg-slate-900",
+    borderColor: "border-slate-200 dark:border-slate-700",
     icon: HelpCircle,
-    description: "Statut non vérifié"
+    description: "Statut non vérifié - cliquez sur Rafraîchir",
   },
   checking: { 
     label: "Vérification...", 
-    color: "text-blue-600", 
-    bgColor: "bg-blue-100 dark:bg-blue-900/30",
+    color: "text-blue-700 dark:text-blue-400", 
+    bgColor: "bg-blue-100 dark:bg-blue-900/40",
+    borderColor: "border-blue-500/40",
     icon: Loader2,
-    description: "Vérification en cours"
+    description: "Test de santé en cours...",
   },
 };
+
+interface HealthCheckResult {
+  status: AgentHealthStatus;
+  latencyMs: number | null;
+  message?: string;
+  pingOk?: boolean;
+  modelLoaded?: boolean | null;
+  functionalTest?: boolean | null;
+  errorDetails?: string;
+  deploymentTarget?: string;
+}
 
 export function AgentHealthBadge({ 
   agentId, 
@@ -91,8 +120,7 @@ export function AgentHealthBadge({
   const [status, setStatus] = useState<AgentHealthStatus>(initialStatus);
   const [isChecking, setIsChecking] = useState(false);
   const [lastCheck, setLastCheck] = useState<Date | null>(null);
-  const [latency, setLatency] = useState<number | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [healthResult, setHealthResult] = useState<HealthCheckResult | null>(null);
 
   const checkHealth = async () => {
     setIsChecking(true);
@@ -100,22 +128,34 @@ export function AgentHealthBadge({
 
     try {
       const { data, error } = await supabase.functions.invoke("agent-health-check", {
-        body: { agentId },
+        body: { agentId, deepTest: true },
       });
 
       if (error) throw error;
 
       if (data?.results?.[0]) {
         const result = data.results[0];
-        setStatus(result.status);
-        setLatency(result.latencyMs);
-        setMessage(result.message);
+        setStatus(result.status as AgentHealthStatus);
+        setHealthResult({
+          status: result.status,
+          latencyMs: result.latencyMs,
+          message: result.message,
+          pingOk: result.pingOk,
+          modelLoaded: result.modelLoaded,
+          functionalTest: result.functionalTest,
+          errorDetails: result.errorDetails,
+          deploymentTarget: result.deploymentTarget,
+        });
         setLastCheck(new Date());
       }
     } catch (err) {
       console.error("Health check failed:", err);
-      setStatus("error");
-      setMessage("Erreur lors de la vérification");
+      setStatus("offline");
+      setHealthResult({
+        status: "offline",
+        latencyMs: null,
+        message: "Erreur lors de la vérification",
+      });
       toast.error("Erreur lors de la vérification de l'agent");
     } finally {
       setIsChecking(false);
@@ -124,7 +164,13 @@ export function AgentHealthBadge({
 
   const config = STATUS_CONFIG[status];
   const Icon = config.icon;
-  const isSmall = size === "sm";
+  
+  const sizeClasses = {
+    sm: { badge: "text-xs px-1.5 py-0.5", icon: "w-3 h-3", button: "h-5 w-5" },
+    md: { badge: "text-sm px-2 py-0.5", icon: "w-3.5 h-3.5", button: "h-6 w-6" },
+    lg: { badge: "text-sm px-3 py-1", icon: "w-4 h-4", button: "h-7 w-7" },
+  };
+  const sizes = sizeClasses[size];
 
   return (
     <TooltipProvider>
@@ -132,33 +178,85 @@ export function AgentHealthBadge({
         <Tooltip>
           <TooltipTrigger asChild>
             <Badge 
-              variant="secondary"
+              variant="outline"
               className={cn(
-                "gap-1 cursor-default",
+                "gap-1.5 cursor-default font-medium border",
                 config.bgColor,
                 config.color,
-                isSmall ? "text-xs px-1.5 py-0.5" : "text-sm"
+                config.borderColor,
+                sizes.badge,
+                config.pulse && status === "operational" && "animate-pulse"
               )}
             >
               <Icon className={cn(
-                isSmall ? "w-3 h-3" : "w-3.5 h-3.5",
+                sizes.icon,
                 status === "checking" && "animate-spin"
               )} />
-              {!isSmall && config.label}
+              {size !== "sm" && config.label}
             </Badge>
           </TooltipTrigger>
-          <TooltipContent side="top" className="max-w-xs">
-            <div className="space-y-1">
-              <p className="font-medium">{agentName || "Agent"}: {config.label}</p>
+          <TooltipContent side="top" className="max-w-sm p-3">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Icon className={cn("w-4 h-4", config.color)} />
+                <p className="font-semibold">{agentName || "Agent"}</p>
+              </div>
+              
               <p className="text-xs text-muted-foreground">{config.description}</p>
-              {latency !== null && (
-                <p className="text-xs">Latence: {latency}ms</p>
+              
+              {healthResult && (
+                <div className="pt-2 border-t space-y-1.5">
+                  {/* Test details */}
+                  <div className="flex items-center gap-4 text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <Wifi className={cn("w-3 h-3", healthResult.pingOk ? "text-green-500" : "text-red-500")} />
+                      <span>Ping</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Server className={cn("w-3 h-3", healthResult.modelLoaded ? "text-green-500" : healthResult.modelLoaded === false ? "text-red-500" : "text-slate-400")} />
+                      <span>Modèle</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Zap className={cn("w-3 h-3", healthResult.functionalTest ? "text-green-500" : healthResult.functionalTest === false ? "text-amber-500" : "text-slate-400")} />
+                      <span>Fonctionnel</span>
+                    </div>
+                  </div>
+                  
+                  {healthResult.latencyMs !== null && (
+                    <p className="text-xs">
+                      <span className="text-muted-foreground">Latence:</span>{" "}
+                      <span className={cn(
+                        "font-medium",
+                        healthResult.latencyMs < 500 ? "text-green-600" :
+                        healthResult.latencyMs < 2000 ? "text-amber-600" : "text-red-600"
+                      )}>
+                        {healthResult.latencyMs}ms
+                      </span>
+                    </p>
+                  )}
+                  
+                  {healthResult.message && (
+                    <p className="text-xs text-muted-foreground">{healthResult.message}</p>
+                  )}
+                  
+                  {healthResult.errorDetails && (
+                    <p className="text-xs text-red-600 flex items-start gap-1">
+                      <AlertCircle className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                      {healthResult.errorDetails}
+                    </p>
+                  )}
+                  
+                  {healthResult.deploymentTarget && (
+                    <p className="text-xs">
+                      <span className="text-muted-foreground">Cible:</span>{" "}
+                      <span className="font-medium capitalize">{healthResult.deploymentTarget}</span>
+                    </p>
+                  )}
+                </div>
               )}
-              {message && status !== "online" && status !== "not_deployed" && (
-                <p className="text-xs text-orange-600">{message}</p>
-              )}
+              
               {lastCheck && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground pt-1">
                   Vérifié: {lastCheck.toLocaleTimeString("fr-FR")}
                 </p>
               )}
@@ -172,15 +270,12 @@ export function AgentHealthBadge({
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn(
-                  "h-6 w-6",
-                  isSmall && "h-5 w-5"
-                )}
+                className={cn(sizes.button, "hover:bg-muted")}
                 onClick={checkHealth}
                 disabled={isChecking}
               >
                 <RefreshCw className={cn(
-                  isSmall ? "w-3 h-3" : "w-3.5 h-3.5",
+                  sizes.icon,
                   isChecking && "animate-spin"
                 )} />
               </Button>
@@ -194,7 +289,7 @@ export function AgentHealthBadge({
 }
 
 /**
- * Compact version for tables/lists
+ * Compact version for tables/lists - shows just the colored dot
  */
 export function AgentHealthDot({ 
   status,
@@ -211,15 +306,63 @@ export function AgentHealthDot({
       <Tooltip>
         <TooltipTrigger>
           <div className={cn(
-            "w-6 h-6 rounded-full flex items-center justify-center",
+            "w-6 h-6 rounded-full flex items-center justify-center border",
             config.bgColor,
+            config.borderColor,
             className
           )}>
             <Icon className={cn("w-3.5 h-3.5", config.color)} />
           </div>
         </TooltipTrigger>
-        <TooltipContent>{config.label}</TooltipContent>
+        <TooltipContent>
+          <div className="flex items-center gap-1.5">
+            <Icon className={cn("w-3.5 h-3.5", config.color)} />
+            {config.label}
+          </div>
+        </TooltipContent>
       </Tooltip>
     </TooltipProvider>
+  );
+}
+
+/**
+ * Inline status indicator for cards
+ */
+export function AgentStatusIndicator({
+  status,
+  showLabel = true,
+  size = "sm",
+}: {
+  status: AgentHealthStatus;
+  showLabel?: boolean;
+  size?: "xs" | "sm" | "md";
+}) {
+  const config = STATUS_CONFIG[status];
+  const Icon = config.icon;
+  
+  const sizeClasses = {
+    xs: "w-2 h-2",
+    sm: "w-2.5 h-2.5",
+    md: "w-3 h-3",
+  };
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className={cn(
+        "rounded-full",
+        sizeClasses[size],
+        status === "operational" && "bg-green-500",
+        status === "degraded" && "bg-amber-500",
+        status === "offline" && "bg-red-500",
+        status === "not_deployed" && "bg-slate-400",
+        status === "unknown" && "bg-slate-300",
+        status === "checking" && "bg-blue-500 animate-pulse",
+      )} />
+      {showLabel && (
+        <span className={cn("text-xs font-medium", config.color)}>
+          {config.label}
+        </span>
+      )}
+    </div>
   );
 }
