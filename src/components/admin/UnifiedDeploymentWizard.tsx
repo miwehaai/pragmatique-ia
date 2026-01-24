@@ -464,7 +464,8 @@ export function UnifiedDeploymentWizard({
           use_memory: crew.use_memory || false,
           status: usageType === "internal" ? "internal" : "deployed",
           deployed_at: new Date().toISOString(),
-          notes: usageType === "internal" ? JSON.stringify(internalContext) : null,
+          // Store internal context in config JSON field instead of notes
+          config: usageType === "internal" ? { internal_context: internalContext } : {},
         })
         .select()
         .single();
