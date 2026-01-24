@@ -556,19 +556,58 @@ Si aucun outil n'est nécessaire, retourne actions: [] et needs_human_approval: 
 Réponds UNIQUEMENT en JSON valide.`;
 }
 
+// Clean text for WhatsApp (remove markdown, excessive formatting)
+function cleanTextForWhatsApp(text: string): string {
+  return text
+    // Remove markdown bold/italic markers
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/_([^_]+)_/g, "$1")
+    // Remove markdown headers
+    .replace(/^#+\s*/gm, "")
+    // Remove code blocks
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/`([^`]+)`/g, "$1")
+    // Remove links - keep text only
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    // Remove excessive newlines
+    .replace(/\n{3,}/g, "\n\n")
+    // Trim whitespace
+    .trim();
+}
+
 // Parse copilot response
-function parseCopilotResponse(response: string): CopilotResponse {
+function parseCopilotResponse(response: string, source?: string): CopilotResponse {
   try {
     // Try to extract JSON from response
     const jsonMatch = response.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
-      return JSON.parse(jsonMatch[0]);
+      const parsed = JSON.parse(jsonMatch[0]);
+      // Clean reply for WhatsApp
+      if (source === "whatsapp" && parsed.reply_to_user) {
+        parsed.reply_to_user = cleanTextForWhatsApp(parsed.reply_to_user);
+      }
+      return parsed;
     }
     throw new Error("No JSON found");
   } catch {
-    // Fallback if parsing fails
+    // Fallback if parsing fails - extract readable text
+    let cleanResponse = response
+      // Remove JSON artifacts
+      .replace(/^\s*\{[\s\S]*?["']reply_to_user["']\s*:\s*["']/i, "")
+      .replace(/["']\s*,?\s*["']actions["'][\s\S]*$/i, "")
+      .replace(/^\s*```json?\s*/i, "")
+      .replace(/\s*```\s*$/i, "")
+      .trim();
+    
+    // Clean for WhatsApp if needed
+    if (source === "whatsapp") {
+      cleanResponse = cleanTextForWhatsApp(cleanResponse);
+    }
+    
     return {
-      reply_to_user: response,
+      reply_to_user: cleanResponse || "Je n'ai pas pu traiter votre demande. Pouvez-vous reformuler ?",
       actions: [],
       questions: [],
       needs_human_approval: false,
@@ -721,7 +760,7 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
 
     // Call copilot (Mistral)
     const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt);
-    const copilotResponse = parseCopilotResponse(copilotRawResponse);
+    const copilotResponse = parseCopilotResponse(copilotRawResponse, source);
 
     // Execute tool calls
     const toolResults: Array<{ tool: string; result: unknown }> = [];
