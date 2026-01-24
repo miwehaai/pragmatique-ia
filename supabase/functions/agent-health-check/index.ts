@@ -295,6 +295,37 @@ async function testDeployment(
   }
 }
 
+/**
+ * Get Ollama central config from database
+ */
+async function getOllamaCentralConfig(supabase: any): Promise<{
+  endpoint: string;
+  model: string;
+  enabled: boolean;
+} | null> {
+  try {
+    const { data, error } = await supabase
+      .from("company_settings")
+      .select("ollama_central_endpoint, ollama_central_model, ollama_central_enabled")
+      .limit(1)
+      .single();
+
+    if (error || !data) {
+      console.error("Failed to fetch Ollama config:", error);
+      return null;
+    }
+
+    return {
+      endpoint: data.ollama_central_endpoint || "https://ollama.i-a.partners",
+      model: data.ollama_central_model || "mistral:latest",
+      enabled: data.ollama_central_enabled ?? true,
+    };
+  } catch (e) {
+    console.error("Error fetching Ollama config:", e);
+    return null;
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -313,7 +344,12 @@ serve(async (req) => {
       deepTest = true 
     }: HealthCheckRequest = await req.json();
 
-    const ollamaEndpoint = Deno.env.get("OLLAMA_CENTRAL_ENDPOINT") || null;
+    // Get Ollama config from database instead of env variable
+    const ollamaConfig = await getOllamaCentralConfig(supabase);
+    const ollamaEndpoint = ollamaConfig?.enabled ? ollamaConfig.endpoint : null;
+    const ollamaModel = ollamaConfig?.model || "mistral:latest";
+    
+    console.log("Ollama config:", { endpoint: ollamaEndpoint, model: ollamaModel, enabled: ollamaConfig?.enabled });
 
     // Pre-check central Ollama if configured
     let centralOllamaStatus: { loaded: boolean; models: string[]; latencyMs: number } | null = null;
@@ -321,8 +357,11 @@ serve(async (req) => {
     
     if (ollamaEndpoint && deepTest) {
       centralOllamaStatus = await checkOllamaModels(ollamaEndpoint);
+      console.log("Central Ollama models check:", centralOllamaStatus);
+      
       if (centralOllamaStatus.loaded) {
-        centralFunctionalTest = await testOllamaFunctional(ollamaEndpoint);
+        centralFunctionalTest = await testOllamaFunctional(ollamaEndpoint, ollamaModel);
+        console.log("Central Ollama functional test:", centralFunctionalTest);
       }
     }
 
