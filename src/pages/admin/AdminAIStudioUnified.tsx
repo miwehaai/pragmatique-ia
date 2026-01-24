@@ -30,6 +30,7 @@ import { ClientCrewAIWizard } from "@/components/admin/ClientCrewAIWizard";
 import { OrchestratorDelegationsPanel } from "@/components/admin/OrchestratorDelegationsPanel";
 import { AgentHealthPanel } from "@/components/admin/AgentHealthPanel";
 import { AgentDeploymentWizard } from "@/components/admin/AgentDeploymentWizard";
+import { TeamDeploymentWizard } from "@/components/admin/TeamDeploymentWizard";
 import {
   Bot,
   Plus,
@@ -281,6 +282,8 @@ export default function AdminAIStudioUnified() {
   const [showClientWizard, setShowClientWizard] = useState(false);
   const [showDeploymentWizard, setShowDeploymentWizard] = useState(false);
   const [wizardAgent, setWizardAgent] = useState<Agent | null>(null);
+  const [showTeamDeploymentWizard, setShowTeamDeploymentWizard] = useState(false);
+  const [wizardCrew, setWizardCrew] = useState<Crew | null>(null);
   const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "agents" | "servers">("health");
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
   const [mergedCrewName, setMergedCrewName] = useState("");
@@ -1434,6 +1437,24 @@ export default function AdminAIStudioUnified() {
                         <Eye className="w-4 h-4 mr-1" />
                         Voir
                       </Button>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => {
+                                setWizardCrew(crew);
+                                setShowTeamDeploymentWizard(true);
+                              }}
+                              title="Assistant de déploiement"
+                            >
+                              <Rocket className="w-4 h-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Assistant de déploiement d'équipe</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                       <Button variant="outline" size="sm" onClick={() => {
                         setSelectedCrew(crew);
                         setShowTeamChatDialog(true);
@@ -3546,6 +3567,28 @@ Réponds de manière professionnelle et structurée.`;
         onDeploymentComplete={() => {
           queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
           setWizardAgent(null);
+        }}
+      />
+
+      {/* Team Deployment Wizard */}
+      <TeamDeploymentWizard
+        open={showTeamDeploymentWizard}
+        onOpenChange={setShowTeamDeploymentWizard}
+        crew={wizardCrew ? {
+          id: wizardCrew.id,
+          nom: wizardCrew.nom,
+          description: wizardCrew.description,
+          process: wizardCrew.process,
+          actif: wizardCrew.actif,
+          use_memory: wizardCrew.use_memory,
+          verbose: wizardCrew.is_verbose,
+          max_rpm: null,
+        } : null}
+        onDeploymentComplete={() => {
+          queryClient.invalidateQueries({ queryKey: ["crews"] });
+          queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+          setWizardCrew(null);
+          toast.success("Équipe déployée avec succès");
         }}
       />
     </div>
