@@ -7,24 +7,26 @@ const corsHeaders = {
 };
 
 interface HealthCheckRequest {
-  agentId?: string;
+  agentId?: string;        // Source agent ID (template) - legacy support
+  deploymentId?: string;   // Single deployment ID
+  deploymentIds?: string[]; // Multiple deployment IDs (for team health checks)
   checkAll?: boolean;
-  deepTest?: boolean; // New: enable functional test
+  deepTest?: boolean;
 }
 
 interface HealthCheckResult {
-  agentId: string;
+  agentId: string;         // deployment ID or source agent ID
   agentName: string;
   status: "operational" | "degraded" | "offline" | "not_deployed" | "unknown";
   latencyMs: number | null;
   message?: string;
   deploymentTarget?: string;
   lastChecked: string;
-  // New fields for enhanced monitoring
   pingOk: boolean;
   modelLoaded: boolean | null;
   functionalTest: boolean | null;
   errorDetails?: string;
+  isDeployment?: boolean;  // True if testing a deployment, false for template
 }
 
 /**
@@ -38,7 +40,7 @@ async function testOllamaFunctional(
   
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout for functional test
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
     
     const ollamaUser = Deno.env.get("OLLAMA_USER") || "";
     const ollamaPassword = Deno.env.get("OLLAMA_PASSWORD") || "";
@@ -147,6 +149,152 @@ async function pingEndpoint(url: string): Promise<{ ok: boolean; latencyMs: numb
   }
 }
 
+/**
+ * Test a single deployment
+ */
+async function testDeployment(
+  supabase: any,
+  deployment: {
+    id: string;
+    nom: string;
+    prenom: string | null;
+    endpoint_url: string | null;
+    deployment_target: string | null;
+    status: string | null;
+    source_agent_id: string;
+  },
+  ollamaEndpoint: string | null,
+  centralOllamaStatus: { loaded: boolean; models: string[]; latencyMs: number } | null,
+  centralFunctionalTest: { success: boolean; latencyMs: number; error?: string } | null,
+  deepTest: boolean
+): Promise<HealthCheckResult> {
+  const agentName = `${deployment.prenom || ""} ${deployment.nom}`.trim();
+  const startTime = Date.now();
+  const deploymentTarget = deployment.deployment_target || "central";
+
+  // Check if deployment is actually active
+  if (deployment.status !== "deployed" && deployment.status !== "internal") {
+    return {
+      agentId: deployment.id,
+      agentName,
+      status: "not_deployed",
+      latencyMs: null,
+      message: `Agent non actif (statut: ${deployment.status})`,
+      deploymentTarget,
+      lastChecked: new Date().toISOString(),
+      pingOk: false,
+      modelLoaded: null,
+      functionalTest: null,
+      isDeployment: true,
+    };
+  }
+
+  if (deployment.endpoint_url) {
+    // External endpoint - multi-level check
+    const healthUrl = deployment.endpoint_url.replace(/\/$/, "") + "/api/health";
+    const pingResult = await pingEndpoint(healthUrl);
+    
+    let modelLoaded: boolean | null = null;
+    let functionalResult: { success: boolean; latencyMs: number; error?: string } | null = null;
+    
+    if (pingResult.ok && deepTest) {
+      const modelsResult = await checkOllamaModels(deployment.endpoint_url);
+      modelLoaded = modelsResult.loaded;
+      
+      if (modelLoaded) {
+        functionalResult = await testOllamaFunctional(deployment.endpoint_url);
+      }
+    }
+
+    let status: HealthCheckResult["status"];
+    let message: string;
+    
+    if (!pingResult.ok) {
+      status = "offline";
+      message = "Serveur inaccessible";
+    } else if (modelLoaded === false) {
+      status = "degraded";
+      message = "Serveur accessible mais aucun modèle chargé";
+    } else if (functionalResult && !functionalResult.success) {
+      status = "degraded";
+      message = `Modèle chargé mais ne répond pas: ${functionalResult.error || "test échoué"}`;
+    } else if (functionalResult?.success) {
+      status = "operational";
+      message = "Agent pleinement opérationnel";
+    } else if (pingResult.ok) {
+      status = "operational";
+      message = "Serveur accessible (test fonctionnel non effectué)";
+    } else {
+      status = "unknown";
+      message = "Statut indéterminé";
+    }
+
+    return {
+      agentId: deployment.id,
+      agentName,
+      status,
+      latencyMs: functionalResult?.latencyMs || pingResult.latencyMs,
+      message,
+      deploymentTarget,
+      lastChecked: new Date().toISOString(),
+      pingOk: pingResult.ok,
+      modelLoaded,
+      functionalTest: functionalResult?.success ?? null,
+      errorDetails: functionalResult?.error,
+      isDeployment: true,
+    };
+  } else {
+    // Central server deployment
+    if (!ollamaEndpoint) {
+      return {
+        agentId: deployment.id,
+        agentName,
+        status: "degraded",
+        latencyMs: Date.now() - startTime,
+        message: "Endpoint Ollama central non configuré",
+        deploymentTarget: "central",
+        lastChecked: new Date().toISOString(),
+        pingOk: false,
+        modelLoaded: null,
+        functionalTest: null,
+        isDeployment: true,
+      };
+    }
+
+    let status: HealthCheckResult["status"];
+    let message: string;
+    
+    if (!centralOllamaStatus?.loaded) {
+      status = "offline";
+      message = "Serveur central hors ligne ou aucun modèle";
+    } else if (centralFunctionalTest && !centralFunctionalTest.success) {
+      status = "degraded";
+      message = `Serveur central en ligne mais ne répond pas: ${centralFunctionalTest.error || "test échoué"}`;
+    } else if (centralFunctionalTest?.success) {
+      status = "operational";
+      message = "Agent opérationnel sur serveur central";
+    } else {
+      status = "operational";
+      message = "Serveur central accessible";
+    }
+
+    return {
+      agentId: deployment.id,
+      agentName,
+      status,
+      latencyMs: centralFunctionalTest?.latencyMs || centralOllamaStatus?.latencyMs || null,
+      message,
+      deploymentTarget: "central",
+      lastChecked: new Date().toISOString(),
+      pingOk: !!centralOllamaStatus?.loaded,
+      modelLoaded: centralOllamaStatus?.loaded ?? null,
+      functionalTest: centralFunctionalTest?.success ?? null,
+      errorDetails: centralFunctionalTest?.error,
+      isDeployment: true,
+    };
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -157,23 +305,15 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const { agentId, checkAll = false, deepTest = true }: HealthCheckRequest = await req.json();
+    const { 
+      agentId, 
+      deploymentId,
+      deploymentIds,
+      checkAll = false, 
+      deepTest = true 
+    }: HealthCheckRequest = await req.json();
 
-    // Get agents to check
-    let query = supabase
-      .from("agents")
-      .select("id, nom, prenom, actif, agent_type, version, config_crewai")
-      .eq("actif", true);
-
-    if (agentId && !checkAll) {
-      query = query.eq("id", agentId);
-    }
-
-    const { data: agents, error: agentsError } = await query;
-    if (agentsError) throw agentsError;
-
-    const results: HealthCheckResult[] = [];
-    const ollamaEndpoint = Deno.env.get("OLLAMA_CENTRAL_ENDPOINT");
+    const ollamaEndpoint = Deno.env.get("OLLAMA_CENTRAL_ENDPOINT") || null;
 
     // Pre-check central Ollama if configured
     let centralOllamaStatus: { loaded: boolean; models: string[]; latencyMs: number } | null = null;
@@ -186,169 +326,145 @@ serve(async (req) => {
       }
     }
 
-    for (const agent of agents || []) {
-      const agentName = `${agent.prenom || ""} ${agent.nom}`.trim();
-      const startTime = Date.now();
+    const results: HealthCheckResult[] = [];
 
-      // Check if agent has active deployment
-      const { data: deployment } = await supabase
+    // NEW: Handle deployment IDs (for team health checks after deployment)
+    if (deploymentIds && deploymentIds.length > 0) {
+      const { data: deployments, error: deploymentsError } = await supabase
         .from("agent_deployments")
-        .select("id, status, endpoint_url, deployment_target, deployed_at")
-        .eq("source_agent_id", agent.id)
-        .eq("status", "deployed")
-        .order("deployed_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .select("id, nom, prenom, endpoint_url, deployment_target, status, source_agent_id")
+        .in("id", deploymentIds);
 
-      let result: HealthCheckResult;
+      if (deploymentsError) throw deploymentsError;
 
-      if (!deployment) {
-        // No deployment - template only
-        result = {
-          agentId: agent.id,
-          agentName,
-          status: "not_deployed",
-          latencyMs: null,
-          message: "Agent non déployé (template bibliothèque)",
-          lastChecked: new Date().toISOString(),
-          pingOk: false,
-          modelLoaded: null,
-          functionalTest: null,
-        };
-      } else {
-        const deploymentTarget = deployment.deployment_target || "central";
-        
-        if (deployment.endpoint_url) {
-          // External endpoint - multi-level check
-          const healthUrl = deployment.endpoint_url.replace(/\/$/, "") + "/api/health";
-          const pingResult = await pingEndpoint(healthUrl);
-          
-          let modelLoaded: boolean | null = null;
-          let functionalResult: { success: boolean; latencyMs: number; error?: string } | null = null;
-          
-          if (pingResult.ok && deepTest) {
-            // Try to check models and run functional test on external endpoint
-            const modelsResult = await checkOllamaModels(deployment.endpoint_url);
-            modelLoaded = modelsResult.loaded;
-            
-            if (modelLoaded) {
-              functionalResult = await testOllamaFunctional(deployment.endpoint_url);
-            }
-          }
+      for (const deployment of deployments || []) {
+        const result = await testDeployment(
+          supabase,
+          deployment,
+          ollamaEndpoint,
+          centralOllamaStatus,
+          centralFunctionalTest,
+          deepTest
+        );
+        results.push(result);
 
-          // Determine status based on all checks
-          let status: HealthCheckResult["status"];
-          let message: string;
-          
-          if (!pingResult.ok) {
-            status = "offline";
-            message = "Serveur inaccessible";
-          } else if (modelLoaded === false) {
-            status = "degraded";
-            message = "Serveur accessible mais aucun modèle chargé";
-          } else if (functionalResult && !functionalResult.success) {
-            status = "degraded";
-            message = `Modèle chargé mais ne répond pas: ${functionalResult.error || "test échoué"}`;
-          } else if (functionalResult?.success) {
-            status = "operational";
-            message = "Agent pleinement opérationnel";
-          } else if (pingResult.ok) {
-            status = "operational";
-            message = "Serveur accessible (test fonctionnel non effectué)";
-          } else {
-            status = "unknown";
-            message = "Statut indéterminé";
-          }
+        // Update agent_status for the source agent
+        const dbStatus = result.status === "operational" ? "online" 
+          : result.status === "degraded" ? "error"
+          : result.status === "not_deployed" ? "unknown"
+          : result.status;
 
-          result = {
-            agentId: agent.id,
-            agentName,
-            status,
-            latencyMs: functionalResult?.latencyMs || pingResult.latencyMs,
-            message,
-            deploymentTarget,
-            lastChecked: new Date().toISOString(),
-            pingOk: pingResult.ok,
-            modelLoaded,
-            functionalTest: functionalResult?.success ?? null,
-            errorDetails: functionalResult?.error,
-          };
-        } else {
-          // Central server deployment
-          if (!ollamaEndpoint) {
-            result = {
-              agentId: agent.id,
-              agentName,
-              status: "degraded",
-              latencyMs: Date.now() - startTime,
-              message: "Endpoint Ollama central non configuré",
-              deploymentTarget: "central",
-              lastChecked: new Date().toISOString(),
-              pingOk: false,
-              modelLoaded: null,
-              functionalTest: null,
-            };
-          } else {
-            // Use pre-fetched central status
-            let status: HealthCheckResult["status"];
-            let message: string;
-            
-            if (!centralOllamaStatus?.loaded) {
-              status = "offline";
-              message = "Serveur central hors ligne ou aucun modèle";
-            } else if (centralFunctionalTest && !centralFunctionalTest.success) {
-              status = "degraded";
-              message = `Serveur central en ligne mais ne répond pas: ${centralFunctionalTest.error || "test échoué"}`;
-            } else if (centralFunctionalTest?.success) {
-              status = "operational";
-              message = "Agent opérationnel sur serveur central";
-            } else {
-              status = "operational";
-              message = "Serveur central accessible";
-            }
+        await supabase
+          .from("agent_status")
+          .upsert({
+            agent_id: deployment.source_agent_id,
+            deployment_id: deployment.id,
+            status: dbStatus,
+            last_heartbeat: result.status === "operational" ? new Date().toISOString() : null,
+            last_error: result.status === "degraded" || result.status === "offline" ? result.message : null,
+            last_error_at: result.status === "degraded" || result.status === "offline" ? new Date().toISOString() : null,
+            avg_response_time_ms: result.latencyMs,
+            updated_at: new Date().toISOString(),
+          }, {
+            onConflict: "deployment_id",
+          });
+      }
+    }
+    // Handle single deployment ID
+    else if (deploymentId) {
+      const { data: deployment, error: deploymentError } = await supabase
+        .from("agent_deployments")
+        .select("id, nom, prenom, endpoint_url, deployment_target, status, source_agent_id")
+        .eq("id", deploymentId)
+        .single();
 
-            result = {
-              agentId: agent.id,
-              agentName,
-              status,
-              latencyMs: centralFunctionalTest?.latencyMs || centralOllamaStatus?.latencyMs || null,
-              message,
-              deploymentTarget: "central",
-              lastChecked: new Date().toISOString(),
-              pingOk: !!centralOllamaStatus?.loaded,
-              modelLoaded: centralOllamaStatus?.loaded ?? null,
-              functionalTest: centralFunctionalTest?.success ?? null,
-              errorDetails: centralFunctionalTest?.error,
-            };
-          }
-        }
+      if (deploymentError) throw deploymentError;
+
+      const result = await testDeployment(
+        supabase,
+        deployment,
+        ollamaEndpoint,
+        centralOllamaStatus,
+        centralFunctionalTest,
+        deepTest
+      );
+      results.push(result);
+    }
+    // Legacy: Handle source agent ID (find its deployment)
+    else if (agentId || checkAll) {
+      let query = supabase
+        .from("agents")
+        .select("id, nom, prenom, actif, agent_type, version, config_crewai")
+        .eq("actif", true);
+
+      if (agentId && !checkAll) {
+        query = query.eq("id", agentId);
       }
 
-      results.push(result);
+      const { data: agents, error: agentsError } = await query;
+      if (agentsError) throw agentsError;
 
-      // Map new status to DB-compatible status
-      const dbStatus = result.status === "operational" ? "online" 
-        : result.status === "degraded" ? "error"
-        : result.status === "not_deployed" ? "unknown"
-        : result.status;
+      for (const agent of agents || []) {
+        const agentName = `${agent.prenom || ""} ${agent.nom}`.trim();
 
-      // Update or insert agent_status with enhanced data
-      const { error: upsertError } = await supabase
-        .from("agent_status")
-        .upsert({
-          agent_id: agent.id,
-          status: dbStatus,
-          last_heartbeat: result.status === "operational" ? new Date().toISOString() : null,
-          last_error: result.status === "degraded" || result.status === "offline" ? result.message : null,
-          last_error_at: result.status === "degraded" || result.status === "offline" ? new Date().toISOString() : null,
-          avg_response_time_ms: result.latencyMs,
-          updated_at: new Date().toISOString(),
-        }, {
-          onConflict: "agent_id",
-        });
+        // Check if agent has active deployment
+        const { data: deployment } = await supabase
+          .from("agent_deployments")
+          .select("id, nom, prenom, endpoint_url, deployment_target, status, source_agent_id")
+          .eq("source_agent_id", agent.id)
+          .in("status", ["deployed", "internal"])
+          .order("deployed_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
 
-      if (upsertError) {
-        console.error(`Error upserting status for ${agentName}:`, upsertError);
+        if (!deployment) {
+          results.push({
+            agentId: agent.id,
+            agentName,
+            status: "not_deployed",
+            latencyMs: null,
+            message: "Agent non déployé (template bibliothèque)",
+            lastChecked: new Date().toISOString(),
+            pingOk: false,
+            modelLoaded: null,
+            functionalTest: null,
+            isDeployment: false,
+          });
+        } else {
+          const result = await testDeployment(
+            supabase,
+            deployment,
+            ollamaEndpoint,
+            centralOllamaStatus,
+            centralFunctionalTest,
+            deepTest
+          );
+          // Use source agent ID for legacy compatibility
+          result.agentId = agent.id;
+          result.isDeployment = true;
+          results.push(result);
+        }
+
+        // Map new status to DB-compatible status
+        const lastResult = results[results.length - 1];
+        const dbStatus = lastResult.status === "operational" ? "online" 
+          : lastResult.status === "degraded" ? "error"
+          : lastResult.status === "not_deployed" ? "unknown"
+          : lastResult.status;
+
+        await supabase
+          .from("agent_status")
+          .upsert({
+            agent_id: agent.id,
+            status: dbStatus,
+            last_heartbeat: lastResult.status === "operational" ? new Date().toISOString() : null,
+            last_error: lastResult.status === "degraded" || lastResult.status === "offline" ? lastResult.message : null,
+            last_error_at: lastResult.status === "degraded" || lastResult.status === "offline" ? new Date().toISOString() : null,
+            avg_response_time_ms: lastResult.latencyMs,
+            updated_at: new Date().toISOString(),
+          }, {
+            onConflict: "agent_id",
+          });
       }
     }
 

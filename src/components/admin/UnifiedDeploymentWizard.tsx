@@ -156,6 +156,7 @@ export function UnifiedDeploymentWizard({
   const [isDeploying, setIsDeploying] = useState(false);
   const [isDeployed, setIsDeployed] = useState(false);
   const [deployedCrewId, setDeployedCrewId] = useState<string | null>(null);
+  const [deployedAgentIds, setDeployedAgentIds] = useState<string[]>([]); // IDs of created agent_deployments
   const [isTesting, setIsTesting] = useState(false);
   const [agentTestResults, setAgentTestResults] = useState<AgentHealthResult[]>([]);
   
@@ -365,50 +366,43 @@ export function UnifiedDeploymentWizard({
     }
   };
 
-  // Run health tests
+  // Run health tests on DEPLOYED agents (not templates)
   const runHealthTests = async () => {
-    if (!crew || crewMembers.length === 0) return;
+    if (!isDeployed || deployedAgentIds.length === 0) {
+      toast.error("Veuillez d'abord déployer l'équipe");
+      return;
+    }
     
     setIsTesting(true);
     setAgentTestResults([]);
 
     try {
-      const results: AgentHealthResult[] = [];
+      // Call health check with deployment IDs
+      const { data, error } = await supabase.functions.invoke("agent-health-check", {
+        body: { 
+          deploymentIds: deployedAgentIds,
+          deepTest: true 
+        },
+      });
+
+      if (error) throw error;
+
+      const results: AgentHealthResult[] = data?.results || [];
       
-      for (const member of crewMembers) {
-        const agent = member.agent;
-        if (!agent) continue;
-
-        try {
-          const { data, error } = await supabase.functions.invoke("agent-health-check", {
-            body: { agentId: agent.id, deepTest: true },
-          });
-
-          if (error) throw error;
-
-          if (data?.results?.[0]) {
-            results.push({
-              agentId: agent.id,
-              agentName: agent.prenom || agent.nom,
-              ...data.results[0],
-            });
-          } else if (data?.summary?.centralServerStatus) {
-            const central = data.summary.centralServerStatus;
-            results.push({
-              agentId: agent.id,
-              agentName: agent.prenom || agent.nom,
-              status: central.modelsLoaded && central.functionalTestPassed ? "operational" : 
-                      central.modelsLoaded ? "degraded" : "offline",
-              latencyMs: central.latencyMs,
-              message: central.modelsLoaded ? "Prêt" : "Serveur indisponible",
-            });
-          }
-        } catch (err) {
+      // If no individual results, check central server status
+      if (results.length === 0 && data?.summary?.centralServerStatus) {
+        const central = data.summary.centralServerStatus;
+        // Create a summary result for all agents
+        for (const member of crewMembers) {
+          const agent = member.agent;
+          if (!agent) continue;
           results.push({
             agentId: agent.id,
             agentName: agent.prenom || agent.nom,
-            status: "offline",
-            message: "Erreur de test",
+            status: central.modelsLoaded && central.functionalTestPassed ? "operational" : 
+                    central.modelsLoaded ? "degraded" : "offline",
+            latencyMs: central.latencyMs,
+            message: central.modelsLoaded ? "Prêt sur serveur central" : "Serveur central indisponible",
           });
         }
       }
@@ -416,10 +410,12 @@ export function UnifiedDeploymentWizard({
       setAgentTestResults(results);
 
       const operational = results.filter(r => r.status === "operational" || r.status === "degraded").length;
-      if (operational === results.length) {
+      if (operational === results.length && results.length > 0) {
         toast.success(`✅ Tous les agents opérationnels (${operational}/${results.length})`);
-      } else {
+      } else if (results.length > 0) {
         toast.warning(`⚠️ ${operational}/${results.length} agents opérationnels`);
+      } else {
+        toast.info("Aucun résultat de test disponible");
       }
     } catch (err) {
       console.error("Health tests failed:", err);
@@ -471,7 +467,9 @@ export function UnifiedDeploymentWizard({
 
       if (crewError) throw crewError;
 
-      // Deploy each agent
+      // Deploy each agent and collect deployed IDs
+      const createdDeploymentIds: string[] = [];
+      
       for (const member of crewMembers) {
         const agent = member.agent;
         if (!agent) continue;
@@ -480,7 +478,7 @@ export function UnifiedDeploymentWizard({
           ? `${agent.backstory_crewai}\n\n[CONTEXTE INTERNE] Tu travailles pour IA Partners. Tu as accès au site web (pragmatique-ia.lovable.app), à l'interface d'administration (/admin), à la base de données clients, et à l'AI Studio pour consulter/modifier les agents et équipes.`
           : agent.backstory_crewai;
 
-        await supabase
+        const { data: agentDeployment, error: agentError } = await supabase
           .from("agent_deployments")
           .insert({
             source_agent_id: agent.id,
@@ -502,10 +500,17 @@ export function UnifiedDeploymentWizard({
             deployment_target: serverType,
             endpoint_url: serverType === "external" ? externalEndpoint : null,
             notes: usageType === "internal" ? JSON.stringify(internalContext) : null,
-          });
+          })
+          .select("id")
+          .single();
+        
+        if (!agentError && agentDeployment) {
+          createdDeploymentIds.push(agentDeployment.id);
+        }
       }
 
       setDeployedCrewId(crewDeployment.id);
+      setDeployedAgentIds(createdDeploymentIds);
       setIsDeployed(true);
       
       queryClient.invalidateQueries({ queryKey: ["crew-deployments"] });
