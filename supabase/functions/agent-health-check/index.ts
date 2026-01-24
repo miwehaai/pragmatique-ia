@@ -34,13 +34,16 @@ interface HealthCheckResult {
  */
 async function testOllamaFunctional(
   endpoint: string,
-  model: string = "llama3.2"
-): Promise<{ success: boolean; latencyMs: number; error?: string }> {
+  model: string = "llama3.2",
+  isRetry: boolean = false
+): Promise<{ success: boolean; latencyMs: number; error?: string; coldStart?: boolean }> {
   const startTime = Date.now();
+  // First call after idle may need longer timeout for model loading into VRAM
+  const timeout = isRetry ? 30000 : 45000; // 45s first try (cold start), 30s retry
   
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
     
     const ollamaUser = Deno.env.get("OLLAMA_USER") || "";
     const ollamaPassword = Deno.env.get("OLLAMA_PASSWORD") || "";
@@ -72,12 +75,24 @@ async function testOllamaFunctional(
     const data = await response.json();
     const hasResponse = data.response && data.response.toLowerCase().includes("ok");
     
-    return { success: hasResponse, latencyMs };
+    // Detect cold start (latency > 15s indicates model was loaded from disk)
+    const coldStart = latencyMs > 15000;
+    
+    return { success: hasResponse, latencyMs, coldStart };
   } catch (err) {
+    const latencyMs = Date.now() - startTime;
+    const errorMsg = err instanceof Error ? err.message : "Erreur inconnue";
+    
+    // If timeout on first try, retry once (model may be loading)
+    if (!isRetry && errorMsg.includes("aborted")) {
+      console.log("First functional test timed out, retrying with extended timeout...");
+      return testOllamaFunctional(endpoint, model, true);
+    }
+    
     return { 
       success: false, 
-      latencyMs: Date.now() - startTime,
-      error: err instanceof Error ? err.message : "Erreur inconnue"
+      latencyMs,
+      error: errorMsg
     };
   }
 }
