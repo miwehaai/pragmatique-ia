@@ -6839,42 +6839,54 @@ export type Database = {
           actif: boolean | null
           agent_id: string | null
           async_execution: boolean | null
+          context_required: string[] | null
           created_at: string
           crew_id: string
           description: string
           expected_output: string | null
           human_input: boolean | null
           id: string
+          instructions: string | null
           nom: string
           ordre: number | null
+          priority: number | null
+          tools_recommended: string[] | null
           updated_at: string
         }
         Insert: {
           actif?: boolean | null
           agent_id?: string | null
           async_execution?: boolean | null
+          context_required?: string[] | null
           created_at?: string
           crew_id: string
           description: string
           expected_output?: string | null
           human_input?: boolean | null
           id?: string
+          instructions?: string | null
           nom: string
           ordre?: number | null
+          priority?: number | null
+          tools_recommended?: string[] | null
           updated_at?: string
         }
         Update: {
           actif?: boolean | null
           agent_id?: string | null
           async_execution?: boolean | null
+          context_required?: string[] | null
           created_at?: string
           crew_id?: string
           description?: string
           expected_output?: string | null
           human_input?: boolean | null
           id?: string
+          instructions?: string | null
           nom?: string
           ordre?: number | null
+          priority?: number | null
+          tools_recommended?: string[] | null
           updated_at?: string
         }
         Relationships: [
