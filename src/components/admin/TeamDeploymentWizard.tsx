@@ -128,7 +128,7 @@ const STEPS = [
   { id: 1, title: "Composition", icon: Users, description: "Validation équipe" },
   { id: 2, title: "Agents", icon: Bot, description: "Configuration membres" },
   { id: 3, title: "Cible", icon: Target, description: "Destination" },
-  { id: 4, title: "Santé", icon: Activity, description: "Tests" },
+  { id: 4, title: "Déploiement", icon: Rocket, description: "Lancement" },
 ];
 
 export function TeamDeploymentWizard({
@@ -139,6 +139,8 @@ export function TeamDeploymentWizard({
 }: TeamDeploymentWizardProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [isDeploying, setIsDeploying] = useState(false);
+  const [isDeployed, setIsDeployed] = useState(false);
+  const [deployedCrewId, setDeployedCrewId] = useState<string | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [agentTestResults, setAgentTestResults] = useState<AgentHealthResult[]>([]);
 
@@ -565,15 +567,23 @@ export function TeamDeploymentWizard({
         }
       }
 
-      toast.success(`✅ Équipe "${crew.nom}" déployée avec succès`);
-      onDeploymentComplete?.(crewDeployment.id);
-      onOpenChange(false);
+      setDeployedCrewId(crewDeployment.id);
+      setIsDeployed(true);
+      toast.success(`✅ Équipe "${crew.nom}" déployée avec succès ! Vous pouvez maintenant lancer les tests de santé.`);
     } catch (err) {
       console.error("Deployment failed:", err);
       toast.error("Erreur lors du déploiement de l'équipe");
     } finally {
       setIsDeploying(false);
     }
+  };
+
+  // Finish and close dialog
+  const finishDeployment = () => {
+    if (deployedCrewId) {
+      onDeploymentComplete?.(deployedCrewId);
+    }
+    onOpenChange(false);
   };
 
   const canProceed = currentValidation.isComplete;
@@ -1147,140 +1157,193 @@ export function TeamDeploymentWizard({
                 </div>
               )}
 
-              {/* Step 4: Health Tests */}
+              {/* Step 4: Deployment & Health Tests */}
               {currentStep === 4 && (
                 <div className="space-y-4">
-                  <Card className="border-2 border-border overflow-hidden">
-                    <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
-                      <CardTitle className="text-base flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-primary/10">
-                          <Activity className="w-4 h-4 text-primary" />
-                        </div>
-                        Tests de santé des agents
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-4 space-y-4">
-                      <Button 
-                        onClick={runHealthTests}
-                        disabled={isTesting}
-                        size="lg"
-                        className="w-full h-12 text-base font-semibold"
-                      >
-                        {isTesting ? (
-                          <>
-                            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                            Tests en cours...
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-5 h-5 mr-2" />
-                            Lancer les tests de santé
-                          </>
-                        )}
-                      </Button>
-
-                      {agentTestResults.length > 0 && (
-                        <div className="space-y-3">
-                          {agentTestResults.map((result, i) => (
+                  {/* Deployment Section */}
+                  {!isDeployed ? (
+                    <Card className="border-2 border-border overflow-hidden">
+                      <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <div className="p-1.5 rounded-lg bg-primary/10">
+                            <Rocket className="w-4 h-4 text-primary" />
+                          </div>
+                          Lancement du déploiement
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="pt-4 space-y-4">
+                        {/* Summary before deploy */}
+                        <div className="space-y-2">
+                          {currentValidation.checks.map((check, i) => (
                             <motion.div
-                              key={result.agentId}
-                              initial={{ opacity: 0, y: 10 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={{ delay: i * 0.1 }}
+                              key={i}
+                              initial={{ opacity: 0, x: -10 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: i * 0.05 }}
                               className={cn(
-                                "flex items-center justify-between p-4 rounded-xl border-2 transition-all",
-                                result.status === "operational" && "bg-primary/5 border-primary/30",
-                                result.status === "degraded" && "bg-secondary border-border",
-                                result.status === "offline" && "bg-destructive/5 border-destructive/30"
+                                "flex items-center justify-between p-3 rounded-lg",
+                                check.result.severity === "success" && "bg-primary/10",
+                                check.result.severity === "warning" && "bg-secondary",
+                                check.result.severity === "error" && "bg-destructive/10"
                               )}
                             >
-                              <div className="flex items-center gap-4">
-                                <AgentStatusIndicator status={result.status} />
-                                <div>
-                                  <div className="font-semibold">{result.agentName}</div>
-                                  <div className="text-sm text-muted-foreground">
-                                    {result.message || result.status}
-                                  </div>
-                                </div>
+                              <div className="flex items-center gap-3">
+                                {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-primary" />}
+                                {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-muted-foreground" />}
+                                {check.result.severity === "error" && <XCircle className="w-5 h-5 text-destructive" />}
+                                <span className="font-medium">{check.label}</span>
                               </div>
-                              {result.latencyMs && (
-                                <Badge variant="outline" className="text-sm font-mono">
-                                  {result.latencyMs}ms
-                                </Badge>
-                              )}
+                              <span className={cn(
+                                "text-sm font-medium",
+                                check.result.severity === "success" && "text-primary",
+                                check.result.severity === "warning" && "text-muted-foreground",
+                                check.result.severity === "error" && "text-destructive"
+                              )}>
+                                {check.result.message}
+                              </span>
                             </motion.div>
                           ))}
                         </div>
-                      )}
 
-                      {agentTestResults.length === 0 && !isTesting && (
-                        <Alert className="border-2 border-border bg-secondary">
-                          <AlertTriangle className="w-5 h-5 text-muted-foreground" />
-                          <AlertDescription className="text-muted-foreground">
-                            Lancez les tests pour vérifier que tous les agents sont opérationnels avant le déploiement.
-                          </AlertDescription>
-                        </Alert>
-                      )}
-                    </CardContent>
-                  </Card>
-
-                  {/* Final Summary */}
-                  <Card className="border-2">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="text-base flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-primary/10">
-                          <FileCheck className="w-4 h-4 text-primary" />
-                        </div>
-                        Récapitulatif final
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-2">
-                        {currentValidation.checks.map((check, i) => (
-                          <motion.div
-                            key={i}
-                            initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: i * 0.05 }}
-                            className={cn(
-                              "flex items-center justify-between p-3 rounded-lg",
-                              check.result.severity === "success" && "bg-primary/10",
-                              check.result.severity === "warning" && "bg-secondary",
-                              check.result.severity === "error" && "bg-destructive/10"
-                            )}
-                          >
-                            <div className="flex items-center gap-3">
-                              {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-primary" />}
-                              {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-muted-foreground" />}
-                              {check.result.severity === "error" && <XCircle className="w-5 h-5 text-destructive" />}
-                              <span className="font-medium">{check.label}</span>
+                        <Button 
+                          onClick={deployTeam}
+                          disabled={!canProceed || isDeploying}
+                          size="lg"
+                          className="w-full h-14 text-lg font-bold bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 shadow-lg shadow-primary/25"
+                        >
+                          {isDeploying ? (
+                            <>
+                              <Loader2 className="w-6 h-6 mr-3 animate-spin" />
+                              Déploiement en cours...
+                            </>
+                          ) : (
+                            <>
+                              <Rocket className="w-6 h-6 mr-3" />
+                              Déployer l'équipe
+                            </>
+                          )}
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <>
+                      {/* Deployment Success */}
+                      <Card className="border-2 border-primary/30 bg-primary/5">
+                        <CardContent className="pt-6">
+                          <div className="flex items-center gap-4">
+                            <div className="p-3 rounded-full bg-primary/20">
+                              <CheckCircle2 className="w-8 h-8 text-primary" />
                             </div>
-                            <span className={cn(
-                              "text-sm font-medium",
-                              check.result.severity === "success" && "text-primary",
-                              check.result.severity === "warning" && "text-muted-foreground",
-                              check.result.severity === "error" && "text-destructive"
-                            )}>
-                              {check.result.message}
-                            </span>
-                          </motion.div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
+                            <div>
+                              <h3 className="text-lg font-bold text-primary">Déploiement réussi !</h3>
+                              <p className="text-sm text-muted-foreground">
+                                L'équipe "{crew.nom}" a été déployée avec succès.
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Health Tests Section */}
+                      <Card className="border-2 border-border overflow-hidden">
+                        <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
+                          <CardTitle className="text-base flex items-center gap-2">
+                            <div className="p-1.5 rounded-lg bg-primary/10">
+                              <Activity className="w-4 h-4 text-primary" />
+                            </div>
+                            Tests de santé post-déploiement
+                            <Badge variant="secondary" className="ml-auto">Optionnel</Badge>
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-4 space-y-4">
+                          <Button 
+                            onClick={runHealthTests}
+                            disabled={isTesting}
+                            size="lg"
+                            variant="outline"
+                            className="w-full h-12 text-base font-semibold"
+                          >
+                            {isTesting ? (
+                              <>
+                                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                                Tests en cours...
+                              </>
+                            ) : (
+                              <>
+                                <Play className="w-5 h-5 mr-2" />
+                                Vérifier la santé des agents
+                              </>
+                            )}
+                          </Button>
+
+                          {agentTestResults.length > 0 && (
+                            <div className="space-y-3">
+                              {agentTestResults.map((result, i) => (
+                                <motion.div
+                                  key={result.agentId}
+                                  initial={{ opacity: 0, y: 10 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ delay: i * 0.1 }}
+                                  className={cn(
+                                    "flex items-center justify-between p-4 rounded-xl border-2 transition-all",
+                                    result.status === "operational" && "bg-primary/5 border-primary/30",
+                                    result.status === "degraded" && "bg-secondary border-border",
+                                    result.status === "offline" && "bg-destructive/5 border-destructive/30"
+                                  )}
+                                >
+                                  <div className="flex items-center gap-4">
+                                    <AgentStatusIndicator status={result.status} />
+                                    <div>
+                                      <div className="font-semibold">{result.agentName}</div>
+                                      <div className="text-sm text-muted-foreground">
+                                        {result.message || result.status}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {result.latencyMs && (
+                                    <Badge variant="outline" className="text-sm font-mono">
+                                      {result.latencyMs}ms
+                                    </Badge>
+                                  )}
+                                </motion.div>
+                              ))}
+                            </div>
+                          )}
+
+                          {agentTestResults.length === 0 && !isTesting && (
+                            <Alert className="border-2 border-border bg-secondary">
+                              <AlertTriangle className="w-5 h-5 text-muted-foreground" />
+                              <AlertDescription className="text-muted-foreground">
+                                Vous pouvez lancer les tests de santé pour vérifier que les agents déployés sont opérationnels, ou terminer directement.
+                              </AlertDescription>
+                            </Alert>
+                          )}
+                        </CardContent>
+                      </Card>
+
+                      {/* Finish Button */}
+                      <Button 
+                        onClick={finishDeployment}
+                        size="lg"
+                        className="w-full h-14 text-lg font-bold bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 shadow-lg shadow-primary/25"
+                      >
+                        <CheckCircle2 className="w-6 h-6 mr-3" />
+                        Terminer et fermer
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </motion.div>
           </AnimatePresence>
         </div>
-
         {/* Navigation - Enhanced */}
         <div className="px-6 py-4 border-t bg-muted/30">
           <div className="flex justify-between items-center">
             <Button
               variant="outline"
               onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
-              disabled={currentStep === 1}
+              disabled={currentStep === 1 || isDeployed}
               className="h-11 px-5"
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
@@ -1293,24 +1356,17 @@ export function TeamDeploymentWizard({
             </div>
 
             {isLastStep ? (
-              <Button
-                onClick={deployTeam}
-                disabled={!canProceed || isDeploying}
-                size="lg"
-                className="h-11 px-6 bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 shadow-lg shadow-primary/25"
-              >
-                {isDeploying ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Déploiement...
-                  </>
-                ) : (
-                  <>
-                    <Rocket className="w-5 h-5 mr-2" />
-                    Déployer l'équipe
-                  </>
-                )}
-              </Button>
+              isDeployed ? (
+                <Button
+                  variant="ghost"
+                  onClick={() => onOpenChange(false)}
+                  className="h-11 px-6"
+                >
+                  Fermer
+                </Button>
+              ) : (
+                <div className="w-[120px]" />
+              )
             ) : (
               <Button
                 onClick={() => setCurrentStep(Math.min(STEPS.length, currentStep + 1))}
