@@ -525,6 +525,51 @@ export function UnifiedDeploymentWizard({
     }
   };
 
+  // Cancel deployment - delete the crew and agent deployments
+  const [isCanceling, setIsCanceling] = useState(false);
+  
+  const cancelDeployment = async () => {
+    if (!deployedCrewId) return;
+    
+    setIsCanceling(true);
+    
+    try {
+      // Delete agent deployments first (foreign key constraint)
+      if (deployedAgentIds.length > 0) {
+        const { error: agentError } = await supabase
+          .from("agent_deployments")
+          .delete()
+          .in("id", deployedAgentIds);
+        
+        if (agentError) throw agentError;
+      }
+      
+      // Then delete the crew deployment
+      const { error: crewError } = await supabase
+        .from("crew_deployments")
+        .delete()
+        .eq("id", deployedCrewId);
+      
+      if (crewError) throw crewError;
+      
+      // Reset state
+      setDeployedCrewId(null);
+      setDeployedAgentIds([]);
+      setIsDeployed(false);
+      setAgentTestResults([]);
+      
+      queryClient.invalidateQueries({ queryKey: ["crew-deployments"] });
+      queryClient.invalidateQueries({ queryKey: ["agent-deployments"] });
+      
+      toast.success("Déploiement annulé avec succès");
+    } catch (err) {
+      console.error("Cancel deployment failed:", err);
+      toast.error("Erreur lors de l'annulation");
+    } finally {
+      setIsCanceling(false);
+    }
+  };
+
   const finishDeployment = () => {
     if (deployedCrewId) {
       onDeploymentComplete?.(deployedCrewId);
@@ -1188,19 +1233,57 @@ export function UnifiedDeploymentWizard({
                                   )}
                                 </motion.div>
                               ))}
+                              
+                              {/* Show cancel button if health tests show issues */}
+                              {agentTestResults.some(r => r.status === "offline" || r.status === "degraded") && (
+                                <Alert className="border-destructive/30 bg-destructive/5 mt-4">
+                                  <AlertTriangle className="w-4 h-4 text-destructive" />
+                                  <AlertDescription className="text-destructive">
+                                    Certains agents ne sont pas opérationnels. Vous pouvez annuler ce déploiement.
+                                  </AlertDescription>
+                                </Alert>
+                              )}
                             </div>
                           )}
                         </CardContent>
                       </Card>
 
-                      <Button 
-                        onClick={finishDeployment}
-                        size="lg"
-                        className="w-full h-14 text-lg font-bold bg-gradient-to-r from-primary to-accent"
-                      >
-                        <CheckCircle2 className="w-6 h-6 mr-3" />
-                        Terminer et fermer
-                      </Button>
+                      {/* Action buttons */}
+                      <div className="flex gap-3">
+                        {agentTestResults.some(r => r.status === "offline" || r.status === "degraded") && (
+                          <Button 
+                            onClick={cancelDeployment}
+                            disabled={isCanceling}
+                            size="lg"
+                            variant="destructive"
+                            className="flex-1 h-14"
+                          >
+                            {isCanceling ? (
+                              <>
+                                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                                Annulation...
+                              </>
+                            ) : (
+                              <>
+                                <XCircle className="w-5 h-5 mr-2" />
+                                Annuler le déploiement
+                              </>
+                            )}
+                          </Button>
+                        )}
+                        
+                        <Button 
+                          onClick={finishDeployment}
+                          size="lg"
+                          className={cn(
+                            "h-14 text-lg font-bold bg-gradient-to-r from-primary to-accent",
+                            agentTestResults.some(r => r.status === "offline" || r.status === "degraded") ? "flex-1" : "w-full"
+                          )}
+                        >
+                          <CheckCircle2 className="w-6 h-6 mr-3" />
+                          Terminer et fermer
+                        </Button>
+                      </div>
                     </>
                   )}
                 </div>
