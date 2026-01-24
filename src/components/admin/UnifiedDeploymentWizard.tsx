@@ -449,12 +449,12 @@ export function UnifiedDeploymentWizard({
     } : null;
 
     try {
-      // Create crew deployment
+      // Create crew deployment - use null for internal deployments (no client)
       const { data: crewDeployment, error: crewError } = await (supabase
         .from("crew_deployments") as any)
         .insert({
           source_crew_id: crew.id,
-          client_id: clientId || "00000000-0000-0000-0000-000000000000",
+          client_id: clientId || null,
           nom: crew.nom,
           description: usageType === "internal" 
             ? `${crew.description || ""} [INTERNE IA Partners - Accès complet site + admin]`.trim()
@@ -464,7 +464,6 @@ export function UnifiedDeploymentWizard({
           use_memory: crew.use_memory || false,
           status: usageType === "internal" ? "internal" : "deployed",
           deployed_at: new Date().toISOString(),
-          // Store internal context in config JSON field instead of notes
           config: usageType === "internal" ? { internal_context: internalContext } : {},
         })
         .select()
@@ -485,7 +484,7 @@ export function UnifiedDeploymentWizard({
           .from("agent_deployments")
           .insert({
             source_agent_id: agent.id,
-            client_id: clientId || "00000000-0000-0000-0000-000000000000",
+            client_id: clientId || null,
             crew_deployment_id: crewDeployment.id,
             nom: agent.nom,
             prenom: agent.prenom,

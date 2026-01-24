@@ -275,7 +275,7 @@ export type Database = {
           backstory_crewai: string | null
           can_generate_images: boolean | null
           can_request_files: boolean | null
-          client_id: string
+          client_id: string | null
           comfyui_workflows: string[] | null
           config_crewai: Json | null
           config_hash: string | null
@@ -339,7 +339,7 @@ export type Database = {
           backstory_crewai?: string | null
           can_generate_images?: boolean | null
           can_request_files?: boolean | null
-          client_id: string
+          client_id?: string | null
           comfyui_workflows?: string[] | null
           config_crewai?: Json | null
           config_hash?: string | null
@@ -403,7 +403,7 @@ export type Database = {
           backstory_crewai?: string | null
           can_generate_images?: boolean | null
           can_request_files?: boolean | null
-          client_id?: string
+          client_id?: string | null
           comfyui_workflows?: string[] | null
           config_crewai?: Json | null
           config_hash?: string | null
@@ -2867,7 +2867,7 @@ export type Database = {
       crew_deployments: {
         Row: {
           actif: boolean | null
-          client_id: string
+          client_id: string | null
           config: Json | null
           created_at: string | null
           deployed_at: string | null
@@ -2894,7 +2894,7 @@ export type Database = {
         }
         Insert: {
           actif?: boolean | null
-          client_id: string
+          client_id?: string | null
           config?: Json | null
           created_at?: string | null
           deployed_at?: string | null
@@ -2921,7 +2921,7 @@ export type Database = {
         }
         Update: {
           actif?: boolean | null
-          client_id?: string
+          client_id?: string | null
           config?: Json | null
           created_at?: string | null
           deployed_at?: string | null
