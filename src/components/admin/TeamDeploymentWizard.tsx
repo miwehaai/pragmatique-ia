@@ -140,6 +140,7 @@ export function TeamDeploymentWizard({
   // Deployment config
   const [deploymentTarget, setDeploymentTarget] = useState<"central" | "external">("central");
   const [externalEndpoint, setExternalEndpoint] = useState("");
+  const [usageType, setUsageType] = useState<"internal" | "client">("internal");
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [autoActivate, setAutoActivate] = useState(true);
 
@@ -309,6 +310,16 @@ export function TeamDeploymentWizard({
   const validateDeploymentTarget = useCallback((): StepValidation => {
     const checks: StepValidation["checks"] = [];
 
+    // Usage type
+    checks.push({
+      label: "Type de déploiement",
+      result: {
+        valid: true,
+        message: usageType === "internal" ? "Usage interne (équipe IA Partners)" : "Pour un client",
+        severity: "success",
+      },
+    });
+
     // Deployment target
     checks.push({
       label: "Cible de déploiement",
@@ -330,14 +341,16 @@ export function TeamDeploymentWizard({
       });
     }
 
-    // Client selection
-    const selectedClient = clients.find(c => c.id === selectedClientId);
-    checks.push({
-      label: "Client assigné",
-      result: selectedClient
-        ? { valid: true, message: selectedClient.nom_entreprise, severity: "success" }
-        : { valid: false, message: "Sélectionnez un client", severity: "error" },
-    });
+    // Client selection (only required if client usage)
+    if (usageType === "client") {
+      const selectedClient = clients.find(c => c.id === selectedClientId);
+      checks.push({
+        label: "Client assigné",
+        result: selectedClient
+          ? { valid: true, message: selectedClient.nom_entreprise, severity: "success" }
+          : { valid: false, message: "Sélectionnez un client", severity: "error" },
+      });
+    }
 
     // Auto activation
     checks.push({
@@ -357,7 +370,7 @@ export function TeamDeploymentWizard({
       checks,
       isComplete: !hasErrors,
     };
-  }, [deploymentTarget, externalEndpoint, selectedClientId, clients, autoActivate]);
+  }, [deploymentTarget, externalEndpoint, usageType, selectedClientId, clients, autoActivate]);
 
   const validateHealthTests = useCallback((): StepValidation => {
     const checks: StepValidation["checks"] = [];
@@ -482,7 +495,14 @@ export function TeamDeploymentWizard({
 
   // Deploy the complete team
   const deployTeam = async () => {
-    if (!crew || !selectedClientId) return;
+    if (!crew) return;
+    
+    // For client deployment, require client selection
+    const clientId = usageType === "client" ? selectedClientId : null;
+    if (usageType === "client" && !clientId) {
+      toast.error("Veuillez sélectionner un client");
+      return;
+    }
     
     setIsDeploying(true);
 
@@ -492,14 +512,14 @@ export function TeamDeploymentWizard({
         .from("crew_deployments") as any)
         .insert({
           source_crew_id: crew.id,
-          client_id: selectedClientId,
+          client_id: clientId || "00000000-0000-0000-0000-000000000000", // Internal UUID for internal use
           nom: crew.nom,
           description: crew.description,
           process: crew.process || "sequential",
           actif: autoActivate,
           use_memory: crew.use_memory || false,
           is_verbose: crew.verbose || false,
-          status: "deployed",
+          status: usageType === "internal" ? "internal" : "deployed",
           deployed_at: new Date().toISOString(),
         })
         .select()
@@ -516,7 +536,7 @@ export function TeamDeploymentWizard({
           .from("agent_deployments")
           .insert({
             source_agent_id: agent.id,
-            client_id: selectedClientId,
+            client_id: clientId || "00000000-0000-0000-0000-000000000000",
             crew_deployment_id: crewDeployment.id,
             nom: agent.nom,
             prenom: agent.prenom,
@@ -750,6 +770,52 @@ export function TeamDeploymentWizard({
             {/* Step 3: Deployment Target */}
             {currentStep === 3 && (
               <div className="space-y-4">
+                {/* Usage Type Selection */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Target className="w-4 h-4" />
+                      Type de déploiement
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <button
+                        onClick={() => setUsageType("internal")}
+                        className={cn(
+                          "p-4 rounded-lg border-2 text-left transition-colors",
+                          usageType === "internal"
+                            ? "border-green-500 bg-green-50 dark:bg-green-950/20"
+                            : "border-muted hover:border-muted-foreground/50"
+                        )}
+                      >
+                        <Shield className="w-6 h-6 mb-2 text-green-600" />
+                        <div className="font-medium">Usage Interne</div>
+                        <div className="text-xs text-muted-foreground">
+                          Équipe IA Partners / tests internes
+                        </div>
+                      </button>
+
+                      <button
+                        onClick={() => setUsageType("client")}
+                        className={cn(
+                          "p-4 rounded-lg border-2 text-left transition-colors",
+                          usageType === "client"
+                            ? "border-blue-500 bg-blue-50 dark:bg-blue-950/20"
+                            : "border-muted hover:border-muted-foreground/50"
+                        )}
+                      >
+                        <Building className="w-6 h-6 mb-2 text-blue-600" />
+                        <div className="font-medium">Pour un Client</div>
+                        <div className="text-xs text-muted-foreground">
+                          Déployer chez un client spécifique
+                        </div>
+                      </button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Server Selection */}
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base flex items-center gap-2">
@@ -787,7 +853,7 @@ export function TeamDeploymentWizard({
                         <Server className="w-6 h-6 mb-2 text-blue-600" />
                         <div className="font-medium">Serveur Externe</div>
                         <div className="text-xs text-muted-foreground">
-                          Endpoint client personnalisé
+                          Endpoint personnalisé
                         </div>
                       </button>
                     </div>
@@ -805,30 +871,49 @@ export function TeamDeploymentWizard({
                   </CardContent>
                 </Card>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Building className="w-4 h-4" />
-                      Client cible
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Sélectionner un client</Label>
-                      <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Choisir un client..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {clients.map((client) => (
-                            <SelectItem key={client.id} value={client.id}>
-                              {client.nom_entreprise}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                {/* Client Selection (only if client usage) */}
+                {usageType === "client" && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Building className="w-4 h-4" />
+                        Client cible
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label>Sélectionner un client</Label>
+                        <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Choisir un client..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {clients.map((client) => (
+                              <SelectItem key={client.id} value={client.id}>
+                                {client.nom_entreprise}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
+                {/* Internal usage info */}
+                {usageType === "internal" && (
+                  <Alert className="border-green-200 bg-green-50 dark:bg-green-950/20">
+                    <Shield className="w-4 h-4 text-green-600" />
+                    <AlertDescription className="text-green-700 dark:text-green-300">
+                      L'équipe sera déployée en mode interne pour l'utilisation par l'équipe IA Partners.
+                      Aucun client ne sera associé.
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                {/* Auto activation */}
+                <Card>
+                  <CardContent className="pt-6">
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">
                         <Label>Activation automatique</Label>
