@@ -629,15 +629,15 @@ export function AgentDeploymentWizard({
                 <ValidationChecklist checks={currentValidation.checks} />
                 
                 {!currentValidation.isComplete && (
-                  <Card className="border-amber-500/30 bg-amber-50/50 dark:bg-amber-900/10">
+                  <Card className="border-destructive/30 bg-destructive/5">
                     <CardContent className="pt-4">
                       <div className="flex items-start gap-3">
-                        <AlertTriangle className="w-5 h-5 text-amber-500 mt-0.5" />
+                        <AlertTriangle className="w-5 h-5 text-destructive mt-0.5" />
                         <div>
-                          <p className="font-medium text-amber-700 dark:text-amber-400">
+                          <p className="font-medium text-destructive">
                             Configuration incomplète
                           </p>
-                          <p className="text-sm text-amber-600 dark:text-amber-500">
+                          <p className="text-sm text-muted-foreground">
                             Retournez à l'éditeur d'agent pour compléter les champs obligatoires.
                           </p>
                         </div>
@@ -683,7 +683,7 @@ export function AgentDeploymentWizard({
                     >
                       <CardContent className="pt-4">
                         <div className="flex items-center gap-3">
-                          <Cloud className="w-8 h-8 text-blue-500" />
+                          <Cloud className="w-8 h-8 text-primary" />
                           <div>
                             <p className="font-medium">Serveur Central</p>
                             <p className="text-xs text-muted-foreground">
@@ -702,7 +702,7 @@ export function AgentDeploymentWizard({
                     >
                       <CardContent className="pt-4">
                         <div className="flex items-center gap-3">
-                          <Server className="w-8 h-8 text-purple-500" />
+                          <Server className="w-8 h-8 text-accent" />
                           <div>
                             <p className="font-medium">Serveur Externe</p>
                             <p className="text-xs text-muted-foreground">
@@ -742,7 +742,7 @@ export function AgentDeploymentWizard({
                     >
                       <CardContent className="pt-4">
                         <div className="flex items-center gap-3">
-                          <Shield className="w-8 h-8 text-green-500" />
+                          <Shield className="w-8 h-8 text-primary" />
                           <div>
                             <p className="font-medium">Interne</p>
                             <p className="text-xs text-muted-foreground">
@@ -761,7 +761,7 @@ export function AgentDeploymentWizard({
                     >
                       <CardContent className="pt-4">
                         <div className="flex items-center gap-3">
-                          <Building className="w-8 h-8 text-orange-500" />
+                          <Building className="w-8 h-8 text-accent" />
                           <div>
                             <p className="font-medium">Client</p>
                             <p className="text-xs text-muted-foreground">
@@ -851,17 +851,17 @@ export function AgentDeploymentWizard({
                       {testResult && !isTesting && (
                         <>
                           {testResult.status === "operational" ? (
-                            <CheckCircle2 className="w-12 h-12 text-green-500" />
+                            <CheckCircle2 className="w-12 h-12 text-primary" />
                           ) : testResult.status === "degraded" ? (
-                            <AlertTriangle className="w-12 h-12 text-amber-500" />
+                            <AlertTriangle className="w-12 h-12 text-muted-foreground" />
                           ) : (
-                            <XCircle className="w-12 h-12 text-red-500" />
+                            <XCircle className="w-12 h-12 text-destructive" />
                           )}
                           <p className={cn(
                             "text-center font-medium",
-                            testResult.status === "operational" && "text-green-600",
-                            testResult.status === "degraded" && "text-amber-600",
-                            testResult.status === "offline" && "text-red-600"
+                            testResult.status === "operational" && "text-primary",
+                            testResult.status === "degraded" && "text-muted-foreground",
+                            testResult.status === "offline" && "text-destructive"
                           )}>
                             {testResult.status === "operational"
                               ? "Infrastructure prête pour le déploiement!"
@@ -930,7 +930,7 @@ export function AgentDeploymentWizard({
               <Button
                 onClick={deployAgent}
                 disabled={!canDeploy || isDeploying}
-                className="bg-green-600 hover:bg-green-700"
+                className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90"
               >
                 {isDeploying ? (
                   <>
@@ -968,25 +968,25 @@ function ValidationChecklist({ checks }: { checks: StepValidation["checks"] }) {
             key={idx}
             className={cn(
               "flex items-center justify-between p-3 rounded-lg border",
-              check.result.severity === "success" && "bg-green-50/50 border-green-200 dark:bg-green-900/10 dark:border-green-800",
-              check.result.severity === "warning" && "bg-amber-50/50 border-amber-200 dark:bg-amber-900/10 dark:border-amber-800",
-              check.result.severity === "error" && "bg-red-50/50 border-red-200 dark:bg-red-900/10 dark:border-red-800"
+              check.result.severity === "success" && "bg-primary/5 border-primary/30",
+              check.result.severity === "warning" && "bg-secondary border-border",
+              check.result.severity === "error" && "bg-destructive/5 border-destructive/30"
             )}
           >
             <div className="flex items-center gap-3">
               <Icon className={cn(
                 "w-4 h-4",
-                check.result.severity === "success" && "text-green-500",
-                check.result.severity === "warning" && "text-amber-500",
-                check.result.severity === "error" && "text-red-500"
+                check.result.severity === "success" && "text-primary",
+                check.result.severity === "warning" && "text-muted-foreground",
+                check.result.severity === "error" && "text-destructive"
               )} />
               <span className="font-medium text-sm">{check.label}</span>
             </div>
             <span className={cn(
               "text-sm",
-              check.result.severity === "success" && "text-green-600",
-              check.result.severity === "warning" && "text-amber-600",
-              check.result.severity === "error" && "text-red-600"
+              check.result.severity === "success" && "text-primary",
+              check.result.severity === "warning" && "text-muted-foreground",
+              check.result.severity === "error" && "text-destructive"
             )}>
               {check.result.message}
             </span>

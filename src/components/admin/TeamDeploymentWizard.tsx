@@ -125,10 +125,10 @@ interface TeamDeploymentWizardProps {
 }
 
 const STEPS = [
-  { id: 1, title: "Composition", icon: Users, description: "Validation équipe", color: "from-violet-500 to-purple-600" },
-  { id: 2, title: "Agents", icon: Bot, description: "Configuration membres", color: "from-blue-500 to-cyan-600" },
-  { id: 3, title: "Cible", icon: Target, description: "Destination", color: "from-emerald-500 to-teal-600" },
-  { id: 4, title: "Santé", icon: Activity, description: "Tests", color: "from-orange-500 to-amber-600" },
+  { id: 1, title: "Composition", icon: Users, description: "Validation équipe" },
+  { id: 2, title: "Agents", icon: Bot, description: "Configuration membres" },
+  { id: 3, title: "Cible", icon: Target, description: "Destination" },
+  { id: 4, title: "Santé", icon: Activity, description: "Tests" },
 ];
 
 export function TeamDeploymentWizard({
@@ -586,24 +586,21 @@ export function TeamDeploymentWizard({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0">
-        {/* Enhanced Header with Gradient */}
-        <div className={cn(
-          "relative px-6 pt-6 pb-4 bg-gradient-to-r",
-          currentStepData?.color || "from-primary to-primary/80"
-        )}>
+        {/* Enhanced Header with Gradient - Using design system colors */}
+        <div className="relative px-6 pt-6 pb-4 bg-gradient-to-r from-primary to-accent">
           <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0wIDBoNDBMNDAgNDBIMHoiLz48cGF0aCBkPSJNMjAgMjBjMC01LjUyMyA0LjQ3Ny0xMCAxMC0xMHMxMCA0LjQ3NyAxMCAxMC00LjQ3NyAxMC0xMCAxMC0xMC00LjQ3Ny0xMC0xMHoiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wNSkiLz48L2c+PC9zdmc+')] opacity-30" />
           <div className="relative">
             <DialogHeader className="space-y-1">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-white/20 backdrop-blur-sm">
-                  <Users className="w-5 h-5 text-white" />
+                <div className="p-2.5 rounded-xl bg-primary-foreground/20 backdrop-blur-sm">
+                  <Users className="w-5 h-5 text-primary-foreground" />
                 </div>
                 <div>
-                  <DialogTitle className="text-xl font-bold text-white flex items-center gap-2">
+                  <DialogTitle className="text-xl font-bold text-primary-foreground flex items-center gap-2">
                     {crew.nom}
                     <Sparkles className="w-4 h-4 opacity-75" />
                   </DialogTitle>
-                  <DialogDescription className="text-white/80 text-sm">
+                  <DialogDescription className="text-primary-foreground/80 text-sm">
                     Assistant de déploiement d'équipe IA
                   </DialogDescription>
                 </div>
@@ -630,16 +627,16 @@ export function TeamDeploymentWizard({
                     className={cn(
                       "flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-300",
                       isCurrent && "bg-primary text-primary-foreground shadow-lg shadow-primary/25",
-                      isPast && stepValidation.isComplete && "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300",
-                      isPast && !stepValidation.isComplete && "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
-                      !isCurrent && !isPast && "bg-background text-muted-foreground hover:bg-muted"
+                      isPast && stepValidation.isComplete && "bg-primary/20 text-primary",
+                      isPast && !stepValidation.isComplete && "bg-destructive/20 text-destructive",
+                      !isCurrent && !isPast && "bg-secondary text-muted-foreground hover:bg-muted"
                     )}
                   >
                     <div className={cn(
                       "relative w-9 h-9 rounded-full flex items-center justify-center transition-all",
-                      isCurrent && "bg-white/20",
-                      isPast && stepValidation.isComplete && "bg-emerald-500 text-white",
-                      isPast && !stepValidation.isComplete && "bg-amber-500 text-white",
+                      isCurrent && "bg-primary-foreground/20",
+                      isPast && stepValidation.isComplete && "bg-primary text-primary-foreground",
+                      isPast && !stepValidation.isComplete && "bg-destructive text-destructive-foreground",
                       !isCurrent && !isPast && "bg-muted"
                     )}>
                       {isPast && stepValidation.isComplete ? (
@@ -657,7 +654,7 @@ export function TeamDeploymentWizard({
                       )}
                       {isCurrent && (
                         <motion.div
-                          className="absolute inset-0 rounded-full border-2 border-white/50"
+                          className="absolute inset-0 rounded-full border-2 border-primary-foreground/50"
                           animate={{ scale: [1, 1.2, 1] }}
                           transition={{ duration: 2, repeat: Infinity }}
                         />
@@ -676,19 +673,13 @@ export function TeamDeploymentWizard({
                   
                   {index < STEPS.length - 1 && (
                     <div className="hidden sm:flex items-center mx-2">
-                      <motion.div
-                        className={cn(
-                          "w-8 h-0.5 rounded-full transition-all duration-500",
-                          currentStep > step.id ? "bg-emerald-500" : "bg-muted"
-                        )}
-                        initial={false}
-                        animate={{ 
-                          backgroundColor: currentStep > step.id ? "rgb(16, 185, 129)" : "hsl(var(--muted))" 
-                        }}
-                      />
+                      <div className={cn(
+                        "w-8 h-0.5 rounded-full transition-all duration-500",
+                        currentStep > step.id ? "bg-primary" : "bg-muted"
+                      )} />
                       <ChevronRight className={cn(
                         "w-4 h-4 -ml-1",
-                        currentStep > step.id ? "text-emerald-500" : "text-muted-foreground/50"
+                        currentStep > step.id ? "text-primary" : "text-muted-foreground/50"
                       )} />
                     </div>
                   )}
@@ -718,11 +709,11 @@ export function TeamDeploymentWizard({
               {currentStep === 1 && (
                 <div className="space-y-4">
                   {/* Team Members Visual */}
-                  <Card className="overflow-hidden border-2">
-                    <CardHeader className="bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-950/20 dark:to-purple-950/20 pb-3">
+                  <Card className="overflow-hidden border-2 border-border">
+                    <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
                       <CardTitle className="text-base flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-violet-500/10">
-                          <Users className="w-4 h-4 text-violet-600" />
+                        <div className="p-1.5 rounded-lg bg-primary/10">
+                          <Users className="w-4 h-4 text-primary" />
                         </div>
                         Composition de l'équipe
                         <Badge variant="secondary" className="ml-auto">
@@ -754,17 +745,17 @@ export function TeamDeploymentWizard({
                                   animate={{ opacity: 1, y: 0 }}
                                   transition={{ delay: index * 0.1 }}
                                   className={cn(
-                                    "group flex items-center gap-4 p-4 rounded-xl border-2 transition-all hover:shadow-md",
+                                    "group flex items-center gap-4 p-4 rounded-xl border-2 transition-all hover:shadow-md hover:border-primary/50",
                                     isOrchestrator 
-                                      ? "bg-gradient-to-r from-purple-50 to-violet-50 border-purple-200 dark:from-purple-950/20 dark:to-violet-950/20 dark:border-purple-800"
-                                      : "bg-gradient-to-r from-blue-50 to-cyan-50 border-blue-200 dark:from-blue-950/20 dark:to-cyan-950/20 dark:border-blue-800"
+                                      ? "bg-gradient-to-r from-accent/10 to-primary/10 border-accent/30"
+                                      : "bg-secondary/50 border-border"
                                   )}
                                 >
                                   <div className={cn(
                                     "p-3 rounded-xl transition-transform group-hover:scale-110",
                                     isOrchestrator 
-                                      ? "bg-purple-500/10 text-purple-600"
-                                      : "bg-blue-500/10 text-blue-600"
+                                      ? "bg-accent/20 text-accent"
+                                      : "bg-primary/10 text-primary"
                                   )}>
                                     {isOrchestrator ? (
                                       <Crown className="w-6 h-6" />
@@ -782,7 +773,7 @@ export function TeamDeploymentWizard({
                                     variant="outline" 
                                     className={cn(
                                       "shrink-0",
-                                      isOrchestrator ? "border-purple-300 text-purple-700" : "border-blue-300 text-blue-700"
+                                      isOrchestrator ? "border-accent text-accent" : "border-primary text-primary"
                                     )}
                                   >
                                     {isOrchestrator ? "Orchestrateur" : "Spécialiste"}
@@ -816,15 +807,15 @@ export function TeamDeploymentWizard({
                             transition={{ delay: i * 0.05 }}
                             className={cn(
                               "flex items-center justify-between p-3 rounded-lg transition-colors",
-                              check.result.severity === "success" && "bg-emerald-50 dark:bg-emerald-950/20",
-                              check.result.severity === "warning" && "bg-amber-50 dark:bg-amber-950/20",
-                              check.result.severity === "error" && "bg-red-50 dark:bg-red-950/20"
+                              check.result.severity === "success" && "bg-primary/10",
+                              check.result.severity === "warning" && "bg-secondary",
+                              check.result.severity === "error" && "bg-destructive/10"
                             )}
                           >
                             <div className="flex items-center gap-3">
-                              {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
-                              {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-amber-500" />}
-                              {check.result.severity === "error" && <XCircle className="w-5 h-5 text-red-500" />}
+                              {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-primary" />}
+                              {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-muted-foreground" />}
+                              {check.result.severity === "error" && <XCircle className="w-5 h-5 text-destructive" />}
                               <span className="font-medium">{check.label}</span>
                             </div>
                             <Badge variant={
@@ -843,11 +834,11 @@ export function TeamDeploymentWizard({
 
               {/* Step 2: Agent Configuration */}
               {currentStep === 2 && (
-                <Card className="border-2 overflow-hidden">
-                  <CardHeader className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/20 dark:to-cyan-950/20 pb-3">
+                <Card className="border-2 border-border overflow-hidden">
+                  <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
                     <CardTitle className="text-base flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-blue-500/10">
-                        <Bot className="w-4 h-4 text-blue-600" />
+                      <div className="p-1.5 rounded-lg bg-primary/10">
+                        <Bot className="w-4 h-4 text-primary" />
                       </div>
                       Configuration CrewAI des agents
                     </CardTitle>
@@ -862,34 +853,31 @@ export function TeamDeploymentWizard({
                           transition={{ delay: i * 0.1 }}
                           className={cn(
                             "flex items-center justify-between p-4 rounded-xl border-2 transition-all",
-                            check.result.severity === "success" && "bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800",
-                            check.result.severity === "warning" && "bg-amber-50/50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800",
-                            check.result.severity === "error" && "bg-red-50/50 border-red-200 dark:bg-red-950/20 dark:border-red-800"
+                            check.result.severity === "success" && "bg-primary/5 border-primary/30",
+                            check.result.severity === "warning" && "bg-secondary border-border",
+                            check.result.severity === "error" && "bg-destructive/5 border-destructive/30"
                           )}
                         >
                           <div className="flex items-center gap-4">
                             <div className={cn(
                               "p-2.5 rounded-xl",
-                              check.result.severity === "success" && "bg-emerald-500/10",
-                              check.result.severity === "warning" && "bg-amber-500/10",
-                              check.result.severity === "error" && "bg-red-500/10"
+                              check.result.severity === "success" && "bg-primary/10",
+                              check.result.severity === "warning" && "bg-muted",
+                              check.result.severity === "error" && "bg-destructive/10"
                             )}>
-                              {check.result.severity === "success" && <CheckCircle2 className="w-6 h-6 text-emerald-500" />}
-                              {check.result.severity === "warning" && <AlertTriangle className="w-6 h-6 text-amber-500" />}
-                              {check.result.severity === "error" && <XCircle className="w-6 h-6 text-red-500" />}
+                              {check.result.severity === "success" && <CheckCircle2 className="w-6 h-6 text-primary" />}
+                              {check.result.severity === "warning" && <AlertTriangle className="w-6 h-6 text-muted-foreground" />}
+                              {check.result.severity === "error" && <XCircle className="w-6 h-6 text-destructive" />}
                             </div>
                             <div>
                               <span className="font-semibold">{check.label}</span>
                             </div>
                           </div>
                           <Badge 
-                            variant="outline"
-                            className={cn(
-                              "text-sm",
-                              check.result.severity === "success" && "border-emerald-300 text-emerald-700 bg-emerald-50",
-                              check.result.severity === "warning" && "border-amber-300 text-amber-700 bg-amber-50",
-                              check.result.severity === "error" && "border-red-300 text-red-700 bg-red-50"
-                            )}
+                            variant={
+                              check.result.severity === "success" ? "default" :
+                              check.result.severity === "warning" ? "secondary" : "destructive"
+                            }
                           >
                             {check.result.message}
                           </Badge>
@@ -904,11 +892,11 @@ export function TeamDeploymentWizard({
               {currentStep === 3 && (
                 <div className="space-y-4">
                   {/* Usage Type Selection - Enhanced */}
-                  <Card className="border-2 overflow-hidden">
-                    <CardHeader className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20 pb-3">
+                  <Card className="border-2 border-border overflow-hidden">
+                    <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
                       <CardTitle className="text-base flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-emerald-500/10">
-                          <Target className="w-4 h-4 text-emerald-600" />
+                        <div className="p-1.5 rounded-lg bg-primary/10">
+                          <Target className="w-4 h-4 text-primary" />
                         </div>
                         Type de déploiement
                       </CardTitle>
@@ -922,17 +910,17 @@ export function TeamDeploymentWizard({
                           className={cn(
                             "relative p-5 rounded-xl border-2 text-left transition-all overflow-hidden",
                             usageType === "internal"
-                              ? "border-emerald-500 bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30 shadow-lg shadow-emerald-500/20"
+                              ? "border-primary bg-gradient-to-br from-primary/10 to-accent/10 shadow-lg shadow-primary/20"
                               : "border-muted hover:border-muted-foreground/50 hover:bg-muted/50"
                           )}
                         >
                           {usageType === "internal" && (
                             <div className="absolute top-2 right-2">
-                              <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                              <CheckCircle2 className="w-5 h-5 text-primary" />
                             </div>
                           )}
-                          <div className="p-3 rounded-xl bg-emerald-500/10 w-fit mb-3">
-                            <Shield className="w-7 h-7 text-emerald-600" />
+                          <div className="p-3 rounded-xl bg-primary/10 w-fit mb-3">
+                            <Shield className="w-7 h-7 text-primary" />
                           </div>
                           <div className="font-semibold text-lg">Usage Interne</div>
                           <div className="text-sm text-muted-foreground mt-1">
@@ -947,17 +935,17 @@ export function TeamDeploymentWizard({
                           className={cn(
                             "relative p-5 rounded-xl border-2 text-left transition-all overflow-hidden",
                             usageType === "client"
-                              ? "border-blue-500 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 shadow-lg shadow-blue-500/20"
+                              ? "border-accent bg-gradient-to-br from-accent/10 to-primary/10 shadow-lg shadow-accent/20"
                               : "border-muted hover:border-muted-foreground/50 hover:bg-muted/50"
                           )}
                         >
                           {usageType === "client" && (
                             <div className="absolute top-2 right-2">
-                              <CheckCircle2 className="w-5 h-5 text-blue-500" />
+                              <CheckCircle2 className="w-5 h-5 text-accent" />
                             </div>
                           )}
-                          <div className="p-3 rounded-xl bg-blue-500/10 w-fit mb-3">
-                            <Building className="w-7 h-7 text-blue-600" />
+                          <div className="p-3 rounded-xl bg-accent/10 w-fit mb-3">
+                            <Building className="w-7 h-7 text-accent" />
                           </div>
                           <div className="font-semibold text-lg">Pour un Client</div>
                           <div className="text-sm text-muted-foreground mt-1">
@@ -1012,17 +1000,17 @@ export function TeamDeploymentWizard({
                           className={cn(
                             "relative p-5 rounded-xl border-2 text-left transition-all",
                             deploymentTarget === "external"
-                              ? "border-violet-500 bg-violet-500/5 shadow-lg shadow-violet-500/10"
+                              ? "border-accent bg-accent/5 shadow-lg shadow-accent/10"
                               : "border-muted hover:border-muted-foreground/50 hover:bg-muted/50"
                           )}
                         >
                           {deploymentTarget === "external" && (
                             <div className="absolute top-2 right-2">
-                              <Radio className="w-5 h-5 text-violet-500" />
+                              <Radio className="w-5 h-5 text-accent" />
                             </div>
                           )}
-                          <div className="p-3 rounded-xl bg-violet-500/10 w-fit mb-3">
-                            <Server className="w-7 h-7 text-violet-600" />
+                          <div className="p-3 rounded-xl bg-accent/10 w-fit mb-3">
+                            <Server className="w-7 h-7 text-accent" />
                           </div>
                           <div className="font-semibold text-lg">Serveur Externe</div>
                           <div className="text-sm text-muted-foreground mt-1">
@@ -1060,11 +1048,11 @@ export function TeamDeploymentWizard({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -10 }}
                       >
-                        <Card className="border-2 border-blue-200 dark:border-blue-800">
+                        <Card className="border-2 border-accent/30">
                           <CardHeader className="pb-3">
                             <CardTitle className="text-base flex items-center gap-2">
-                              <div className="p-1.5 rounded-lg bg-blue-500/10">
-                                <Building className="w-4 h-4 text-blue-600" />
+                              <div className="p-1.5 rounded-lg bg-accent/10">
+                                <Building className="w-4 h-4 text-accent" />
                               </div>
                               Client cible
                             </CardTitle>
@@ -1096,15 +1084,15 @@ export function TeamDeploymentWizard({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -10 }}
                       >
-                        <Card className="border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20 dark:border-emerald-800">
+                        <Card className="border-2 border-primary/30 bg-gradient-to-br from-primary/5 to-accent/5">
                           <CardHeader className="pb-2">
-                            <CardTitle className="text-base flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
+                            <CardTitle className="text-base flex items-center gap-2 text-primary">
                               <Shield className="w-5 h-5" />
                               Équipe interne IA Partners
                             </CardTitle>
                           </CardHeader>
                           <CardContent className="space-y-3">
-                            <p className="text-sm text-emerald-700 dark:text-emerald-300">
+                            <p className="text-sm text-muted-foreground">
                               Les agents disposent des accès suivants :
                             </p>
                             <div className="grid grid-cols-2 gap-2">
@@ -1119,14 +1107,14 @@ export function TeamDeploymentWizard({
                                   initial={{ opacity: 0, scale: 0.9 }}
                                   animate={{ opacity: 1, scale: 1 }}
                                   transition={{ delay: i * 0.1 }}
-                                  className="flex items-center gap-3 p-3 bg-white/60 dark:bg-emerald-900/30 rounded-xl"
+                                  className="flex items-center gap-3 p-3 bg-card rounded-xl border border-border"
                                 >
-                                  <div className="w-9 h-9 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                                    <item.icon className="w-5 h-5 text-emerald-600" />
+                                  <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                                    <item.icon className="w-5 h-5 text-primary" />
                                   </div>
                                   <div>
-                                    <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">{item.title}</div>
-                                    <div className="text-[10px] text-emerald-600 dark:text-emerald-400">{item.desc}</div>
+                                    <div className="text-xs font-semibold">{item.title}</div>
+                                    <div className="text-[10px] text-muted-foreground">{item.desc}</div>
                                   </div>
                                 </motion.div>
                               ))}
@@ -1162,11 +1150,11 @@ export function TeamDeploymentWizard({
               {/* Step 4: Health Tests */}
               {currentStep === 4 && (
                 <div className="space-y-4">
-                  <Card className="border-2 overflow-hidden">
-                    <CardHeader className="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/20 dark:to-amber-950/20 pb-3">
+                  <Card className="border-2 border-border overflow-hidden">
+                    <CardHeader className="bg-gradient-to-r from-primary/10 to-accent/10 pb-3">
                       <CardTitle className="text-base flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-orange-500/10">
-                          <Activity className="w-4 h-4 text-orange-600" />
+                        <div className="p-1.5 rounded-lg bg-primary/10">
+                          <Activity className="w-4 h-4 text-primary" />
                         </div>
                         Tests de santé des agents
                       </CardTitle>
@@ -1201,9 +1189,9 @@ export function TeamDeploymentWizard({
                               transition={{ delay: i * 0.1 }}
                               className={cn(
                                 "flex items-center justify-between p-4 rounded-xl border-2 transition-all",
-                                result.status === "operational" && "bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800",
-                                result.status === "degraded" && "bg-amber-50/50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800",
-                                result.status === "offline" && "bg-red-50/50 border-red-200 dark:bg-red-950/20 dark:border-red-800"
+                                result.status === "operational" && "bg-primary/5 border-primary/30",
+                                result.status === "degraded" && "bg-secondary border-border",
+                                result.status === "offline" && "bg-destructive/5 border-destructive/30"
                               )}
                             >
                               <div className="flex items-center gap-4">
@@ -1226,9 +1214,9 @@ export function TeamDeploymentWizard({
                       )}
 
                       {agentTestResults.length === 0 && !isTesting && (
-                        <Alert className="border-2 border-amber-200 bg-amber-50/50 dark:bg-amber-950/20">
-                          <AlertTriangle className="w-5 h-5 text-amber-500" />
-                          <AlertDescription className="text-amber-700 dark:text-amber-300">
+                        <Alert className="border-2 border-border bg-secondary">
+                          <AlertTriangle className="w-5 h-5 text-muted-foreground" />
+                          <AlertDescription className="text-muted-foreground">
                             Lancez les tests pour vérifier que tous les agents sont opérationnels avant le déploiement.
                           </AlertDescription>
                         </Alert>
@@ -1256,22 +1244,22 @@ export function TeamDeploymentWizard({
                             transition={{ delay: i * 0.05 }}
                             className={cn(
                               "flex items-center justify-between p-3 rounded-lg",
-                              check.result.severity === "success" && "bg-emerald-50 dark:bg-emerald-950/20",
-                              check.result.severity === "warning" && "bg-amber-50 dark:bg-amber-950/20",
-                              check.result.severity === "error" && "bg-red-50 dark:bg-red-950/20"
+                              check.result.severity === "success" && "bg-primary/10",
+                              check.result.severity === "warning" && "bg-secondary",
+                              check.result.severity === "error" && "bg-destructive/10"
                             )}
                           >
                             <div className="flex items-center gap-3">
-                              {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
-                              {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-amber-500" />}
-                              {check.result.severity === "error" && <XCircle className="w-5 h-5 text-red-500" />}
+                              {check.result.severity === "success" && <CheckCircle2 className="w-5 h-5 text-primary" />}
+                              {check.result.severity === "warning" && <AlertTriangle className="w-5 h-5 text-muted-foreground" />}
+                              {check.result.severity === "error" && <XCircle className="w-5 h-5 text-destructive" />}
                               <span className="font-medium">{check.label}</span>
                             </div>
                             <span className={cn(
                               "text-sm font-medium",
-                              check.result.severity === "success" && "text-emerald-600",
-                              check.result.severity === "warning" && "text-amber-600",
-                              check.result.severity === "error" && "text-red-600"
+                              check.result.severity === "success" && "text-primary",
+                              check.result.severity === "warning" && "text-muted-foreground",
+                              check.result.severity === "error" && "text-destructive"
                             )}>
                               {check.result.message}
                             </span>
@@ -1309,7 +1297,7 @@ export function TeamDeploymentWizard({
                 onClick={deployTeam}
                 disabled={!canProceed || isDeploying}
                 size="lg"
-                className="h-11 px-6 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-lg shadow-emerald-500/25"
+                className="h-11 px-6 bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 shadow-lg shadow-primary/25"
               >
                 {isDeploying ? (
                   <>
