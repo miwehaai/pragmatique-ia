@@ -48,7 +48,7 @@ async function lookupClientByPhone(
   
   console.log(`Looking up client for phone: ${normalizedPhone} (original: ${phone})`);
   
-  // Priority 1: Search in utilisateurs_client by telephone
+  // Priority 1: Search in utilisateurs_client by telephone - must be active user
   const { data: userMatch, error: userError } = await supabase
     .from("utilisateurs_client")
     .select(`
@@ -57,9 +57,11 @@ async function lookupClientByPhone(
       client_id,
       nom_complet,
       role_client,
-      clients(nom_entreprise)
+      actif,
+      clients(id, nom_entreprise, statut)
     `)
     .or(`telephone.eq.${normalizedPhone},telephone.eq.${phone},telephone.eq.+33${normalizedPhone.substring(1)}`)
+    .eq("actif", true)
     .limit(1)
     .maybeSingle();
   
@@ -173,6 +175,7 @@ async function callCopilot(
         isIdentified: clientContext.found,
         clientName: clientContext.clientName,
         userName: clientContext.userName,
+        userId: clientContext.userId,
         role: clientContext.role,
         source: clientContext.source,
       },
