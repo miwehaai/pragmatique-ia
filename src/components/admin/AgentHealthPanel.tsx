@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -31,11 +31,15 @@ import {
   Clock,
   TrendingUp,
   Shield,
+  BarChart3,
+  Power,
+  Rocket,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AgentHealthStatus, AgentStatusIndicator } from "./AgentHealthBadge";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Area, AreaChart } from "recharts";
 
 interface HealthResult {
   agentId: string;
@@ -130,7 +134,8 @@ export function AgentHealthPanel({ className }: AgentHealthPanelProps) {
   const [summary, setSummary] = useState<HealthSummary | null>(null);
   const [lastFullCheck, setLastFullCheck] = useState<Date | null>(null);
   const [errorLogs, setErrorLogs] = useState<ErrorLog[]>([]);
-
+  const [latencyHistory, setLatencyHistory] = useState<{ time: string; latency: number; status: string }[]>([]);
+  const [testingAgentId, setTestingAgentId] = useState<string | null>(null);
   // Fetch agents for display
   const { data: agents = [] } = useQuery({
     queryKey: ["agents-for-health"],
@@ -175,6 +180,20 @@ export function AgentHealthPanel({ className }: AgentHealthPanelProps) {
         }));
       setErrorLogs(errors);
 
+      // Add to latency history for graph
+      if (data.summary?.avgLatency) {
+        setLatencyHistory(prev => {
+          const newEntry = {
+            time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+            latency: data.summary.avgLatency,
+            status: data.summary.operational === (data.summary.total - data.summary.notDeployed) 
+              ? "ok" : "degraded"
+          };
+          const updated = [...prev, newEntry].slice(-12); // Keep last 12 data points
+          return updated;
+        });
+      }
+
       queryClient.invalidateQueries({ queryKey: ["agent-statuses"] });
 
       const operational = data.summary?.operational || 0;
@@ -196,6 +215,7 @@ export function AgentHealthPanel({ className }: AgentHealthPanelProps) {
 
   // Single agent test
   const testSingleAgent = async (agentId: string) => {
+    setTestingAgentId(agentId);
     try {
       const { data, error } = await supabase.functions.invoke("agent-health-check", {
         body: { agentId, deepTest: true },
@@ -217,8 +237,19 @@ export function AgentHealthPanel({ className }: AgentHealthPanelProps) {
       }
     } catch (err) {
       toast.error("Erreur lors du test");
+    } finally {
+      setTestingAgentId(null);
     }
   };
+
+  // Quick stats for health summary
+  const healthStats = useMemo(() => {
+    if (!summary) return null;
+    const deployed = summary.total - summary.notDeployed;
+    const criticalCount = summary.offline;
+    const warningCount = summary.degraded;
+    return { deployed, criticalCount, warningCount };
+  }, [summary]);
 
   // Merge agents with results
   const agentHealthData = agents.map(agent => {
@@ -377,6 +408,69 @@ export function AgentHealthPanel({ className }: AgentHealthPanelProps) {
             <p className="text-xs text-muted-foreground mt-2">
               {summary.operational} opérationnels sur {deployed} déployés
             </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Latency History Chart */}
+      {latencyHistory.length > 1 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-primary" />
+              Historique de latence
+            </CardTitle>
+            <CardDescription>Latence moyenne sur les dernières vérifications</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[150px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={latencyHistory}>
+                  <defs>
+                    <linearGradient id="latencyGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis 
+                    dataKey="time" 
+                    tick={{ fontSize: 10 }} 
+                    className="text-muted-foreground"
+                  />
+                  <YAxis 
+                    tick={{ fontSize: 10 }} 
+                    className="text-muted-foreground"
+                    tickFormatter={(v) => `${v}ms`}
+                  />
+                  <RechartsTooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        return (
+                          <div className="bg-background border rounded-lg shadow-lg p-2 text-sm">
+                            <p className="font-medium">{payload[0].payload.time}</p>
+                            <p className={cn(
+                              payload[0].value && Number(payload[0].value) < 500 ? "text-green-600" :
+                              payload[0].value && Number(payload[0].value) < 2000 ? "text-amber-600" : "text-red-600"
+                            )}>
+                              {payload[0].value}ms
+                            </p>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="latency" 
+                    stroke="hsl(var(--primary))" 
+                    strokeWidth={2}
+                    fill="url(#latencyGradient)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -588,9 +682,14 @@ export function AgentHealthPanel({ className }: AgentHealthPanelProps) {
                               size="sm"
                               className="h-7 text-xs"
                               onClick={() => testSingleAgent(agent.id)}
+                              disabled={testingAgentId === agent.id}
                             >
-                              <Play className="w-3 h-3 mr-1" />
-                              Tester
+                              {testingAgentId === agent.id ? (
+                                <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                              ) : (
+                                <Play className="w-3 h-3 mr-1" />
+                              )}
+                              {testingAgentId === agent.id ? "Test..." : "Tester"}
                             </Button>
                           </div>
                         </div>
