@@ -385,9 +385,9 @@ export function CrewAIServersMonitoring() {
                           {serverStatus && getLatencyIndicator(serverStatus.latency)}
                           <span className={cn(
                             "text-sm",
-                            serverStatus?.latency === null && "text-muted-foreground"
+                            !serverStatus?.latency && "text-muted-foreground"
                           )}>
-                            {serverStatus?.latency !== null ? `${serverStatus.latency}ms` : "-"}
+                            {serverStatus?.latency != null ? `${serverStatus.latency}ms` : "-"}
                           </span>
                         </div>
                       </TableCell>
