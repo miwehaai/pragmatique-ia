@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +32,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { cn } from "@/lib/utils";
 import {
   Users,
   Plus,
@@ -43,7 +44,12 @@ import {
   ChevronRight,
   GripVertical,
   Settings,
+  Crown,
+  AlertCircle,
+  CheckCircle2,
 } from "lucide-react";
+import { useTeamComposition, type TeamCompositionAgent, getAgentTypeLabel } from "@/hooks/useTeamComposition";
+import { TeamCompositionValidator, TeamCompositionBadge } from "./TeamCompositionValidator";
 
 interface ClientTeamsManagerProps {
   clientId: string;
@@ -64,9 +70,13 @@ interface AgentDeployment {
   source_agent_id: string;
   nom: string;
   prenom: string | null;
+  agent_type: string;
   description: string | null;
   mission: string | null;
   instructions: string | null;
+  role_crewai: string | null;
+  goal_crewai: string | null;
+  backstory_crewai: string | null;
   tools_crewai: unknown;
   ordre_dans_parent: number;
   actif: boolean;
@@ -77,11 +87,16 @@ interface LibraryAgent {
   id: string;
   nom: string;
   nom_agent: string | null;
+  prenom: string | null;
+  agent_type: string;
   description: string | null;
   categorie: string | null;
   mission: string | null;
-  parent_agent_id: string | null;
-  niveau: number;
+  instructions: string | null;
+  role_crewai: string | null;
+  goal_crewai: string | null;
+  backstory_crewai: string | null;
+  tools_crewai: unknown;
 }
 
 interface ClientTool {
@@ -92,6 +107,172 @@ interface ClientTool {
   actif: boolean;
 }
 
+// ============ Sub-component for team accordion (respects hooks rules) ============
+interface TeamAccordionItemProps {
+  team: CrewDeployment;
+  teamAgents: AgentDeployment[];
+  onEditTeam: (team: CrewDeployment) => void;
+  onDeleteTeam: (id: string) => void;
+  onAddAgent: (teamId: string) => void;
+  onEditAgent: (teamId: string, agent: AgentDeployment) => void;
+  onDeleteAgent: (id: string) => void;
+}
+
+function TeamAccordionItem({
+  team,
+  teamAgents,
+  onEditTeam,
+  onDeleteTeam,
+  onAddAgent,
+  onEditAgent,
+  onDeleteAgent,
+}: TeamAccordionItemProps) {
+  // Compute team composition for validation (hook is now at component top level)
+  const teamCompositionAgents: TeamCompositionAgent[] = useMemo(() => 
+    teamAgents.map(a => ({
+      id: a.id,
+      nom_agent: a.nom,
+      agent_type: (a.agent_type || "specialist") as "orchestrator" | "specialist",
+    })), [teamAgents]);
+  
+  const composition = useTeamComposition(teamCompositionAgents);
+
+  return (
+    <AccordionItem value={team.id} className="border rounded-lg">
+      <AccordionTrigger className="px-4 hover:no-underline">
+        <div className="flex items-center gap-3 flex-1">
+          <Users className="w-5 h-5 text-primary" />
+          <div className="text-left">
+            <p className="font-medium">{team.nom}</p>
+            <p className="text-sm text-muted-foreground">
+              {teamAgents.length} agent(s) • {team.description || "Pas de description"}
+            </p>
+          </div>
+          <div className="ml-auto mr-4 flex items-center gap-2">
+            <TeamCompositionBadge composition={composition} />
+            <Badge variant={team.actif ? "default" : "secondary"}>
+              {team.actif ? "Active" : "Inactive"}
+            </Badge>
+          </div>
+        </div>
+      </AccordionTrigger>
+      <AccordionContent className="px-4 pb-4">
+        <div className="space-y-4">
+          {/* Composition Validator */}
+          {!composition.isValid && (
+            <TeamCompositionValidator composition={composition} showDetails={true} />
+          )}
+          
+          {/* Team actions */}
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => onEditTeam(team)}>
+              <Pencil className="w-4 h-4 mr-1" />
+              Modifier
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-destructive"
+              onClick={() => onDeleteTeam(team.id)}
+            >
+              <Trash2 className="w-4 h-4 mr-1" />
+              Supprimer
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              className="ml-auto"
+              onClick={() => onAddAgent(team.id)}
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Ajouter un agent
+            </Button>
+          </div>
+
+          {/* Agents list */}
+          {teamAgents.length === 0 ? (
+            <div className="text-center py-4 text-muted-foreground border rounded-lg bg-muted/20">
+              <Bot className="w-8 h-8 mx-auto mb-2 opacity-50" />
+              <p className="text-sm">Aucun agent dans cette équipe</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {teamAgents.map((agent) => {
+                const isOrchestrator = agent.agent_type === "orchestrator";
+                return (
+                  <div
+                    key={agent.id}
+                    className={cn(
+                      "flex items-center gap-3 p-3 border rounded-lg transition-all",
+                      isOrchestrator 
+                        ? "bg-gradient-to-r from-accent/10 to-primary/5 border-accent/30"
+                        : "bg-card"
+                    )}
+                  >
+                    <GripVertical className="w-4 h-4 text-muted-foreground cursor-grab" />
+                    <div className={cn(
+                      "w-8 h-8 rounded-full flex items-center justify-center",
+                      isOrchestrator ? "bg-accent/20" : "bg-primary/10"
+                    )}>
+                      {isOrchestrator ? (
+                        <Crown className="w-4 h-4 text-accent" />
+                      ) : (
+                        <Wrench className="w-4 h-4 text-primary" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium">
+                          {agent.prenom ? `${agent.prenom} - ` : ""}{agent.nom}
+                        </p>
+                        <Badge 
+                          variant="outline" 
+                          className={cn(
+                            "text-xs",
+                            isOrchestrator 
+                              ? "border-accent text-accent" 
+                              : "border-primary text-primary"
+                          )}
+                        >
+                          {isOrchestrator ? "Orchestrateur" : "Spécialiste"}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground truncate">
+                        {agent.mission || agent.description}
+                      </p>
+                    </div>
+                    <Badge variant={agent.actif ? "default" : "secondary"}>
+                      {agent.actif ? "Actif" : "Inactif"}
+                    </Badge>
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => onEditAgent(team.id, agent)}
+                      >
+                        <Settings className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive"
+                        onClick={() => onDeleteAgent(agent.id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </AccordionContent>
+    </AccordionItem>
+  );
+}
+
+// ============ Main Component ============
 export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
   const queryClient = useQueryClient();
   const [showTeamDialog, setShowTeamDialog] = useState(false);
@@ -129,7 +310,11 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("agent_deployments")
-        .select("*")
+        .select(`
+          id, crew_deployment_id, source_agent_id, nom, prenom, agent_type,
+          description, mission, instructions, role_crewai, goal_crewai, 
+          backstory_crewai, tools_crewai, ordre_dans_parent, actif, deployed_at
+        `)
         .eq("client_id", clientId)
         .order("ordre_dans_parent", { ascending: true });
       if (error) throw error;
@@ -139,19 +324,20 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
 
   // Fetch library agents (templates)
   const { data: libraryAgents = [] } = useQuery({
-    queryKey: ["agents-library-public"],
+    queryKey: ["agents-library-for-deployment"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("agents")
-        .select("id, nom, nom_agent, description, categorie, mission, parent_agent_id, niveau")
-        .or("est_public.eq.true,usage_type.eq.client")
-        .is("parent_agent_id", null) // Only root agents
+        .select(`
+          id, nom, nom_agent, prenom, agent_type, description, categorie, 
+          mission, instructions, role_crewai, goal_crewai, backstory_crewai, tools_crewai
+        `)
+        .eq("actif", true)
+        .or("est_public.eq.true,usage_type.eq.client,usage_type.eq.mixed")
+        .order("agent_type", { ascending: false }) // orchestrator first
         .order("nom");
       if (error) throw error;
-      return (data || []).map(a => ({
-        ...a,
-        nom_agent: a.nom_agent || a.nom
-      })) as LibraryAgent[];
+      return (data || []) as LibraryAgent[];
     },
   });
 
@@ -227,8 +413,8 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
         const { error } = await supabase
           .from("agent_deployments")
           .update({
-            nom: data.nom_personnalise || sourceAgent?.nom || "Agent",
-            instructions: data.instructions_supplementaires || null,
+            nom: data.nom_personnalise || editingAgent.nom,
+            instructions: data.instructions_supplementaires || editingAgent.instructions,
             actif: data.actif,
           })
           .eq("id", editingAgent.id);
@@ -240,15 +426,21 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
         const existingAgents = deployedAgents.filter((a) => a.crew_deployment_id === data.crew_deployment_id);
         const maxOrdre = existingAgents.length > 0 ? Math.max(...existingAgents.map((a) => a.ordre_dans_parent)) : -1;
         
-        const { error } = await supabase.from("agent_deployments").insert({
+        // Copy all CrewAI fields from source agent
+        const { error } = await (supabase.from("agent_deployments") as any).insert({
           source_agent_id: data.source_agent_id,
           client_id: clientId,
           crew_deployment_id: data.crew_deployment_id,
           nom: data.nom_personnalise || sourceAgent.nom,
-          prenom: null,
+          prenom: sourceAgent.prenom,
+          agent_type: sourceAgent.agent_type,
           description: sourceAgent.description,
           mission: sourceAgent.mission,
-          instructions: data.instructions_supplementaires || null,
+          instructions: data.instructions_supplementaires || sourceAgent.instructions,
+          role_crewai: sourceAgent.role_crewai,
+          goal_crewai: sourceAgent.goal_crewai,
+          backstory_crewai: sourceAgent.backstory_crewai,
+          tools_crewai: sourceAgent.tools_crewai,
           actif: data.actif,
           ordre_dans_parent: maxOrdre + 1,
           deployed_at: new Date().toISOString(),
@@ -374,114 +566,26 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
         </Card>
       ) : (
         <Accordion type="multiple" className="space-y-4">
-          {teams.map((team) => {
-            const teamAgents = getTeamAgents(team.id);
-            return (
-              <AccordionItem key={team.id} value={team.id} className="border rounded-lg">
-                <AccordionTrigger className="px-4 hover:no-underline">
-                  <div className="flex items-center gap-3 flex-1">
-                    <Users className="w-5 h-5 text-primary" />
-                    <div className="text-left">
-                      <p className="font-medium">{team.nom}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {teamAgents.length} agent(s) • {team.description || "Pas de description"}
-                      </p>
-                    </div>
-                    <Badge variant={team.actif ? "default" : "secondary"} className="ml-auto mr-4">
-                      {team.actif ? "Active" : "Inactive"}
-                    </Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 pb-4">
-                  <div className="space-y-4">
-                    {/* Team actions */}
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={() => handleOpenTeamDialog(team)}>
-                        <Pencil className="w-4 h-4 mr-1" />
-                        Modifier
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-destructive"
-                        onClick={() => {
-                          if (confirm("Supprimer cette équipe et tous ses agents ?")) {
-                            deleteTeamMutation.mutate(team.id);
-                          }
-                        }}
-                      >
-                        <Trash2 className="w-4 h-4 mr-1" />
-                        Supprimer
-                      </Button>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        className="ml-auto"
-                        onClick={() => handleOpenAgentDialog(team.id)}
-                      >
-                        <Plus className="w-4 h-4 mr-1" />
-                        Ajouter un agent
-                      </Button>
-                    </div>
-
-                    {/* Agents list */}
-                    {teamAgents.length === 0 ? (
-                      <div className="text-center py-4 text-muted-foreground border rounded-lg bg-muted/20">
-                        <Bot className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                        <p className="text-sm">Aucun agent dans cette équipe</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {teamAgents.map((agent) => (
-                          <div
-                            key={agent.id}
-                            className="flex items-center gap-3 p-3 border rounded-lg bg-card"
-                          >
-                            <GripVertical className="w-4 h-4 text-muted-foreground cursor-grab" />
-                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                              <Bot className="w-4 h-4 text-primary" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium">
-                                {agent.prenom ? `${agent.prenom} - ` : ""}{agent.nom}
-                              </p>
-                              <p className="text-sm text-muted-foreground truncate">
-                                {agent.mission || agent.description}
-                              </p>
-                            </div>
-                            <Badge variant={agent.actif ? "default" : "secondary"}>
-                              {agent.actif ? "Actif" : "Inactif"}
-                            </Badge>
-                            <div className="flex gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleOpenAgentDialog(team.id, agent)}
-                              >
-                                <Settings className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="text-destructive"
-                                onClick={() => {
-                                  if (confirm("Retirer cet agent de l'équipe ?")) {
-                                    deleteAgentMutation.mutate(agent.id);
-                                  }
-                                }}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-            );
-          })}
+          {teams.map((team) => (
+            <TeamAccordionItem
+              key={team.id}
+              team={team}
+              teamAgents={getTeamAgents(team.id)}
+              onEditTeam={handleOpenTeamDialog}
+              onDeleteTeam={(id) => {
+                if (confirm("Supprimer cette équipe et tous ses agents ?")) {
+                  deleteTeamMutation.mutate(id);
+                }
+              }}
+              onAddAgent={(teamId) => handleOpenAgentDialog(teamId)}
+              onEditAgent={(teamId, agent) => handleOpenAgentDialog(teamId, agent)}
+              onDeleteAgent={(id) => {
+                if (confirm("Retirer cet agent de l'équipe ?")) {
+                  deleteAgentMutation.mutate(id);
+                }
+              }}
+            />
+          ))}
         </Accordion>
       )}
 
@@ -553,20 +657,48 @@ export function ClientTeamsManager({ clientId }: ClientTeamsManagerProps) {
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner un agent..." />
                   </SelectTrigger>
-                  <SelectContent>
-                    {libraryAgents.map((agent) => (
-                      <SelectItem key={agent.id} value={agent.id}>
-                        <div className="flex items-center gap-2">
-                          <Bot className="w-4 h-4" />
-                          <span>{agent.nom_agent || agent.nom}</span>
-                          {agent.categorie && (
-                            <Badge variant="outline" className="text-xs">
-                              {agent.categorie}
+                  <SelectContent className="max-h-[300px]">
+                    {/* Orchestrators first */}
+                    {libraryAgents.filter(a => a.agent_type === "orchestrator").length > 0 && (
+                      <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground border-b">
+                        Orchestrateurs
+                      </div>
+                    )}
+                    {libraryAgents
+                      .filter(a => a.agent_type === "orchestrator")
+                      .map((agent) => (
+                        <SelectItem key={agent.id} value={agent.id}>
+                          <div className="flex items-center gap-2">
+                            <Crown className="w-4 h-4 text-accent" />
+                            <span>{agent.prenom || agent.nom}</span>
+                            <Badge variant="outline" className="text-xs border-accent text-accent">
+                              Orchestrateur
                             </Badge>
-                          )}
-                        </div>
-                      </SelectItem>
-                    ))}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    
+                    {/* Specialists */}
+                    {libraryAgents.filter(a => a.agent_type === "specialist").length > 0 && (
+                      <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground border-b mt-2">
+                        Spécialistes
+                      </div>
+                    )}
+                    {libraryAgents
+                      .filter(a => a.agent_type === "specialist")
+                      .map((agent) => (
+                        <SelectItem key={agent.id} value={agent.id}>
+                          <div className="flex items-center gap-2">
+                            <Wrench className="w-4 h-4 text-primary" />
+                            <span>{agent.prenom || agent.nom}</span>
+                            {agent.categorie && (
+                              <Badge variant="outline" className="text-xs">
+                                {agent.categorie}
+                              </Badge>
+                            )}
+                          </div>
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               </div>
