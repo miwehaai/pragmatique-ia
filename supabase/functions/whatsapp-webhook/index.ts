@@ -17,7 +17,8 @@ interface ClientLookupResult {
   clientName?: string;
   userName?: string;
   role?: string;
-  source: "user" | "client" | "unknown";
+  source: "user" | "client" | "admin" | "unknown";
+  isAdmin?: boolean;
 }
 
 // Normalize phone number for comparison
@@ -47,6 +48,20 @@ async function lookupClientByPhone(
   const normalizedPhone = normalizePhone(phone);
   
   console.log(`Looking up client for phone: ${normalizedPhone} (original: ${phone})`);
+  
+  // PRIORITY 0: Check for IA Partners admin phone numbers
+  const adminPhones = ["0695048359", "+33695048359"];
+  if (adminPhones.includes(normalizedPhone) || adminPhones.includes(phone)) {
+    console.log(`Admin phone detected: ${normalizedPhone}`);
+    return {
+      found: true,
+      clientName: "IA Partners",
+      userName: "Admin IA Partners",
+      role: "admin",
+      source: "admin",
+      isAdmin: true,
+    };
+  }
   
   // Priority 1: Search in utilisateurs_client by telephone - must be active user
   const { data: userMatch, error: userError } = await supabase
