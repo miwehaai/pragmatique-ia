@@ -435,15 +435,17 @@ serve(async (req) => {
       // Log the lookup attempt for audit
       console.log(`Client lookup result for ${phone.substring(0, 6)}****: found=${clientContext.found}, source=${clientContext.source}`);
 
-      // Handle unidentified users
+      // Handle unidentified users - no deployed agent for this phone number
       if (!clientContext.found) {
-        const refusalMessage = `Bonjour ! Ce numéro n'est pas encore enregistré dans notre système IA Partners.
+        const refusalMessage = `Bonjour ! 👋
 
-Pour accéder à votre espace personnel, veuillez :
-1. Contacter votre administrateur pour ajouter votre numéro
-2. Ou vous connecter sur pragmatique-ia.lovable.app
+Aucun agent IA déployé n'est associé à ce numéro de téléphone.
 
-À bientôt ! 🤖`;
+Pour toute demande concernant votre compte ou pour activer l'accès WhatsApp, vous pouvez contacter l'équipe IA Partners :
+📧 contact@ia-partners.fr
+🌐 pragmatique-ia.lovable.app
+
+Nous serons ravis de vous accompagner ! 🤖`;
         
         await sendWhatsAppMessage(phone, refusalMessage);
         
