@@ -53,6 +53,7 @@ import {
   Image as ImageIcon,
   UserCheck,
   Wand2,
+  RefreshCw,
 } from "lucide-react";
 import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
 import { syncAgentToDeployments } from "@/hooks/useTemplateSyncToDeployments";
@@ -190,6 +191,7 @@ export default function AdminAgentsLibrary() {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [usageFilter, setUsageFilter] = useState<string>("all");
+  const [isSyncing, setIsSyncing] = useState(false);
 
   // Open AI Designer for editing
   const handleOpenAIDesigner = (agent?: LibraryAgent) => {
@@ -1315,10 +1317,76 @@ export default function AdminAgentsLibrary() {
             </TabsContent>
           </Tabs>
 
-          <DialogFooter className="mt-6">
-            <Button variant="outline" onClick={handleCloseEditor}>
-              Annuler
-            </Button>
+          <DialogFooter className="mt-6 flex-wrap gap-2">
+            <div className="flex gap-2 w-full sm:w-auto">
+              <Button variant="outline" onClick={handleCloseEditor}>
+                Annuler
+              </Button>
+              {editingAgent && (
+                <Button 
+                  variant="secondary" 
+                  onClick={async () => {
+                    if (!editingAgent) return;
+                    setIsSyncing(true);
+                    try {
+                      // Build template data from current form
+                      const templateData = {
+                        nom: form.nom_agent,
+                        prenom: form.prenom,
+                        description: form.description,
+                        mission: form.mission,
+                        instructions: form.instructions,
+                        limites: form.limites,
+                        sources_donnees: form.sources_donnees,
+                        role_crewai: form.role_crewai,
+                        goal_crewai: form.goal_crewai,
+                        backstory_crewai: form.backstory_crewai,
+                        tools_crewai: form.tools_crewai,
+                        allow_delegation: form.allow_delegation,
+                        max_iter: form.max_iter,
+                        max_rpm: form.max_rpm,
+                        config_crewai: {
+                          ...form.config_crewai,
+                          tone: form.tone,
+                          personality_traits: form.personality_traits,
+                          communication_style: form.communication_style,
+                          expertise_domain: form.expertise_domain,
+                        },
+                        version: form.version,
+                        vision_enabled: form.vision_enabled,
+                        vision_model: form.vision_model,
+                        vision_instructions: form.vision_instructions,
+                        image_generation_enabled: form.image_generation_enabled,
+                        comfyui_workflows: form.comfyui_workflows,
+                        default_image_style: form.default_image_style,
+                        image_quality_preset: form.image_quality_preset,
+                        requires_human_validation: form.requires_human_validation,
+                        validation_types: form.validation_types,
+                      };
+                      const result = await syncAgentToDeployments(editingAgent.id, templateData, { silent: false });
+                      if (!result.success) {
+                        toast.error(result.error || "Erreur de synchronisation");
+                      } else if (result.syncedCount === 0) {
+                        toast.info("Aucun déploiement actif à mettre à jour");
+                      }
+                    } catch (error: any) {
+                      toast.error(error.message || "Erreur lors de la synchronisation");
+                    } finally {
+                      setIsSyncing(false);
+                    }
+                  }}
+                  disabled={isSyncing}
+                  title="Propager les modifications vers tous les agents déployés"
+                >
+                  {isSyncing ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                  )}
+                  Mettre à jour les déploiements
+                </Button>
+              )}
+            </div>
             <Button onClick={handleSubmit} disabled={saveMutation.isPending}>
               {saveMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {editingAgent ? "Enregistrer" : "Créer l'agent"}
