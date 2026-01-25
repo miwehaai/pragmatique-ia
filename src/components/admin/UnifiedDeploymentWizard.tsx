@@ -54,6 +54,7 @@ import {
 import { useTeamComposition, type TeamCompositionAgent } from "@/hooks/useTeamComposition";
 import { TeamCompositionValidator } from "./TeamCompositionValidator";
 import { AgentStatusIndicator, type AgentHealthStatus } from "./AgentHealthBadge";
+import { MultimodalCapabilitiesBadge } from "./MultimodalCapabilitiesBadge";
 
 // ============ Types ============
 interface ValidationResult {
@@ -90,6 +91,15 @@ interface AgentInfo {
   mission?: string | null;
   instructions?: string | null;
   actif?: boolean | null;
+  // Multimodal capabilities
+  vision_enabled?: boolean | null;
+  vision_model?: string | null;
+  vision_instructions?: string | null;
+  image_generation_enabled?: boolean | null;
+  comfyui_workflows?: string[] | null;
+  default_image_style?: string | null;
+  image_quality_preset?: string | null;
+  modalities?: string[] | null;
 }
 
 interface CrewMemberRaw {
@@ -221,7 +231,15 @@ export function UnifiedDeploymentWizard({
             tools_crewai,
             mission,
             instructions,
-            actif
+            actif,
+            vision_enabled,
+            vision_model,
+            vision_instructions,
+            image_generation_enabled,
+            comfyui_workflows,
+            default_image_style,
+            image_quality_preset,
+            modalities
           )
         `)
         .eq("crew_id", crew.id)
@@ -714,6 +732,15 @@ export function UnifiedDeploymentWizard({
             deployment_target: serverType,
             endpoint_url: serverType === "external" ? externalEndpoint : null,
             notes: usageType === "internal" ? JSON.stringify(internalContext) : null,
+            // Sync multimodal capabilities from source agent
+            vision_enabled: agent.vision_enabled,
+            vision_model: agent.vision_model,
+            vision_instructions: agent.vision_instructions,
+            image_generation_enabled: agent.image_generation_enabled,
+            comfyui_workflows: agent.comfyui_workflows,
+            default_image_style: agent.default_image_style,
+            image_quality_preset: agent.image_quality_preset,
+            modalities: agent.modalities,
           })
           .select("id")
           .single();
@@ -1069,7 +1096,18 @@ export function UnifiedDeploymentWizard({
                                   </div>
                                 </div>
                               </div>
-                              <div className="flex gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {/* Multimodal capabilities indicator */}
+                                <MultimodalCapabilitiesBadge
+                                  capabilities={{
+                                    vision_enabled: agent.vision_enabled,
+                                    vision_model: agent.vision_model,
+                                    image_generation_enabled: agent.image_generation_enabled,
+                                    comfyui_workflows: agent.comfyui_workflows,
+                                    modalities: agent.modalities,
+                                  }}
+                                  size="sm"
+                                />
                                 {hasInstructions && <Badge variant="secondary">Instructions ✓</Badge>}
                                 {hasTools && <Badge variant="secondary">{agent.tools_crewai.length} outils</Badge>}
                                 <Badge variant={hasCrewAI ? "default" : "destructive"}>

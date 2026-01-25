@@ -34,8 +34,10 @@ import {
   Building2,
   Timer,
   TrendingUp,
+  Palette,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MultimodalCapabilitiesBadge, type MultimodalCapabilities } from "./MultimodalCapabilitiesBadge";
 
 interface AgentDeployment {
   id: string;
@@ -53,12 +55,20 @@ interface AgentDeployment {
   actif: boolean | null;
   killswitch_activated: boolean | null;
   created_at: string | null;
+  // Multimodal capabilities
+  vision_enabled: boolean | null;
+  vision_model: string | null;
+  image_generation_enabled: boolean | null;
+  comfyui_workflows: string[] | null;
+  modalities: string[] | null;
   clients?: {
     nom_entreprise: string;
     crewai_endpoint?: string | null;
   };
   agents?: {
     nom: string;
+    vision_enabled?: boolean | null;
+    image_generation_enabled?: boolean | null;
   };
 }
 
@@ -89,13 +99,17 @@ export function DeploymentsDashboard() {
   const [activeTab, setActiveTab] = useState<"all" | "agents" | "crews">("all");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Fetch agent deployments
+  // Fetch agent deployments with multimodal fields
   const { data: agentDeployments = [], isLoading: loadingAgents } = useQuery({
     queryKey: ["dashboard-agent-deployments"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("agent_deployments")
-        .select("*, clients(nom_entreprise, crewai_endpoint), agents:source_agent_id(nom)")
+        .select(`
+          *,
+          clients(nom_entreprise, crewai_endpoint),
+          agents:source_agent_id(nom, vision_enabled, image_generation_enabled)
+        `)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data as AgentDeployment[];
@@ -485,6 +499,7 @@ export function DeploymentsDashboard() {
                           <TableHeader>
                             <TableRow>
                               <TableHead>Agent</TableHead>
+                              <TableHead>Capacités</TableHead>
                               <TableHead>Client</TableHead>
                               <TableHead>Cible</TableHead>
                               <TableHead>Statut</TableHead>
@@ -500,6 +515,18 @@ export function DeploymentsDashboard() {
                                     <Bot className="w-4 h-4 text-primary" />
                                     <span className="font-medium">{deploy.nom || deploy.agents?.nom || "-"}</span>
                                   </div>
+                                </TableCell>
+                                <TableCell>
+                                  <MultimodalCapabilitiesBadge
+                                    capabilities={{
+                                      vision_enabled: deploy.vision_enabled ?? deploy.agents?.vision_enabled,
+                                      vision_model: deploy.vision_model,
+                                      image_generation_enabled: deploy.image_generation_enabled ?? deploy.agents?.image_generation_enabled,
+                                      comfyui_workflows: deploy.comfyui_workflows,
+                                      modalities: deploy.modalities,
+                                    }}
+                                    size="sm"
+                                  />
                                 </TableCell>
                                 <TableCell>
                                   <div className="flex items-center gap-2">
@@ -729,6 +756,7 @@ export function DeploymentsDashboard() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Agent</TableHead>
+                          <TableHead>Capacités</TableHead>
                           <TableHead>Client</TableHead>
                           <TableHead>Cible</TableHead>
                           <TableHead>Statut</TableHead>
@@ -744,6 +772,18 @@ export function DeploymentsDashboard() {
                                 <Bot className="w-4 h-4 text-primary" />
                                 <span className="font-medium">{deploy.nom || deploy.agents?.nom || "-"}</span>
                               </div>
+                            </TableCell>
+                            <TableCell>
+                              <MultimodalCapabilitiesBadge
+                                capabilities={{
+                                  vision_enabled: deploy.vision_enabled ?? deploy.agents?.vision_enabled,
+                                  vision_model: deploy.vision_model,
+                                  image_generation_enabled: deploy.image_generation_enabled ?? deploy.agents?.image_generation_enabled,
+                                  comfyui_workflows: deploy.comfyui_workflows,
+                                  modalities: deploy.modalities,
+                                }}
+                                size="sm"
+                              />
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-2">
