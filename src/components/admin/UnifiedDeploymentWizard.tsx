@@ -100,6 +100,12 @@ interface AgentInfo {
   default_image_style?: string | null;
   image_quality_preset?: string | null;
   modalities?: string[] | null;
+  // Memory and learning
+  use_memory?: boolean | null;
+  memory_type?: string | null;
+  memory_config?: any;
+  learning_enabled?: boolean | null;
+  learning_config?: any;
 }
 
 interface CrewMemberRaw {
@@ -239,7 +245,12 @@ export function UnifiedDeploymentWizard({
             comfyui_workflows,
             default_image_style,
             image_quality_preset,
-            modalities
+            modalities,
+            use_memory,
+            memory_type,
+            memory_config,
+            learning_enabled,
+            learning_config
           )
         `)
         .eq("crew_id", crew.id)
@@ -741,6 +752,12 @@ export function UnifiedDeploymentWizard({
             default_image_style: agent.default_image_style,
             image_quality_preset: agent.image_quality_preset,
             modalities: agent.modalities,
+            // Sync memory and learning capabilities
+            use_memory: agent.use_memory ?? true,
+            memory_type: agent.memory_type ?? 'long_term',
+            memory_config: agent.memory_config ?? { max_context_tokens: 8000, retention_days: 90, persist_learnings: true },
+            learning_enabled: agent.learning_enabled ?? true,
+            learning_config: agent.learning_config ?? { auto_improve: true, track_success_patterns: true, adapt_to_client: true },
           })
           .select("id")
           .single();
