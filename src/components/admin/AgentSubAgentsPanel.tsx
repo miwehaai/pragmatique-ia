@@ -11,6 +11,12 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Input } from "@/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Plus,
   X,
@@ -29,14 +35,24 @@ import {
   Calendar,
   CheckCircle,
   GripVertical,
+  Info,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
-import { useSubAgents, useAgentSubAgents, SubAgent } from "@/hooks/useSubAgents";
+import { useSubAgents, useAgentSubAgents } from "@/hooks/useSubAgents";
 
 const CAPABILITY_COLORS: Record<string, string> = {
   tool: "bg-blue-500",
   skill: "bg-purple-500",
   knowledge: "bg-green-500",
   action: "bg-orange-500",
+};
+
+const CAPABILITY_LABELS: Record<string, string> = {
+  tool: "Outil",
+  skill: "Compétence",
+  knowledge: "Connaissance",
+  action: "Action",
 };
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -82,6 +98,9 @@ export function AgentSubAgentsPanel({
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [selectedToAdd, setSelectedToAdd] = useState<string[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterType, setFilterType] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchSubAgents();
@@ -95,8 +114,26 @@ export function AgentSubAgentsPanel({
     (sa) => !linkedSubAgents.some((l) => l.sub_agent_id === sa.id)
   );
 
+  const filteredAvailable = availableSubAgents.filter((sa) => {
+    const matchesSearch = searchTerm === "" || 
+      sa.nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      sa.description?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesType = !filterType || sa.capability_type === filterType;
+    return matchesSearch && matchesType;
+  });
+
+  // Group linked sub-agents by type
+  const groupedLinked = linkedSubAgents.reduce((acc, link) => {
+    const type = link.sub_agent?.capability_type || "other";
+    if (!acc[type]) acc[type] = [];
+    acc[type].push(link);
+    return acc;
+  }, {} as Record<string, typeof linkedSubAgents>);
+
   const handleOpenAddDialog = () => {
     setSelectedToAdd([]);
+    setSearchTerm("");
+    setFilterType(null);
     setIsAddDialogOpen(true);
   };
 
@@ -125,6 +162,8 @@ export function AgentSubAgentsPanel({
     );
   }
 
+  const typeOrder = ["tool", "skill", "action", "knowledge"];
+
   return (
     <div className={className}>
       <div className="flex items-center justify-between mb-4">
@@ -133,7 +172,7 @@ export function AgentSubAgentsPanel({
             Sous-agents de {agentName || "l'agent"}
           </h4>
           <p className="text-sm text-muted-foreground">
-            {linkedSubAgents.length} capacité(s) assignée(s)
+            {linkedSubAgents.length} capacité(s) assignée(s) sur {subAgents.length} disponibles
           </p>
         </div>
         <Button onClick={handleOpenAddDialog} size="sm" variant="outline">
@@ -158,76 +197,166 @@ export function AgentSubAgentsPanel({
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-2">
-          {linkedSubAgents.map((link) => {
-            const sa = link.sub_agent;
-            if (!sa) return null;
-
-            const IconComp = getIconComponent(sa.icon_name);
-            const bgColor = CAPABILITY_COLORS[sa.capability_type] || "bg-gray-500";
+        <div className="space-y-4">
+          {typeOrder.map((type) => {
+            const links = groupedLinked[type];
+            if (!links || links.length === 0) return null;
 
             return (
-              <Card
-                key={link.id}
-                className="hover:shadow-sm transition-shadow"
-              >
-                <CardContent className="p-3 flex items-center gap-3">
-                  <GripVertical className="w-4 h-4 text-muted-foreground cursor-move" />
-                  <div className={`p-2 rounded-lg ${bgColor}`}>
-                    <IconComp className="w-4 h-4 text-white" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-sm">{sa.nom}</span>
-                      <Badge variant="outline" className="text-xs">
-                        {sa.capability_type}
-                      </Badge>
-                    </div>
-                    {sa.description && (
-                      <p className="text-xs text-muted-foreground truncate">
-                        {sa.description}
-                      </p>
-                    )}
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-destructive hover:text-destructive"
-                    onClick={() => handleRemove(link.id)}
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                </CardContent>
-              </Card>
+              <div key={type}>
+                <div className="flex items-center gap-2 mb-2">
+                  <Badge className={`${CAPABILITY_COLORS[type]} text-white text-xs`}>
+                    {CAPABILITY_LABELS[type] || type}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {links.length} élément(s)
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {links.map((link) => {
+                    const sa = link.sub_agent;
+                    if (!sa) return null;
+
+                    const IconComp = getIconComponent(sa.icon_name);
+                    const bgColor = CAPABILITY_COLORS[sa.capability_type] || "bg-gray-500";
+                    const isExpanded = expandedId === link.id;
+
+                    return (
+                      <Card
+                        key={link.id}
+                        className="hover:shadow-sm transition-shadow"
+                      >
+                        <CardContent className="p-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <GripVertical className="w-3.5 h-3.5 text-muted-foreground cursor-move flex-shrink-0" />
+                            <div className={`p-1.5 rounded-md ${bgColor}`}>
+                              <IconComp className="w-3.5 h-3.5 text-white" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <span className="font-medium text-sm">{sa.nom}</span>
+                              {sa.description && (
+                                <p className="text-xs text-muted-foreground truncate">
+                                  {sa.description}
+                                </p>
+                              )}
+                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6"
+                                  onClick={() => setExpandedId(isExpanded ? null : link.id)}
+                                >
+                                  {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Voir les détails</TooltipContent>
+                            </Tooltip>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-destructive hover:text-destructive"
+                              onClick={() => handleRemove(link.id)}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                          
+                          {isExpanded && (
+                            <div className="mt-3 pt-3 border-t space-y-2">
+                              {sa.instructions && (
+                                <div>
+                                  <span className="text-xs font-medium text-muted-foreground">Instructions:</span>
+                                  <p className="text-xs mt-0.5">{sa.instructions}</p>
+                                </div>
+                              )}
+                              {sa.tools_config && sa.tools_config.length > 0 && (
+                                <div>
+                                  <span className="text-xs font-medium text-muted-foreground">Outils:</span>
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {sa.tools_config.map((tool, i) => (
+                                      <Badge key={i} variant="secondary" className="text-xs">
+                                        {tool}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </div>
       )}
 
-      {/* Dialog d'ajout */}
+      {/* Dialog d'ajout avec recherche et filtres */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Ajouter des sous-agents</DialogTitle>
           </DialogHeader>
 
-          <ScrollArea className="max-h-[400px]">
-            {availableSubAgents.length === 0 ? (
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Rechercher..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            
+            <div className="flex gap-1.5 flex-wrap">
+              <Badge
+                variant={filterType === null ? "default" : "outline"}
+                className="cursor-pointer"
+                onClick={() => setFilterType(null)}
+              >
+                Tous ({availableSubAgents.length})
+              </Badge>
+              {Object.entries(CAPABILITY_LABELS).map(([type, label]) => {
+                const count = availableSubAgents.filter(sa => sa.capability_type === type).length;
+                if (count === 0) return null;
+                return (
+                  <Badge
+                    key={type}
+                    variant={filterType === type ? "default" : "outline"}
+                    className={`cursor-pointer ${filterType === type ? CAPABILITY_COLORS[type] : ""}`}
+                    onClick={() => setFilterType(filterType === type ? null : type)}
+                  >
+                    {label} ({count})
+                  </Badge>
+                );
+              })}
+            </div>
+          </div>
+
+          <ScrollArea className="max-h-[350px]">
+            {filteredAvailable.length === 0 ? (
               <p className="text-center text-muted-foreground py-8">
-                Tous les sous-agents sont déjà assignés.
+                {availableSubAgents.length === 0 
+                  ? "Tous les sous-agents sont déjà assignés."
+                  : "Aucun résultat pour cette recherche."}
               </p>
             ) : (
-              <div className="space-y-2">
-                {availableSubAgents.map((sa) => {
+              <div className="space-y-1.5">
+                {filteredAvailable.map((sa) => {
                   const IconComp = getIconComponent(sa.icon_name);
-                  const bgColor =
-                    CAPABILITY_COLORS[sa.capability_type] || "bg-gray-500";
+                  const bgColor = CAPABILITY_COLORS[sa.capability_type] || "bg-gray-500";
                   const isSelected = selectedToAdd.includes(sa.id);
 
                   return (
                     <div
                       key={sa.id}
-                      className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors ${
                         isSelected
                           ? "bg-primary/10 border-primary"
                           : "hover:bg-muted/50"
@@ -235,18 +364,15 @@ export function AgentSubAgentsPanel({
                       onClick={() => handleToggleSubAgent(sa.id)}
                     >
                       <Checkbox checked={isSelected} />
-                      <div className={`p-2 rounded-lg ${bgColor}`}>
-                        <IconComp className="w-4 h-4 text-white" />
+                      <div className={`p-1.5 rounded-md ${bgColor}`}>
+                        <IconComp className="w-3.5 h-3.5 text-white" />
                       </div>
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-sm">{sa.nom}</span>
-                          <Badge variant="outline" className="text-xs">
-                            {sa.capability_type}
-                          </Badge>
                         </div>
                         {sa.description && (
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-xs text-muted-foreground truncate">
                             {sa.description}
                           </p>
                         )}
