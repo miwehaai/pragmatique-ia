@@ -1,0 +1,352 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { DeployedEntityEditor } from "./DeployedEntityEditor";
+import { DeploymentSubAgentsPanel } from "./DeploymentSubAgentsPanel";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import {
+  Bot,
+  Users,
+  ChevronDown,
+  Sparkles,
+  Building2,
+  Wrench,
+  CheckCircle,
+  XCircle,
+  AlertTriangle,
+  Loader2,
+  Eye,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export function EnhancedDeploymentsTab() {
+  const queryClient = useQueryClient();
+  const [expandedDeployment, setExpandedDeployment] = useState<string | null>(null);
+  const [editingEntity, setEditingEntity] = useState<{
+    type: "agent" | "crew";
+    id: string;
+    name: string;
+  } | null>(null);
+
+  // Fetch agent deployments with sub-agent count
+  const { data: agentDeployments = [], isLoading: loadingAgents } = useQuery({
+    queryKey: ["enhanced-agent-deployments"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("agent_deployments")
+        .select(`
+          *,
+          clients(nom_entreprise),
+          agents:source_agent_id(nom, agent_type)
+        `)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      // Get sub-agent counts
+      const deploymentIds = data?.map((d) => d.id) || [];
+      if (deploymentIds.length > 0) {
+        const { data: counts } = await supabase
+          .from("deployment_sub_agents")
+          .select("deployment_id")
+          .in("deployment_id", deploymentIds)
+          .eq("is_active", true);
+
+        const countMap: Record<string, number> = {};
+        counts?.forEach((c) => {
+          countMap[c.deployment_id] = (countMap[c.deployment_id] || 0) + 1;
+        });
+
+        return (data || []).map((d) => ({
+          ...d,
+          sub_agent_count: countMap[d.id] || 0,
+        }));
+      }
+
+      return data || [];
+    },
+  });
+
+  // Fetch crew deployments
+  const { data: crewDeployments = [], isLoading: loadingCrews } = useQuery({
+    queryKey: ["enhanced-crew-deployments"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("crew_deployments")
+        .select(`
+          *,
+          clients(nom_entreprise),
+          crews:source_crew_id(nom)
+        `)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  const getStatusBadge = (status: string | null, killswitch: boolean | null) => {
+    if (killswitch) {
+      return <Badge variant="destructive" className="gap-1"><AlertTriangle className="w-3 h-3" />Killswitch</Badge>;
+    }
+    switch (status) {
+      case "active":
+      case "deployed":
+        return <Badge variant="default" className="gap-1 bg-green-600"><CheckCircle className="w-3 h-3" />Actif</Badge>;
+      case "pending":
+        return <Badge variant="secondary" className="gap-1"><Loader2 className="w-3 h-3 animate-spin" />En attente</Badge>;
+      case "error":
+        return <Badge variant="destructive" className="gap-1"><XCircle className="w-3 h-3" />Erreur</Badge>;
+      default:
+        return <Badge variant="outline">{status || "Inconnu"}</Badge>;
+    }
+  };
+
+  const isLoading = loadingAgents || loadingCrews;
+
+  return (
+    <div className="space-y-6">
+      {/* Header Stats */}
+      <div className="grid grid-cols-3 gap-4">
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-primary/10">
+                <Bot className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{agentDeployments.length}</p>
+                <p className="text-sm text-muted-foreground">Agents déployés</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-purple-500/10">
+                <Users className="w-5 h-5 text-purple-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{crewDeployments.length}</p>
+                <p className="text-sm text-muted-foreground">Équipes déployées</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-blue-500/10">
+                <Wrench className="w-5 h-5 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">
+                  {agentDeployments.reduce((sum: number, d: any) => sum + (d.sub_agent_count || 0), 0)}
+                </p>
+                <p className="text-sm text-muted-foreground">Sous-agents actifs</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Deployments Tabs */}
+      <Tabs defaultValue="agents">
+        <TabsList>
+          <TabsTrigger value="agents" className="gap-2">
+            <Bot className="w-4 h-4" />
+            Agents ({agentDeployments.length})
+          </TabsTrigger>
+          <TabsTrigger value="crews" className="gap-2">
+            <Users className="w-4 h-4" />
+            Équipes ({crewDeployments.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="agents" className="mt-4">
+          {isLoading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : agentDeployments.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Bot className="w-12 h-12 mx-auto mb-3 opacity-50" />
+              <p>Aucun agent déployé</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {agentDeployments.map((deployment: any) => {
+                const client = Array.isArray(deployment.clients) ? deployment.clients[0] : deployment.clients;
+                const agent = Array.isArray(deployment.agents) ? deployment.agents[0] : deployment.agents;
+                const isExpanded = expandedDeployment === deployment.id;
+
+                return (
+                  <Collapsible
+                    key={deployment.id}
+                    open={isExpanded}
+                    onOpenChange={() => setExpandedDeployment(isExpanded ? null : deployment.id)}
+                  >
+                    <Card className="overflow-hidden">
+                      <CollapsibleTrigger asChild>
+                        <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors py-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2 rounded-lg bg-primary/10">
+                                <Bot className="w-4 h-4 text-primary" />
+                              </div>
+                              <div>
+                                <CardTitle className="text-base flex items-center gap-2">
+                                  {deployment.nom}
+                                  {agent?.agent_type === "orchestrator" && (
+                                    <Badge variant="outline" className="text-xs">Orchestrateur</Badge>
+                                  )}
+                                </CardTitle>
+                                <div className="flex items-center gap-2 mt-1">
+                                  {client?.nom_entreprise ? (
+                                    <Badge variant="secondary" className="text-xs gap-1">
+                                      <Building2 className="w-3 h-3" />
+                                      {client.nom_entreprise}
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline" className="text-xs">Interne</Badge>
+                                  )}
+                                  <Badge variant="outline" className="text-xs gap-1">
+                                    <Wrench className="w-3 h-3" />
+                                    {deployment.sub_agent_count || 0} sous-agents
+                                  </Badge>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              {getStatusBadge(deployment.status, deployment.killswitch_activated)}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingEntity({
+                                    type: "agent",
+                                    id: deployment.id,
+                                    name: deployment.nom,
+                                  });
+                                }}
+                              >
+                                <Sparkles className="w-4 h-4 mr-1 text-amber-500" />
+                                Modifier (IA)
+                              </Button>
+                              <ChevronDown className={cn(
+                                "w-5 h-5 transition-transform",
+                                isExpanded && "rotate-180"
+                              )} />
+                            </div>
+                          </div>
+                        </CardHeader>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <CardContent className="pt-0 border-t">
+                          <DeploymentSubAgentsPanel
+                            deploymentId={deployment.id}
+                            deploymentName={deployment.nom}
+                          />
+                        </CardContent>
+                      </CollapsibleContent>
+                    </Card>
+                  </Collapsible>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="crews" className="mt-4">
+          {isLoading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : crewDeployments.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Users className="w-12 h-12 mx-auto mb-3 opacity-50" />
+              <p>Aucune équipe déployée</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Équipe</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Statut</TableHead>
+                  <TableHead>Déployé le</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {crewDeployments.map((deployment: any) => {
+                  const client = Array.isArray(deployment.clients) ? deployment.clients[0] : deployment.clients;
+                  const crew = Array.isArray(deployment.crews) ? deployment.crews[0] : deployment.crews;
+
+                  return (
+                    <TableRow key={deployment.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4 text-purple-600" />
+                          <span className="font-medium">{deployment.nom}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {client?.nom_entreprise || <span className="text-muted-foreground">Interne</span>}
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(deployment.status, deployment.killswitch_activated)}
+                      </TableCell>
+                      <TableCell>
+                        {deployment.deployed_at && format(new Date(deployment.deployed_at), "Pp", { locale: fr })}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setEditingEntity({
+                            type: "crew",
+                            id: deployment.id,
+                            name: deployment.nom,
+                          })}
+                        >
+                          <Sparkles className="w-4 h-4 mr-1 text-amber-500" />
+                          Modifier (IA)
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* AI Editor Dialog */}
+      {editingEntity && (
+        <DeployedEntityEditor
+          open={!!editingEntity}
+          onOpenChange={() => setEditingEntity(null)}
+          entityType={editingEntity.type}
+          entityId={editingEntity.id}
+          entityName={editingEntity.name}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ["enhanced-agent-deployments"] });
+            queryClient.invalidateQueries({ queryKey: ["enhanced-crew-deployments"] });
+            setEditingEntity(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
