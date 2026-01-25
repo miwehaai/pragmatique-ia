@@ -238,7 +238,7 @@ async function sendWhatsAppMessage(to: string, message: string): Promise<boolean
   return true;
 }
 
-// Send media (image, document) via WhatsApp
+// Send media (image, document) via WhatsApp with signed URL support
 async function sendWhatsAppMedia(to: string, mediaUrl: string, caption?: string): Promise<boolean> {
   const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
@@ -256,6 +256,16 @@ async function sendWhatsAppMedia(to: string, mediaUrl: string, caption?: string)
   const formattedFrom = from.startsWith("whatsapp:") ? from : `whatsapp:${from}`;
 
   try {
+    // Validate URL is accessible before sending
+    // Signed URLs from Supabase storage are valid for 24h
+    console.log(`Sending media to ${to}: ${mediaUrl.substring(0, 100)}...`);
+    
+    // Check if URL is a valid signed URL (contains 'token=' parameter)
+    const isSignedUrl = mediaUrl.includes('token=');
+    if (isSignedUrl) {
+      console.log("Using signed URL for media delivery (24h validity)");
+    }
+    
     const params = new URLSearchParams({
       To: formattedTo,
       From: formattedFrom,
@@ -278,14 +288,66 @@ async function sendWhatsAppMedia(to: string, mediaUrl: string, caption?: string)
     if (!response.ok) {
       const error = await response.text();
       console.error("Twilio media error:", error);
+      
+      // If media sending fails, try to send URL as text fallback
+      if (error.includes("Media") || error.includes("Unable")) {
+        console.log("Media send failed, attempting text fallback with URL");
+        return false; // Caller will handle fallback
+      }
       return false;
     }
 
-    console.log(`Media sent successfully to ${to}`);
+    const result = await response.json();
+    console.log(`Media sent successfully to ${to}, SID: ${result.sid}`);
     return true;
   } catch (error) {
     console.error("Failed to send WhatsApp media:", error);
     return false;
+  }
+}
+
+// Generate a new signed URL for an artifact (for URL refresh)
+async function refreshArtifactSignedUrl(
+  supabase: AnySupabaseClient, 
+  artifactId: string
+): Promise<string | null> {
+  try {
+    const { data: artifact, error } = await supabase
+      .from("ai_artifacts")
+      .select("output_bucket, output_path")
+      .eq("id", artifactId)
+      .single();
+    
+    if (error || !artifact?.output_path) {
+      console.error("Artifact not found or no output path:", artifactId);
+      return null;
+    }
+    
+    const { data: signedData, error: signedError } = await supabase.storage
+      .from(artifact.output_bucket || "ai_images")
+      .createSignedUrl(artifact.output_path, 86400); // 24h
+    
+    if (signedError) {
+      console.error("Failed to create signed URL:", signedError);
+      return null;
+    }
+    
+    // Update artifact with new preview URL
+    await supabase
+      .from("ai_artifacts")
+      .update({
+        preview_url: signedData?.signedUrl,
+        payload: {
+          signed_url_refreshed_at: new Date().toISOString(),
+          signed_url_expires_at: new Date(Date.now() + 86400 * 1000).toISOString(),
+        },
+      })
+      .eq("id", artifactId);
+    
+    return signedData?.signedUrl || null;
+  } catch (err) {
+    console.error("Error refreshing signed URL:", err);
+    return null;
   }
 }
 
@@ -476,17 +538,31 @@ Nous serons ravis de vous accompagner ! 🤖`;
       for (const artifact of artifacts) {
         if (artifact.previewUrl) {
           const caption = artifact.type === "image_generated" 
-            ? "🎨 Image générée" 
+            ? "🎨 Voici votre image générée !" 
             : artifact.type === "image_analysis"
-            ? "👁️ Analyse"
+            ? "👁️ Analyse d'image"
             : "📎 Fichier";
           
-          console.log(`Sending artifact: type=${artifact.type}, url=${artifact.previewUrl.substring(0, 50)}...`);
+          console.log(`Sending artifact: type=${artifact.type}, id=${artifact.id}, url=${artifact.previewUrl.substring(0, 80)}...`);
           
+          // Send media with signed URL (24h validity)
           const mediaSuccess = await sendWhatsAppMedia(phone, artifact.previewUrl, caption);
+          
           if (!mediaSuccess) {
-            // Fallback: send URL as text if media fails
-            await sendWhatsAppMessage(phone, `${caption}: ${artifact.previewUrl}`);
+            // Fallback: try to refresh signed URL and retry once
+            console.log(`Media send failed for artifact ${artifact.id}, attempting URL refresh...`);
+            const refreshedUrl = await refreshArtifactSignedUrl(supabase, artifact.id);
+            
+            if (refreshedUrl) {
+              const retrySuccess = await sendWhatsAppMedia(phone, refreshedUrl, caption);
+              if (!retrySuccess) {
+                // Final fallback: send as text message with link
+                await sendWhatsAppMessage(phone, `${caption}\n\n🔗 Lien de téléchargement (valide 24h):\n${refreshedUrl}`);
+              }
+            } else {
+              // Can't refresh, send original URL as text
+              await sendWhatsAppMessage(phone, `${caption}\n\n🔗 Lien de téléchargement:\n${artifact.previewUrl}`);
+            }
           }
           
           // Delay between media messages

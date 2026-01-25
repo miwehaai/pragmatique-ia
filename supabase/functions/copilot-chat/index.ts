@@ -141,27 +141,29 @@ async function callOllama(prompt: string, systemPrompt?: string): Promise<string
   return data.response || "";
 }
 
-// Tool implementations
+// Tool implementations - enhanced with client_id tracking for admin access
 async function toolImageGenerate(
   supabase: AnySupabaseClient,
   args: { prompt: string; negative_prompt?: string; style?: string },
   userId: string,
   conversationId: string,
-  messageId: string
-): Promise<{ artifactId: string; status: string; previewUrl?: string }> {
-  // Create artifact in processing state
+  messageId: string,
+  clientId?: string
+): Promise<{ artifactId: string; status: string; previewUrl?: string; storagePath?: string }> {
+  // Create artifact in processing state with client_id for access control
   const { data: artifact, error: insertError } = await supabase
     .from("ai_artifacts")
     .insert({
       conversation_id: conversationId,
       message_id: messageId,
       created_by: userId,
+      client_id: clientId || null, // Track client for admin access
       artifact_type: "image_generated",
       status: "processing",
       title: "Image générée",
       prompt: args.prompt,
       negative_prompt: args.negative_prompt,
-      generation_params: { style: args.style },
+      generation_params: { style: args.style, source: "whatsapp_or_app" },
     })
     .select()
     .single();
@@ -197,8 +199,12 @@ async function toolImageGenerate(
     const imageBlob = await imageResponse.blob();
     const imageBuffer = await imageBlob.arrayBuffer();
 
-    // Upload to Supabase Storage
-    const storagePath = `gen/${artifact.id}.png`;
+    // Storage path structure: client_id/user_id/artifact_id.png (for admin access by client)
+    // If no client_id, use "admin" folder
+    const clientFolder = clientId || "admin";
+    const userFolder = userId || "system";
+    const storagePath = `gen/${clientFolder}/${userFolder}/${artifact.id}.png`;
+    
     const { error: uploadError } = await supabase.storage
       .from("ai_images")
       .upload(storagePath, imageBuffer, {
@@ -208,33 +214,47 @@ async function toolImageGenerate(
 
     if (uploadError) throw uploadError;
 
-    // Get signed URL - 24h for WhatsApp compatibility
-    const { data: signedData } = await supabase.storage
+    // Get signed URL - 24h (86400 seconds) for WhatsApp compatibility
+    const { data: signedData, error: signedError } = await supabase.storage
       .from("ai_images")
-      .createSignedUrl(storagePath, 86400);
+      .createSignedUrl(storagePath, 86400); // 24 hours
+
+    if (signedError) {
+      console.error("Failed to create signed URL:", signedError);
+    }
 
     const generationTime = Date.now() - startTime;
+    const previewUrl = signedData?.signedUrl || null;
 
-    // Update artifact
+    // Update artifact with storage path and preview URL
     await supabase
       .from("ai_artifacts")
       .update({
         status: "ready_for_review",
         output_bucket: "ai_images",
         output_path: storagePath,
-        preview_url: signedData?.signedUrl,
+        preview_url: previewUrl,
         generation_time_ms: generationTime,
-        payload: { orchestrator_response: result },
+        payload: { 
+          orchestrator_response: result,
+          storage_path: storagePath,
+          signed_url_expires_at: new Date(Date.now() + 86400 * 1000).toISOString(),
+        },
       })
       .eq("id", artifact.id);
+
+    console.log(`Image generated and stored at: ${storagePath} (signed URL valid for 24h)`);
 
     return {
       artifactId: artifact.id,
       status: "ready_for_review",
-      previewUrl: signedData?.signedUrl,
+      previewUrl: previewUrl || undefined,
+      storagePath,
     };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : "Unknown error";
+    console.error("Image generation failed:", errorMsg);
+    
     await supabase
       .from("ai_artifacts")
       .update({
@@ -830,6 +850,54 @@ BON: {"type": "delegate", "agent_id": "uuid-exact-de-camille", "task": "..."} �
     ? `\n## INSTRUCTIONS SPÉCIFIQUES\n${deployedOrchestrator.instructions}`
     : "";
 
+  // Build comprehensive tool documentation
+  const toolDocumentation = `
+## 🛠️ OUTILS DISPONIBLES (DOCUMENTATION)
+
+Tu disposes des outils suivants pour exécuter des tâches complexes :
+
+### 🎨 GÉNÉRATION D'IMAGES - tool: "image_generate"
+Génère une image à partir d'une description textuelle.
+\`\`\`json
+{"type": "call_tool", "tool": "image_generate", "args": {
+  "prompt": "Description détaillée EN ANGLAIS (obligatoire)",
+  "negative_prompt": "Ce qu'il ne faut PAS inclure (optionnel)",
+  "style": "realistic|artistic|cartoon|photo|illustration (optionnel)"
+}}
+\`\`\`
+**Bonnes pratiques :**
+- Traduis TOUJOURS le prompt en anglais pour de meilleurs résultats
+- Enrichis avec des détails : style, éclairage, composition, couleurs
+- Exemple : "un logo moderne" → "Modern minimalist logo design, clean lines, professional, vector style, white background"
+
+### 👁️ ANALYSE D'IMAGES - tool: "image_analyze"
+Analyse une image envoyée par l'utilisateur.
+\`\`\`json
+{"type": "call_tool", "tool": "image_analyze", "args": {
+  "prompt": "Question spécifique sur l'image (optionnel)"
+}}
+\`\`\`
+L'outil utilise automatiquement l'image jointe par l'utilisateur.
+
+### 📄 ANALYSE DE PDF - tool: "pdf_analyze"
+Analyse un document PDF et extrait les informations clés.
+\`\`\`json
+{"type": "call_tool", "tool": "pdf_analyze", "args": {
+  "instructions": "Ce que tu cherches dans le document"
+}}
+\`\`\`
+L'outil utilise automatiquement le PDF joint par l'utilisateur.
+
+### 🧠 RAISONNEMENT TEXTE - tool: "text_reasoning"
+Pour les tâches de réflexion complexe nécessitant un raisonnement approfondi.
+\`\`\`json
+{"type": "call_tool", "tool": "text_reasoning", "args": {
+  "prompt": "La question ou tâche complexe",
+  "context": "Contexte additionnel (optionnel)"
+}}
+\`\`\`
+`;
+
   // Build image generation routing instructions
   const imageAgents = clientDeployedAgents?.filter(a => a.capabilities.includes("image_generation")) || [];
   let imageRoutingInstructions = "";
@@ -840,26 +908,27 @@ BON: {"type": "delegate", "agent_id": "uuid-exact-de-camille", "task": "..."} �
 Pour les demandes de génération d'images, tu DOIS déléguer à un agent avec la capacité "image_generation" :
 ${imageAgents.map(a => `- **${a.prenom || ""} ${a.nom}** (ID: \`${a.id}\`) - ${a.categorie || "création visuelle"}`).join("\n")}
 
-Quand l'utilisateur demande une image/logo/visuel :
+Quand l'utilisateur demande une image/logo/visuel, utilise la délégation :
 \`\`\`json
-{"type": "delegate", "agent_id": "${imageAgents[0].id}", "task": "Génère une image: [description détaillée]"}
+{"type": "delegate", "agent_id": "${imageAgents[0].id}", "task": "Génère une image: [description détaillée traduite en anglais]"}
 \`\`\`
 
-L'agent spécialisé utilisera ses outils internes pour créer l'image.
+L'agent spécialisé générera l'image et l'enverra automatiquement à l'utilisateur.
+L'image sera stockée et accessible par l'admin client.
 `;
   } else {
     // No specialist with image capability - orchestrator handles directly
     imageRoutingInstructions = `
-## 🎨 GÉNÉRATION D'IMAGES (OUTIL DIRECT)
-Aucun spécialiste avec capacité image_generation n'est déployé. Utilise l'outil directement :
+## 🎨 GÉNÉRATION D'IMAGES (MODE DIRECT)
+Aucun spécialiste image_generation n'est déployé. Utilise l'outil directement :
 \`\`\`json
-{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "description détaillée en anglais", "style": "realistic|artistic|cartoon"}}
+{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "description EN ANGLAIS", "style": "realistic"}}
 \`\`\`
 
-BONNES PRATIQUES :
-- Enrichis le prompt avec des détails (style, éclairage, composition)
-- Utilise l'ANGLAIS pour le prompt technique
-- Exemple : "un chat" → "Professional photo of a fluffy orange cat, studio lighting, high resolution"
+L'image générée sera :
+- Stockée dans le dossier du client (accessible par l'admin)
+- Envoyée automatiquement à l'utilisateur via WhatsApp
+- Disponible avec une URL signée valide 24h
 `;
   }
 
@@ -883,19 +952,14 @@ ${languageInstruction} Adapte-toi toujours à la langue du client.
 - **HUMAIN** : évite le jargon corporate et les formules toutes faites
 - Si tu délègues à un spécialiste, dis-le simplement ("Je demande à [Nom] de t'aider")
 ${specialistMapping}${specialistInstructions}
+${toolDocumentation}
 ${imageRoutingInstructions}
 
-## 👁️ ANALYSE D'IMAGES
-Quand l'utilisateur envoie une image et demande de l'analyser/décrire :
-\`\`\`json
-{"type": "call_tool", "tool": "image_analyze", "args": {"prompt": "question spécifique sur l'image"}}
-\`\`\`
-
-## 📄 ANALYSE DE PDF
-Quand l'utilisateur envoie un PDF et demande de l'analyser :
-\`\`\`json
-{"type": "call_tool", "tool": "pdf_analyze", "args": {"instructions": "ce que tu cherches dans le document"}}
-\`\`\`
+## ⚠️ RÈGLES IMPORTANTES POUR LES OUTILS
+1. Pour WhatsApp : les images générées sont envoyées automatiquement après génération
+2. Les URLs signées sont valides 24h - suffisant pour la consultation WhatsApp
+3. Toutes les créations sont stockées dans le dossier client : l'admin peut voir toutes les créations de ses collaborateurs
+4. Chaque utilisateur peut retrouver SES créations dans son espace personnel
 
 ## FORMAT DE RÉPONSE (JSON STRICT)
 Tu DOIS répondre en JSON valide avec cette structure exacte :
@@ -1233,9 +1297,10 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
               result = await toolImageGenerate(
                 supabase,
                 action.args as { prompt: string; negative_prompt?: string; style?: string },
-                userId!,
+                userId || "system",
                 convId!,
-                userMessage.id
+                userMessage.id,
+                clientId // Pass clientId for storage organization
               );
               createdArtifacts.push({
                 id: (result as { artifactId: string }).artifactId,
@@ -1443,7 +1508,8 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
                   { prompt: enrichedPrompt, style: "realistic" },
                   userId || "system",
                   convId!,
-                  userMessage.id
+                  userMessage.id,
+                  clientId // Pass clientId for storage organization by client
                 );
                 
                 createdArtifacts.push({
