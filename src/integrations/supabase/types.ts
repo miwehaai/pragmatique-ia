@@ -286,6 +286,7 @@ export type Database = {
           deployed_at: string | null
           deployment_target: string | null
           description: string | null
+          discovered_context: Json | null
           domaine_fonctionnel: string | null
           endpoint_url: string | null
           expertise_level: string | null
@@ -325,6 +326,7 @@ export type Database = {
           status: string | null
           sync_error: string | null
           sync_status: string | null
+          technical_config: Json | null
           tools_crewai: Json | null
           updated_at: string | null
           use_memory: boolean | null
@@ -355,6 +357,7 @@ export type Database = {
           deployed_at?: string | null
           deployment_target?: string | null
           description?: string | null
+          discovered_context?: Json | null
           domaine_fonctionnel?: string | null
           endpoint_url?: string | null
           expertise_level?: string | null
@@ -394,6 +397,7 @@ export type Database = {
           status?: string | null
           sync_error?: string | null
           sync_status?: string | null
+          technical_config?: Json | null
           tools_crewai?: Json | null
           updated_at?: string | null
           use_memory?: boolean | null
@@ -424,6 +428,7 @@ export type Database = {
           deployed_at?: string | null
           deployment_target?: string | null
           description?: string | null
+          discovered_context?: Json | null
           domaine_fonctionnel?: string | null
           endpoint_url?: string | null
           expertise_level?: string | null
@@ -463,6 +468,7 @@ export type Database = {
           status?: string | null
           sync_error?: string | null
           sync_status?: string | null
+          technical_config?: Json | null
           tools_crewai?: Json | null
           updated_at?: string | null
           use_memory?: boolean | null
@@ -2567,6 +2573,85 @@ export type Database = {
           },
         ]
       }
+      client_web_snapshots: {
+        Row: {
+          branding: Json | null
+          client_id: string | null
+          content_html: string | null
+          content_markdown: string | null
+          crawl_depth: number | null
+          created_at: string | null
+          expires_at: string | null
+          id: string
+          links: Json | null
+          metadata: Json | null
+          pages_count: number | null
+          screenshot_url: string | null
+          snapshot_type: string
+          tech_stack: Json | null
+          updated_at: string | null
+          url: string
+        }
+        Insert: {
+          branding?: Json | null
+          client_id?: string | null
+          content_html?: string | null
+          content_markdown?: string | null
+          crawl_depth?: number | null
+          created_at?: string | null
+          expires_at?: string | null
+          id?: string
+          links?: Json | null
+          metadata?: Json | null
+          pages_count?: number | null
+          screenshot_url?: string | null
+          snapshot_type?: string
+          tech_stack?: Json | null
+          updated_at?: string | null
+          url: string
+        }
+        Update: {
+          branding?: Json | null
+          client_id?: string | null
+          content_html?: string | null
+          content_markdown?: string | null
+          crawl_depth?: number | null
+          created_at?: string | null
+          expires_at?: string | null
+          id?: string
+          links?: Json | null
+          metadata?: Json | null
+          pages_count?: number | null
+          screenshot_url?: string | null
+          snapshot_type?: string
+          tech_stack?: Json | null
+          updated_at?: string | null
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_web_snapshots_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_web_snapshots_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_web_snapshots_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
       clients: {
         Row: {
           adresse: string | null
@@ -3145,6 +3230,7 @@ export type Database = {
           created_at: string | null
           deployed_at: string | null
           description: string | null
+          discovered_context: Json | null
           id: string
           is_verbose: boolean | null
           killswitch_activated: boolean | null
@@ -3162,6 +3248,7 @@ export type Database = {
           status: string | null
           sync_error: string | null
           sync_status: string | null
+          technical_config: Json | null
           updated_at: string | null
           use_memory: boolean | null
         }
@@ -3172,6 +3259,7 @@ export type Database = {
           created_at?: string | null
           deployed_at?: string | null
           description?: string | null
+          discovered_context?: Json | null
           id?: string
           is_verbose?: boolean | null
           killswitch_activated?: boolean | null
@@ -3189,6 +3277,7 @@ export type Database = {
           status?: string | null
           sync_error?: string | null
           sync_status?: string | null
+          technical_config?: Json | null
           updated_at?: string | null
           use_memory?: boolean | null
         }
@@ -3199,6 +3288,7 @@ export type Database = {
           created_at?: string | null
           deployed_at?: string | null
           description?: string | null
+          discovered_context?: Json | null
           id?: string
           is_verbose?: boolean | null
           killswitch_activated?: boolean | null
@@ -3216,6 +3306,7 @@ export type Database = {
           status?: string | null
           sync_error?: string | null
           sync_status?: string | null
+          technical_config?: Json | null
           updated_at?: string | null
           use_memory?: boolean | null
         }

@@ -89,3 +89,12 @@ verify_jwt = false
 
 [functions.elevenlabs-scribe-token]
 verify_jwt = false
+
+[functions.client-web-analyzer]
+verify_jwt = false
+
+[functions.integration-bridge]
+verify_jwt = false
+
+[functions.context-discovery]
+verify_jwt = false
