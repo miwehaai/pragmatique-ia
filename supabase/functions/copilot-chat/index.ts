@@ -26,6 +26,14 @@ interface AgentTask {
   priority: number;
 }
 
+interface SubAgentCapability {
+  id: string;
+  nom: string;
+  capabilityType: string;
+  instructions?: string;
+  tools: string[];
+}
+
 interface DeployedAgent {
   id: string;
   deploymentId: string;
@@ -38,6 +46,7 @@ interface DeployedAgent {
   agentType: string;
   capabilities: string[];
   tasks?: AgentTask[];
+  subAgents?: SubAgentCapability[];
 }
 
 interface DeployedOrchestrator {
@@ -578,6 +587,49 @@ async function loadAgentTasks(
 
   console.log(`Loaded ${tasks.length} tasks for ${taskMap.size} agents`);
   return taskMap;
+}
+
+// Load sub-agents for specialists
+async function loadAgentSubAgents(
+  supabase: AnySupabaseClient,
+  agentIds: string[]
+): Promise<Map<string, SubAgentCapability[]>> {
+  if (agentIds.length === 0) return new Map();
+
+  const { data, error } = await supabase
+    .from("agent_sub_agents")
+    .select(`
+      agent_id,
+      sub_agent:sub_agents(id, nom, capability_type, instructions, tools_config)
+    `)
+    .in("agent_id", agentIds)
+    .eq("is_active", true);
+
+  if (error || !data) {
+    console.log("No sub-agents found");
+    return new Map();
+  }
+
+  const subAgentMap = new Map<string, SubAgentCapability[]>();
+  for (const row of data) {
+    if (!row.sub_agent) continue;
+    const sa = Array.isArray(row.sub_agent) ? row.sub_agent[0] : row.sub_agent;
+    if (!sa) continue;
+
+    if (!subAgentMap.has(row.agent_id)) {
+      subAgentMap.set(row.agent_id, []);
+    }
+    subAgentMap.get(row.agent_id)!.push({
+      id: sa.id,
+      nom: sa.nom,
+      capabilityType: sa.capability_type,
+      instructions: sa.instructions,
+      tools: Array.isArray(sa.tools_config) ? sa.tools_config.map((t: unknown) => String(t)) : [],
+    });
+  }
+
+  console.log(`Loaded sub-agents for ${subAgentMap.size} agents`);
+  return subAgentMap;
 }
 
 // Decompose user request into sub-tasks using AI analysis

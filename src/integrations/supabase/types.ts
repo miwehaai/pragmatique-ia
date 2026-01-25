@@ -1203,6 +1203,58 @@ export type Database = {
           },
         ]
       }
+      agent_sub_agents: {
+        Row: {
+          agent_id: string
+          created_at: string | null
+          custom_instructions: string | null
+          id: string
+          is_active: boolean | null
+          priority: number | null
+          sub_agent_id: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string | null
+          custom_instructions?: string | null
+          id?: string
+          is_active?: boolean | null
+          priority?: number | null
+          sub_agent_id: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string | null
+          custom_instructions?: string | null
+          id?: string
+          is_active?: boolean | null
+          priority?: number | null
+          sub_agent_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_sub_agents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_sub_agents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_sub_agents_sub_agent_id_fkey"
+            columns: ["sub_agent_id"]
+            isOneToOne: false
+            referencedRelation: "sub_agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agents: {
         Row: {
           actif: boolean | null
@@ -6842,6 +6894,45 @@ export type Database = {
             referencedColumns: ["client_id"]
           },
         ]
+      }
+      sub_agents: {
+        Row: {
+          capability_type: string
+          created_at: string | null
+          description: string | null
+          icon_name: string | null
+          id: string
+          instructions: string | null
+          is_active: boolean | null
+          nom: string
+          tools_config: Json | null
+          updated_at: string | null
+        }
+        Insert: {
+          capability_type?: string
+          created_at?: string | null
+          description?: string | null
+          icon_name?: string | null
+          id?: string
+          instructions?: string | null
+          is_active?: boolean | null
+          nom: string
+          tools_config?: Json | null
+          updated_at?: string | null
+        }
+        Update: {
+          capability_type?: string
+          created_at?: string | null
+          description?: string | null
+          icon_name?: string | null
+          id?: string
+          instructions?: string | null
+          is_active?: boolean | null
+          nom?: string
+          tools_config?: Json | null
+          updated_at?: string | null
+        }
+        Relationships: []
       }
       suggestions_ia_ops: {
         Row: {

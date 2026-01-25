@@ -31,6 +31,8 @@ import { AgentHealthPanel } from "@/components/admin/AgentHealthPanel";
 import { AgentDeploymentWizard } from "@/components/admin/AgentDeploymentWizard";
 import { UnifiedDeploymentWizard } from "@/components/admin/UnifiedDeploymentWizard";
 import { DeploymentsDashboard } from "@/components/admin/DeploymentsDashboard";
+import { SubAgentsManager } from "@/components/admin/SubAgentsManager";
+import { AgentSubAgentsPanel } from "@/components/admin/AgentSubAgentsPanel";
 import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
 import {
   Bot,
@@ -1218,10 +1220,14 @@ export default function AdminAIStudioUnified() {
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); clearSelection(); }}>
-        <TabsList className="grid w-full grid-cols-9">
+        <TabsList className="grid w-full grid-cols-10">
           <TabsTrigger value="agents" className="flex items-center gap-2">
             <Bot className="w-4 h-4" />
             Agents ({filteredAgents.length})
+          </TabsTrigger>
+          <TabsTrigger value="sub-agents" className="flex items-center gap-2">
+            <Wrench className="w-4 h-4" />
+            Sous-Agents
           </TabsTrigger>
           <TabsTrigger value="crews" className="flex items-center gap-2">
             <Users className="w-4 h-4" />
@@ -1420,6 +1426,11 @@ export default function AdminAIStudioUnified() {
               </TableBody>
             </Table>
           )}
+        </TabsContent>
+
+        {/* ==================== SUB-AGENTS TAB ==================== */}
+        <TabsContent value="sub-agents" className="space-y-4">
+          <SubAgentsManager />
         </TabsContent>
 
         {/* ==================== CREWS TAB ==================== */}
@@ -2307,6 +2318,12 @@ Réponds de manière professionnelle et structurée.`;
                 <Wrench className="w-3 h-3 mr-1" />
                 Outils ({(agentForm.tools_crewai || []).length})
               </TabsTrigger>
+              {editingAgent && (
+                <TabsTrigger value="sub-agents" className="text-xs">
+                  <Sparkles className="w-3 h-3 mr-1" />
+                  Sous-Agents
+                </TabsTrigger>
+              )}
             </TabsList>
 
             <TabsContent value="general" className="flex-1 overflow-y-auto mt-4">
@@ -2560,6 +2577,16 @@ Réponds de manière professionnelle et structurée.`;
                 )}
               </div>
             </TabsContent>
+
+            {/* Sub-Agents Tab (only for existing agents) */}
+            {editingAgent && (
+              <TabsContent value="sub-agents" className="flex-1 overflow-y-auto mt-4">
+                <AgentSubAgentsPanel
+                  agentId={editingAgent.id}
+                  agentName={editingAgent.prenom ? `${editingAgent.prenom} ${editingAgent.nom}` : editingAgent.nom}
+                />
+              </TabsContent>
+            )}
           </Tabs>
 
           <DialogFooter className="mt-4">
