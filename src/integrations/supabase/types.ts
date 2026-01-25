@@ -2437,6 +2437,64 @@ export type Database = {
           },
         ]
       }
+      client_tool_permissions: {
+        Row: {
+          allowed: boolean
+          client_id: string
+          config_override: Json | null
+          created_at: string
+          id: string
+          rate_limit_per_day: number | null
+          rate_limit_per_hour: number | null
+          tool_code: string
+          updated_at: string
+        }
+        Insert: {
+          allowed?: boolean
+          client_id: string
+          config_override?: Json | null
+          created_at?: string
+          id?: string
+          rate_limit_per_day?: number | null
+          rate_limit_per_hour?: number | null
+          tool_code: string
+          updated_at?: string
+        }
+        Update: {
+          allowed?: boolean
+          client_id?: string
+          config_override?: Json | null
+          created_at?: string
+          id?: string
+          rate_limit_per_day?: number | null
+          rate_limit_per_hour?: number | null
+          tool_code?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_tool_permissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tool_permissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tool_permissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
       client_tool_secrets: {
         Row: {
           client_id: string
@@ -7538,6 +7596,81 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      tool_gateway_logs: {
+        Row: {
+          action: string | null
+          api_key_id: string | null
+          client_id: string
+          created_at: string
+          deployment_id: string | null
+          duration_ms: number | null
+          error_message: string | null
+          id: string
+          params_hash: string | null
+          request_origin: string | null
+          response_status: number | null
+          response_summary: string | null
+          tool_code: string
+        }
+        Insert: {
+          action?: string | null
+          api_key_id?: string | null
+          client_id: string
+          created_at?: string
+          deployment_id?: string | null
+          duration_ms?: number | null
+          error_message?: string | null
+          id?: string
+          params_hash?: string | null
+          request_origin?: string | null
+          response_status?: number | null
+          response_summary?: string | null
+          tool_code: string
+        }
+        Update: {
+          action?: string | null
+          api_key_id?: string | null
+          client_id?: string
+          created_at?: string
+          deployment_id?: string | null
+          duration_ms?: number | null
+          error_message?: string | null
+          id?: string
+          params_hash?: string | null
+          request_origin?: string | null
+          response_status?: number | null
+          response_summary?: string | null
+          tool_code?: string
+        }
+        Relationships: []
+      }
+      tool_rate_limits: {
+        Row: {
+          client_id: string
+          id: string
+          request_count: number
+          tool_code: string
+          window_start: string
+          window_type: string
+        }
+        Insert: {
+          client_id: string
+          id?: string
+          request_count?: number
+          tool_code: string
+          window_start: string
+          window_type: string
+        }
+        Update: {
+          client_id?: string
+          id?: string
+          request_count?: number
+          tool_code?: string
+          window_start?: string
+          window_type?: string
+        }
+        Relationships: []
       }
       tool_templates: {
         Row: {

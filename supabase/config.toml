@@ -98,3 +98,6 @@ verify_jwt = false
 
 [functions.context-discovery]
 verify_jwt = false
+
+[functions.tools-gateway]
+verify_jwt = false
