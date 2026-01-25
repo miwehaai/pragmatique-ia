@@ -68,6 +68,7 @@ import {
   AlertTriangle,
   Crown,
   Heart,
+  RefreshCw,
   Rocket,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -363,6 +364,7 @@ export default function AdminAIStudioUnified() {
   const [assignToClientId, setAssignToClientId] = useState<string>("");
   const [newUsageType, setNewUsageType] = useState<"interne" | "externe" | "mixte">("interne");
   const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [isSyncingCrew, setIsSyncingCrew] = useState(false);
 
   // ==================== ADVANCED FILTERS STATES ====================
   const [agentFilters, setAgentFilters] = useState<FilterConfig>({
@@ -2725,8 +2727,48 @@ Réponds de manière professionnelle et structurée.`;
               )}
             </div>
           </ScrollArea>
-          <DialogFooter className="mt-4">
-            <Button variant="outline" onClick={() => setShowCrewDialog(false)}>Annuler</Button>
+          <DialogFooter className="mt-4 flex-wrap gap-2">
+            <div className="flex gap-2 w-full sm:w-auto">
+              <Button variant="outline" onClick={() => setShowCrewDialog(false)}>Annuler</Button>
+              {editingCrew && (
+                <Button 
+                  variant="secondary" 
+                  onClick={async () => {
+                    if (!editingCrew) return;
+                    setIsSyncingCrew(true);
+                    try {
+                      const templateData = {
+                        nom: crewForm.nom,
+                        description: crewForm.description,
+                        objectif: crewForm.objectif,
+                        process: crewForm.process,
+                        use_memory: crewForm.use_memory,
+                        config: { is_verbose: crewForm.is_verbose },
+                      };
+                      const result = await syncCrewToDeployments(editingCrew.id, templateData, { silent: false });
+                      if (!result.success) {
+                        toast.error(result.error || "Erreur de synchronisation");
+                      } else if (result.syncedCount === 0) {
+                        toast.info("Aucun déploiement actif à mettre à jour");
+                      }
+                    } catch (error: any) {
+                      toast.error(error.message || "Erreur lors de la synchronisation");
+                    } finally {
+                      setIsSyncingCrew(false);
+                    }
+                  }}
+                  disabled={isSyncingCrew}
+                  title="Propager les modifications vers toutes les équipes déployées"
+                >
+                  {isSyncingCrew ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                  )}
+                  Mettre à jour les déploiements
+                </Button>
+              )}
+            </div>
             <Button 
               onClick={() => saveCrewMutation.mutate({ 
                 ...crewForm, 
