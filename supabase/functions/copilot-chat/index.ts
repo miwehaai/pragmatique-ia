@@ -196,10 +196,10 @@ async function toolImageGenerate(
 
     if (uploadError) throw uploadError;
 
-    // Get signed URL
+    // Get signed URL - 24h for WhatsApp compatibility
     const { data: signedData } = await supabase.storage
       .from("ai_images")
-      .createSignedUrl(storagePath, 3600);
+      .createSignedUrl(storagePath, 86400);
 
     const generationTime = Date.now() - startTime;
 
@@ -794,6 +794,43 @@ ${languageInstruction} Adapte-toi toujours à la langue du client.
 - Si tu délègues à un spécialiste, dis-le simplement ("Je demande à [Nom] de t'aider")
 ${specialistMapping}${specialistInstructions}
 
+## OUTILS DISPONIBLES
+Tu peux utiliser ces outils via des actions :
+
+### 🎨 Génération d'images
+Quand l'utilisateur demande de créer/générer une image, un logo, une illustration, un visuel :
+\`\`\`json
+{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "description détaillée en anglais", "style": "realistic|artistic|cartoon"}}
+\`\`\`
+
+BONNES PRATIQUES pour la génération d'images :
+- Enrichis TOUJOURS le prompt utilisateur avec des détails (style, éclairage, composition)
+- Utilise l'ANGLAIS pour le prompt technique (meilleurs résultats)
+- Exemple : "un chat" → "Professional photo of a fluffy orange cat, studio lighting, high resolution, bokeh background"
+- Exemple : "logo startup tech" → "Modern minimalist logo for tech startup, clean geometric shapes, gradient blue to purple, white background, professional vector style"
+
+### 👁️ Analyse d'images
+Quand l'utilisateur envoie une image et demande de l'analyser/décrire :
+\`\`\`json
+{"type": "call_tool", "tool": "image_analyze", "args": {"prompt": "question spécifique sur l'image"}}
+\`\`\`
+Note: L'image jointe sera automatiquement analysée.
+
+### 📄 Analyse de PDF
+Quand l'utilisateur envoie un PDF et demande de l'analyser :
+\`\`\`json
+{"type": "call_tool", "tool": "pdf_analyze", "args": {"instructions": "ce que tu cherches dans le document"}}
+\`\`\`
+Note: Le PDF joint sera automatiquement analysé.
+
+### EXEMPLES DE DÉTECTION D'INTENTION
+- "génère une image de..." → call_tool image_generate
+- "crée un logo pour..." → call_tool image_generate  
+- "fais-moi un visuel..." → call_tool image_generate
+- "dessine..." → call_tool image_generate
+- "qu'est-ce qu'il y a sur cette photo?" → call_tool image_analyze
+- "analyse ce document" → call_tool pdf_analyze
+
 ## FORMAT DE RÉPONSE (JSON STRICT)
 Tu DOIS répondre en JSON valide avec cette structure exacte :
 
@@ -801,6 +838,7 @@ Tu DOIS répondre en JSON valide avec cette structure exacte :
 {
   "reply_to_user": "Ta réponse courte et naturelle",
   "actions": [
+    {"type": "call_tool", "tool": "image_generate", "args": {"prompt": "detailed english prompt", "style": "realistic"}},
     {"type": "delegate", "agent_id": "<UUID_EXACT_DU_SPECIALISTE>", "task": "Description claire de la tâche"}
   ],
   "questions": [],
@@ -808,11 +846,11 @@ Tu DOIS répondre en JSON valide avec cette structure exacte :
 }
 \`\`\`
 
-### Exemples de délégation correcte :
-- Question marketing → actions: [{"type": "delegate", "agent_id": "<ID_AGENT_MARKETING>", "task": "Proposer une stratégie pour améliorer la visibilité"}]
-- Question RH → actions: [{"type": "delegate", "agent_id": "<ID_AGENT_RH>", "task": "Conseiller sur le processus de recrutement"}]
+### Exemples de réponses :
+- Demande d'image : {"reply_to_user": "Je génère ton image ! 🎨", "actions": [{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "Modern minimalist logo..."}}], ...}
+- Question marketing → actions: [{"type": "delegate", "agent_id": "<ID_AGENT_MARKETING>", "task": "Proposer une stratégie"}]
 
-### Si tu ne délègues pas :
+### Si tu ne délègues pas et n'utilises pas d'outil :
 \`\`\`json
 {
   "reply_to_user": "Ta réponse directe",
@@ -823,7 +861,8 @@ Tu DOIS répondre en JSON valide avec cette structure exacte :
 \`\`\`
 
 RÈGLE D'OR : Réponds comme si tu envoyais un message WhatsApp à un ami professionnel.
-CRITIQUE : Utilise UNIQUEMENT les UUIDs exacts listés dans le mapping ci-dessus pour les délégations !`;
+CRITIQUE : Pour les délégations, utilise UNIQUEMENT les UUIDs exacts listés dans le mapping ci-dessus !
+CRITIQUE : Pour les générations d'images, utilise TOUJOURS call_tool avec image_generate !`;
 }
 
 // Clean text for WhatsApp (remove markdown, excessive formatting)

@@ -238,7 +238,65 @@ async function sendWhatsAppMessage(to: string, message: string): Promise<boolean
   return true;
 }
 
-// Call the copilot-chat function with client context - returns multiple messages
+// Send media (image, document) via WhatsApp
+async function sendWhatsAppMedia(to: string, mediaUrl: string, caption?: string): Promise<boolean> {
+  const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
+  const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
+  const from = Deno.env.get("TWILIO_WHATSAPP_FROM") || Deno.env.get("TWILIO_PHONE_NUMBER");
+
+  if (!accountSid || !authToken || !from) {
+    console.error("Twilio credentials not configured");
+    return false;
+  }
+
+  const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
+  const auth = btoa(`${accountSid}:${authToken}`);
+
+  const formattedTo = to.startsWith("whatsapp:") ? to : `whatsapp:${to}`;
+  const formattedFrom = from.startsWith("whatsapp:") ? from : `whatsapp:${from}`;
+
+  try {
+    const params = new URLSearchParams({
+      To: formattedTo,
+      From: formattedFrom,
+      MediaUrl: mediaUrl,
+    });
+    
+    if (caption) {
+      params.append("Body", caption);
+    }
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Authorization": `Basic ${auth}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params,
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      console.error("Twilio media error:", error);
+      return false;
+    }
+
+    console.log(`Media sent successfully to ${to}`);
+    return true;
+  } catch (error) {
+    console.error("Failed to send WhatsApp media:", error);
+    return false;
+  }
+}
+
+// Artifact interface for generated content
+interface CopilotArtifact {
+  id: string;
+  type: string;
+  previewUrl?: string;
+}
+
+// Call the copilot-chat function with client context - returns multiple messages and artifacts
 async function callCopilot(
   supabaseUrl: string,
   serviceKey: string,
@@ -246,7 +304,7 @@ async function callCopilot(
   message: string,
   clientContext: ClientLookupResult,
   mediaUrl?: string
-): Promise<{ messages: string[]; reply: string }> {
+): Promise<{ messages: string[]; reply: string; artifacts: CopilotArtifact[] }> {
   const response = await fetch(`${supabaseUrl}/functions/v1/copilot-chat`, {
     method: "POST",
     headers: {
@@ -287,9 +345,13 @@ async function callCopilot(
   // Return array of messages (orchestrator + specialists) or fallback to single reply
   const messages = data.messages || [data.reply || "Désolé, je n'ai pas pu traiter votre message."];
   
+  // Extract artifacts (generated images, etc.)
+  const artifacts: CopilotArtifact[] = data.artifacts || [];
+  
   return {
     messages,
     reply: data.reply || messages[0] || "Désolé, je n'ai pas pu traiter votre message.",
+    artifacts,
   };
 }
 
@@ -395,7 +457,7 @@ Pour accéder à votre espace personnel, veuillez :
       }
 
       // Call copilot with client context
-      const { messages } = await callCopilot(supabaseUrl, serviceKey, phone, messageBody, clientContext, mediaUrl);
+      const { messages, artifacts } = await callCopilot(supabaseUrl, serviceKey, phone, messageBody, clientContext, mediaUrl);
 
       // Send all messages sequentially (orchestrator + specialists)
       for (const msg of messages) {
@@ -405,6 +467,28 @@ Pour accéder à votre espace personnel, veuillez :
           if (messages.length > 1) {
             await new Promise(resolve => setTimeout(resolve, 500));
           }
+        }
+      }
+
+      // Send generated images/media as separate messages
+      for (const artifact of artifacts) {
+        if (artifact.previewUrl) {
+          const caption = artifact.type === "image_generated" 
+            ? "🎨 Image générée" 
+            : artifact.type === "image_analysis"
+            ? "👁️ Analyse"
+            : "📎 Fichier";
+          
+          console.log(`Sending artifact: type=${artifact.type}, url=${artifact.previewUrl.substring(0, 50)}...`);
+          
+          const mediaSuccess = await sendWhatsAppMedia(phone, artifact.previewUrl, caption);
+          if (!mediaSuccess) {
+            // Fallback: send URL as text if media fails
+            await sendWhatsAppMessage(phone, `${caption}: ${artifact.previewUrl}`);
+          }
+          
+          // Delay between media messages
+          await new Promise(resolve => setTimeout(resolve, 500));
         }
       }
 
