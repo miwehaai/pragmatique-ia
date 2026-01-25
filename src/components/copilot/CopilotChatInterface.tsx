@@ -182,7 +182,7 @@ export function CopilotChatInterface({
               "rounded-lg px-4 py-2",
               isUser
                 ? "bg-primary text-primary-foreground"
-                : "bg-muted"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
             )}
           >
             <p className="text-sm whitespace-pre-wrap">{message.content}</p>
