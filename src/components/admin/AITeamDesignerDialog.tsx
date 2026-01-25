@@ -296,10 +296,23 @@ export function AITeamDesignerDialog({
     }
 
     try {
+      // Prepare editing team data if in edit mode
+      const editingTeamData = editingTeam ? {
+        id: editingTeam.id,
+        nom: editingTeam.nom,
+        description: editingTeam.description,
+        objectif: editingTeam.objectif,
+        process: editingTeam.process,
+        use_memory: editingTeam.use_memory,
+        usage_type: editingTeam.usage_type,
+        agents: editingTeam.agents || manualAgents,
+      } : null;
+
       const { data, error } = await supabase.functions.invoke("ai-team-designer", {
         body: {
           message: userMessage,
-          history: currentHistory
+          history: currentHistory,
+          editingTeam: editingTeamData
         }
       });
 

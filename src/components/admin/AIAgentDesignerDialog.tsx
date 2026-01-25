@@ -355,12 +355,28 @@ export function AIAgentDesignerDialog({
     }
 
     try {
+      // Prepare editing agent data if in edit mode
+      const editingAgentData = editingAgent ? {
+        id: editingAgent.id,
+        nom_agent: editingAgent.nom_agent,
+        prenom: editingAgent.prenom,
+        description: editingAgent.description,
+        mission: editingAgent.mission,
+        role_crewai: editingAgent.role_crewai,
+        goal_crewai: editingAgent.goal_crewai,
+        backstory_crewai: editingAgent.backstory_crewai,
+        instructions: editingAgent.instructions,
+        limites: editingAgent.limites,
+        tools_crewai: (editingAgent.config_crewai as any)?.tools_crewai || [],
+        tasks: [],
+      } : null;
+
       const { data, error } = await supabase.functions.invoke("ai-agent-designer", {
         body: {
           message: userMessage,
           history: currentHistory,
-          // Send previous partial config to preserve progress
-          previousPartialConfig: partialConfig
+          previousPartialConfig: partialConfig,
+          editingAgent: editingAgentData
         }
       });
 
