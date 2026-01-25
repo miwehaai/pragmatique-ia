@@ -3665,6 +3665,51 @@ export type Database = {
           },
         ]
       }
+      deployment_sub_agents: {
+        Row: {
+          created_at: string | null
+          custom_instructions: string | null
+          deployment_id: string
+          id: string
+          is_active: boolean | null
+          priority: number | null
+          sub_agent_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          custom_instructions?: string | null
+          deployment_id: string
+          id?: string
+          is_active?: boolean | null
+          priority?: number | null
+          sub_agent_id: string
+        }
+        Update: {
+          created_at?: string | null
+          custom_instructions?: string | null
+          deployment_id?: string
+          id?: string
+          is_active?: boolean | null
+          priority?: number | null
+          sub_agent_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deployment_sub_agents_deployment_id_fkey"
+            columns: ["deployment_id"]
+            isOneToOne: false
+            referencedRelation: "agent_deployments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deployment_sub_agents_sub_agent_id_fkey"
+            columns: ["sub_agent_id"]
+            isOneToOne: false
+            referencedRelation: "sub_agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           categorie: string | null
