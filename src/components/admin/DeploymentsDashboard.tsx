@@ -61,6 +61,10 @@ interface AgentDeployment {
   image_generation_enabled: boolean | null;
   comfyui_workflows: string[] | null;
   modalities: string[] | null;
+  // Memory and learning
+  use_memory: boolean | null;
+  memory_type: string | null;
+  learning_enabled: boolean | null;
   clients?: {
     nom_entreprise: string;
     crewai_endpoint?: string | null;
@@ -69,6 +73,8 @@ interface AgentDeployment {
     nom: string;
     vision_enabled?: boolean | null;
     image_generation_enabled?: boolean | null;
+    use_memory?: boolean | null;
+    learning_enabled?: boolean | null;
   };
 }
 
@@ -108,7 +114,7 @@ export function DeploymentsDashboard() {
         .select(`
           *,
           clients(nom_entreprise, crewai_endpoint),
-          agents:source_agent_id(nom, vision_enabled, image_generation_enabled)
+          agents:source_agent_id(nom, vision_enabled, image_generation_enabled, use_memory, learning_enabled)
         `)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -524,6 +530,9 @@ export function DeploymentsDashboard() {
                                       image_generation_enabled: deploy.image_generation_enabled ?? deploy.agents?.image_generation_enabled,
                                       comfyui_workflows: deploy.comfyui_workflows,
                                       modalities: deploy.modalities,
+                                      use_memory: deploy.use_memory ?? deploy.agents?.use_memory,
+                                      memory_type: deploy.memory_type,
+                                      learning_enabled: deploy.learning_enabled ?? deploy.agents?.learning_enabled,
                                     }}
                                     size="sm"
                                   />
@@ -781,6 +790,9 @@ export function DeploymentsDashboard() {
                                   image_generation_enabled: deploy.image_generation_enabled ?? deploy.agents?.image_generation_enabled,
                                   comfyui_workflows: deploy.comfyui_workflows,
                                   modalities: deploy.modalities,
+                                  use_memory: deploy.use_memory ?? deploy.agents?.use_memory,
+                                  memory_type: deploy.memory_type,
+                                  learning_enabled: deploy.learning_enabled ?? deploy.agents?.learning_enabled,
                                 }}
                                 size="sm"
                               />

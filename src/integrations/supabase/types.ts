@@ -298,9 +298,13 @@ export type Database = {
           killswitch_activated_at: string | null
           killswitch_reason: string | null
           last_sync_at: string | null
+          learning_config: Json | null
+          learning_enabled: boolean | null
           limites: string | null
           max_iter: number | null
           max_rpm: number | null
+          memory_config: Json | null
+          memory_type: string | null
           mission: string | null
           modalities: string[] | null
           niveau: number | null
@@ -323,6 +327,7 @@ export type Database = {
           sync_status: string | null
           tools_crewai: Json | null
           updated_at: string | null
+          use_memory: boolean | null
           validation_types: string[] | null
           vision_enabled: boolean | null
           vision_instructions: string | null
@@ -362,9 +367,13 @@ export type Database = {
           killswitch_activated_at?: string | null
           killswitch_reason?: string | null
           last_sync_at?: string | null
+          learning_config?: Json | null
+          learning_enabled?: boolean | null
           limites?: string | null
           max_iter?: number | null
           max_rpm?: number | null
+          memory_config?: Json | null
+          memory_type?: string | null
           mission?: string | null
           modalities?: string[] | null
           niveau?: number | null
@@ -387,6 +396,7 @@ export type Database = {
           sync_status?: string | null
           tools_crewai?: Json | null
           updated_at?: string | null
+          use_memory?: boolean | null
           validation_types?: string[] | null
           vision_enabled?: boolean | null
           vision_instructions?: string | null
@@ -426,9 +436,13 @@ export type Database = {
           killswitch_activated_at?: string | null
           killswitch_reason?: string | null
           last_sync_at?: string | null
+          learning_config?: Json | null
+          learning_enabled?: boolean | null
           limites?: string | null
           max_iter?: number | null
           max_rpm?: number | null
+          memory_config?: Json | null
+          memory_type?: string | null
           mission?: string | null
           modalities?: string[] | null
           niveau?: number | null
@@ -451,6 +465,7 @@ export type Database = {
           sync_status?: string | null
           tools_crewai?: Json | null
           updated_at?: string | null
+          use_memory?: boolean | null
           validation_types?: string[] | null
           vision_enabled?: boolean | null
           vision_instructions?: string | null
@@ -518,6 +533,197 @@ export type Database = {
             columns: ["source_agent_id"]
             isOneToOne: false
             referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_learnings: {
+        Row: {
+          agent_id: string | null
+          category: string | null
+          client_id: string | null
+          confidence_score: number | null
+          content: string
+          context: Json | null
+          created_at: string | null
+          deployment_id: string | null
+          expires_at: string | null
+          failure_count: number | null
+          id: string
+          is_active: boolean | null
+          learning_type: string
+          source_operation_id: string | null
+          success_count: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          category?: string | null
+          client_id?: string | null
+          confidence_score?: number | null
+          content: string
+          context?: Json | null
+          created_at?: string | null
+          deployment_id?: string | null
+          expires_at?: string | null
+          failure_count?: number | null
+          id?: string
+          is_active?: boolean | null
+          learning_type?: string
+          source_operation_id?: string | null
+          success_count?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          category?: string | null
+          client_id?: string | null
+          confidence_score?: number | null
+          content?: string
+          context?: Json | null
+          created_at?: string | null
+          deployment_id?: string | null
+          expires_at?: string | null
+          failure_count?: number | null
+          id?: string
+          is_active?: boolean | null
+          learning_type?: string
+          source_operation_id?: string | null
+          success_count?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_learnings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_learnings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_learnings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_learnings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_learnings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "agent_learnings_deployment_id_fkey"
+            columns: ["deployment_id"]
+            isOneToOne: false
+            referencedRelation: "agent_deployments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_memory_sessions: {
+        Row: {
+          agent_id: string | null
+          client_id: string | null
+          context_summary: string | null
+          deployment_id: string | null
+          expires_at: string | null
+          id: string
+          is_active: boolean | null
+          last_activity_at: string | null
+          messages: Json | null
+          metadata: Json | null
+          session_type: string | null
+          started_at: string | null
+          user_identifier: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          client_id?: string | null
+          context_summary?: string | null
+          deployment_id?: string | null
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          last_activity_at?: string | null
+          messages?: Json | null
+          metadata?: Json | null
+          session_type?: string | null
+          started_at?: string | null
+          user_identifier?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          client_id?: string | null
+          context_summary?: string | null
+          deployment_id?: string | null
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          last_activity_at?: string | null
+          messages?: Json | null
+          metadata?: Json | null
+          session_type?: string | null
+          started_at?: string | null
+          user_identifier?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_memory_sessions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_memory_sessions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_hierarchie"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_memory_sessions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_memory_sessions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients_vue_partenaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_memory_sessions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "kpi_calculated"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "agent_memory_sessions_deployment_id_fkey"
+            columns: ["deployment_id"]
+            isOneToOne: false
+            referencedRelation: "agent_deployments"
             referencedColumns: ["id"]
           },
         ]
@@ -1024,9 +1230,13 @@ export type Database = {
           image_generation_enabled: boolean | null
           image_quality_preset: string | null
           instructions: string | null
+          learning_config: Json | null
+          learning_enabled: boolean | null
           limites: string | null
           max_iter: number | null
           max_rpm: number | null
+          memory_config: Json | null
+          memory_type: string | null
           mission: string | null
           modalities: string[] | null
           niveau: number | null
@@ -1044,6 +1254,7 @@ export type Database = {
           tools_crewai: Json | null
           updated_at: string
           usage_type: string
+          use_memory: boolean | null
           validation_types: string[] | null
           version: string | null
           vision_enabled: boolean | null
@@ -1076,9 +1287,13 @@ export type Database = {
           image_generation_enabled?: boolean | null
           image_quality_preset?: string | null
           instructions?: string | null
+          learning_config?: Json | null
+          learning_enabled?: boolean | null
           limites?: string | null
           max_iter?: number | null
           max_rpm?: number | null
+          memory_config?: Json | null
+          memory_type?: string | null
           mission?: string | null
           modalities?: string[] | null
           niveau?: number | null
@@ -1096,6 +1311,7 @@ export type Database = {
           tools_crewai?: Json | null
           updated_at?: string
           usage_type?: string
+          use_memory?: boolean | null
           validation_types?: string[] | null
           version?: string | null
           vision_enabled?: boolean | null
@@ -1128,9 +1344,13 @@ export type Database = {
           image_generation_enabled?: boolean | null
           image_quality_preset?: string | null
           instructions?: string | null
+          learning_config?: Json | null
+          learning_enabled?: boolean | null
           limites?: string | null
           max_iter?: number | null
           max_rpm?: number | null
+          memory_config?: Json | null
+          memory_type?: string | null
           mission?: string | null
           modalities?: string[] | null
           niveau?: number | null
@@ -1148,6 +1368,7 @@ export type Database = {
           tools_crewai?: Json | null
           updated_at?: string
           usage_type?: string
+          use_memory?: boolean | null
           validation_types?: string[] | null
           version?: string | null
           vision_enabled?: boolean | null

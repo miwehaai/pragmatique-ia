@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Eye, Palette, MessageSquare, Brain, Sparkles } from "lucide-react";
+import { Eye, Palette, MessageSquare, Brain, Sparkles, Database, GraduationCap } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface MultimodalCapabilities {
@@ -9,6 +9,10 @@ export interface MultimodalCapabilities {
   image_generation_enabled?: boolean | null;
   comfyui_workflows?: string[] | null;
   modalities?: string[] | null;
+  // Memory and learning
+  use_memory?: boolean | null;
+  memory_type?: string | null;
+  learning_enabled?: boolean | null;
 }
 
 interface MultimodalCapabilitiesBadgeProps {
@@ -31,6 +35,18 @@ const CAPABILITY_CONFIG = {
     color: "bg-purple-500/10 text-purple-600 border-purple-200 hover:bg-purple-500/20",
     description: "Création d'images via ComfyUI",
   },
+  memory: {
+    icon: Database,
+    label: "Mémoire",
+    color: "bg-emerald-500/10 text-emerald-600 border-emerald-200 hover:bg-emerald-500/20",
+    description: "Mémoire persistante pour le contexte",
+  },
+  learning: {
+    icon: GraduationCap,
+    label: "Apprentissage",
+    color: "bg-amber-500/10 text-amber-600 border-amber-200 hover:bg-amber-500/20",
+    description: "Apprentissage et adaptation au client",
+  },
   text: {
     icon: MessageSquare,
     label: "Texte",
@@ -40,7 +56,7 @@ const CAPABILITY_CONFIG = {
   reasoning: {
     icon: Brain,
     label: "Raisonnement",
-    color: "bg-amber-500/10 text-amber-600 border-amber-200 hover:bg-amber-500/20",
+    color: "bg-cyan-500/10 text-cyan-600 border-cyan-200 hover:bg-cyan-500/20",
     description: "Analyse et raisonnement avancé",
   },
 };
@@ -53,13 +69,22 @@ export function MultimodalCapabilitiesBadge({
 }: MultimodalCapabilitiesBadgeProps) {
   const hasVision = capabilities.vision_enabled === true;
   const hasImageGen = capabilities.image_generation_enabled === true;
+  const hasMemory = capabilities.use_memory === true;
+  const hasLearning = capabilities.learning_enabled === true;
   const modalities = capabilities.modalities || [];
   
   const activeCapabilities: Array<keyof typeof CAPABILITY_CONFIG> = [];
   
+  if (hasMemory) activeCapabilities.push("memory");
+  if (hasLearning) activeCapabilities.push("learning");
   if (hasVision) activeCapabilities.push("vision");
   if (hasImageGen) activeCapabilities.push("imageGeneration");
   if (modalities.includes("reasoning")) activeCapabilities.push("reasoning");
+  
+  // Always show text for non-empty agents
+  if (activeCapabilities.length === 0) {
+    activeCapabilities.push("text");
+  }
   
   // Always show text for non-empty agents
   if (activeCapabilities.length === 0) {
@@ -104,6 +129,12 @@ export function MultimodalCapabilitiesBadge({
                     {capabilities.comfyui_workflows.length} workflow(s) configuré(s)
                   </p>
                 )}
+                {cap === "memory" && capabilities.memory_type && (
+                  <p className="text-xs mt-1">Type: {capabilities.memory_type === 'long_term' ? 'Long terme' : 'Court terme'}</p>
+                )}
+                {cap === "learning" && (
+                  <p className="text-xs mt-1">Adaptation automatique au client</p>
+                )}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -123,8 +154,10 @@ export function MultimodalSummaryBadge({
 }) {
   const hasVision = capabilities.vision_enabled === true;
   const hasImageGen = capabilities.image_generation_enabled === true;
+  const hasMemory = capabilities.use_memory === true;
+  const hasLearning = capabilities.learning_enabled === true;
   
-  const count = (hasVision ? 1 : 0) + (hasImageGen ? 1 : 0);
+  const count = (hasVision ? 1 : 0) + (hasImageGen ? 1 : 0) + (hasMemory ? 1 : 0) + (hasLearning ? 1 : 0);
   
   if (count === 0) return null;
   
@@ -145,7 +178,17 @@ export function MultimodalSummaryBadge({
         </TooltipTrigger>
         <TooltipContent side="top">
           <div className="space-y-1">
-            <p className="font-medium">Capacités multimodales</p>
+            <p className="font-medium">Capacités avancées</p>
+            {hasMemory && (
+              <p className="text-xs flex items-center gap-1">
+                <Database className="w-3 h-3 text-emerald-500" /> Mémoire persistante
+              </p>
+            )}
+            {hasLearning && (
+              <p className="text-xs flex items-center gap-1">
+                <GraduationCap className="w-3 h-3 text-amber-500" /> Apprentissage actif
+              </p>
+            )}
             {hasVision && (
               <p className="text-xs flex items-center gap-1">
                 <Eye className="w-3 h-3 text-blue-500" /> Vision activée

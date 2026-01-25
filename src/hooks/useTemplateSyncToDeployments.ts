@@ -12,13 +12,15 @@ const AGENT_SYNC_FIELDS = [
   'nom', 'prenom', 'description', 'mission', 'role_crewai', 'goal_crewai',
   'backstory_crewai', 'instructions', 'limites', 'sources_donnees',
   'allow_delegation', 'max_iter', 'max_rpm', 'tools_crewai', 'config_crewai',
-  // Multimodal capabilities - ensure these are always synced
+  // Multimodal capabilities
   'vision_enabled', 'vision_model', 'vision_instructions',
   'image_generation_enabled', 'comfyui_workflows', 'default_image_style',
   'image_quality_preset', 'requires_human_validation', 'validation_types',
   'modalities', 'deliverable_types', 'quality_standards', 'autonomous_actions',
   'can_request_files', 'can_generate_images', 'expertise_level', 'output_format',
-  'required_context', 'domaine_fonctionnel', 'agent_type'
+  'required_context', 'domaine_fonctionnel', 'agent_type',
+  // Memory and learning capabilities
+  'use_memory', 'memory_type', 'memory_config', 'learning_enabled', 'learning_config'
 ];
 
 // Fields to sync from crew template to crew_deployments
