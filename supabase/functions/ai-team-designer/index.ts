@@ -5,7 +5,9 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const OLLAMA_ENDPOINT = "https://ollama.i-a.partners";
+// Using Lovable AI Gateway with Gemini 3 for team design (more complete and detailed results)
+const LOVABLE_AI_GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
+const GEMINI_MODEL = "google/gemini-3-flash-preview";
 
 interface Message {
   role: "user" | "assistant";
@@ -37,7 +39,7 @@ interface TeamAgent {
   allow_delegation: boolean;
   tools: AgentTool[];
   tasks: AgentTask[];
-  agent_type: "orchestrator" | "specialist"; // NEW: Type d'agent
+  agent_type: "orchestrator" | "specialist";
 }
 
 interface TeamDesign {
@@ -56,60 +58,46 @@ const PRENOMS_AGENTS = [
   "Phoenix", "Skyler", "Taylor", "Drew", "Blake", "Cameron", "Devon", "Hayden"
 ];
 
-// Ensure server is running before making Ollama requests
-async function ensureServerRunning(): Promise<{ ready: boolean; starting: boolean; message: string }> {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-  if (!supabaseUrl || !serviceKey) {
-    console.log("Missing Supabase credentials for server control");
-    return { ready: true, starting: false, message: "" };
+// Call Lovable AI Gateway (Gemini 3)
+async function callGemini(messages: { role: string; content: string }[]): Promise<{ content: string; error?: string }> {
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  
+  if (!LOVABLE_API_KEY) {
+    return { content: "", error: "LOVABLE_API_KEY non configurée" };
   }
 
   try {
-    const response = await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/ensure-running`, {
+    const response = await fetch(LOVABLE_AI_GATEWAY, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${serviceKey}`,
+        "Authorization": `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
+      body: JSON.stringify({
+        model: GEMINI_MODEL,
+        messages,
+        temperature: 0.7,
+      }),
     });
 
-    const result = await response.json();
-    console.log("Server ensure-running result:", result);
-
-    if (result.ready) {
-      return { ready: true, starting: false, message: "" };
-    } else {
-      return { 
-        ready: false, 
-        starting: true, 
-        message: result.message || "Le serveur IA démarre, cela peut prendre 2 à 5 minutes..." 
-      };
+    if (!response.ok) {
+      if (response.status === 429) {
+        return { content: "", error: "Limite de requêtes atteinte, réessayez dans quelques instants." };
+      }
+      if (response.status === 402) {
+        return { content: "", error: "Crédits Lovable AI épuisés." };
+      }
+      const errorText = await response.text();
+      console.error("Gemini error:", response.status, errorText);
+      return { content: "", error: `Erreur Gemini: ${response.status}` };
     }
-  } catch (error) {
-    console.error("Error ensuring server running:", error);
-    return { ready: true, starting: false, message: "" };
-  }
-}
 
-// Update last activity timestamp
-async function updateActivity(): Promise<void> {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  
-  if (!supabaseUrl || !serviceKey) return;
-  
-  try {
-    await fetch(`${supabaseUrl}/functions/v1/ovh-server-control/update-activity`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-    });
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || "";
+    return { content };
   } catch (error) {
-    console.error("Error updating activity:", error);
+    console.error("Gemini call error:", error);
+    return { content: "", error: error instanceof Error ? error.message : "Erreur de connexion" };
   }
 }
 
@@ -122,171 +110,118 @@ serve(async (req) => {
     const { message, history } = await req.json() as { message: string; history: Message[] };
     console.log("Received team design request:", message?.substring(0, 100));
 
-    // Get authentication credentials
-    const ollamaUser = Deno.env.get("OLLAMA_USER");
-    const ollamaPassword = Deno.env.get("OLLAMA_PASSWORD");
-    const ollamaModel = Deno.env.get("OLLAMA_MODEL") || "mistral:latest";
-
-    if (!ollamaUser || !ollamaPassword) {
-      console.error("OLLAMA_USER or OLLAMA_PASSWORD secret is not configured");
-      throw new Error("Configuration serveur manquante: OLLAMA_USER ou OLLAMA_PASSWORD");
-    }
-
-    // Check if server is running, start if needed
-    const serverStatus = await ensureServerRunning();
-    if (serverStatus.starting) {
-      return new Response(
-        JSON.stringify({
-          serverStarting: true,
-          message: serverStatus.message,
-          reply: null
-        }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Basic Auth for nginx proxy
-    const basicAuth = btoa(`${ollamaUser}:${ollamaPassword}`);
-
-    const systemPrompt = `Tu es un expert en conception d'équipes d'agents IA CrewAI. Tu DOIS créer des équipes avec EXACTEMENT:
+    const systemPrompt = `Tu es un expert senior en conception d'équipes d'agents IA CrewAI. Tu DOIS créer des équipes COMPLÈTES et PROFESSIONNELLES avec EXACTEMENT:
 - 1 agent ORCHESTRATEUR (coordonne l'équipe)
-- Au moins 1 agent SPÉCIALISTE (exécute des tâches métier)
+- Au moins 2-4 agents SPÉCIALISTES (exécutent des tâches métier spécialisées)
+
+## RÈGLES CRITIQUES
+
+1. **Sois EXHAUSTIF** : Chaque agent doit avoir des détails complets (role, goal, backstory, instructions, tâches, outils)
+2. **Sois PROFESSIONNEL** : Utilise un vocabulaire métier précis et des descriptions détaillées
+3. **Sois CRÉATIF** : Propose des agents innovants adaptés au secteur d'activité
+4. **Génère entre 15-25 tâches par agent** avec des outputs attendus précis
 
 ## TYPES D'AGENTS
 
 ### ORCHESTRATEUR (agent_type: "orchestrator")
 - Coordonne l'équipe et décide quels spécialistes appeler
-- Analyse les demandes, agrège les réponses
-- Gère les validations humaines et la priorisation
+- Analyse les demandes, agrège les réponses, priorise
+- Gère les validations humaines et les escalades
 - allow_delegation: true OBLIGATOIRE
 - Toujours 1 seul par équipe
 
 ### SPÉCIALISTE (agent_type: "specialist") 
-- Exécute des tâches métier précises (finance, marketing, support...)
+- Exécute des tâches métier précises (finance, marketing, support, RH, légal...)
 - Consomme des sources de données, produit des sorties structurées
-- Appelé par l'orchestrateur
-- Au moins 1 par équipe
+- Appelé par l'orchestrateur selon les besoins
+- Au moins 2-4 par équipe pour couvrir différents domaines
 
 ## FORMAT DE CONFIGURATION FINALE
 
-Quand tu as assez d'informations, génère ce JSON :
+Quand tu as assez d'informations, génère ce JSON COMPLET :
 
 ---TEAM_CONFIG_START---
 {
   "nom": "Nom de l'équipe",
-  "description": "Description complète",
-  "objectif": "Objectif principal",
+  "description": "Description complète et détaillée de la mission de l'équipe",
+  "objectif": "Objectif principal mesurable",
   "process": "hierarchical",
   "use_memory": true,
   "agents": [
     {
-      "nom_agent": "Coordinateur",
+      "nom_agent": "Orchestrateur Principal",
       "prenom": "Alex",
-      "role_crewai": "Team Coordinator",
-      "goal_crewai": "Coordonner l'équipe et orchestrer les tâches",
-      "backstory_crewai": "Expert en coordination...",
-      "instructions": "Tu coordonnes l'équipe...",
+      "role_crewai": "Team Coordinator & Decision Maker",
+      "goal_crewai": "Coordonner l'équipe, prioriser les tâches, assurer la qualité des livrables",
+      "backstory_crewai": "Expert en coordination d'équipes avec 15 ans d'expérience...",
+      "instructions": "Tu coordonnes l'équipe en analysant chaque demande...",
       "allow_delegation": true,
       "agent_type": "orchestrator",
-      "tools": [],
-      "tasks": []
+      "tools": ["task_manager", "notification_sender", "quality_checker"],
+      "tasks": [
+        {
+          "nom_task": "Analyser et router la demande",
+          "description": "Comprendre la demande client et identifier le spécialiste approprié",
+          "expected_output": "Décision de routage avec justification",
+          "human_input": false
+        }
+      ]
     },
     {
       "nom_agent": "Analyste Données",
       "prenom": "Sophie",
-      "role_crewai": "Data Analyst",
-      "goal_crewai": "Analyser les données...",
-      "backstory_crewai": "Expert en analyse...",
-      "instructions": "Tu analyses les données...",
+      "role_crewai": "Data Analyst & Business Intelligence Expert",
+      "goal_crewai": "Analyser les données et fournir des insights actionnables",
+      "backstory_crewai": "Experte en analyse de données avec maîtrise de SQL, Python...",
+      "instructions": "Tu analyses les données demandées en utilisant tes outils...",
       "allow_delegation": false,
       "agent_type": "specialist",
-      "tools": [{"id": "database_query", "nom": "Requêtes BDD", "type": "interne", "requires_config": false}],
-      "tasks": [{"nom_task": "Analyse", "description": "...", "expected_output": "...", "human_input": false}]
+      "tools": ["database_query", "chart_generator", "report_builder"],
+      "tasks": [
+        {
+          "nom_task": "Extraire les données pertinentes",
+          "description": "Requêter la base de données selon les critères définis",
+          "expected_output": "Dataset structuré prêt pour analyse",
+          "human_input": false
+        }
+      ]
     }
   ]
 }
 ---TEAM_CONFIG_END---
 
-## RÈGLES IMPORTANTES
-1. TOUJOURS 1 orchestrateur + ≥1 spécialiste
-2. L'orchestrateur a toujours allow_delegation: true
-3. Le process doit être "hierarchical" pour les équipes avec orchestrateur
-4. Nomme les agents automatiquement avec des prénoms uniques`;
+## OUTILS DISPONIBLES
+- scrape_website, analyze_database, file_reader, text_analyzer
+- email_sender, notification_sender, calendar_manager
+- document_generator, report_builder, chart_generator
+- task_manager, workflow_executor, quality_checker
+- api_caller, database_query, search_engine
 
-    // Build prompt from history
-    let fullPrompt = `${systemPrompt}\n\n`;
-    
-    for (const m of history) {
-      if (m.role === "user") {
-        fullPrompt += `Utilisateur: ${m.content}\n\n`;
-      } else {
-        fullPrompt += `Assistant: ${m.content}\n\n`;
-      }
-    }
-    fullPrompt += `Utilisateur: ${message}\n\nAssistant:`;
+## DIALOGUE
+- Pose des questions pour bien comprendre le secteur, les processus et les besoins
+- Propose des agents supplémentaires pertinents pour le contexte
+- Enrichis chaque agent avec des détails métier spécifiques`;
 
-    console.log("Calling Ollama /api/generate, model:", ollamaModel, "prompt length:", fullPrompt.length);
+    // Build messages for Gemini
+    const geminiMessages = [
+      { role: "system", content: systemPrompt },
+      ...history.map(m => ({ role: m.role, content: m.content })),
+      { role: "user", content: message }
+    ];
 
-    // Add timeout for Ollama call
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 min timeout for teams
-
+    console.log("Calling Gemini 3 for team design...");
     const startTime = Date.now();
-    let response;
-    
-    try {
-      response = await fetch(`${OLLAMA_ENDPOINT}/api/generate`, {
-        method: "POST",
-        headers: { 
-          "Content-Type": "application/json",
-          "Authorization": `Basic ${basicAuth}`,
-        },
-        body: JSON.stringify({
-          model: ollamaModel,
-          prompt: fullPrompt,
-          stream: false,
-          options: {
-            temperature: 0.7,
-            num_predict: 6000, // More tokens for multiple agents
-          }
-        }),
-        signal: controller.signal,
-      });
-    } catch (fetchError) {
-      clearTimeout(timeoutId);
-      console.error("Fetch error:", fetchError);
-      
+    const { content: aiResponse, error: aiError } = await callGemini(geminiMessages);
+    const latencyMs = Date.now() - startTime;
+
+    if (aiError) {
       return new Response(
-        JSON.stringify({
-          serverStarting: true,
-          message: "Le serveur IA démarre, veuillez patienter...",
-          reply: null
-        }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ error: aiError, reply: "Une erreur s'est produite avec l'IA." }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    clearTimeout(timeoutId);
-    const latencyMs = Date.now() - startTime;
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("Ollama error:", response.status, errorText);
-      
-      if (response.status === 401 || response.status === 403) {
-        throw new Error("Erreur d'authentification Ollama - vérifier OLLAMA_USER/OLLAMA_PASSWORD");
-      }
-      
-      throw new Error(`Ollama error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const aiResponse = data.response || "Désolé, je n'ai pas pu générer de réponse.";
-
-    console.log("AI response length:", aiResponse.length, "latencyMs:", latencyMs);
-
-    // Update activity on successful request
-    updateActivity().catch(e => console.log("Activity update failed:", e));
+    console.log("Gemini response length:", aiResponse.length, "latencyMs:", latencyMs);
 
     // Parse team config from response
     let teamConfig: TeamDesign | null = null;
