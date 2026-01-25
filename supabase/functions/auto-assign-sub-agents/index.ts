@@ -15,6 +15,8 @@ serve(async (req) => {
   }
 
   try {
+    const { agent_id } = await req.json().catch(() => ({}));
+    
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -28,32 +30,30 @@ serve(async (req) => {
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Charger tous les agents templates
-    const { data: agents, error: agentsError } = await supabase
+    // Si un agent_id est fourni, traiter uniquement cet agent
+    let agentsQuery = supabase
       .from("agents")
       .select("id, nom, nom_agent, domaine_fonctionnel, mission, instructions")
       .eq("est_template", true)
       .eq("actif", true);
+    
+    if (agent_id) {
+      agentsQuery = agentsQuery.eq("id", agent_id);
+    }
 
+    const { data: agents, error: agentsError } = await agentsQuery;
     if (agentsError) throw new Error(`Erreur chargement agents: ${agentsError.message}`);
 
-    // Charger tous les sous-agents
-    const { data: subAgents, error: subAgentsError } = await supabase
+    const { data: subAgents } = await supabase
       .from("sub_agents")
-      .select("id, nom, description, capability_type, instructions")
+      .select("id, nom, description, capability_type")
       .eq("is_active", true);
 
-    if (subAgentsError) throw new Error(`Erreur chargement sous-agents: ${subAgentsError.message}`);
-
-    // Charger les tâches par agent
-    const { data: tasks, error: tasksError } = await supabase
+    const { data: tasks } = await supabase
       .from("tasks")
       .select("agent_id, nom, description")
       .eq("actif", true);
 
-    if (tasksError) throw new Error(`Erreur chargement tâches: ${tasksError.message}`);
-
-    // Charger les liens existants
     const { data: existingLinks } = await supabase
       .from("agent_sub_agents")
       .select("agent_id, sub_agent_id");
@@ -62,48 +62,30 @@ serve(async (req) => {
       (existingLinks || []).map(l => `${l.agent_id}:${l.sub_agent_id}`)
     );
 
-    console.log(`Agents: ${agents?.length}, Sous-agents: ${subAgents?.length}, Tâches: ${tasks?.length}`);
-
-    // Regrouper les tâches par agent
     const tasksByAgent: Record<string, any[]> = {};
     for (const task of tasks || []) {
       if (!tasksByAgent[task.agent_id]) tasksByAgent[task.agent_id] = [];
       tasksByAgent[task.agent_id].push(task);
     }
 
-    const allNewLinks: { agent_id: string; sub_agent_id: string; priority: number }[] = [];
-
-    // Pour chaque agent, demander à Gemini les sous-agents appropriés
-    for (const agent of agents || []) {
+    // Traiter tous les agents en parallèle (max 3 concurrents)
+    const processAgent = async (agent: any) => {
       const agentTasks = tasksByAgent[agent.id] || [];
       
-      const systemPrompt = `Tu es un expert en architecture multi-agents. Analyse un agent et ses tâches pour identifier les sous-agents nécessaires.
+      const prompt = `Tu es un expert en architecture multi-agents.
 
-## FORMAT DE SORTIE STRICT (JSON)
-\`\`\`json
-{
-  "sub_agent_ids": ["uuid1", "uuid2", "uuid3"],
-  "reasoning": "Explication courte"
-}
-\`\`\`
-
-## RÈGLES
-- Sélectionne 5-10 sous-agents pertinents pour cet agent
-- Priorise les capacités directement liées aux tâches
-- Inclus des capacités transversales utiles (analyse, rédaction, validation)`;
-
-      const userPrompt = `## AGENT
-Nom: ${agent.nom}
-Domaine: ${agent.domaine_fonctionnel || "Non spécifié"}
+AGENT: ${agent.nom}
+Domaine: ${agent.domaine_fonctionnel || "Général"}
 Mission: ${agent.mission || "Non définie"}
 
-## TÂCHES DE L'AGENT
-${agentTasks.map(t => `- ${t.nom}: ${t.description}`).join("\n") || "Aucune tâche définie"}
+TÂCHES:
+${agentTasks.slice(0, 10).map(t => `- ${t.nom}`).join("\n") || "Aucune"}
 
-## SOUS-AGENTS DISPONIBLES
-${(subAgents || []).map(sa => `- ID: ${sa.id} | ${sa.nom} (${sa.capability_type}): ${sa.description}`).join("\n")}
+SOUS-AGENTS DISPONIBLES:
+${(subAgents || []).map(sa => `${sa.id}|${sa.nom}`).join("\n")}
 
-Sélectionne les sous-agents les plus pertinents pour cet agent.`;
+Retourne UNIQUEMENT un JSON avec les IDs des 5-8 sous-agents les plus pertinents:
+{"ids":["uuid1","uuid2"]}`;
 
       try {
         const response = await fetch(LOVABLE_AI_GATEWAY, {
@@ -114,74 +96,55 @@ Sélectionne les sous-agents les plus pertinents pour cet agent.`;
           },
           body: JSON.stringify({
             model: GEMINI_MODEL,
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: userPrompt }
-            ],
-            temperature: 0.3,
+            messages: [{ role: "user", content: prompt }],
+            temperature: 0.2,
           }),
         });
 
-        if (!response.ok) {
-          console.error(`Erreur Gemini pour ${agent.nom}:`, response.status);
-          continue;
-        }
+        if (!response.ok) return [];
 
         const aiResponse = await response.json();
         const content = aiResponse.choices?.[0]?.message?.content || "";
+        
+        const jsonMatch = content.match(/\{[\s\S]*"ids"[\s\S]*\}/);
+        if (!jsonMatch) return [];
 
-        const jsonMatch = content.match(/```json\s*([\s\S]*?)\s*```/);
-        if (!jsonMatch) {
-          console.error(`Pas de JSON pour ${agent.nom}`);
-          continue;
-        }
-
-        const parsed = JSON.parse(jsonMatch[1]);
-        const selectedIds = parsed.sub_agent_ids || [];
-
-        console.log(`Agent ${agent.nom}: ${selectedIds.length} sous-agents sélectionnés`);
-
-        for (let i = 0; i < selectedIds.length; i++) {
-          const subAgentId = selectedIds[i];
-          const pairKey = `${agent.id}:${subAgentId}`;
-          
-          // Vérifier que le sous-agent existe
-          const exists = (subAgents || []).some(sa => sa.id === subAgentId);
-          
-          if (exists && !existingPairs.has(pairKey)) {
-            allNewLinks.push({
-              agent_id: agent.id,
-              sub_agent_id: subAgentId,
-              priority: i + 1
-            });
-            existingPairs.add(pairKey);
-          }
-        }
-
-      } catch (error) {
-        console.error(`Erreur traitement ${agent.nom}:`, error);
+        const parsed = JSON.parse(jsonMatch[0]);
+        return (parsed.ids || []).map((id: string, i: number) => ({
+          agent_id: agent.id,
+          sub_agent_id: id,
+          priority: i + 1
+        })).filter((link: any) => {
+          const exists = (subAgents || []).some(sa => sa.id === link.sub_agent_id);
+          const alreadyLinked = existingPairs.has(`${link.agent_id}:${link.sub_agent_id}`);
+          return exists && !alreadyLinked;
+        });
+      } catch {
+        return [];
       }
+    };
+
+    // Traiter par lots de 3
+    const allLinks: any[] = [];
+    for (let i = 0; i < (agents || []).length; i += 3) {
+      const batch = (agents || []).slice(i, i + 3);
+      const results = await Promise.all(batch.map(processAgent));
+      allLinks.push(...results.flat());
     }
 
-    // Insérer tous les nouveaux liens
-    if (allNewLinks.length > 0) {
+    if (allLinks.length > 0) {
       const { error: insertError } = await supabase
         .from("agent_sub_agents")
-        .insert(allNewLinks);
+        .insert(allLinks);
 
-      if (insertError) {
-        console.error("Erreur insertion liens:", insertError);
-        throw new Error(`Erreur insertion: ${insertError.message}`);
-      }
+      if (insertError) throw new Error(`Erreur insertion: ${insertError.message}`);
     }
-
-    console.log(`${allNewLinks.length} liens créés`);
 
     return new Response(
       JSON.stringify({
         success: true,
         agents_processed: agents?.length || 0,
-        links_created: allNewLinks.length
+        links_created: allLinks.length
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
@@ -189,13 +152,8 @@ Sélectionne les sous-agents les plus pertinents pour cet agent.`;
   } catch (error) {
     console.error("Erreur auto-assign:", error);
     return new Response(
-      JSON.stringify({ 
-        error: error instanceof Error ? error.message : "Erreur inconnue" 
-      }),
-      { 
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
-      }
+      JSON.stringify({ error: error instanceof Error ? error.message : "Erreur inconnue" }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
 });
