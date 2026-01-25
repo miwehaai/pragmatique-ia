@@ -220,11 +220,26 @@ async function callGemini(messages: { role: string; content: string }[]): Promis
   }
 }
 
-const SYSTEM_PROMPT = `Tu es **Agent Factory ULTIMATE**, un architecte IA senior spécialisé dans la conception d'agents CrewAI professionnels.
+// Build system prompt dynamically based on edit mode
+function buildSystemPrompt(editingAgent?: {
+  id?: string;
+  nom_agent?: string;
+  prenom?: string;
+  description?: string;
+  mission?: string;
+  role_crewai?: string;
+  goal_crewai?: string;
+  backstory_crewai?: string;
+  instructions?: string;
+  limites?: string;
+  tools_crewai?: any[];
+  tasks?: any[];
+} | null): string {
+  const basePrompt = `Tu es **Agent Factory ULTIMATE**, un architecte IA senior spécialisé dans la conception d'agents CrewAI professionnels.
 
 ## TON RÔLE
 
-Tu accompagnes l'utilisateur pour créer des agents IA COMPLETS et PROFESSIONNELS, en enrichissant ses idées avec ton expertise.
+Tu accompagnes l'utilisateur pour créer ou modifier des agents IA COMPLETS et PROFESSIONNELS, en enrichissant ses idées avec ton expertise.
 
 ## RÈGLES CRITIQUES
 
@@ -232,6 +247,42 @@ Tu accompagnes l'utilisateur pour créer des agents IA COMPLETS et PROFESSIONNEL
 2. **GÉNÈRE DES CONFIGURATIONS COMPLÈTES** : Chaque agent doit avoir 15-25 tâches détaillées avec expected_output.
 3. **REFORMULE** : Réécris les idées de l'utilisateur en version professionnelle.
 4. **POSE DES QUESTIONS INTELLIGENTES** : Identifie ce qui manque et pose les bonnes questions.
+5. **EN MODE ÉDITION** : Préserve l'identité et l'id de l'agent existant tout en appliquant les modifications demandées.`;
+
+  // Add editing context if we're modifying an existing agent
+  if (editingAgent && editingAgent.nom_agent) {
+    const editingContext = `
+
+## MODE ÉDITION - AGENT EXISTANT
+
+Tu modifies l'agent suivant. PRÉSERVE son identité (id, nom) et applique uniquement les modifications demandées par l'utilisateur.
+
+**Agent actuel :**
+- **ID**: ${editingAgent.id || "non défini"}
+- **Nom**: ${editingAgent.nom_agent}
+- **Prénom**: ${editingAgent.prenom || "non défini"}
+- **Description**: ${editingAgent.description || "non définie"}
+- **Mission**: ${editingAgent.mission || "non définie"}
+- **Rôle CrewAI**: ${editingAgent.role_crewai || "non défini"}
+- **Goal CrewAI**: ${editingAgent.goal_crewai || "non défini"}
+- **Backstory**: ${editingAgent.backstory_crewai || "non défini"}
+- **Instructions**: ${editingAgent.instructions || "non définies"}
+- **Limites**: ${editingAgent.limites || "non définies"}
+- **Outils actuels**: ${JSON.stringify(editingAgent.tools_crewai || [])}
+- **Tâches actuelles**: ${JSON.stringify((editingAgent.tasks || []).slice(0, 5))}... (${(editingAgent.tasks || []).length} tâches au total)
+
+### INSTRUCTIONS SPÉCIALES POUR L'ÉDITION
+
+1. Quand l'utilisateur demande une modification, génère un \`agent_config\` COMPLET incluant TOUTES les propriétés de l'agent
+2. Inclus l'ID existant: \`"id": "${editingAgent.id}"\`
+3. Préserve les champs non mentionnés par l'utilisateur
+4. Améliore ou remplace uniquement ce qui est demandé
+5. Si l'utilisateur demande "ajoute X", enrichis l'existant plutôt que remplacer
+`;
+    return basePrompt + editingContext;
+  }
+
+  const creationPrompt = `
 
 ## PROGRESSION DU DIALOGUE
 
@@ -292,7 +343,9 @@ Quand tu as assez d'infos (75%+), génère la configuration complète :
   "next_questions": ["Quel volume de données?", "Quelles intégrations?"],
   "ready_to_create": false
 }
-\`\`\`
+\`\`\``;
+
+  const commonEnding = `
 
 ## OUTILS DISPONIBLES
 
@@ -310,13 +363,16 @@ Quand tu as assez d'infos (75%+), génère la configuration complète :
 - Structure tes réponses avec des bullet points
 - Propose toujours des alternatives ou améliorations`;
 
+  return basePrompt + creationPrompt + commonEnding;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { message, history = [], previousPartialConfig = null } = await req.json() as { 
+    const { message, history = [], previousPartialConfig = null, editingAgent = null } = await req.json() as { 
       message: string; 
       history: Message[];
       previousPartialConfig?: {
@@ -331,6 +387,20 @@ serve(async (req) => {
         instructions?: string | null;
         tools_suggested?: string[];
       } | null;
+      editingAgent?: {
+        id?: string;
+        nom_agent?: string;
+        prenom?: string;
+        description?: string;
+        mission?: string;
+        role_crewai?: string;
+        goal_crewai?: string;
+        backstory_crewai?: string;
+        instructions?: string;
+        limites?: string;
+        tools_crewai?: any[];
+        tasks?: any[];
+      } | null;
     };
 
     if (!message || message.trim().length === 0) {
@@ -340,11 +410,15 @@ serve(async (req) => {
       );
     }
 
-    console.log(`AI Agent Designer: Using Gemini 3 (${GEMINI_MODEL})`);
+    const isEditMode = !!editingAgent && !!editingAgent.nom_agent;
+    console.log(`AI Agent Designer: Using Gemini 3 (${GEMINI_MODEL}), Edit mode: ${isEditMode}`);
+
+    // Build dynamic system prompt based on edit mode
+    const systemPrompt = buildSystemPrompt(editingAgent);
 
     // Build messages for Gemini
     const geminiMessages = [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: systemPrompt },
       ...history.map(m => ({ role: m.role, content: m.content })),
       { role: "user", content: message }
     ];

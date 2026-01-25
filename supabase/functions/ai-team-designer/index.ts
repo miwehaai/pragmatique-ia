@@ -101,16 +101,18 @@ async function callGemini(messages: { role: string; content: string }[]): Promis
   }
 }
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  try {
-    const { message, history } = await req.json() as { message: string; history: Message[] };
-    console.log("Received team design request:", message?.substring(0, 100));
-
-    const systemPrompt = `Tu es un expert senior en conception d'équipes d'agents IA CrewAI. Tu DOIS créer des équipes COMPLÈTES et PROFESSIONNELLES avec EXACTEMENT:
+// Build system prompt dynamically based on edit mode
+function buildTeamSystemPrompt(editingTeam?: {
+  id?: string;
+  nom?: string;
+  description?: string;
+  objectif?: string;
+  process?: string;
+  use_memory?: boolean;
+  usage_type?: string;
+  agents?: TeamAgent[];
+} | null): string {
+  const basePrompt = `Tu es un expert senior en conception d'équipes d'agents IA CrewAI. Tu DOIS créer ou modifier des équipes COMPLÈTES et PROFESSIONNELLES avec EXACTEMENT:
 - 1 agent ORCHESTRATEUR (coordonne l'équipe)
 - Au moins 2-4 agents SPÉCIALISTES (exécutent des tâches métier spécialisées)
 
@@ -134,7 +136,45 @@ serve(async (req) => {
 - Exécute des tâches métier précises (finance, marketing, support, RH, légal...)
 - Consomme des sources de données, produit des sorties structurées
 - Appelé par l'orchestrateur selon les besoins
-- Au moins 2-4 par équipe pour couvrir différents domaines
+- Au moins 2-4 par équipe pour couvrir différents domaines`;
+
+  // Add editing context if we're modifying an existing team
+  if (editingTeam && editingTeam.nom) {
+    const agentsList = (editingTeam.agents || []).map((a, i) => 
+      `  ${i + 1}. **${a.prenom || ""} ${a.nom_agent}** (${a.agent_type}) - ${a.role_crewai || "rôle non défini"}`
+    ).join("\n");
+
+    const editingContext = `
+
+## MODE ÉDITION - ÉQUIPE EXISTANTE
+
+Tu modifies l'équipe suivante. PRÉSERVE son identité et applique uniquement les modifications demandées.
+
+**Équipe actuelle :**
+- **ID**: ${editingTeam.id || "non défini"}
+- **Nom**: ${editingTeam.nom}
+- **Description**: ${editingTeam.description || "non définie"}
+- **Objectif**: ${editingTeam.objectif || "non défini"}
+- **Process**: ${editingTeam.process || "sequential"}
+- **Usage**: ${editingTeam.usage_type || "interne"}
+- **Agents actuels** (${(editingTeam.agents || []).length}):
+${agentsList || "  Aucun agent défini"}
+
+### INSTRUCTIONS SPÉCIALES POUR L'ÉDITION
+
+1. Quand l'utilisateur demande une modification, génère un \`TEAM_CONFIG\` COMPLET
+2. Inclus l'ID existant dans chaque agent si applicable
+3. **Préserve les agents non mentionnés** sauf demande explicite de suppression
+4. Si "ajoute un agent X", ajoute-le À L'ÉQUIPE EXISTANTE
+5. Si "modifie l'agent Y", garde les autres intacts
+6. Si "supprime l'agent Z", retire-le et conserve les autres
+
+IMPORTANT: Le JSON final doit contenir TOUS les agents de l'équipe (modifiés + conservés).`;
+
+    return basePrompt + editingContext;
+  }
+
+  const creationPrompt = `
 
 ## FORMAT DE CONFIGURATION FINALE
 
@@ -188,7 +228,9 @@ Quand tu as assez d'informations, génère ce JSON COMPLET :
     }
   ]
 }
----TEAM_CONFIG_END---
+---TEAM_CONFIG_END---`;
+
+  const commonEnding = `
 
 ## OUTILS DISPONIBLES
 - scrape_website, analyze_database, file_reader, text_analyzer
@@ -202,6 +244,35 @@ Quand tu as assez d'informations, génère ce JSON COMPLET :
 - Propose des agents supplémentaires pertinents pour le contexte
 - Enrichis chaque agent avec des détails métier spécifiques`;
 
+  return basePrompt + creationPrompt + commonEnding;
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { message, history, editingTeam = null } = await req.json() as { 
+      message: string; 
+      history: Message[];
+      editingTeam?: {
+        id?: string;
+        nom?: string;
+        description?: string;
+        objectif?: string;
+        process?: string;
+        use_memory?: boolean;
+        usage_type?: string;
+        agents?: TeamAgent[];
+      } | null;
+    };
+    
+    const isEditMode = !!editingTeam && !!editingTeam.nom;
+    console.log("Team design request:", message?.substring(0, 100), "Edit mode:", isEditMode);
+
+    const systemPrompt = buildTeamSystemPrompt(editingTeam);
+
     // Build messages for Gemini
     const geminiMessages = [
       { role: "system", content: systemPrompt },
@@ -209,7 +280,7 @@ Quand tu as assez d'informations, génère ce JSON COMPLET :
       { role: "user", content: message }
     ];
 
-    console.log("Calling Gemini 3 for team design...");
+    console.log("Calling Gemini 3 for team design, edit mode:", isEditMode);
     const startTime = Date.now();
     const { content: aiResponse, error: aiError } = await callGemini(geminiMessages);
     const latencyMs = Date.now() - startTime;
