@@ -493,6 +493,33 @@ serve(async (req) => {
       console.error("Failed to create execution record:", execError);
     }
 
+    // Get an active API key for tool gateway access
+    const { data: activeApiKey } = await supabase
+      .from("cles_api")
+      .select("cle")
+      .eq("client_id", crew.client_id)
+      .eq("active", true)
+      .eq("bloque_admin", false)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    // Get authorized central tools for this client
+    const { data: toolPermissions } = await supabase
+      .from("client_tool_permissions")
+      .select("tool_code")
+      .eq("client_id", crew.client_id)
+      .eq("allowed", true);
+
+    const authorizedCentralTools = toolPermissions?.map((p: any) => p.tool_code) || [
+      // Default tools if no specific permissions set
+      "firecrawl_scrape",
+      "firecrawl_map",
+      "integration_bridge",
+      "context_discovery",
+      "web_analyzer",
+    ];
+
     // Build CrewAI payload with tools and secrets
     const crewaiPayload = {
       crew: {
@@ -502,6 +529,18 @@ serve(async (req) => {
         memory: crewConfig.use_memory,
         config: crewConfig.config,
       },
+      // Tool Gateway configuration for secure central tool access
+      tool_gateway: activeApiKey ? {
+        endpoint: `${supabaseUrl}/functions/v1/tools-gateway`,
+        api_key: activeApiKey.cle,
+        available_tools: authorizedCentralTools,
+        // Documentation for client's CrewAI server implementation
+        usage: {
+          method: "POST",
+          headers: { "X-API-Key": "<api_key>", "Content-Type": "application/json" },
+          body_format: { tool: "<tool_code>", action: "<optional_action>", params: {} },
+        },
+      } : null,
       agents: agents.map((agent, index) => {
         // Get assigned tools for this agent
         const assignedToolIds = agentToolsMap.get(agent.id) || [];
@@ -537,6 +576,7 @@ serve(async (req) => {
           backstory: agent.backstory_crewai || "",
           tools: agent.tools_crewai || [],
           business_tools: agentTools, // Client's business tools with credentials
+          central_tools: authorizedCentralTools, // Reference to available gateway tools
           allow_delegation: agent.allow_delegation,
           max_iter: agent.max_iter,
           max_rpm: agent.max_rpm,
