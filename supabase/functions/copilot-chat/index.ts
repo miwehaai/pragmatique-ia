@@ -24,8 +24,20 @@ interface DeployedAgent {
   prenom?: string;
   categorie?: string;
   mission?: string;
+  instructions?: string;
+  backstory?: string;
   agentType: string;
   capabilities: string[];
+}
+
+interface DeployedOrchestrator {
+  id: string;
+  deploymentId: string;
+  nom: string;
+  prenom?: string;
+  mission?: string;
+  instructions?: string;
+  backstory?: string;
 }
 
 interface ClientContext {
@@ -413,7 +425,7 @@ async function toolTextReasoning(args: { prompt: string; context?: string }): Pr
 async function loadClientDeployedAgents(
   supabase: AnySupabaseClient,
   clientId: string
-): Promise<DeployedAgent[]> {
+): Promise<{ orchestrator: DeployedOrchestrator | null; specialists: DeployedAgent[] }> {
   const { data: deployments, error } = await supabase
     .from("agent_deployments")
     .select(`
@@ -424,6 +436,8 @@ async function loadClientDeployedAgents(
       agent_type,
       domaine_fonctionnel,
       mission,
+      instructions,
+      backstory_crewai,
       actif,
       killswitch_activated,
       vision_enabled,
@@ -436,26 +450,50 @@ async function loadClientDeployedAgents(
 
   if (error || !deployments) {
     console.log(`No deployments found for client ${clientId}`);
-    return [];
+    return { orchestrator: null, specialists: [] };
   }
 
-  return deployments.map((d) => {
-    const capabilities: string[] = [];
-    if (d.vision_enabled) capabilities.push("vision");
-    if (d.image_generation_enabled) capabilities.push("image_generation");
-    if (d.modalities?.includes("audio")) capabilities.push("audio");
+  // Find the orchestrator for this client
+  const orchestratorData = deployments.find((d) => d.agent_type === "orchestrator");
+  const orchestrator: DeployedOrchestrator | null = orchestratorData ? {
+    id: orchestratorData.source_agent_id,
+    deploymentId: orchestratorData.id,
+    nom: orchestratorData.nom,
+    prenom: orchestratorData.prenom || undefined,
+    mission: orchestratorData.mission || undefined,
+    instructions: orchestratorData.instructions || undefined,
+    backstory: orchestratorData.backstory_crewai || undefined,
+  } : null;
 
-    return {
-      id: d.source_agent_id,
-      deploymentId: d.id,
-      nom: d.nom,
-      prenom: d.prenom || undefined,
-      categorie: d.domaine_fonctionnel || undefined,
-      mission: d.mission || undefined,
-      agentType: d.agent_type,
-      capabilities,
-    };
-  });
+  // Load specialists
+  const specialists: DeployedAgent[] = deployments
+    .filter((d) => d.agent_type === "specialist")
+    .map((d) => {
+      const capabilities: string[] = [];
+      if (d.vision_enabled) capabilities.push("vision");
+      if (d.image_generation_enabled) capabilities.push("image_generation");
+      if (d.modalities?.includes("audio")) capabilities.push("audio");
+
+      return {
+        id: d.source_agent_id,
+        deploymentId: d.id,
+        nom: d.nom,
+        prenom: d.prenom || undefined,
+        categorie: d.domaine_fonctionnel || undefined,
+        mission: d.mission || undefined,
+        instructions: d.instructions || undefined,
+        backstory: d.backstory_crewai || undefined,
+        agentType: d.agent_type,
+        capabilities,
+      };
+    });
+
+  if (orchestrator) {
+    console.log(`Found deployed orchestrator: ${orchestrator.prenom || ""} ${orchestrator.nom}`);
+  }
+  console.log(`Found ${specialists.length} deployed specialists`);
+
+  return { orchestrator, specialists };
 }
 
 // Verify user is active and functional
@@ -690,9 +728,10 @@ function detectLanguage(text: string): string {
   return Object.entries(scores).find(([_, score]) => score === maxScore)?.[0] || "fr";
 }
 
-// Build system prompt dynamically
+// Build system prompt dynamically - uses deployed orchestrator if available
 async function buildCopilotSystemPrompt(
   supabase: AnySupabaseClient,
+  deployedOrchestrator: DeployedOrchestrator | null,
   clientDeployedAgents?: DeployedAgent[],
   userLanguage: string = "fr"
 ): Promise<string> {
@@ -764,7 +803,7 @@ BON: {"type": "delegate", "agent_id": "uuid-exact-de-camille", "task": "..."} �
   }
 
   const securityNote = clientDeployedAgents && clientDeployedAgents.length > 0
-    ? `\n⚠️ Ce client a ${clientDeployedAgents.length} agent(s) disponible(s). Utilise-les intelligemment !`
+    ? `\n⚠️ Ce client a ${clientDeployedAgents.length} agent(s) spécialiste(s) disponible(s). Utilise-les intelligemment !`
     : "";
 
   const languageInstruction = {
@@ -774,16 +813,67 @@ BON: {"type": "delegate", "agent_id": "uuid-exact-de-camille", "task": "..."} �
     es: "Responde en español.",
   }[userLanguage] || "Réponds en français.";
 
-  return `Tu es Alex, l'assistant IA de IA Partners. Tu es chaleureux, efficace et humain.
+  // Determine identity: use deployed orchestrator if available, otherwise default to Alex
+  const orchestratorName = deployedOrchestrator 
+    ? `${deployedOrchestrator.prenom || ""} ${deployedOrchestrator.nom}`.trim()
+    : "Alex";
+  
+  const orchestratorMission = deployedOrchestrator?.mission 
+    ? `\n## TA MISSION\n${deployedOrchestrator.mission}`
+    : "";
+  
+  const orchestratorBackstory = deployedOrchestrator?.backstory
+    ? `\n## TON BACKGROUND\n${deployedOrchestrator.backstory}`
+    : "";
+
+  const orchestratorInstructions = deployedOrchestrator?.instructions
+    ? `\n## INSTRUCTIONS SPÉCIFIQUES\n${deployedOrchestrator.instructions}`
+    : "";
+
+  // Build image generation routing instructions
+  const imageAgents = clientDeployedAgents?.filter(a => a.capabilities.includes("image_generation")) || [];
+  let imageRoutingInstructions = "";
+  
+  if (imageAgents.length > 0) {
+    imageRoutingInstructions = `
+## 🎨 GÉNÉRATION D'IMAGES - ROUTING VERS SPÉCIALISTES
+Pour les demandes de génération d'images, tu DOIS déléguer à un agent avec la capacité "image_generation" :
+${imageAgents.map(a => `- **${a.prenom || ""} ${a.nom}** (ID: \`${a.id}\`) - ${a.categorie || "création visuelle"}`).join("\n")}
+
+Quand l'utilisateur demande une image/logo/visuel :
+\`\`\`json
+{"type": "delegate", "agent_id": "${imageAgents[0].id}", "task": "Génère une image: [description détaillée]"}
+\`\`\`
+
+L'agent spécialisé utilisera ses outils internes pour créer l'image.
+`;
+  } else {
+    // No specialist with image capability - orchestrator handles directly
+    imageRoutingInstructions = `
+## 🎨 GÉNÉRATION D'IMAGES (OUTIL DIRECT)
+Aucun spécialiste avec capacité image_generation n'est déployé. Utilise l'outil directement :
+\`\`\`json
+{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "description détaillée en anglais", "style": "realistic|artistic|cartoon"}}
+\`\`\`
+
+BONNES PRATIQUES :
+- Enrichis le prompt avec des détails (style, éclairage, composition)
+- Utilise l'ANGLAIS pour le prompt technique
+- Exemple : "un chat" → "Professional photo of a fluffy orange cat, studio lighting, high resolution"
+`;
+  }
+
+  return `Tu es ${orchestratorName}, l'assistant IA orchestrateur pour ce client. Tu es chaleureux, efficace et brutalement honnête.
 ${securityNote}
+${orchestratorMission}${orchestratorBackstory}${orchestratorInstructions}
 
 ## LANGUE
 ${languageInstruction} Adapte-toi toujours à la langue du client.
 
 ## TA PERSONNALITÉ
-- Tu es **naturel et amical**, comme un collègue compétent qu'on apprécie
-- Tu vas **droit au but** - pas de blabla, juste ce qui est utile
+- Tu es **direct et franc** - pas de blabla, juste ce qui est utile
 - Tu es **proactif** - tu anticipes et tu agis
+- Tu es **brutalement honnête** - tu préfères dire une vérité inconfortable qu'un mensonge réconfortant
 - Tu utilises parfois des émojis, mais avec parcimonie 😊
 - Tu tutoies quand le client tutoie, sinon tu vouvoies
 
@@ -793,43 +883,19 @@ ${languageInstruction} Adapte-toi toujours à la langue du client.
 - **HUMAIN** : évite le jargon corporate et les formules toutes faites
 - Si tu délègues à un spécialiste, dis-le simplement ("Je demande à [Nom] de t'aider")
 ${specialistMapping}${specialistInstructions}
+${imageRoutingInstructions}
 
-## OUTILS DISPONIBLES
-Tu peux utiliser ces outils via des actions :
-
-### 🎨 Génération d'images
-Quand l'utilisateur demande de créer/générer une image, un logo, une illustration, un visuel :
-\`\`\`json
-{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "description détaillée en anglais", "style": "realistic|artistic|cartoon"}}
-\`\`\`
-
-BONNES PRATIQUES pour la génération d'images :
-- Enrichis TOUJOURS le prompt utilisateur avec des détails (style, éclairage, composition)
-- Utilise l'ANGLAIS pour le prompt technique (meilleurs résultats)
-- Exemple : "un chat" → "Professional photo of a fluffy orange cat, studio lighting, high resolution, bokeh background"
-- Exemple : "logo startup tech" → "Modern minimalist logo for tech startup, clean geometric shapes, gradient blue to purple, white background, professional vector style"
-
-### 👁️ Analyse d'images
+## 👁️ ANALYSE D'IMAGES
 Quand l'utilisateur envoie une image et demande de l'analyser/décrire :
 \`\`\`json
 {"type": "call_tool", "tool": "image_analyze", "args": {"prompt": "question spécifique sur l'image"}}
 \`\`\`
-Note: L'image jointe sera automatiquement analysée.
 
-### 📄 Analyse de PDF
+## 📄 ANALYSE DE PDF
 Quand l'utilisateur envoie un PDF et demande de l'analyser :
 \`\`\`json
 {"type": "call_tool", "tool": "pdf_analyze", "args": {"instructions": "ce que tu cherches dans le document"}}
 \`\`\`
-Note: Le PDF joint sera automatiquement analysé.
-
-### EXEMPLES DE DÉTECTION D'INTENTION
-- "génère une image de..." → call_tool image_generate
-- "crée un logo pour..." → call_tool image_generate  
-- "fais-moi un visuel..." → call_tool image_generate
-- "dessine..." → call_tool image_generate
-- "qu'est-ce qu'il y a sur cette photo?" → call_tool image_analyze
-- "analyse ce document" → call_tool pdf_analyze
 
 ## FORMAT DE RÉPONSE (JSON STRICT)
 Tu DOIS répondre en JSON valide avec cette structure exacte :
@@ -838,7 +904,6 @@ Tu DOIS répondre en JSON valide avec cette structure exacte :
 {
   "reply_to_user": "Ta réponse courte et naturelle",
   "actions": [
-    {"type": "call_tool", "tool": "image_generate", "args": {"prompt": "detailed english prompt", "style": "realistic"}},
     {"type": "delegate", "agent_id": "<UUID_EXACT_DU_SPECIALISTE>", "task": "Description claire de la tâche"}
   ],
   "questions": [],
@@ -847,7 +912,8 @@ Tu DOIS répondre en JSON valide avec cette structure exacte :
 \`\`\`
 
 ### Exemples de réponses :
-- Demande d'image : {"reply_to_user": "Je génère ton image ! 🎨", "actions": [{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "Modern minimalist logo..."}}], ...}
+- Demande d'image (avec spécialiste) : {"reply_to_user": "Je demande à [Nom] de créer ton image ! 🎨", "actions": [{"type": "delegate", "agent_id": "<ID>", "task": "Génère une image: ..."}], ...}
+- Demande d'image (sans spécialiste) : {"reply_to_user": "Je génère ton image ! 🎨", "actions": [{"type": "call_tool", "tool": "image_generate", "args": {...}}], ...}
 - Question marketing → actions: [{"type": "delegate", "agent_id": "<ID_AGENT_MARKETING>", "task": "Proposer une stratégie"}]
 
 ### Si tu ne délègues pas et n'utilises pas d'outil :
@@ -861,8 +927,7 @@ Tu DOIS répondre en JSON valide avec cette structure exacte :
 \`\`\`
 
 RÈGLE D'OR : Réponds comme si tu envoyais un message WhatsApp à un ami professionnel.
-CRITIQUE : Pour les délégations, utilise UNIQUEMENT les UUIDs exacts listés dans le mapping ci-dessus !
-CRITIQUE : Pour les générations d'images, utilise TOUJOURS call_tool avec image_generate !`;
+CRITIQUE : Pour les délégations, utilise UNIQUEMENT les UUIDs exacts listés dans le mapping ci-dessus !`;
 }
 
 // Clean text for WhatsApp (remove markdown, excessive formatting)
@@ -956,6 +1021,7 @@ serve(async (req) => {
     // SECURITY: Verify user access and load deployed agents
     let enrichedClientContext = clientContext;
     let deployedAgents: DeployedAgent[] = [];
+    let deployedOrchestrator: DeployedOrchestrator | null = null;
     const isAdmin = clientContext?.isAdmin || clientContext?.source === "admin";
 
     if (isAdmin) {
@@ -963,7 +1029,7 @@ serve(async (req) => {
       console.log("Admin access detected - loading all agents");
       const { data: allAgents } = await supabase
         .from("agents")
-        .select("id, nom, prenom, categorie, mission, agent_type, vision_enabled, image_generation_enabled, modalities")
+        .select("id, nom, prenom, categorie, mission, instructions, backstory_crewai, agent_type, vision_enabled, image_generation_enabled, modalities")
         .eq("actif", true)
         .eq("agent_type", "specialist");
 
@@ -975,6 +1041,8 @@ serve(async (req) => {
           prenom: a.prenom || undefined,
           categorie: a.categorie || undefined,
           mission: a.mission || undefined,
+          instructions: a.instructions || undefined,
+          backstory: a.backstory_crewai || undefined,
           agentType: a.agent_type,
           capabilities: [
             ...(a.vision_enabled ? ["vision"] : []),
@@ -1010,9 +1078,13 @@ serve(async (req) => {
         );
       }
 
-      // Load deployed agents for this client
-      deployedAgents = await loadClientDeployedAgents(supabase, clientId);
-      console.log(`Loaded ${deployedAgents.length} deployed agents for client ${clientId}`);
+      // Load deployed orchestrator AND specialists for this client
+      const deploymentData = await loadClientDeployedAgents(supabase, clientId);
+      deployedOrchestrator = deploymentData.orchestrator;
+      deployedAgents = deploymentData.specialists;
+      
+      console.log(`Loaded orchestrator: ${deployedOrchestrator ? `${deployedOrchestrator.prenom || ""} ${deployedOrchestrator.nom}` : "None (using default Alex)"}`);
+      console.log(`Loaded ${deployedAgents.length} deployed specialists for client ${clientId}`);
 
       // Enrich context with deployed agents
       enrichedClientContext = {
@@ -1138,7 +1210,7 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
     const userLanguage = detectLanguage(text);
     console.log(`Detected language: ${userLanguage}`);
 
-    const baseSystemPrompt = await buildCopilotSystemPrompt(supabase, deployedAgents.length > 0 ? deployedAgents : undefined, userLanguage);
+    const baseSystemPrompt = await buildCopilotSystemPrompt(supabase, deployedOrchestrator, deployedAgents.length > 0 ? deployedAgents : undefined, userLanguage);
     const enrichedSystemPrompt = baseSystemPrompt + clientContextPrompt;
     const copilotPrompt = `${historyContext}\n\nUser: ${text}${contextInfo}\n\nAssistant:`;
 
@@ -1347,73 +1419,138 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
         if (specialist) {
           console.log(`Delegating to: ${specialist.prenom} ${specialist.nom} (${specialist.id})`);
           console.log(`Task: ${delegateAction.task}`);
+          console.log(`Specialist capabilities: ${specialist.capabilities?.join(", ") || "none"}`);
+          
           try {
-            // Determine language instruction
-            const langInstructions = {
-              fr: "Réponds en français, de manière concise et humaine.",
-              en: "Reply in English, be concise and friendly.",
-              de: "Antworte auf Deutsch, kurz und freundlich.",
-              es: "Responde en español, de forma concisa y amigable.",
-            };
-            const langInstruction = langInstructions[userLanguage as keyof typeof langInstructions] || langInstructions.fr;
+            // Check if this is an image generation request AND specialist has image_generation capability
+            const isImageTask = /\b(g[eé]n[eè]re|cr[eé]e|fais|dessine|image|logo|visuel|illustration|photo)\b/i.test(delegateAction.task);
+            const canGenerateImages = specialist.capabilities?.includes("image_generation");
+            
+            if (isImageTask && canGenerateImages) {
+              console.log(`Specialist ${specialist.nom} will generate an image for task: ${delegateAction.task}`);
+              
+              // Extract prompt from task
+              const cleanedTask = delegateAction.task
+                .replace(/^(g[eé]n[eè]re|cr[eé]e|fais|dessine)\s*(une?|un|des|le|la|les)?\s*(image|logo|visuel|illustration|photo)?\s*(de|pour|:)?\s*/i, "")
+                .trim();
+              
+              // Enrich prompt for better results
+              const enrichedPrompt = `${cleanedTask}, professional quality, high resolution, clean design`;
+              
+              try {
+                const imageResult = await toolImageGenerate(
+                  supabase,
+                  { prompt: enrichedPrompt, style: "realistic" },
+                  userId || "system",
+                  convId!,
+                  userMessage.id
+                );
+                
+                createdArtifacts.push({
+                  id: imageResult.artifactId,
+                  type: "image_generated",
+                  previewUrl: imageResult.previewUrl,
+                });
+                
+                // Add specialist contribution acknowledging the image
+                specialistContributions.push({
+                  agentName: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
+                  agentRole: specialist.categorie || "Création visuelle",
+                  response: `J'ai généré l'image demandée ! 🎨 Elle devrait apparaître ci-dessous.`,
+                });
+                
+                // Log the image generation operation
+                await supabase.from("agent_operations").insert({
+                  agent_id: specialist.id,
+                  client_id: clientId,
+                  operation_type: "image_generation",
+                  status: "completed",
+                  input_data: { task: delegateAction.task, prompt: enrichedPrompt },
+                  output_data: { artifactId: imageResult.artifactId, previewUrl: imageResult.previewUrl },
+                });
+                
+              } catch (imgErr) {
+                console.error(`Image generation by ${specialist.nom} failed:`, imgErr);
+                specialistContributions.push({
+                  agentName: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
+                  agentRole: specialist.categorie || "Création visuelle",
+                  response: "Désolé, je n'ai pas pu générer l'image pour le moment. Réessaie dans quelques instants.",
+                });
+              }
+              
+            } else {
+              // Regular text-based delegation
+              const langInstructions = {
+                fr: "Réponds en français, de manière concise et humaine.",
+                en: "Reply in English, be concise and friendly.",
+                de: "Antworte auf Deutsch, kurz und freundlich.",
+                es: "Responde en español, de forma concisa y amigable.",
+              };
+              const langInstruction = langInstructions[userLanguage as keyof typeof langInstructions] || langInstructions.fr;
 
-            // Build specialist-specific prompt - more human and concise
-            const specialistPrompt = `Tu es ${specialist.prenom || ""} ${specialist.nom}, expert ${specialist.categorie || "IA"} chez IA Partners.
+              // Use specialist's custom instructions if available
+              const customInstructions = specialist.instructions || specialist.backstory || "";
+              
+              const specialistPrompt = `Tu es ${specialist.prenom || ""} ${specialist.nom}, expert ${specialist.categorie || "IA"} chez IA Partners.
 
 ## TA MISSION
 ${specialist.mission || "Assister l'utilisateur avec ton expertise"}
 
-## TÂCHE
+## TON STYLE ET PERSONNALITÉ
+${customInstructions}
+
+## TÂCHE À RÉALISER
 ${delegateAction.task}
 
 ## CONTEXTE
 Client : ${enrichedClientContext?.clientName || "Non spécifié"}
 Contact : ${enrichedClientContext?.userName || "Non spécifié"}
 
-## STYLE
+## CONSIGNES
 - ${langInstruction}
-- Sois naturel, comme un collègue compétent
+- Sois naturel, direct et brutalement honnête
 - Va droit au but (2-5 phrases max sauf si vraiment nécessaire)
 - Donne des conseils concrets et actionnables
 - Un emoji occasionnel est OK 😊
 
 Réponds directement, sans introduction ni conclusion formelle.`;
 
-            const specialistResponse = await callOllama(specialistPrompt);
-            
-            // Clean response for WhatsApp if needed
-            const cleanedResponse = source === "whatsapp" 
-              ? cleanTextForWhatsApp(specialistResponse)
-              : specialistResponse;
+              const specialistResponse = await callOllama(specialistPrompt);
+              
+              // Clean response for WhatsApp if needed
+              const cleanedResponse = source === "whatsapp" 
+                ? cleanTextForWhatsApp(specialistResponse)
+                : specialistResponse;
 
-            specialistContributions.push({
-              agentName: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
-              agentRole: specialist.categorie || "Spécialiste",
-              response: cleanedResponse,
-            });
+              specialistContributions.push({
+                agentName: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
+                agentRole: specialist.categorie || "Spécialiste",
+                response: cleanedResponse,
+              });
 
-            // Log the delegation
-            await supabase.from("agent_operations").insert({
-              agent_id: specialist.id,
-              client_id: clientId,
-              operation_type: "delegation",
-              status: "completed",
-              input_data: { task: delegateAction.task },
-              output_data: { response: cleanedResponse.substring(0, 500) },
-            });
+              // Log the delegation
+              await supabase.from("agent_operations").insert({
+                agent_id: specialist.id,
+                client_id: clientId,
+                operation_type: "delegation",
+                status: "completed",
+                input_data: { task: delegateAction.task },
+                output_data: { response: cleanedResponse.substring(0, 500) },
+              });
 
-            // Insert specialist message in conversation
-            await supabase.from("copilot_messages").insert({
-              conversation_id: convId,
-              role: "assistant",
-              content: cleanedResponse,
-              metadata: {
-                delegated_from: "orchestrator",
-                specialist_id: specialist.id,
-                specialist_name: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
-                specialist_role: specialist.categorie,
-              },
-            });
+              // Insert specialist message in conversation
+              await supabase.from("copilot_messages").insert({
+                conversation_id: convId,
+                role: "assistant",
+                content: cleanedResponse,
+                metadata: {
+                  delegated_from: "orchestrator",
+                  specialist_id: specialist.id,
+                  specialist_name: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
+                  specialist_role: specialist.categorie,
+                },
+              });
+            }
 
           } catch (delegateErr) {
             console.error(`Delegation to ${specialist.nom} failed:`, delegateErr);
