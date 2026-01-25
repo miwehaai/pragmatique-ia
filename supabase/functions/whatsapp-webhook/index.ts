@@ -19,6 +19,7 @@ interface ClientLookupResult {
   role?: string;
   source: "user" | "client" | "admin" | "unknown";
   isAdmin?: boolean;
+  suspendedReason?: string;
 }
 
 // Normalize phone number for comparison
@@ -40,7 +41,7 @@ function normalizePhone(phone: string): string {
   return normalized;
 }
 
-// Lookup client by phone number
+// Lookup client by phone number with suspension check
 async function lookupClientByPhone(
   supabase: AnySupabaseClient,
   phone: string
@@ -76,14 +77,35 @@ async function lookupClientByPhone(
       clients(id, nom_entreprise, statut)
     `)
     .or(`telephone.eq.${normalizedPhone},telephone.eq.${phone},telephone.eq.+33${normalizedPhone.substring(1)}`)
-    .eq("actif", true)
     .limit(1)
     .maybeSingle();
   
   if (!userError && userMatch) {
     // Handle joined clients data - can be array or object
     const clientData = Array.isArray(userMatch.clients) ? userMatch.clients[0] : userMatch.clients;
-    console.log(`Found user match: ${userMatch.nom_complet} (client: ${clientData?.nom_entreprise})`);
+    
+    // CHECK 1: User must be active
+    if (!userMatch.actif) {
+      console.log(`User ${userMatch.nom_complet} is INACTIVE - access denied`);
+      return {
+        found: false,
+        source: "unknown",
+        suspendedReason: "Votre compte utilisateur est désactivé. Contactez votre administrateur.",
+      };
+    }
+    
+    // CHECK 2: Client must be in an active status
+    const suspendedStatuses = ["suspendu", "resilie", "inactif", "bloque"];
+    if (clientData?.statut && suspendedStatuses.includes(clientData.statut.toLowerCase())) {
+      console.log(`Client ${clientData.nom_entreprise} is SUSPENDED (status: ${clientData.statut}) - access denied`);
+      return {
+        found: false,
+        source: "unknown",
+        suspendedReason: `Votre compte entreprise est actuellement suspendu (${clientData.statut}). Contactez IA Partners pour plus d'informations.`,
+      };
+    }
+    
+    console.log(`Found user match: ${userMatch.nom_complet} (client: ${clientData?.nom_entreprise}, status: ${clientData?.statut || "actif"})`);
     return {
       found: true,
       userId: userMatch.user_id,
@@ -98,13 +120,24 @@ async function lookupClientByPhone(
   // Priority 2: Search in clients by telephone_contact
   const { data: clientMatch, error: clientError } = await supabase
     .from("clients")
-    .select("id, nom_entreprise, contact_principal")
+    .select("id, nom_entreprise, contact_principal, statut")
     .or(`telephone_contact.eq.${normalizedPhone},telephone_contact.eq.${phone},telephone_contact.eq.+33${normalizedPhone.substring(1)}`)
     .limit(1)
     .maybeSingle();
   
   if (!clientError && clientMatch) {
-    console.log(`Found client match: ${clientMatch.nom_entreprise}`);
+    // CHECK: Client must be in an active status
+    const suspendedStatuses = ["suspendu", "resilie", "inactif", "bloque"];
+    if (clientMatch.statut && suspendedStatuses.includes(clientMatch.statut.toLowerCase())) {
+      console.log(`Client ${clientMatch.nom_entreprise} is SUSPENDED (status: ${clientMatch.statut}) - access denied`);
+      return {
+        found: false,
+        source: "unknown",
+        suspendedReason: `Votre compte entreprise est actuellement suspendu (${clientMatch.statut}). Contactez IA Partners pour plus d'informations.`,
+      };
+    }
+    
+    console.log(`Found client match: ${clientMatch.nom_entreprise} (status: ${clientMatch.statut || "actif"})`);
     return {
       found: true,
       clientId: clientMatch.id,
@@ -497,9 +530,22 @@ serve(async (req) => {
       // Log the lookup attempt for audit
       console.log(`Client lookup result for ${phone.substring(0, 6)}****: found=${clientContext.found}, source=${clientContext.source}`);
 
-      // Handle unidentified users - no deployed agent for this phone number
+      // Handle unidentified OR suspended users
       if (!clientContext.found) {
-        const refusalMessage = `Bonjour ! 👋
+        let refusalMessage: string;
+        
+        if (clientContext.suspendedReason) {
+          // Account is suspended - specific message
+          refusalMessage = `Bonjour ! 👋
+
+⚠️ ${clientContext.suspendedReason}
+
+Pour toute question concernant votre compte :
+📧 contact@ia-partners.fr
+🌐 pragmatique-ia.lovable.app`;
+        } else {
+          // No account found
+          refusalMessage = `Bonjour ! 👋
 
 Aucun agent IA déployé n'est associé à ce numéro de téléphone.
 
@@ -508,6 +554,7 @@ Pour toute demande concernant votre compte ou pour activer l'accès WhatsApp, vo
 🌐 pragmatique-ia.lovable.app
 
 Nous serons ravis de vous accompagner ! 🤖`;
+        }
         
         await sendWhatsAppMessage(phone, refusalMessage);
         
