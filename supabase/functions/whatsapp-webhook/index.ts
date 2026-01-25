@@ -19,6 +19,8 @@ interface ClientLookupResult {
   role?: string;
   source: "user" | "client" | "admin" | "unknown";
   isAdmin?: boolean;
+  isSuspended?: boolean;
+  isClientAdmin?: boolean; // Is this user an admin of their client company
   suspendedReason?: string;
 }
 
@@ -84,28 +86,37 @@ async function lookupClientByPhone(
     // Handle joined clients data - can be array or object
     const clientData = Array.isArray(userMatch.clients) ? userMatch.clients[0] : userMatch.clients;
     
+    // Determine if user is a client admin (admin, administrateur, gerant, dirigeant roles)
+    const adminRoles = ["admin", "administrateur", "gerant", "dirigeant", "owner", "responsable"];
+    const isClientAdmin = adminRoles.includes((userMatch.role_client || "").toLowerCase());
+    
     // CHECK 1: User must be active
     if (!userMatch.actif) {
-      console.log(`User ${userMatch.nom_complet} is INACTIVE - access denied`);
+      console.log(`User ${userMatch.nom_complet} is INACTIVE (isClientAdmin: ${isClientAdmin}) - access denied`);
       return {
         found: false,
         source: "unknown",
-        suspendedReason: "Votre compte utilisateur est désactivé. Contactez votre administrateur.",
+        isSuspended: true,
+        isClientAdmin,
+        suspendedReason: "user_inactive",
       };
     }
     
     // CHECK 2: Client must be in an active status
     const suspendedStatuses = ["suspendu", "resilie", "inactif", "bloque"];
     if (clientData?.statut && suspendedStatuses.includes(clientData.statut.toLowerCase())) {
-      console.log(`Client ${clientData.nom_entreprise} is SUSPENDED (status: ${clientData.statut}) - access denied`);
+      console.log(`Client ${clientData.nom_entreprise} is SUSPENDED (status: ${clientData.statut}, isClientAdmin: ${isClientAdmin}) - access denied`);
       return {
         found: false,
         source: "unknown",
-        suspendedReason: `Votre compte entreprise est actuellement suspendu (${clientData.statut}). Contactez IA Partners pour plus d'informations.`,
+        isSuspended: true,
+        isClientAdmin,
+        clientName: clientData.nom_entreprise,
+        suspendedReason: clientData.statut.toLowerCase(),
       };
     }
     
-    console.log(`Found user match: ${userMatch.nom_complet} (client: ${clientData?.nom_entreprise}, status: ${clientData?.statut || "actif"})`);
+    console.log(`Found user match: ${userMatch.nom_complet} (client: ${clientData?.nom_entreprise}, status: ${clientData?.statut || "actif"}, isClientAdmin: ${isClientAdmin})`);
     return {
       found: true,
       userId: userMatch.user_id,
@@ -114,10 +125,11 @@ async function lookupClientByPhone(
       userName: userMatch.nom_complet,
       role: userMatch.role_client,
       source: "user",
+      isClientAdmin,
     };
   }
   
-  // Priority 2: Search in clients by telephone_contact
+  // Priority 2: Search in clients by telephone_contact (this is typically the company admin)
   const { data: clientMatch, error: clientError } = await supabase
     .from("clients")
     .select("id, nom_entreprise, contact_principal, statut")
@@ -129,11 +141,14 @@ async function lookupClientByPhone(
     // CHECK: Client must be in an active status
     const suspendedStatuses = ["suspendu", "resilie", "inactif", "bloque"];
     if (clientMatch.statut && suspendedStatuses.includes(clientMatch.statut.toLowerCase())) {
-      console.log(`Client ${clientMatch.nom_entreprise} is SUSPENDED (status: ${clientMatch.statut}) - access denied`);
+      console.log(`Client ${clientMatch.nom_entreprise} is SUSPENDED (status: ${clientMatch.statut}) - access denied (contact principal = admin)`);
       return {
         found: false,
         source: "unknown",
-        suspendedReason: `Votre compte entreprise est actuellement suspendu (${clientMatch.statut}). Contactez IA Partners pour plus d'informations.`,
+        isSuspended: true,
+        isClientAdmin: true, // Contact principal is always considered admin
+        clientName: clientMatch.nom_entreprise,
+        suspendedReason: clientMatch.statut.toLowerCase(),
       };
     }
     
@@ -144,6 +159,7 @@ async function lookupClientByPhone(
       clientName: clientMatch.nom_entreprise,
       userName: clientMatch.contact_principal,
       source: "client",
+      isClientAdmin: true, // Contact principal is considered admin
     };
   }
   
@@ -534,15 +550,56 @@ serve(async (req) => {
       if (!clientContext.found) {
         let refusalMessage: string;
         
-        if (clientContext.suspendedReason) {
-          // Account is suspended - specific message
-          refusalMessage = `Bonjour ! 👋
+        if (clientContext.isSuspended) {
+          // Account is suspended - differentiate message by role
+          if (clientContext.isClientAdmin) {
+            // Admin user: send payment link
+            const paymentUrl = "https://pragmatique-ia.lovable.app/paiement"; // TODO: Replace with actual Stripe payment link
+            
+            if (clientContext.suspendedReason === "user_inactive") {
+              refusalMessage = `Bonjour ! 👋
 
-⚠️ ${clientContext.suspendedReason}
+⚠️ Votre compte utilisateur a été désactivé.
 
-Pour toute question concernant votre compte :
+Pour réactiver votre accès, veuillez régulariser votre abonnement :
+💳 ${paymentUrl}
+
+Si vous pensez qu'il s'agit d'une erreur, contactez-nous :
+📧 contact@ia-partners.fr`;
+            } else {
+              refusalMessage = `Bonjour ! 👋
+
+⚠️ Le compte ${clientContext.clientName || "entreprise"} est actuellement suspendu (${clientContext.suspendedReason}).
+
+En tant qu'administrateur, vous pouvez réactiver votre accès en régularisant votre abonnement :
+💳 ${paymentUrl}
+
+Pour toute question :
 📧 contact@ia-partners.fr
-🌐 pragmatique-ia.lovable.app`;
+📞 06 95 04 83 59`;
+            }
+          } else {
+            // Non-admin user: tell them to contact their company admin
+            if (clientContext.suspendedReason === "user_inactive") {
+              refusalMessage = `Bonjour ! 👋
+
+⚠️ Votre compte utilisateur a été désactivé par votre administrateur.
+
+Veuillez contacter l'administrateur de votre entreprise${clientContext.clientName ? ` (${clientContext.clientName})` : ""} pour rétablir votre accès.
+
+Si vous n'avez pas ses coordonnées, contactez :
+📧 contact@ia-partners.fr`;
+            } else {
+              refusalMessage = `Bonjour ! 👋
+
+⚠️ Le compte de votre entreprise${clientContext.clientName ? ` (${clientContext.clientName})` : ""} est actuellement suspendu.
+
+Veuillez contacter l'administrateur de votre entreprise pour rétablir l'accès aux services IA.
+
+Si vous n'avez pas ses coordonnées :
+📧 contact@ia-partners.fr`;
+            }
+          }
         } else {
           // No account found
           refusalMessage = `Bonjour ! 👋
