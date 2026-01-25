@@ -9,8 +9,15 @@ export interface CopilotMessage {
   timestamp: Date;
   toolName?: string;
   toolResult?: unknown;
-  attachments?: Array<{ name: string; type: string; size: number }>;
-  artifacts?: Array<{ id: string; type: string; previewUrl?: string }>;
+  attachments?: Array<{ name: string; type: string; size: number; previewUrl?: string }>;
+  artifacts?: Array<{ 
+    id: string; 
+    type: string; 
+    previewUrl?: string;
+    title?: string;
+    analysis?: string;
+  }>;
+  images?: Array<{ url: string; alt?: string }>;
 }
 
 export interface CopilotArtifact {
@@ -106,13 +113,20 @@ export function useCopilotChat(options: UseCopilotChatOptions = {}) {
           setConversationId(data.conversationId);
         }
 
-        // Add assistant message
+        // Add assistant message with images from artifacts
+        const images = data.artifacts
+          ?.filter((a: { type: string; previewUrl?: string }) => 
+            a.type === "image_generated" && a.previewUrl
+          )
+          .map((a: { previewUrl: string }) => ({ url: a.previewUrl, alt: "Image générée" })) || [];
+
         const assistantMessage: CopilotMessage = {
           id: generateMessageId(),
           role: "assistant",
           content: data.reply || "Aucune réponse générée.",
           timestamp: new Date(),
           artifacts: data.artifacts,
+          images,
         };
         setMessages((prev) => [...prev, assistantMessage]);
 
