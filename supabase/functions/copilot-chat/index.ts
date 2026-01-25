@@ -852,12 +852,16 @@ BON: {"type": "delegate", "agent_id": "uuid-exact-de-camille", "task": "..."} �
 
   // Build comprehensive tool documentation
   const toolDocumentation = `
-## 🛠️ OUTILS DISPONIBLES (DOCUMENTATION)
+## 🛠️ OUTILS DISPONIBLES (DOCUMENTATION COMPLÈTE)
 
-Tu disposes des outils suivants pour exécuter des tâches complexes :
+Tu disposes des outils suivants. IMPORTANT : Retourne la commande JSON dans ton output pour déclencher l'outil.
+
+---
 
 ### 🎨 GÉNÉRATION D'IMAGES - tool: "image_generate"
-Génère une image à partir d'une description textuelle.
+**Quand utiliser** : L'utilisateur demande une création visuelle (logo, image, illustration, photo, visuel, banner, etc.)
+
+**Commande JSON** :
 \`\`\`json
 {"type": "call_tool", "tool": "image_generate", "args": {
   "prompt": "Description détaillée EN ANGLAIS (obligatoire)",
@@ -865,37 +869,81 @@ Génère une image à partir d'une description textuelle.
   "style": "realistic|artistic|cartoon|photo|illustration (optionnel)"
 }}
 \`\`\`
-**Bonnes pratiques :**
-- Traduis TOUJOURS le prompt en anglais pour de meilleurs résultats
-- Enrichis avec des détails : style, éclairage, composition, couleurs
-- Exemple : "un logo moderne" → "Modern minimalist logo design, clean lines, professional, vector style, white background"
 
-### 👁️ ANALYSE D'IMAGES - tool: "image_analyze"
-Analyse une image envoyée par l'utilisateur.
+**Règles CRITIQUES** :
+1. Traduis TOUJOURS le prompt en anglais (meilleurs résultats)
+2. Enrichis le prompt avec des détails : style, éclairage, composition, couleurs, qualité
+3. Utilise des termes techniques : "high resolution", "professional", "clean design", "detailed"
+4. Ajoute le contexte métier si pertinent
+
+**Exemples de transformation** :
+- "un logo pour une boulangerie" → "Professional bakery logo, minimalist design, wheat ear icon, warm colors, vector style, white background, high resolution"
+- "une image de chat" → "Cute cat portrait, photorealistic, soft lighting, shallow depth of field, professional photography, 4K quality"
+- "un visuel marketing" → "Modern marketing banner, bold typography, gradient background, professional business style, clean layout"
+
+**Workflow WhatsApp** :
+1. L'image est générée via ComfyUI
+2. Stockée dans le bucket ai_images avec URL signée 24h
+3. Envoyée automatiquement via WhatsApp (Twilio MMS)
+
+---
+
+### 👁️ ANALYSE D'IMAGES - tool: "image_analyze" (BlackLLaVa)
+**Quand utiliser** : L'utilisateur a joint une image ET pose une question dessus, OU veut une analyse approfondie.
+
+**IMPORTANT** : Les images jointes sont AUTOMATIQUEMENT analysées. L'analyse apparaît dans [IMAGE X ANALYSIS] dans le contexte.
+Tu n'as PAS besoin d'appeler cet outil sauf si l'utilisateur veut une analyse plus poussée avec une question spécifique.
+
+**Commande JSON** (si analyse supplémentaire nécessaire) :
 \`\`\`json
 {"type": "call_tool", "tool": "image_analyze", "args": {
-  "prompt": "Question spécifique sur l'image (optionnel)"
+  "prompt": "Question spécifique sur l'image (ex: 'Quel texte vois-tu?', 'Décris les couleurs')"
 }}
 \`\`\`
-L'outil utilise automatiquement l'image jointe par l'utilisateur.
+
+**Ce que BlackLLaVa peut faire** :
+- Décrire le contenu visuel en détail
+- Lire du texte dans les images (OCR)
+- Identifier des objets, personnes, marques
+- Analyser des graphiques, tableaux, schémas
+- Extraire des informations de documents scannés
+
+---
 
 ### 📄 ANALYSE DE PDF - tool: "pdf_analyze"
-Analyse un document PDF et extrait les informations clés.
+**Quand utiliser** : L'utilisateur a joint un PDF et veut une analyse ou extraction d'informations.
+
+**Commande JSON** :
 \`\`\`json
 {"type": "call_tool", "tool": "pdf_analyze", "args": {
-  "instructions": "Ce que tu cherches dans le document"
+  "instructions": "Ce que tu cherches (ex: 'Résume les points clés', 'Extrait les montants', 'Liste les actions requises')"
 }}
 \`\`\`
-L'outil utilise automatiquement le PDF joint par l'utilisateur.
 
-### 🧠 RAISONNEMENT TEXTE - tool: "text_reasoning"
-Pour les tâches de réflexion complexe nécessitant un raisonnement approfondi.
+**Structure de sortie** : Résumé exécutif + Points clés + Actions recommandées + Risques potentiels
+
+---
+
+### 🧠 RAISONNEMENT APPROFONDI - tool: "text_reasoning"
+**Quand utiliser** : Questions complexes nécessitant un raisonnement multi-étapes.
+
 \`\`\`json
 {"type": "call_tool", "tool": "text_reasoning", "args": {
   "prompt": "La question ou tâche complexe",
   "context": "Contexte additionnel (optionnel)"
 }}
 \`\`\`
+
+---
+
+## 📤 ENVOI D'IMAGES VIA WHATSAPP
+
+Les images générées sont envoyées automatiquement :
+1. **URL signée 24h** : Twilio utilise cette URL pour envoyer le média
+2. **Fallback texte** : Si l'envoi échoue, on envoie le lien téléchargement
+3. **Caption automatique** : "🎨 Voici votre image générée !"
+
+L'admin client peut voir toutes les images générées dans son dashboard.
 `;
 
   // Build image generation routing instructions
@@ -908,13 +956,16 @@ Pour les tâches de réflexion complexe nécessitant un raisonnement approfondi.
 Pour les demandes de génération d'images, tu DOIS déléguer à un agent avec la capacité "image_generation" :
 ${imageAgents.map(a => `- **${a.prenom || ""} ${a.nom}** (ID: \`${a.id}\`) - ${a.categorie || "création visuelle"}`).join("\n")}
 
-Quand l'utilisateur demande une image/logo/visuel, utilise la délégation :
+**Exemple de délégation** :
 \`\`\`json
-{"type": "delegate", "agent_id": "${imageAgents[0].id}", "task": "Génère une image: [description détaillée traduite en anglais]"}
+{"type": "delegate", "agent_id": "${imageAgents[0].id}", "task": "Generate a professional logo: modern minimalist design for a coffee shop, clean lines, warm brown and cream colors, vector style"}
 \`\`\`
 
-L'agent spécialisé générera l'image et l'enverra automatiquement à l'utilisateur.
-L'image sera stockée et accessible par l'admin client.
+L'agent spécialisé :
+1. Génère l'image via ComfyUI
+2. Stocke dans ai_images (accessible par admin client)
+3. Retourne l'URL signée 24h
+4. L'image est envoyée automatiquement sur WhatsApp
 `;
   } else {
     // No specialist with image capability - orchestrator handles directly
@@ -922,13 +973,15 @@ L'image sera stockée et accessible par l'admin client.
 ## 🎨 GÉNÉRATION D'IMAGES (MODE DIRECT)
 Aucun spécialiste image_generation n'est déployé. Utilise l'outil directement :
 \`\`\`json
-{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "description EN ANGLAIS", "style": "realistic"}}
+{"type": "call_tool", "tool": "image_generate", "args": {"prompt": "description EN ANGLAIS enrichie", "style": "realistic"}}
 \`\`\`
 
 L'image générée sera :
-- Stockée dans le dossier du client (accessible par l'admin)
-- Envoyée automatiquement à l'utilisateur via WhatsApp
-- Disponible avec une URL signée valide 24h
+- Stockée dans ai_images/[client_folder]/ (accessible par l'admin client)
+- URL signée valide 24h
+- Envoyée automatiquement sur WhatsApp via Twilio MMS
+
+**Rappel** : Toujours traduire et enrichir le prompt en anglais !
 `;
   }
 
@@ -1241,9 +1294,73 @@ serve(async (req) => {
       ?.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
       .join("\n");
 
+    // Execute tool calls and delegations
+    const toolResults: Array<{ tool: string; result: unknown }> = [];
+    const createdArtifacts: Array<{ id: string; type: string; previewUrl?: string }> = [];
+    const specialistContributions: SpecialistContribution[] = [];
+
+    // ==========================================
+    // AUTO-ANALYZE IMAGES VIA BLACKLLAVA
+    // When user sends an image (especially via WhatsApp), automatically analyze it
+    // ==========================================
+    let autoImageAnalysis = "";
+    
+    if (imageAttachments.length > 0) {
+      console.log(`Auto-analyzing ${imageAttachments.length} image(s) via BlackLLaVa...`);
+      
+      for (let i = 0; i < imageAttachments.length; i++) {
+        try {
+          // Call orchestrator for image analysis using BlackLLaVa
+          const analysisResponse = await callOrchestrator("/mm/image-to-text", "POST", {
+            image: imageAttachments[i],
+            prompt: "Describe this image in detail. What do you see? If there's text, read it. If it's a document, summarize the content.",
+          });
+          
+          if (analysisResponse.ok) {
+            const analysisResult = await analysisResponse.json();
+            const description = analysisResult.text || analysisResult.description || JSON.stringify(analysisResult);
+            
+            autoImageAnalysis += `\n[IMAGE ${i + 1} ANALYSIS - BlackLLaVa]:\n${description}\n`;
+            console.log(`Image ${i + 1} analyzed: ${description.substring(0, 100)}...`);
+            
+            // Create artifact for admin visibility
+            const { data: artifact } = await supabase
+              .from("ai_artifacts")
+              .insert({
+                conversation_id: convId,
+                message_id: userMessage.id,
+                created_by: userId,
+                client_id: clientId || null,
+                artifact_type: "image_analysis",
+                status: "completed",
+                title: `Analyse image ${i + 1}`,
+                prompt: "Auto-analyze via WhatsApp/chat",
+                payload: { analysis_text: description, auto_triggered: true },
+              })
+              .select()
+              .single();
+            
+            if (artifact) {
+              createdArtifacts.push({
+                id: artifact.id,
+                type: "image_analysis",
+              });
+            }
+          } else {
+            console.error(`Failed to analyze image ${i + 1}:`, await analysisResponse.text());
+            autoImageAnalysis += `\n[IMAGE ${i + 1}]: Analyse impossible - l'image a été reçue mais l'analyse a échoué.`;
+          }
+        } catch (analysisErr) {
+          console.error(`Error analyzing image ${i + 1}:`, analysisErr);
+          autoImageAnalysis += `\n[IMAGE ${i + 1}]: Erreur lors de l'analyse de l'image.`;
+        }
+      }
+    }
+
     let contextInfo = "";
     if (imageAttachments.length > 0) {
-      contextInfo += `\n[L'utilisateur a joint ${imageAttachments.length} image(s)]`;
+      contextInfo += `\n[L'utilisateur a joint ${imageAttachments.length} image(s) - ANALYSÉES AUTOMATIQUEMENT]`;
+      contextInfo += autoImageAnalysis;
     }
     if (pdfAttachments.length > 0) {
       contextInfo += `\n[L'utilisateur a joint ${pdfAttachments.length} PDF(s)]`;
@@ -1282,11 +1399,7 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
     const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt);
     const copilotResponse = parseCopilotResponse(copilotRawResponse, source);
 
-    // Execute tool calls and delegations
-    const toolResults: Array<{ tool: string; result: unknown }> = [];
-    const createdArtifacts: Array<{ id: string; type: string; previewUrl?: string }> = [];
-    const specialistContributions: SpecialistContribution[] = [];
-
+    // Process actions from copilot
     for (const action of copilotResponse.actions) {
       if (action.type === "call_tool") {
         try {
