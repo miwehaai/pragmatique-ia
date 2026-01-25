@@ -17,6 +17,15 @@ interface Attachment {
   content: string; // base64
 }
 
+interface AgentTask {
+  id: string;
+  nom: string;
+  description: string;
+  expectedOutput?: string;
+  humanInput: boolean;
+  priority: number;
+}
+
 interface DeployedAgent {
   id: string;
   deploymentId: string;
@@ -28,6 +37,7 @@ interface DeployedAgent {
   backstory?: string;
   agentType: string;
   capabilities: string[];
+  tasks?: AgentTask[];
 }
 
 interface DeployedOrchestrator {
@@ -78,6 +88,19 @@ interface SpecialistContribution {
   agentName: string;
   agentRole: string;
   response: string;
+  taskName?: string;
+  result?: string;
+}
+
+interface SubTask {
+  taskId: string;
+  taskName: string;
+  description: string;
+  assignedAgentId: string;
+  assignedAgentName: string;
+  requiresHumanValidation: boolean;
+  status: "pending" | "in_progress" | "completed" | "failed";
+  result?: string;
 }
 
 interface CopilotResponse {
@@ -85,6 +108,7 @@ interface CopilotResponse {
   actions: Array<ToolCall | DelegateAction | { type: "create_review_item"; generation_id: string; why: string }>;
   questions: string[];
   needs_human_approval: boolean;
+  sub_tasks?: SubTask[];
 }
 
 // Orchestrator helpers
@@ -516,6 +540,252 @@ async function loadClientDeployedAgents(
   return { orchestrator, specialists };
 }
 
+// Load tasks for all deployed agents
+async function loadAgentTasks(
+  supabase: AnySupabaseClient,
+  agentIds: string[]
+): Promise<Map<string, AgentTask[]>> {
+  if (agentIds.length === 0) return new Map();
+
+  const { data: tasks, error } = await supabase
+    .from("tasks")
+    .select("id, nom, description, expected_output, human_input, priority, agent_id")
+    .in("agent_id", agentIds)
+    .eq("actif", true)
+    .order("priority", { ascending: false })
+    .order("ordre");
+
+  if (error || !tasks) {
+    console.log(`No tasks found for agents: ${agentIds.join(", ")}`);
+    return new Map();
+  }
+
+  // Group tasks by agent
+  const taskMap = new Map<string, AgentTask[]>();
+  for (const t of tasks) {
+    if (!taskMap.has(t.agent_id)) {
+      taskMap.set(t.agent_id, []);
+    }
+    taskMap.get(t.agent_id)!.push({
+      id: t.id,
+      nom: t.nom,
+      description: t.description,
+      expectedOutput: t.expected_output,
+      humanInput: t.human_input,
+      priority: t.priority,
+    });
+  }
+
+  console.log(`Loaded ${tasks.length} tasks for ${taskMap.size} agents`);
+  return taskMap;
+}
+
+// Decompose user request into sub-tasks using AI analysis
+async function decomposeIntoSubTasks(
+  userRequest: string,
+  deployedAgents: DeployedAgent[],
+  context: string
+): Promise<SubTask[]> {
+  // Build agent capabilities summary for the AI
+  let agentsSummary = "AGENTS DISPONIBLES ET LEURS CAPACITÉS:\n\n";
+  
+  for (const agent of deployedAgents) {
+    agentsSummary += `### ${agent.prenom || ""} ${agent.nom} (ID: ${agent.id})\n`;
+    agentsSummary += `- Domaine: ${agent.categorie || "Général"}\n`;
+    agentsSummary += `- Mission: ${agent.mission || "Non spécifiée"}\n`;
+    agentsSummary += `- Capacités spéciales: ${agent.capabilities.join(", ") || "Aucune"}\n`;
+    
+    if (agent.tasks && agent.tasks.length > 0) {
+      agentsSummary += `- Tâches prédéfinies:\n`;
+      for (const task of agent.tasks.slice(0, 5)) {
+        agentsSummary += `  * ${task.nom}: ${task.description.substring(0, 100)}${task.humanInput ? " [VALIDATION HUMAINE]" : ""}\n`;
+      }
+    }
+    agentsSummary += "\n";
+  }
+
+  const decompositionPrompt = `Tu es un orchestrateur IA expert en décomposition de tâches.
+
+## DEMANDE UTILISATEUR
+"${userRequest}"
+
+## CONTEXTE
+${context}
+
+${agentsSummary}
+
+## TA MISSION
+Analyse la demande et décompose-la en sous-tâches atomiques assignées aux agents appropriés.
+
+## RÈGLES
+1. Chaque sous-tâche doit être assignée à UN SEUL agent
+2. Utilise les tâches prédéfinies des agents quand elles correspondent
+3. Marque comme "requiresHumanValidation: true" les décisions importantes ou risquées
+4. Ordonne les tâches logiquement (les dépendances d'abord)
+5. Maximum 6 sous-tâches - privilégie la qualité à la quantité
+6. Si la demande est simple, 1-2 sous-tâches suffisent
+
+## FORMAT DE RÉPONSE (JSON STRICT)
+{
+  "analysis": "Analyse rapide de la demande en 1 phrase",
+  "sub_tasks": [
+    {
+      "taskId": "uuid-ou-generate-nouveau",
+      "taskName": "Nom court de la tâche",
+      "description": "Description claire de ce que l'agent doit faire",
+      "assignedAgentId": "ID exact de l'agent",
+      "assignedAgentName": "Prénom Nom de l'agent",
+      "requiresHumanValidation": false,
+      "status": "pending"
+    }
+  ]
+}
+
+Réponds UNIQUEMENT avec le JSON valide.`;
+
+  try {
+    const response = await callOllama(decompositionPrompt);
+    const jsonMatch = response.match(/\{[\s\S]*\}/);
+    
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (parsed.sub_tasks && Array.isArray(parsed.sub_tasks)) {
+        console.log(`Decomposed request into ${parsed.sub_tasks.length} sub-tasks`);
+        return parsed.sub_tasks;
+      }
+    }
+  } catch (err) {
+    console.error("Failed to decompose request:", err);
+  }
+
+  return [];
+}
+
+// Execute a single sub-task via specialist agent
+async function executeSubTask(
+  supabase: AnySupabaseClient,
+  subTask: SubTask,
+  agent: DeployedAgent,
+  userContext: string,
+  userLanguage: string
+): Promise<{ success: boolean; result: string; needsHumanApproval: boolean }> {
+  const langInstructions = {
+    fr: "Réponds en français, de manière concise.",
+    en: "Reply in English, be concise.",
+    de: "Antworte auf Deutsch, kurz.",
+    es: "Responde en español, de forma concisa.",
+  };
+  const langInstruction = langInstructions[userLanguage as keyof typeof langInstructions] || langInstructions.fr;
+
+  const taskPrompt = `Tu es ${agent.prenom || ""} ${agent.nom}, expert ${agent.categorie || "IA"}.
+
+## TA MISSION PRINCIPALE
+${agent.mission || "Assister l'utilisateur avec ton expertise"}
+
+## TÂCHE SPÉCIFIQUE À RÉALISER
+**${subTask.taskName}**: ${subTask.description}
+
+## CONTEXTE
+${userContext}
+
+## CONSIGNES
+- ${langInstruction}
+- Sois direct et actionnable
+- Format: 2-5 phrases max
+- Si tu as besoin de validation humaine pour une décision importante, indique-le clairement
+
+Exécute la tâche maintenant.`;
+
+  try {
+    const response = await callOllama(taskPrompt);
+
+    // Log operation
+    await supabase.from("agent_operations").insert({
+      agent_id: agent.id,
+      operation_type: "sub_task_execution",
+      status: "completed",
+      input_data: { task: subTask },
+      output_data: { response: response.substring(0, 1000) },
+    });
+
+    const needsApproval = subTask.requiresHumanValidation || 
+      /\b(validation|confirme|vérifie|approuve|décision importante)\b/i.test(response);
+
+    return {
+      success: true,
+      result: response,
+      needsHumanApproval: needsApproval,
+    };
+  } catch (err) {
+    console.error(`Sub-task execution failed for ${agent.nom}:`, err);
+    return {
+      success: false,
+      result: "Erreur lors de l'exécution de la tâche.",
+      needsHumanApproval: false,
+    };
+  }
+}
+
+// Aggregate all sub-task results into a coherent response
+async function aggregateResults(
+  subTasks: SubTask[],
+  contributions: SpecialistContribution[],
+  originalRequest: string,
+  userLanguage: string
+): Promise<string> {
+  if (contributions.length === 0) {
+    return "Je n'ai pas pu traiter cette demande.";
+  }
+
+  if (contributions.length === 1) {
+    // Single contribution, just format it nicely
+    const c = contributions[0];
+    return `${c.response}`;
+  }
+
+  // Multiple contributions - aggregate them
+  let aggregationContext = `DEMANDE ORIGINALE: "${originalRequest}"\n\nRÉSULTATS DES AGENTS:\n`;
+  
+  for (const c of contributions) {
+    aggregationContext += `\n### ${c.agentName} (${c.agentRole})${c.taskName ? ` - ${c.taskName}` : ""}:\n${c.result || c.response}\n`;
+  }
+
+  const langInstructions = {
+    fr: "en français",
+    en: "in English",
+    de: "auf Deutsch",
+    es: "en español",
+  };
+
+  const aggregationPrompt = `Tu es Alex, l'orchestrateur IA. Tu dois synthétiser les contributions de ton équipe.
+
+${aggregationContext}
+
+## TA MISSION
+Produis une réponse unifiée et cohérente ${langInstructions[userLanguage as keyof typeof langInstructions] || "en français"} qui:
+1. Commence par un résumé actionnable (1-2 phrases)
+2. Intègre les points clés de chaque agent
+3. Mentionne qui a contribué et pour quelle partie
+4. Termine par les prochaines étapes si pertinent
+
+Format: réponse fluide et naturelle, pas de liste à puces sauf si vraiment nécessaire.
+Maximum 6 phrases.
+
+## FORMAT AGENT CONTRIBUTEUR
+Quand tu mentionnes un agent, utilise: "📍 [Prénom Nom]: ..." ou "Comme l'indique [Prénom]: ..."
+
+Réponds maintenant:`;
+
+  try {
+    return await callOllama(aggregationPrompt);
+  } catch {
+    // Fallback: simple concatenation
+    return contributions.map(c => 
+      `📍 **${c.agentName}**${c.taskName ? ` (${c.taskName})` : ""}:\n${c.result || c.response}`
+    ).join("\n\n");
+  }
+}
+
 // Verify user is active and functional
 async function verifyUserAccess(
   supabase: AnySupabaseClient,
@@ -766,18 +1036,87 @@ async function buildCopilotSystemPrompt(
       specialistMapping = "\n## SPÉCIALISTES DISPONIBLES (MAPPING EXACT)\n";
       specialistMapping += "Voici la liste EXACTE des agents que tu peux appeler. Utilise les IDs indiqués :\n\n";
       
-      // Build a clear mapping table
-      specialistMapping += "| Agent | ID à utiliser | Domaine | Capacités |\n";
-      specialistMapping += "|-------|---------------|---------|----------|\n";
+      // Build a clear mapping table with tasks
+      specialistMapping += "| Agent | ID à utiliser | Domaine | Capacités | Tâches principales |\n";
+      specialistMapping += "|-------|---------------|---------|----------|--------------------|\n";
       
       for (const s of specialists) {
         const caps = s.capabilities.length > 0 ? s.capabilities.join(", ") : "texte";
         const displayName = `${s.prenom || ""} ${s.nom}`.trim();
-        specialistMapping += `| ${displayName} | \`${s.id}\` | ${s.categorie || "général"} | ${caps} |\n`;
+        const taskNames = s.tasks?.slice(0, 3).map(t => t.nom).join(", ") || "—";
+        specialistMapping += `| ${displayName} | \`${s.id}\` | ${s.categorie || "général"} | ${caps} | ${taskNames} |\n`;
       }
       
-      // Build clear delegation instructions
+      // Build detailed tasks catalog per agent
+      let tasksCatalog = "\n\n## 📋 CATALOGUE DES TÂCHES PAR AGENT\n";
+      tasksCatalog += "Quand une demande complexe arrive, consulte ce catalogue pour identifier les tâches correspondantes.\n\n";
+      
+      for (const s of specialists) {
+        if (s.tasks && s.tasks.length > 0) {
+          const displayName = `${s.prenom || ""} ${s.nom}`.trim();
+          tasksCatalog += `### ${displayName} (${s.categorie || "général"})\n`;
+          for (const task of s.tasks) {
+            tasksCatalog += `- **${task.nom}** ${task.humanInput ? "⚠️[VALIDATION HUMAINE]" : ""}\n`;
+            tasksCatalog += `  ${task.description.substring(0, 150)}${task.description.length > 150 ? "..." : ""}\n`;
+          }
+          tasksCatalog += "\n";
+        }
+      }
+      specialistMapping += tasksCatalog;
+      
+      // Build delegation and decomposition instructions
       specialistInstructions = `
+
+## 🧩 STRATÉGIE DE DÉCOMPOSITION HIÉRARCHIQUE
+
+Quand une demande est complexe (plusieurs domaines concernés, ou nécessite plusieurs étapes), tu DOIS:
+
+1. **ANALYSER** la demande pour identifier les sous-tâches nécessaires
+2. **DÉCOMPOSER** en 2-5 sous-tâches atomiques assignées à des agents différents
+3. **DÉLÉGUER** chaque sous-tâche au spécialiste approprié
+4. **AGRÉGER** les résultats en mentionnant chaque agent contributeur
+
+### Format de réponse avec décomposition :
+\`\`\`json
+{
+  "reply_to_user": "Je vais coordonner mon équipe pour traiter ta demande complète 🎯",
+  "sub_tasks": [
+    {
+      "taskId": "st-1",
+      "taskName": "Analyse de marché",
+      "description": "Analyser les tendances du marché cible",
+      "assignedAgentId": "<UUID_AGENT_MARKETING>",
+      "assignedAgentName": "Camille Marketing",
+      "requiresHumanValidation": false,
+      "status": "pending"
+    },
+    {
+      "taskId": "st-2", 
+      "taskName": "Estimation budget",
+      "description": "Calculer le budget prévisionnel",
+      "assignedAgentId": "<UUID_AGENT_FINANCE>",
+      "assignedAgentName": "Finance",
+      "requiresHumanValidation": true,
+      "status": "pending"
+    }
+  ],
+  "actions": [],
+  "questions": [],
+  "needs_human_approval": false
+}
+\`\`\`
+
+### Quand un agent a besoin de clarification ou de validation humaine :
+Tu dois PARLER POUR LUI en mentionnant clairement son nom:
+
+\`\`\`json
+{
+  "reply_to_user": "📍 **Camille** (Marketing) a une question : Quel est ton budget marketing mensuel prévu ? Cela m'aidera à proposer une stratégie adaptée.",
+  "questions": ["Budget marketing mensuel ?"],
+  "needs_human_approval": false,
+  "actions": []
+}
+\`\`\`
 
 ## RÈGLES DE DÉLÉGATION
 Tu dois déléguer quand la demande correspond à un domaine spécifique :
@@ -807,14 +1146,12 @@ Tu dois déléguer quand la demande correspond à un domaine spécifique :
       
       specialistInstructions += `
 
-⚠️ IMPORTANT: Quand tu délègues :
-1. Analyse la demande pour identifier le domaine concerné
-2. Trouve l'agent correspondant dans la table ci-dessus
-3. Utilise EXACTEMENT l'ID de l'agent (le UUID entre backticks)
-4. Décris clairement la tâche à réaliser
-
-MAUVAIS: {"type": "delegate", "agent_id": "Camille", "task": "..."} ❌
-BON: {"type": "delegate", "agent_id": "uuid-exact-de-camille", "task": "..."} ✅`;
+⚠️ IMPORTANT - Quand tu délègues :
+1. Analyse la demande pour identifier TOUTES les compétences nécessaires
+2. Si plusieurs agents sont concernés → décompose en sub_tasks
+3. Si un seul agent suffit → utilise actions avec delegate
+4. Mentionne TOUJOURS l'agent émetteur dans reply_to_user ("📍 [Nom]:", "Selon [Nom]:", "D'après [Nom]:")
+5. Utilise EXACTEMENT les UUIDs de la table ci-dessus`;
     }
   } else {
     // Fallback - load from global delegations
@@ -1168,7 +1505,15 @@ serve(async (req) => {
           ],
         }));
       }
-      console.log(`Admin: loaded ${deployedAgents.length} agents from library`);
+      
+      // Load tasks for all agents
+      const agentIds = deployedAgents.map(a => a.id);
+      const taskMap = await loadAgentTasks(supabase, agentIds);
+      for (const agent of deployedAgents) {
+        agent.tasks = taskMap.get(agent.id) || [];
+      }
+      
+      console.log(`Admin: loaded ${deployedAgents.length} agents from library with tasks`);
 
       enrichedClientContext = {
         ...clientContext,
@@ -1200,8 +1545,15 @@ serve(async (req) => {
       deployedOrchestrator = deploymentData.orchestrator;
       deployedAgents = deploymentData.specialists;
       
+      // Load tasks for all deployed specialists
+      const agentIds = deployedAgents.map(a => a.id);
+      const taskMap = await loadAgentTasks(supabase, agentIds);
+      for (const agent of deployedAgents) {
+        agent.tasks = taskMap.get(agent.id) || [];
+      }
+      
       console.log(`Loaded orchestrator: ${deployedOrchestrator ? `${deployedOrchestrator.prenom || ""} ${deployedOrchestrator.nom}` : "None (using default Alex)"}`);
-      console.log(`Loaded ${deployedAgents.length} deployed specialists for client ${clientId}`);
+      console.log(`Loaded ${deployedAgents.length} deployed specialists with ${Array.from(taskMap.values()).flat().length} tasks for client ${clientId}`);
 
       // Enrich context with deployed agents
       enrichedClientContext = {
@@ -1398,6 +1750,113 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
     // Call copilot (Mistral)
     const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt);
     const copilotResponse = parseCopilotResponse(copilotRawResponse, source);
+
+    // ==========================================
+    // PROCESS SUB-TASKS (HIERARCHICAL DECOMPOSITION)
+    // ==========================================
+    if (copilotResponse.sub_tasks && copilotResponse.sub_tasks.length > 0) {
+      console.log(`Processing ${copilotResponse.sub_tasks.length} sub-tasks from hierarchical decomposition`);
+      
+      const userContext = `Entreprise: ${enrichedClientContext?.clientName || "Non spécifié"}\nContact: ${enrichedClientContext?.userName || "Non spécifié"}\nDemande originale: "${text}"`;
+      
+      for (const subTask of copilotResponse.sub_tasks) {
+        // Find the assigned agent
+        let assignedAgent = deployedAgents.find(a => 
+          a.id === subTask.assignedAgentId || 
+          a.deploymentId === subTask.assignedAgentId
+        );
+        
+        // Fallback: search by name
+        if (!assignedAgent && subTask.assignedAgentName) {
+          const searchName = subTask.assignedAgentName.toLowerCase();
+          assignedAgent = deployedAgents.find(a => {
+            const fullName = `${a.prenom || ""} ${a.nom}`.toLowerCase().trim();
+            return fullName.includes(searchName) || searchName.includes(a.nom.toLowerCase());
+          });
+        }
+        
+        if (assignedAgent) {
+          console.log(`Executing sub-task "${subTask.taskName}" via ${assignedAgent.prenom || ""} ${assignedAgent.nom}`);
+          
+          try {
+            const taskResult = await executeSubTask(
+              supabase,
+              subTask,
+              assignedAgent,
+              userContext,
+              userLanguage
+            );
+            
+            subTask.status = taskResult.success ? "completed" : "failed";
+            subTask.result = taskResult.result;
+            
+            // Add to specialist contributions with task name
+            specialistContributions.push({
+              agentName: `${assignedAgent.prenom || ""} ${assignedAgent.nom}`.trim(),
+              agentRole: assignedAgent.categorie || "Spécialiste",
+              response: taskResult.result,
+              taskName: subTask.taskName,
+              result: taskResult.result,
+            });
+            
+            // If human validation is needed, flag it
+            if (taskResult.needsHumanApproval && !copilotResponse.needs_human_approval) {
+              copilotResponse.needs_human_approval = true;
+              copilotResponse.questions.push(`📍 ${assignedAgent.prenom || assignedAgent.nom}: Validation requise pour "${subTask.taskName}"`);
+            }
+            
+            // Insert sub-task message in conversation
+            await supabase.from("copilot_messages").insert({
+              conversation_id: convId,
+              role: "assistant",
+              content: taskResult.result,
+              metadata: {
+                sub_task_id: subTask.taskId,
+                sub_task_name: subTask.taskName,
+                agent_id: assignedAgent.id,
+                agent_name: `${assignedAgent.prenom || ""} ${assignedAgent.nom}`.trim(),
+                requires_validation: taskResult.needsHumanApproval,
+              },
+            });
+            
+          } catch (subTaskErr) {
+            console.error(`Sub-task ${subTask.taskName} failed:`, subTaskErr);
+            subTask.status = "failed";
+            subTask.result = "Erreur lors de l'exécution de cette sous-tâche.";
+            
+            specialistContributions.push({
+              agentName: `${assignedAgent.prenom || ""} ${assignedAgent.nom}`.trim(),
+              agentRole: assignedAgent.categorie || "Spécialiste",
+              response: "⚠️ Je n'ai pas pu traiter cette tâche pour le moment.",
+              taskName: subTask.taskName,
+              result: "Erreur",
+            });
+          }
+        } else {
+          console.log(`No agent found for sub-task: ${subTask.taskName} (agent_id: ${subTask.assignedAgentId})`);
+          subTask.status = "failed";
+          subTask.result = "Agent non trouvé pour cette tâche.";
+        }
+      }
+      
+      // After all sub-tasks, aggregate if we have multiple contributions
+      if (specialistContributions.length > 1) {
+        console.log(`Aggregating ${specialistContributions.length} specialist contributions`);
+        const aggregatedResponse = await aggregateResults(
+          copilotResponse.sub_tasks,
+          specialistContributions,
+          text,
+          userLanguage
+        );
+        
+        // Update the reply with the aggregated response
+        copilotResponse.reply_to_user = aggregatedResponse;
+      } else if (specialistContributions.length === 1) {
+        // Single contribution - format with agent mention
+        const c = specialistContributions[0];
+        copilotResponse.reply_to_user = `📍 **${c.agentName}**${c.taskName ? ` (${c.taskName})` : ""}:\n\n${c.response}`;
+      }
+    }
 
     // Process actions from copilot
     for (const action of copilotResponse.actions) {
