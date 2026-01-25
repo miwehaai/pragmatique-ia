@@ -343,15 +343,56 @@ export default function AdminClients() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
+      // Détacher les leads convertis liés à ce client
+      await supabase
+        .from("leads")
+        .update({ converted_client_id: null })
+        .eq("converted_client_id", id);
+
+      // Supprimer les étapes client
+      await supabase.from("etapes_client").delete().eq("client_id", id);
+
+      // Supprimer les documents client
+      await supabase.from("documents_client").delete().eq("client_id", id);
+
+      // Supprimer les activations d'intégration
+      await supabase.from("activations_integration").delete().eq("client_id", id);
+
+      // Supprimer les utilisateurs client
+      await supabase.from("utilisateurs_client").delete().eq("client_id", id);
+
+      // Supprimer les projets et leurs dépendances
+      const { data: projets } = await supabase.from("projets").select("id").eq("client_id", id);
+      if (projets) {
+        for (const projet of projets) {
+          await supabase.from("avancements_projet").delete().eq("projet_id", projet.id);
+          await supabase.from("documents").delete().eq("projet_id", projet.id);
+          await supabase.from("agents_ia").delete().eq("projet_id", projet.id);
+        }
+        await supabase.from("projets").delete().eq("client_id", id);
+      }
+
+      // Supprimer les déploiements d'agents
+      await supabase.from("agent_deployments").delete().eq("client_id", id);
+      
+      // Supprimer les déploiements de crews
+      await supabase.from("crew_deployments").delete().eq("client_id", id);
+
+      // Enfin, supprimer le client
       const { error } = await supabase.from("clients").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
-      toast({ title: "Client supprimé" });
+      toast({ title: "Client supprimé", description: "Le client et toutes ses données ont été supprimés." });
     },
-    onError: () => {
-      toast({ title: "Erreur", description: "Impossible de supprimer (vérifiez les dépendances)", variant: "destructive" });
+    onError: (error: any) => {
+      console.error("Erreur suppression client:", error);
+      toast({ 
+        title: "Erreur", 
+        description: `Impossible de supprimer: ${error?.message || "dépendance non gérée"}`, 
+        variant: "destructive" 
+      });
     },
   });
 
