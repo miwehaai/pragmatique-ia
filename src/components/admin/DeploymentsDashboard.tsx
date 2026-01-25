@@ -293,6 +293,13 @@ export function DeploymentsDashboard() {
             Actif
           </Badge>
         );
+      case "internal":
+        return (
+          <Badge className="gap-1 bg-primary hover:bg-primary/90">
+            <Building2 className="w-3 h-3" />
+            Interne
+          </Badge>
+        );
       case "syncing":
         return (
           <Badge variant="secondary" className="gap-1">
@@ -305,6 +312,13 @@ export function DeploymentsDashboard() {
           <Badge variant="outline" className="gap-1">
             <Clock className="w-3 h-3" />
             En attente
+          </Badge>
+        );
+      case "active":
+        return (
+          <Badge className="gap-1 bg-green-500 hover:bg-green-600">
+            <CheckCircle2 className="w-3 h-3" />
+            Actif
           </Badge>
         );
       default:
