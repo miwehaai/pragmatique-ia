@@ -696,7 +696,72 @@ async function buildCopilotSystemPrompt(
   clientDeployedAgents?: DeployedAgent[],
   userLanguage: string = "fr"
 ): Promise<string> {
-  const specialistsList = await loadDelegatedSpecialists(supabase, undefined, clientDeployedAgents);
+  // Build specialists mapping with clear IDs
+  let specialistMapping = "";
+  let specialistInstructions = "";
+  
+  if (clientDeployedAgents && clientDeployedAgents.length > 0) {
+    const specialists = clientDeployedAgents.filter(a => a.agentType === "specialist");
+    
+    if (specialists.length > 0) {
+      specialistMapping = "\n## SPÉCIALISTES DISPONIBLES (MAPPING EXACT)\n";
+      specialistMapping += "Voici la liste EXACTE des agents que tu peux appeler. Utilise les IDs indiqués :\n\n";
+      
+      // Build a clear mapping table
+      specialistMapping += "| Agent | ID à utiliser | Domaine | Capacités |\n";
+      specialistMapping += "|-------|---------------|---------|----------|\n";
+      
+      for (const s of specialists) {
+        const caps = s.capabilities.length > 0 ? s.capabilities.join(", ") : "texte";
+        const displayName = `${s.prenom || ""} ${s.nom}`.trim();
+        specialistMapping += `| ${displayName} | \`${s.id}\` | ${s.categorie || "général"} | ${caps} |\n`;
+      }
+      
+      // Build clear delegation instructions
+      specialistInstructions = `
+
+## RÈGLES DE DÉLÉGATION
+Tu dois déléguer quand la demande correspond à un domaine spécifique :
+
+`;
+      // Create keyword → agent mapping
+      const domainKeywords: Record<string, string[]> = {
+        "marketing": ["marketing", "communication", "publicité", "campagne", "branding", "image de marque", "promotion"],
+        "rh": ["rh", "recrutement", "embauche", "salaire", "congés", "équipe", "collaborateurs", "employés", "ressources humaines"],
+        "finance": ["finance", "comptabilité", "budget", "trésorerie", "facture", "paiement", "compta"],
+        "commercial": ["vente", "commercial", "prospect", "client", "négociation", "contrat", "devis", "offre"],
+        "support": ["support", "aide", "problème technique", "ticket", "réclamation", "satisfaction"],
+        "seo": ["seo", "référencement", "google", "moteur de recherche", "mots clés", "positionnement"],
+        "email": ["email", "newsletter", "mailing", "campagne email", "automation email"],
+        "ecommerce": ["e-commerce", "ecommerce", "boutique", "produit", "catalogue", "commande", "panier"],
+        "copywriting": ["rédaction", "contenu", "article", "texte", "copywriting", "storytelling", "écriture"],
+        "productivite": ["productivité", "organisation", "planning", "tâches", "workflow", "process", "automatisation"]
+      };
+      
+      for (const s of specialists) {
+        const domain = (s.categorie || "").toLowerCase();
+        const keywords = domainKeywords[domain] || [];
+        if (keywords.length > 0) {
+          specialistInstructions += `- Mots-clés [${keywords.join(", ")}] → **${s.prenom || ""} ${s.nom}** (ID: \`${s.id}\`)\n`;
+        }
+      }
+      
+      specialistInstructions += `
+
+⚠️ IMPORTANT: Quand tu délègues :
+1. Analyse la demande pour identifier le domaine concerné
+2. Trouve l'agent correspondant dans la table ci-dessus
+3. Utilise EXACTEMENT l'ID de l'agent (le UUID entre backticks)
+4. Décris clairement la tâche à réaliser
+
+MAUVAIS: {"type": "delegate", "agent_id": "Camille", "task": "..."} ❌
+BON: {"type": "delegate", "agent_id": "uuid-exact-de-camille", "task": "..."} ✅`;
+    }
+  } else {
+    // Fallback - load from global delegations
+    const fallbackList = await loadDelegatedSpecialists(supabase, undefined, undefined);
+    specialistMapping = fallbackList;
+  }
 
   const securityNote = clientDeployedAgents && clientDeployedAgents.length > 0
     ? `\n⚠️ Ce client a ${clientDeployedAgents.length} agent(s) disponible(s). Utilise-les intelligemment !`
@@ -727,38 +792,38 @@ ${languageInstruction} Adapte-toi toujours à la langue du client.
 - **ACTIONNABLE** : donne des infos pratiques, pas des généralités
 - **HUMAIN** : évite le jargon corporate et les formules toutes faites
 - Si tu délègues à un spécialiste, dis-le simplement ("Je demande à [Nom] de t'aider")
+${specialistMapping}${specialistInstructions}
 
-## QUAND DÉLÉGUER ?
-Tu as une équipe de spécialistes. Sollicite-les quand c'est pertinent :
-- Question marketing/comm → Camille
-- Question RH/recrutement → Lucas  
-- Question commerciale → Nathan
-- Question support client → Emma
-- Question SEO → Léo
-- Question emails/newsletters → Léa
-- Question e-commerce → Hugo
-- Question rédaction/copywriting → Jules
-- Question productivité/organisation → Alice
+## FORMAT DE RÉPONSE (JSON STRICT)
+Tu DOIS répondre en JSON valide avec cette structure exacte :
 
-Quand tu délègues, le spécialiste répond directement au client. Tu n'as pas besoin de résumer.
-${specialistsList}
-
-## OUTILS
-- call_agent(agent_id, task) → Déléguer à un spécialiste
-- tool_image_analyze → Analyser une image
-- tool_pdf_analyze → Analyser un PDF
-- tool_image_generate → Générer une image (via spécialiste avec cette capacité)
-
-## FORMAT JSON
+\`\`\`json
 {
-  "reply_to_user": "Ta réponse courte et humaine",
-  "actions": [{"type": "delegate", "agent_id": "uuid", "task": "tâche claire"}],
+  "reply_to_user": "Ta réponse courte et naturelle",
+  "actions": [
+    {"type": "delegate", "agent_id": "<UUID_EXACT_DU_SPECIALISTE>", "task": "Description claire de la tâche"}
+  ],
   "questions": [],
   "needs_human_approval": false
 }
+\`\`\`
+
+### Exemples de délégation correcte :
+- Question marketing → actions: [{"type": "delegate", "agent_id": "<ID_AGENT_MARKETING>", "task": "Proposer une stratégie pour améliorer la visibilité"}]
+- Question RH → actions: [{"type": "delegate", "agent_id": "<ID_AGENT_RH>", "task": "Conseiller sur le processus de recrutement"}]
+
+### Si tu ne délègues pas :
+\`\`\`json
+{
+  "reply_to_user": "Ta réponse directe",
+  "actions": [],
+  "questions": [],
+  "needs_human_approval": false
+}
+\`\`\`
 
 RÈGLE D'OR : Réponds comme si tu envoyais un message WhatsApp à un ami professionnel.
-Réponds UNIQUEMENT en JSON valide.`;
+CRITIQUE : Utilise UNIQUEMENT les UUIDs exacts listés dans le mapping ci-dessus pour les délégations !`;
 }
 
 // Clean text for WhatsApp (remove markdown, excessive formatting)
@@ -1130,32 +1195,119 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
         // Handle delegation to specialist agent
         const delegateAction = action as DelegateAction;
         
+        console.log(`Delegation requested: agent_id="${delegateAction.agent_id}", task="${delegateAction.task?.substring(0, 100)}..."`);
+        console.log(`Available deployed agents: ${deployedAgents.map(a => `${a.prenom || ""} ${a.nom} (${a.id})`).join(", ")}`);
+        
         // Find the specialist in deployed agents or global library
-        let specialist = deployedAgents.find(a => a.id === delegateAction.agent_id || a.deploymentId === delegateAction.agent_id);
+        // Try multiple matching strategies
+        let specialist = deployedAgents.find(a => 
+          a.id === delegateAction.agent_id || 
+          a.deploymentId === delegateAction.agent_id
+        );
+        
+        // Fallback: try matching by name if UUID not found (LLM might use name instead)
+        if (!specialist) {
+          const searchTerm = delegateAction.agent_id.toLowerCase();
+          specialist = deployedAgents.find(a => {
+            const fullName = `${a.prenom || ""} ${a.nom}`.toLowerCase().trim();
+            const firstName = (a.prenom || "").toLowerCase();
+            const lastName = a.nom.toLowerCase();
+            return fullName.includes(searchTerm) || 
+                   firstName === searchTerm || 
+                   lastName === searchTerm ||
+                   searchTerm.includes(firstName) ||
+                   searchTerm.includes(lastName);
+          });
+          
+          if (specialist) {
+            console.log(`Found specialist by name match: ${specialist.prenom} ${specialist.nom} (${specialist.id})`);
+          }
+        }
+        
+        // Fallback: try matching by category/domain
+        if (!specialist) {
+          const searchTerm = delegateAction.agent_id.toLowerCase();
+          const categoryMappings: Record<string, string[]> = {
+            "marketing": ["marketing", "comm", "communication", "pub"],
+            "rh": ["rh", "hr", "recrutement", "ressources humaines"],
+            "finance": ["finance", "compta", "comptabilite", "budget"],
+            "commercial": ["commercial", "vente", "sales"],
+            "support": ["support", "aide", "help", "ticket"],
+            "seo": ["seo", "referencement", "search"],
+            "email": ["email", "mail", "newsletter", "mailing"],
+            "ecommerce": ["ecommerce", "e-commerce", "boutique", "shop"],
+            "copywriting": ["copywriting", "redaction", "contenu", "content"],
+            "productivite": ["productivite", "productivity", "organisation", "process"]
+          };
+          
+          for (const [category, keywords] of Object.entries(categoryMappings)) {
+            if (keywords.some(kw => searchTerm.includes(kw))) {
+              specialist = deployedAgents.find(a => 
+                (a.categorie || "").toLowerCase().includes(category)
+              );
+              if (specialist) {
+                console.log(`Found specialist by category match "${category}": ${specialist.prenom} ${specialist.nom} (${specialist.id})`);
+                break;
+              }
+            }
+          }
+        }
         
         if (!specialist) {
-          // Try to find in the agents library
+          // Try to find in the agents library as last resort
+          console.log(`Searching in agents library for: ${delegateAction.agent_id}`);
+          
           const { data: agentData } = await supabase
             .from("agents")
-            .select("id, nom, prenom, role_crewai, mission, instructions, backstory_crewai")
+            .select("id, nom, prenom, role_crewai, categorie, mission, instructions, backstory_crewai")
             .eq("id", delegateAction.agent_id)
             .single();
           
           if (agentData) {
+            console.log(`Found agent in library: ${agentData.prenom} ${agentData.nom}`);
             specialist = {
               id: agentData.id,
               deploymentId: agentData.id,
               nom: agentData.nom,
               prenom: agentData.prenom || undefined,
-              categorie: agentData.role_crewai || undefined,
+              categorie: agentData.categorie || agentData.role_crewai || undefined,
               mission: agentData.mission || undefined,
               agentType: "specialist",
               capabilities: [],
             };
+          } else {
+            // Final fallback: search by name in library
+            const { data: agentsByName } = await supabase
+              .from("agents")
+              .select("id, nom, prenom, role_crewai, categorie, mission, instructions, backstory_crewai")
+              .eq("agent_type", "specialist")
+              .eq("actif", true);
+            
+            const searchTerm = delegateAction.agent_id.toLowerCase();
+            const matchedAgent = agentsByName?.find(a => {
+              const fullName = `${a.prenom || ""} ${a.nom}`.toLowerCase().trim();
+              return fullName.includes(searchTerm) || searchTerm.includes(a.nom.toLowerCase());
+            });
+            
+            if (matchedAgent) {
+              console.log(`Found agent in library by name: ${matchedAgent.prenom} ${matchedAgent.nom}`);
+              specialist = {
+                id: matchedAgent.id,
+                deploymentId: matchedAgent.id,
+                nom: matchedAgent.nom,
+                prenom: matchedAgent.prenom || undefined,
+                categorie: matchedAgent.categorie || matchedAgent.role_crewai || undefined,
+                mission: matchedAgent.mission || undefined,
+                agentType: "specialist",
+                capabilities: [],
+              };
+            }
           }
         }
 
         if (specialist) {
+          console.log(`Delegating to: ${specialist.prenom} ${specialist.nom} (${specialist.id})`);
+          console.log(`Task: ${delegateAction.task}`);
           try {
             // Determine language instruction
             const langInstructions = {
