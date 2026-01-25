@@ -18,6 +18,8 @@ import {
   Loader2,
   X,
   Eye,
+  Palette,
+  Sparkles,
 } from "lucide-react";
 import { useCopilotChat, CopilotMessage } from "@/hooks/useCopilotChat";
 import { useVoiceToText } from "@/hooks/useVoiceToText";
@@ -187,7 +189,7 @@ export function CopilotChatInterface({
           >
             <p className="text-sm whitespace-pre-wrap">{message.content}</p>
 
-            {/* Attachments */}
+            {/* User attachments preview */}
             {message.attachments && message.attachments.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-2">
                 {message.attachments.map((att, idx) => (
@@ -204,15 +206,48 @@ export function CopilotChatInterface({
             )}
           </div>
 
-          {/* Artifacts */}
+          {/* Generated images display */}
+          {isAssistant && message.images && message.images.length > 0 && (
+            <div className="mt-3 space-y-2">
+              {message.images.map((img, idx) => (
+                <div key={idx} className="relative group">
+                  <img
+                    src={img.url}
+                    alt={img.alt || "Image générée"}
+                    className="rounded-lg max-w-xs shadow-md border border-border hover:shadow-lg transition-shadow cursor-pointer"
+                    onClick={() => window.open(img.url, "_blank")}
+                  />
+                  <Badge 
+                    variant="secondary" 
+                    className="absolute top-2 left-2 bg-background/80 backdrop-blur-sm"
+                  >
+                    <Palette className="w-3 h-3 mr-1" />
+                    Générée par IA
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Artifacts cards */}
           {isAssistant && message.artifacts && message.artifacts.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-2">
               {message.artifacts.map((artifact) => (
                 <Card
                   key={artifact.id}
-                  className="cursor-pointer hover:bg-muted/50 transition-colors"
+                  className="cursor-pointer hover:bg-muted/50 transition-colors overflow-hidden"
                   onClick={() => onArtifactClick?.(artifact.id)}
                 >
+                  {/* Preview thumbnail for image artifacts */}
+                  {artifact.type === "image_generated" && artifact.previewUrl && (
+                    <div className="w-full h-24 overflow-hidden">
+                      <img 
+                        src={artifact.previewUrl} 
+                        alt="Aperçu" 
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
                   <CardContent className="p-3 flex items-center gap-2">
                     {getArtifactIcon(artifact.type)}
                     <span className="text-sm">
@@ -265,7 +300,33 @@ export function CopilotChatInterface({
                 <br />
                 Je peux analyser des images, des PDF, ou générer du contenu.
               </p>
-              <p className="text-xs mt-2">
+              <div className="flex flex-wrap gap-2 mt-4 justify-center">
+                <Badge 
+                  variant="outline" 
+                  className="cursor-pointer hover:bg-primary/10 transition-colors"
+                  onClick={() => setInput("Génère une image de ")}
+                >
+                  <Palette className="w-3 h-3 mr-1" />
+                  Générer une image
+                </Badge>
+                <Badge 
+                  variant="outline" 
+                  className="cursor-pointer hover:bg-primary/10 transition-colors"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Eye className="w-3 h-3 mr-1" />
+                  Analyser une image
+                </Badge>
+                <Badge 
+                  variant="outline" 
+                  className="cursor-pointer hover:bg-primary/10 transition-colors"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <FileText className="w-3 h-3 mr-1" />
+                  Analyser un PDF
+                </Badge>
+              </div>
+              <p className="text-xs mt-4 text-muted-foreground/70">
                 Tout artefact créé passera par validation avant publication.
               </p>
             </div>
