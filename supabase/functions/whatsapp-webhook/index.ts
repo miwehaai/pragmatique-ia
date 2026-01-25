@@ -121,7 +121,69 @@ async function lookupClientByPhone(
   };
 }
 
-// Twilio WhatsApp integration
+// Split long messages into chunks respecting WhatsApp's 1600 char limit
+const MAX_WHATSAPP_LENGTH = 1500; // Safety margin below 1600
+
+function splitMessage(message: string): string[] {
+  if (message.length <= MAX_WHATSAPP_LENGTH) {
+    return [message];
+  }
+
+  const chunks: string[] = [];
+  let remaining = message;
+
+  while (remaining.length > 0) {
+    if (remaining.length <= MAX_WHATSAPP_LENGTH) {
+      chunks.push(remaining);
+      break;
+    }
+
+    // Find best split point (paragraph, sentence, or word boundary)
+    let splitIndex = MAX_WHATSAPP_LENGTH;
+    
+    // Try to split at paragraph
+    const paragraphBreak = remaining.lastIndexOf("\n\n", MAX_WHATSAPP_LENGTH);
+    if (paragraphBreak > MAX_WHATSAPP_LENGTH * 0.5) {
+      splitIndex = paragraphBreak + 2;
+    } else {
+      // Try to split at newline
+      const lineBreak = remaining.lastIndexOf("\n", MAX_WHATSAPP_LENGTH);
+      if (lineBreak > MAX_WHATSAPP_LENGTH * 0.5) {
+        splitIndex = lineBreak + 1;
+      } else {
+        // Try to split at sentence
+        const sentenceEnd = Math.max(
+          remaining.lastIndexOf(". ", MAX_WHATSAPP_LENGTH),
+          remaining.lastIndexOf("! ", MAX_WHATSAPP_LENGTH),
+          remaining.lastIndexOf("? ", MAX_WHATSAPP_LENGTH)
+        );
+        if (sentenceEnd > MAX_WHATSAPP_LENGTH * 0.5) {
+          splitIndex = sentenceEnd + 2;
+        } else {
+          // Fall back to word boundary
+          const wordBreak = remaining.lastIndexOf(" ", MAX_WHATSAPP_LENGTH);
+          if (wordBreak > MAX_WHATSAPP_LENGTH * 0.3) {
+            splitIndex = wordBreak + 1;
+          }
+        }
+      }
+    }
+
+    chunks.push(remaining.substring(0, splitIndex).trim());
+    remaining = remaining.substring(splitIndex).trim();
+  }
+
+  // Add continuation indicators
+  if (chunks.length > 1) {
+    return chunks.map((chunk, i) => 
+      i < chunks.length - 1 ? `${chunk}\n\n_(suite...)_` : chunk
+    );
+  }
+
+  return chunks;
+}
+
+// Twilio WhatsApp integration - sends message (auto-splits if too long)
 async function sendWhatsAppMessage(to: string, message: string): Promise<boolean> {
   const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
@@ -139,31 +201,41 @@ async function sendWhatsAppMessage(to: string, message: string): Promise<boolean
   const formattedTo = to.startsWith("whatsapp:") ? to : `whatsapp:${to}`;
   const formattedFrom = from.startsWith("whatsapp:") ? from : `whatsapp:${from}`;
 
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Authorization": `Basic ${auth}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: formattedTo,
-        From: formattedFrom,
-        Body: message,
-      }),
-    });
+  // Split message if too long
+  const chunks = splitMessage(message);
+  
+  for (const chunk of chunks) {
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Authorization": `Basic ${auth}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          To: formattedTo,
+          From: formattedFrom,
+          Body: chunk,
+        }),
+      });
 
-    if (!response.ok) {
-      const error = await response.text();
-      console.error("Twilio error:", error);
+      if (!response.ok) {
+        const error = await response.text();
+        console.error("Twilio error:", error);
+        return false;
+      }
+
+      // Small delay between chunks to preserve order
+      if (chunks.length > 1) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    } catch (error) {
+      console.error("Failed to send WhatsApp message:", error);
       return false;
     }
-
-    return true;
-  } catch (error) {
-    console.error("Failed to send WhatsApp message:", error);
-    return false;
   }
+
+  return true;
 }
 
 // Call the copilot-chat function with client context - returns multiple messages
