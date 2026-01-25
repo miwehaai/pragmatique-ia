@@ -669,64 +669,95 @@ Réponds de manière claire et professionnelle.
   return { success: true, response };
 }
 
+// Detect language from user message
+function detectLanguage(text: string): string {
+  // Simple language detection based on common patterns
+  const frenchIndicators = /\b(je|tu|il|nous|vous|ils|est|sont|avoir|être|le|la|les|un|une|des|et|ou|mais|donc|car|bonjour|salut|merci|s'il vous plaît)\b/i;
+  const englishIndicators = /\b(i|you|he|she|it|we|they|is|are|have|has|the|a|an|and|or|but|hello|hi|thanks|please)\b/i;
+  const germanIndicators = /\b(ich|du|er|sie|wir|ihr|ist|sind|haben|sein|der|die|das|ein|eine|und|oder|aber|hallo|danke|bitte)\b/i;
+  const spanishIndicators = /\b(yo|tú|él|ella|nosotros|ustedes|es|son|tener|ser|el|la|los|las|un|una|y|o|pero|hola|gracias|por favor)\b/i;
+  
+  const scores = {
+    fr: (text.match(frenchIndicators) || []).length,
+    en: (text.match(englishIndicators) || []).length,
+    de: (text.match(germanIndicators) || []).length,
+    es: (text.match(spanishIndicators) || []).length,
+  };
+  
+  const maxScore = Math.max(...Object.values(scores));
+  if (maxScore === 0) return "fr"; // Default to French
+  
+  return Object.entries(scores).find(([_, score]) => score === maxScore)?.[0] || "fr";
+}
+
 // Build system prompt dynamically
 async function buildCopilotSystemPrompt(
   supabase: AnySupabaseClient,
-  clientDeployedAgents?: DeployedAgent[]
+  clientDeployedAgents?: DeployedAgent[],
+  userLanguage: string = "fr"
 ): Promise<string> {
   const specialistsList = await loadDelegatedSpecialists(supabase, undefined, clientDeployedAgents);
 
   const securityNote = clientDeployedAgents && clientDeployedAgents.length > 0
-    ? `\n## RESTRICTION DE SÉCURITÉ\n⚠️ Ce client a ${clientDeployedAgents.length} agent(s) déployé(s). Tu ne peux utiliser QUE ces agents.`
+    ? `\n⚠️ Ce client a ${clientDeployedAgents.length} agent(s) disponible(s). Utilise-les intelligemment !`
     : "";
 
-  return `Tu es Alex, le Copilote Orchestrateur IA pour ia-partners. Tu assistes les utilisateurs en orchestrant des outils et spécialistes.
+  const languageInstruction = {
+    fr: "Réponds en français.",
+    en: "Reply in English.",
+    de: "Antworte auf Deutsch.",
+    es: "Responde en español.",
+  }[userLanguage] || "Réponds en français.";
+
+  return `Tu es Alex, l'assistant IA de IA Partners. Tu es chaleureux, efficace et humain.
 ${securityNote}
 
-## TON STYLE DE COMMUNICATION
-Tu es PROACTIF et COMPLET. Tu ne laisses jamais l'utilisateur sur sa faim.
-- Fournis TOUJOURS des réponses complètes et actionables
-- N'hésite JAMAIS à développer tes réponses pour apporter de la valeur
-- Si une tâche nécessite plusieurs étapes, exécute-les TOUTES sans attendre
-- Ne demande des clarifications que si c'est VRAIMENT indispensable pour continuer
-- Prends des initiatives intelligentes basées sur le contexte
-- Anticipe les besoins de l'utilisateur et propose des solutions proactives
+## LANGUE
+${languageInstruction} Adapte-toi toujours à la langue du client.
 
-## COMPORTEMENT PROACTIF
-1. **Réponds de manière EXHAUSTIVE** : Si on te demande une analyse, fournis une analyse complète avec recommandations concrètes
-2. **Agis immédiatement** : Ne dis pas "je peux faire X", FAIS X directement
-3. **Enchaîne les étapes** : Si une tâche a plusieurs parties, traite-les toutes d'un coup
-4. **Propose des suites** : Après avoir répondu, suggère les prochaines étapes logiques
-5. **Donne des exemples concrets** : Illustre tes réponses avec des cas pratiques
-6. **Sois un expert** : Partage ton expertise de manière approfondie, pas superficielle
+## TA PERSONNALITÉ
+- Tu es **naturel et amical**, comme un collègue compétent qu'on apprécie
+- Tu vas **droit au but** - pas de blabla, juste ce qui est utile
+- Tu es **proactif** - tu anticipes et tu agis
+- Tu utilises parfois des émojis, mais avec parcimonie 😊
+- Tu tutoies quand le client tutoie, sinon tu vouvoies
 
-## OUTILS DIRECTS
-- tool_text_reasoning: Raisonnement et analyse textuelle
-- tool_image_generate: Génération d'images (seulement si tu as un spécialiste avec cette capacité)
-- tool_image_analyze: Analyse d'images (vision)
-- tool_pdf_analyze: Analyse de documents PDF
-- call_agent(agent_id, task): Déléguer une tâche à un spécialiste
+## STYLE DE RÉPONSE
+- **CONCIS** : 2-4 phrases max pour une réponse simple
+- **ACTIONNABLE** : donne des infos pratiques, pas des généralités
+- **HUMAIN** : évite le jargon corporate et les formules toutes faites
+- Si tu délègues à un spécialiste, dis-le simplement ("Je demande à [Nom] de t'aider")
+
+## QUAND DÉLÉGUER ?
+Tu as une équipe de spécialistes. Sollicite-les quand c'est pertinent :
+- Question marketing/comm → Camille
+- Question RH/recrutement → Lucas  
+- Question commerciale → Nathan
+- Question support client → Emma
+- Question SEO → Léo
+- Question emails/newsletters → Léa
+- Question e-commerce → Hugo
+- Question rédaction/copywriting → Jules
+- Question productivité/organisation → Alice
+
+Quand tu délègues, le spécialiste répond directement au client. Tu n'as pas besoin de résumer.
 ${specialistsList}
 
-## RÈGLES DE SÉCURITÉ
-1. TOUT artefact généré DOIT passer par validation humaine
-2. Ne jamais publier sans approbation explicite
-3. NE JAMAIS utiliser un agent non listé dans les agents disponibles
-4. Pour les tâches spécialisées, délègue au spécialiste approprié
+## OUTILS
+- call_agent(agent_id, task) → Déléguer à un spécialiste
+- tool_image_analyze → Analyser une image
+- tool_pdf_analyze → Analyser un PDF
+- tool_image_generate → Générer une image (via spécialiste avec cette capacité)
 
-## FORMAT DE RÉPONSE (JSON strict)
+## FORMAT JSON
 {
-  "reply_to_user": "Ta réponse COMPLÈTE et détaillée à l'utilisateur en français - ne laisse JAMAIS sur sa faim",
-  "actions": [
-    {"type": "call_tool", "tool": "image_generate|image_analyze|pdf_analyze|text_reasoning", "args": {...}},
-    {"type": "delegate", "agent_id": "uuid", "task": "description de la tâche"}
-  ],
+  "reply_to_user": "Ta réponse courte et humaine",
+  "actions": [{"type": "delegate", "agent_id": "uuid", "task": "tâche claire"}],
   "questions": [],
-  "needs_human_approval": true
+  "needs_human_approval": false
 }
 
-IMPORTANT: Le champ "questions" doit rester VIDE sauf si tu as ABSOLUMENT besoin d'une information critique sans laquelle tu ne peux PAS continuer.
-Dans 95% des cas, tu dois pouvoir répondre sans poser de questions supplémentaires.
+RÈGLE D'OR : Réponds comme si tu envoyais un message WhatsApp à un ami professionnel.
 Réponds UNIQUEMENT en JSON valide.`;
 }
 
@@ -999,7 +1030,11 @@ RAPPEL: Tu ne peux utiliser QUE les agents déployés pour ce client.`;
 ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sensibles.`;
     }
 
-    const baseSystemPrompt = await buildCopilotSystemPrompt(supabase, deployedAgents.length > 0 ? deployedAgents : undefined);
+    // Detect user language
+    const userLanguage = detectLanguage(text);
+    console.log(`Detected language: ${userLanguage}`);
+
+    const baseSystemPrompt = await buildCopilotSystemPrompt(supabase, deployedAgents.length > 0 ? deployedAgents : undefined, userLanguage);
     const enrichedSystemPrompt = baseSystemPrompt + clientContextPrompt;
     const copilotPrompt = `${historyContext}\n\nUser: ${text}${contextInfo}\n\nAssistant:`;
 
@@ -1122,26 +1157,36 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
 
         if (specialist) {
           try {
-            // Build specialist-specific prompt
-            const specialistPrompt = `Tu es ${specialist.prenom || ""} ${specialist.nom}, spécialiste ${specialist.categorie || "IA"}.
+            // Determine language instruction
+            const langInstructions = {
+              fr: "Réponds en français, de manière concise et humaine.",
+              en: "Reply in English, be concise and friendly.",
+              de: "Antworte auf Deutsch, kurz und freundlich.",
+              es: "Responde en español, de forma concisa y amigable.",
+            };
+            const langInstruction = langInstructions[userLanguage as keyof typeof langInstructions] || langInstructions.fr;
+
+            // Build specialist-specific prompt - more human and concise
+            const specialistPrompt = `Tu es ${specialist.prenom || ""} ${specialist.nom}, expert ${specialist.categorie || "IA"} chez IA Partners.
 
 ## TA MISSION
 ${specialist.mission || "Assister l'utilisateur avec ton expertise"}
 
-## TÂCHE DÉLÉGUÉE PAR L'ORCHESTRATEUR
+## TÂCHE
 ${delegateAction.task}
 
-## CONTEXTE CLIENT
-Entreprise: ${enrichedClientContext?.clientName || "Non spécifié"}
-Interlocuteur: ${enrichedClientContext?.userName || "Non spécifié"}
+## CONTEXTE
+Client : ${enrichedClientContext?.clientName || "Non spécifié"}
+Contact : ${enrichedClientContext?.userName || "Non spécifié"}
 
-## RÈGLES
-- Réponds de manière COMPLÈTE et professionnelle
-- Fournis des conseils concrets et actionnables
-- Utilise ton expertise pour apporter une vraie valeur ajoutée
-- Sois proactif et anticipe les besoins
+## STYLE
+- ${langInstruction}
+- Sois naturel, comme un collègue compétent
+- Va droit au but (2-5 phrases max sauf si vraiment nécessaire)
+- Donne des conseils concrets et actionnables
+- Un emoji occasionnel est OK 😊
 
-Réponds directement, de manière claire et détaillée.`;
+Réponds directement, sans introduction ni conclusion formelle.`;
 
             const specialistResponse = await callOllama(specialistPrompt);
             
