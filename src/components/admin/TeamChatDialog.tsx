@@ -488,8 +488,8 @@ INSTRUCTIONS:
                         msg.role === "user"
                           ? "bg-primary text-primary-foreground"
                           : msg.role === "system"
-                          ? "bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800"
-                          : "bg-muted"
+                          ? "bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-100"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       )}
                     >
                       {msg.agentName && msg.role === "assistant" && (
@@ -497,7 +497,7 @@ INSTRUCTIONS:
                       )}
                       <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                       {msg.timestamp && (
-                        <p className="text-xs text-muted-foreground mt-1 opacity-60">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 opacity-60">
                           {msg.timestamp.toLocaleTimeString()}
                         </p>
                       )}

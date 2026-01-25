@@ -476,6 +476,32 @@ export default function AdminAIStudioUnified() {
     },
   });
 
+  // Fetch deployed crews (for chat functionality)
+  const { data: crewDeployments = [] } = useQuery({
+    queryKey: ["unified-crew-deployments"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("crew_deployments")
+        .select(`
+          id,
+          nom,
+          description,
+          process,
+          actif,
+          status,
+          usage_type,
+          client_id,
+          source_crew_id,
+          clients(nom_entreprise),
+          crews:source_crew_id(objectif, use_memory)
+        `)
+        .or("actif.eq.true,status.eq.internal")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
   const { data: clients = [] } = useQuery({
     queryKey: ["all-clients"],
     queryFn: async () => {
@@ -1527,74 +1553,119 @@ export default function AdminAIStudioUnified() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2">
                 <MessagesSquare className="w-5 h-5 text-primary" />
-                Discussion avec les équipes IA internes
+                Discussion avec les équipes et agents déployés
               </CardTitle>
               <CardDescription>
-                Sélectionnez une équipe interne pour discuter avec elle ou exécuter ses tâches
+                Discutez avec les équipes et agents actuellement déployés (internes ou clients)
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Team selector - Only internal crews */}
+                {/* Deployed crews and agents selector */}
                 <div className="space-y-3">
-                  <Label className="text-sm font-medium">Équipes internes disponibles</Label>
-                  <ScrollArea className="h-[500px] border rounded-lg p-2">
-                    {crewsLoading ? (
-                      <div className="flex items-center justify-center py-8">
-                        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                      </div>
-                    ) : crews.filter(c => c.usage_type === "interne" || c.usage_type === "mixte").length === 0 ? (
+                  <Label className="text-sm font-medium">Équipes déployées</Label>
+                  <ScrollArea className="h-[300px] border rounded-lg p-2">
+                    {crewDeployments.length === 0 ? (
                       <div className="text-center py-8 text-muted-foreground">
                         <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                        <p>Aucune équipe interne disponible</p>
-                        <p className="text-xs mt-1">Créez une équipe avec le type "Interne" ou "Mixte"</p>
+                        <p>Aucune équipe déployée</p>
+                        <p className="text-xs mt-1">Déployez une équipe depuis l'onglet "Déploiements"</p>
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        {crews.filter(c => c.usage_type === "interne" || c.usage_type === "mixte").map((crew) => (
-                          <div
-                            key={crew.id}
-                            onClick={() => {
-                              setSelectedCrew(crew);
-                              setShowTeamChatDialog(true);
-                            }}
-                            className={cn(
-                              "p-3 rounded-lg border cursor-pointer transition-all hover:bg-muted/50",
-                              "flex items-center gap-3"
-                            )}
-                          >
-                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                              <Users className="w-5 h-5 text-primary" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <h4 className="font-medium text-sm truncate">{crew.nom}</h4>
-                                {crew.actif ? (
-                                  <Badge variant="default" className="shrink-0 text-xs">Actif</Badge>
-                                ) : (
-                                  <Badge variant="secondary" className="shrink-0 text-xs">Inactif</Badge>
-                                )}
-                              </div>
-                              {crew.description && (
-                                <p className="text-xs text-muted-foreground line-clamp-1">{crew.description}</p>
+                        {crewDeployments.map((deployment: any) => {
+                          const clientData = Array.isArray(deployment.clients) ? deployment.clients[0] : deployment.clients;
+                          const crewData = Array.isArray(deployment.crews) ? deployment.crews[0] : deployment.crews;
+                          const isInternal = !deployment.client_id || deployment.status === "internal";
+                          
+                          return (
+                            <div
+                              key={deployment.id}
+                              onClick={() => {
+                                // Create a crew-like object for the chat dialog
+                                setSelectedCrew({
+                                  id: deployment.source_crew_id || deployment.id,
+                                  nom: deployment.nom,
+                                  description: deployment.description,
+                                  objectif: crewData?.objectif || null,
+                                  process: deployment.process || "sequential",
+                                  is_verbose: false,
+                                  use_memory: crewData?.use_memory || false,
+                                  usage_type: deployment.usage_type || "interne",
+                                  actif: deployment.actif,
+                                  client_id: deployment.client_id || null,
+                                  created_at: new Date().toISOString(),
+                                });
+                                setShowTeamChatDialog(true);
+                              }}
+                              className={cn(
+                                "p-3 rounded-lg border cursor-pointer transition-all hover:bg-muted/50",
+                                "flex items-center gap-3"
                               )}
-                              <div className="flex items-center gap-2 mt-1">
-                                <Badge variant="outline" className="text-xs">
-                                  {crew.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
-                                </Badge>
-                                {USAGE_TYPES.find(u => u.value === crew.usage_type) && (
-                                  <Badge 
-                                    variant="outline" 
-                                    className={cn("text-xs", USAGE_TYPES.find(u => u.value === crew.usage_type)?.color, "text-white")}
-                                  >
-                                    {USAGE_TYPES.find(u => u.value === crew.usage_type)?.label.split(" ")[0]}
-                                  </Badge>
-                                )}
+                            >
+                              <div className={cn(
+                                "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                                isInternal ? "bg-primary/10" : "bg-green-500/10"
+                              )}>
+                                <Users className={cn("w-5 h-5", isInternal ? "text-primary" : "text-green-600")} />
                               </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <h4 className="font-medium text-sm truncate">{deployment.nom}</h4>
+                                  {deployment.actif ? (
+                                    <Badge variant="default" className="shrink-0 text-xs">Actif</Badge>
+                                  ) : (
+                                    <Badge variant="secondary" className="shrink-0 text-xs">Inactif</Badge>
+                                  )}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  {isInternal ? "🏢 Interne" : `📍 ${clientData?.nom_entreprise || "Client"}`}
+                                </p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <Badge variant="outline" className="text-xs">
+                                    {deployment.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
+                                  </Badge>
+                                </div>
+                              </div>
+                              <ArrowRight className="w-4 h-4 text-muted-foreground" />
                             </div>
-                            <ArrowRight className="w-4 h-4 text-muted-foreground" />
-                          </div>
-                        ))}
+                          );
+                        })}
+                      </div>
+                    )}
+                  </ScrollArea>
+
+                  <Label className="text-sm font-medium mt-4">Agents déployés</Label>
+                  <ScrollArea className="h-[180px] border rounded-lg p-2">
+                    {deployments.filter((d: any) => d.actif && !d.killswitch_activated).length === 0 ? (
+                      <div className="text-center py-4 text-muted-foreground">
+                        <Bot className="w-6 h-6 mx-auto mb-1 opacity-50" />
+                        <p className="text-xs">Aucun agent actif</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        {deployments.filter((d: any) => d.actif && !d.killswitch_activated).slice(0, 10).map((d: any) => {
+                          const clientData = Array.isArray(d.clients) ? d.clients[0] : d.clients;
+                          const agentData = Array.isArray(d.agents) ? d.agents[0] : d.agents;
+                          const isInternal = !d.client_id;
+                          
+                          return (
+                            <div
+                              key={d.id}
+                              className="p-2 rounded border text-xs flex items-center gap-2 hover:bg-muted/50 cursor-pointer"
+                              onClick={() => {
+                                // Could open individual agent chat - for now show info
+                                toast.info(`Agent: ${d.nom} ${agentData?.nom ? `(${agentData.nom})` : ""}`);
+                              }}
+                            >
+                              <Bot className="w-3 h-3 text-primary" />
+                              <span className="truncate flex-1">{d.nom}</span>
+                              <span className="text-muted-foreground">
+                                {isInternal ? "🏢" : clientData?.nom_entreprise?.slice(0, 8) || "Client"}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </ScrollArea>
@@ -1612,36 +1683,36 @@ export default function AdminAIStudioUnified() {
                         <ul className="space-y-2 text-sm text-muted-foreground">
                           <li className="flex items-start gap-2">
                             <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>Sélectionnez une équipe interne dans la liste pour ouvrir le chat</span>
+                            <span>Sélectionnez une équipe <strong>déployée</strong> pour ouvrir le chat</span>
                           </li>
                           <li className="flex items-start gap-2">
                             <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>Posez des questions à l'équipe - tous les agents répondront de manière coordonnée</span>
+                            <span>🏢 = Interne (IA Partners) | 📍 = Client spécifique</span>
                           </li>
                           <li className="flex items-start gap-2">
                             <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>Exécutez les tâches configurées pour lancer le workflow complet</span>
+                            <span>Les agents répondent dans la langue du message</span>
                           </li>
                           <li className="flex items-start gap-2">
                             <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>L'équipe se souvient du contexte de la conversation</span>
+                            <span>L'orchestrateur peut déléguer à des spécialistes si besoin</span>
                           </li>
                         </ul>
                       </div>
                     </div>
                   </div>
 
-                  {/* Quick stats - internal only */}
+                  {/* Quick stats - deployments */}
                   <div className="grid grid-cols-3 gap-4">
                     <Card className="p-4 text-center">
                       <Users className="w-6 h-6 mx-auto text-primary mb-2" />
-                      <p className="text-2xl font-bold">{crews.filter(c => c.usage_type === "interne" || c.usage_type === "mixte").length}</p>
-                      <p className="text-xs text-muted-foreground">Équipes internes</p>
+                      <p className="text-2xl font-bold">{crewDeployments.length}</p>
+                      <p className="text-xs text-muted-foreground">Équipes déployées</p>
                     </Card>
                     <Card className="p-4 text-center">
                       <Bot className="w-6 h-6 mx-auto text-primary mb-2" />
-                      <p className="text-2xl font-bold">{agents.filter(a => a.usage_type === "interne" || a.usage_type === "mixte").length}</p>
-                      <p className="text-xs text-muted-foreground">Agents internes</p>
+                      <p className="text-2xl font-bold">{deployments.filter((d: any) => d.actif && !d.killswitch_activated).length}</p>
+                      <p className="text-xs text-muted-foreground">Agents actifs</p>
                     </Card>
                     <Card className="p-4 text-center">
                       <ListChecks className="w-6 h-6 mx-auto text-primary mb-2" />
