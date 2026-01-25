@@ -33,6 +33,7 @@ import { UnifiedDeploymentWizard } from "@/components/admin/UnifiedDeploymentWiz
 import { DeploymentsDashboard } from "@/components/admin/DeploymentsDashboard";
 import { SubAgentsManager } from "@/components/admin/SubAgentsManager";
 import { AgentSubAgentsPanel } from "@/components/admin/AgentSubAgentsPanel";
+import { EnhancedDeploymentsTab } from "@/components/admin/EnhancedDeploymentsTab";
 import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
 import {
   Bot,
@@ -1218,50 +1219,61 @@ export default function AdminAIStudioUnified() {
         </div>
       </div>
 
-      {/* Main Tabs */}
+      {/* Main Tabs - 2 rows for better UX */}
       <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); clearSelection(); }}>
-        <TabsList className="grid w-full grid-cols-10">
-          <TabsTrigger value="agents" className="flex items-center gap-2">
-            <Bot className="w-4 h-4" />
-            Agents ({filteredAgents.length})
-          </TabsTrigger>
-          <TabsTrigger value="sub-agents" className="flex items-center gap-2">
-            <Wrench className="w-4 h-4" />
-            Sous-Agents
-          </TabsTrigger>
-          <TabsTrigger value="crews" className="flex items-center gap-2">
-            <Users className="w-4 h-4" />
-            Équipes ({filteredCrews.length})
-          </TabsTrigger>
-          <TabsTrigger value="delegations" className="flex items-center gap-2">
-            <Crown className="w-4 h-4" />
-            Délégations
-          </TabsTrigger>
-          <TabsTrigger value="chat" className="flex items-center gap-2">
-            <MessagesSquare className="w-4 h-4" />
-            Discussion
-          </TabsTrigger>
-          <TabsTrigger value="monitoring" className="flex items-center gap-2">
-            <Activity className="w-4 h-4" />
-            Monitoring
-          </TabsTrigger>
-          <TabsTrigger value="sandbox" className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4" />
-            Sandbox
-          </TabsTrigger>
-          <TabsTrigger value="executions" className="flex items-center gap-2">
-            <Play className="w-4 h-4" />
-            Exécutions ({executions.length})
-          </TabsTrigger>
-          <TabsTrigger value="deployments" className="flex items-center gap-2">
-            <Upload className="w-4 h-4" />
-            Déploiements ({deployments.length})
-          </TabsTrigger>
-          <TabsTrigger value="stats" className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4" />
-            Stats
-          </TabsTrigger>
-        </TabsList>
+        <div className="space-y-2">
+          {/* Row 1: Core entities */}
+          <TabsList className="h-auto p-1 flex flex-wrap gap-1 w-full bg-muted/50">
+            <TabsTrigger value="agents" className="flex items-center gap-2 data-[state=active]:bg-background">
+              <Bot className="w-4 h-4" />
+              <span className="hidden sm:inline">Agents</span>
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{filteredAgents.length}</Badge>
+            </TabsTrigger>
+            <TabsTrigger value="sub-agents" className="flex items-center gap-2 data-[state=active]:bg-background">
+              <Wrench className="w-4 h-4" />
+              <span className="hidden sm:inline">Sous-Agents</span>
+            </TabsTrigger>
+            <TabsTrigger value="crews" className="flex items-center gap-2 data-[state=active]:bg-background">
+              <Users className="w-4 h-4" />
+              <span className="hidden sm:inline">Équipes</span>
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{filteredCrews.length}</Badge>
+            </TabsTrigger>
+            <TabsTrigger value="delegations" className="flex items-center gap-2 data-[state=active]:bg-background">
+              <Crown className="w-4 h-4" />
+              <span className="hidden sm:inline">Délégations</span>
+            </TabsTrigger>
+            <TabsTrigger value="deployments-enhanced" className="flex items-center gap-2 data-[state=active]:bg-background border-l border-border/50 ml-2 pl-3">
+              <Rocket className="w-4 h-4 text-amber-500" />
+              <span className="hidden sm:inline">Déploiements</span>
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{deployments.length}</Badge>
+            </TabsTrigger>
+          </TabsList>
+          
+          {/* Row 2: Operations & monitoring */}
+          <TabsList className="h-auto p-1 flex flex-wrap gap-1 w-full bg-muted/30">
+            <TabsTrigger value="chat" className="flex items-center gap-2 data-[state=active]:bg-background">
+              <MessagesSquare className="w-4 h-4" />
+              <span className="hidden sm:inline">Discussion</span>
+            </TabsTrigger>
+            <TabsTrigger value="sandbox" className="flex items-center gap-2 data-[state=active]:bg-background">
+              <MessageSquare className="w-4 h-4" />
+              <span className="hidden sm:inline">Sandbox</span>
+            </TabsTrigger>
+            <TabsTrigger value="executions" className="flex items-center gap-2 data-[state=active]:bg-background">
+              <Play className="w-4 h-4" />
+              <span className="hidden sm:inline">Exécutions</span>
+              <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{executions.length}</Badge>
+            </TabsTrigger>
+            <TabsTrigger value="monitoring" className="flex items-center gap-2 data-[state=active]:bg-background border-l border-border/50 ml-2 pl-3">
+              <Activity className="w-4 h-4" />
+              <span className="hidden sm:inline">Monitoring</span>
+            </TabsTrigger>
+            <TabsTrigger value="stats" className="flex items-center gap-2 data-[state=active]:bg-background">
+              <BarChart3 className="w-4 h-4" />
+              <span className="hidden sm:inline">Stats</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* ==================== AGENTS TAB ==================== */}
         <TabsContent value="agents" className="space-y-4">
@@ -2150,7 +2162,12 @@ Réponds de manière professionnelle et structurée.`;
           </Table>
         </TabsContent>
 
-        {/* ==================== DEPLOYMENTS TAB ==================== */}
+        {/* ==================== ENHANCED DEPLOYMENTS TAB ==================== */}
+        <TabsContent value="deployments-enhanced" className="space-y-4">
+          <EnhancedDeploymentsTab />
+        </TabsContent>
+
+        {/* ==================== LEGACY DEPLOYMENTS TAB (kept for reference) ==================== */}
         <TabsContent value="deployments" className="space-y-4">
           <DeploymentsDashboard />
         </TabsContent>
