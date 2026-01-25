@@ -31,6 +31,7 @@ import { AgentHealthPanel } from "@/components/admin/AgentHealthPanel";
 import { AgentDeploymentWizard } from "@/components/admin/AgentDeploymentWizard";
 import { UnifiedDeploymentWizard } from "@/components/admin/UnifiedDeploymentWizard";
 import { DeploymentsDashboard } from "@/components/admin/DeploymentsDashboard";
+import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
 import {
   Bot,
   Plus,
@@ -536,6 +537,9 @@ export default function AdminAIStudioUnified() {
       if (data.id) {
         const { error } = await supabase.from("agents").update(payload).eq("id", data.id);
         if (error) throw error;
+        
+        // Sync template changes to all active deployments
+        await syncAgentToDeployments(data.id, payload, { silent: false });
       } else {
         const { error } = await supabase.from("agents").insert(payload as any);
         if (error) throw error;
@@ -606,6 +610,9 @@ export default function AdminAIStudioUnified() {
       if (data.id) {
         const { error } = await supabase.from("crews").update(payload).eq("id", data.id);
         if (error) throw error;
+        
+        // Sync template changes to all active deployments
+        await syncCrewToDeployments(data.id, payload, { silent: false });
       } else {
         // Create the crew and get its ID
         const { data: newCrew, error: crewError } = await supabase

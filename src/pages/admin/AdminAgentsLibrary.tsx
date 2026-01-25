@@ -55,6 +55,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
+import { syncAgentToDeployments } from "@/hooks/useTemplateSyncToDeployments";
 
 interface LibraryAgent {
   id: string;
@@ -230,6 +231,9 @@ export default function AdminAgentsLibrary() {
       if (agentDesign.id) {
         const { error } = await supabase.from("agents").update({ ...dataToSave, updated_at: new Date().toISOString() }).eq("id", agentDesign.id);
         if (error) throw error;
+        
+        // Sync template changes to all active deployments
+        await syncAgentToDeployments(agentDesign.id, dataToSave, { silent: false });
         toast.success("Agent mis à jour");
       } else {
         const { error } = await supabase.from("agents").insert(dataToSave);
@@ -256,7 +260,7 @@ export default function AdminAgentsLibrary() {
     },
   });
 
-  // Create/Update mutation
+  // Create/Update mutation with sync to deployments
   const saveMutation = useMutation({
     mutationFn: async (data: Omit<typeof form, 'tone' | 'personality_traits' | 'communication_style' | 'expertise_domain'> & { nom?: string }) => {
       const saveData = { ...data, nom: data.nom_agent, nom_agent: data.nom_agent };
@@ -269,6 +273,9 @@ export default function AdminAgentsLibrary() {
           })
           .eq("id", editingAgent.id);
         if (error) throw error;
+        
+        // Sync template changes to all active deployments
+        await syncAgentToDeployments(editingAgent.id, saveData, { silent: false });
       } else {
         const { error } = await supabase.from("agents").insert(saveData);
         if (error) throw error;
