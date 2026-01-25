@@ -12,6 +12,7 @@ const AGENT_SYNC_FIELDS = [
   'nom', 'prenom', 'description', 'mission', 'role_crewai', 'goal_crewai',
   'backstory_crewai', 'instructions', 'limites', 'sources_donnees',
   'allow_delegation', 'max_iter', 'max_rpm', 'tools_crewai', 'config_crewai',
+  // Multimodal capabilities - ensure these are always synced
   'vision_enabled', 'vision_model', 'vision_instructions',
   'image_generation_enabled', 'comfyui_workflows', 'default_image_style',
   'image_quality_preset', 'requires_human_validation', 'validation_types',
