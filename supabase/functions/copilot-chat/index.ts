@@ -776,39 +776,95 @@ async function executeSubTask(
   };
   const langInstruction = langInstructions[userLanguage as keyof typeof langInstructions] || langInstructions.fr;
 
-  // Build sub-agent context for parallel execution capabilities
+  // Build sub-agent context for parallel execution capabilities with task decomposition
   let subAgentContext = "";
+  let decompositionInstructions = "";
+  
   if (agent.subAgents && agent.subAgents.length > 0) {
     subAgentContext = "\n\n## TES SOUS-AGENTS (capacités parallèles)\n";
-    subAgentContext += "Tu disposes de ces capacités spécialisées pour accomplir ta mission:\n";
+    subAgentContext += "Tu disposes de ces capacités spécialisées pour accomplir ta mission:\n\n";
+    
+    // Group sub-agents by capability type for better organization
+    const byType: Record<string, typeof agent.subAgents> = {};
     for (const sa of agent.subAgents) {
-      const instructionPreview = sa.instructions?.substring(0, 80) || "Exécution spécialisée";
-      subAgentContext += `- **${sa.nom}** (${sa.capabilityType}): ${instructionPreview}${sa.instructions && sa.instructions.length > 80 ? "..." : ""}\n`;
-      if (sa.tools.length > 0) {
-        subAgentContext += `  Outils: ${sa.tools.slice(0, 3).join(", ")}${sa.tools.length > 3 ? "..." : ""}\n`;
-      }
+      const type = sa.capabilityType || "skill";
+      if (!byType[type]) byType[type] = [];
+      byType[type].push(sa);
     }
-    subAgentContext += "\nOrchestre ces sous-agents pour maximiser l'efficacité de ta réponse.\n";
+    
+    for (const [type, subAgents] of Object.entries(byType)) {
+      const typeLabels: Record<string, string> = {
+        tool: "🔧 Outils techniques",
+        skill: "💡 Compétences métier", 
+        knowledge: "📚 Bases de connaissances",
+        action: "⚡ Actions automatisables"
+      };
+      subAgentContext += `### ${typeLabels[type] || type}\n`;
+      for (const sa of subAgents) {
+        const instructionPreview = sa.instructions?.substring(0, 100) || "Exécution spécialisée";
+        subAgentContext += `- **${sa.nom}**: ${instructionPreview}${sa.instructions && sa.instructions.length > 100 ? "..." : ""}\n`;
+        if (sa.tools.length > 0) {
+          subAgentContext += `  └─ Outils: ${sa.tools.slice(0, 4).join(", ")}${sa.tools.length > 4 ? "..." : ""}\n`;
+        }
+      }
+      subAgentContext += "\n";
+    }
+    
+    // Add decomposition methodology for all agents with sub-agents
+    decompositionInstructions = `
+## MÉTHODOLOGIE DE DÉCOMPOSITION (OBLIGATOIRE)
+
+**AVANT de répondre, tu DOIS décomposer ta tâche en étapes atomiques:**
+
+### Étape 1: Analyse de l'Intent
+Identifie l'objectif principal et les sous-objectifs implicites.
+
+### Étape 2: Planification des Micro-Tâches  
+Découpe en 2-5 micro-tâches indépendantes que tes sous-agents peuvent exécuter en parallèle:
+- Chaque micro-tâche = 1 action claire et mesurable
+- Assigne mentalement chaque micro-tâche au sous-agent le plus adapté
+- Priorise: [URGENT] > [IMPORTANT] > [CONTEXTE]
+
+### Étape 3: Exécution Orchestrée
+Structure ta réponse en montrant:
+1. **Analyse**: (1 phrase) Qu'est-ce qui est demandé?
+2. **Décomposition**: Liste les étapes avec le sous-agent responsable
+3. **Synthèse**: Résultat consolidé de toutes les micro-tâches
+
+### Exemple de format de réponse:
+\`\`\`
+📋 **Analyse**: [Résumé de la demande en 1 phrase]
+
+🔄 **Décomposition en ${agent.subAgents.length} étapes parallèles**:
+1. [Nom Sous-Agent 1] → [Action atomique 1]
+2. [Nom Sous-Agent 2] → [Action atomique 2]
+...
+
+✅ **Résultat consolidé**:
+[Synthèse des outputs de chaque étape]
+\`\`\`
+`;
   }
 
   const taskPrompt = `Tu es ${agent.prenom || ""} ${agent.nom}, expert ${agent.categorie || "IA"}.
 
 ## TA MISSION PRINCIPALE
 ${agent.mission || "Assister l'utilisateur avec ton expertise"}
-${subAgentContext}
+${subAgentContext}${decompositionInstructions}
 ## TÂCHE SPÉCIFIQUE À RÉALISER
 **${subTask.taskName}**: ${subTask.description}
 
 ## CONTEXTE
 ${userContext}
 
-## CONSIGNES
+## CONSIGNES CRITIQUES
 - ${langInstruction}
+- **TOUJOURS décomposer** ta tâche en micro-étapes avant d'exécuter
+- Montre clairement quel sous-agent gère quelle étape
 - Sois direct et actionnable
-- Format: 2-5 phrases max
-- Si tu as besoin de validation humaine pour une décision importante, indique-le clairement
+- Si tu as besoin de validation humaine pour une décision importante, indique-le avec [⚠️ VALIDATION REQUISE]
 
-Exécute la tâche maintenant.`;
+Exécute la tâche maintenant en suivant la méthodologie de décomposition.`;
 
   try {
     const response = await callOllama(taskPrompt);
