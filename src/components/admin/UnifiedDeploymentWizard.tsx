@@ -553,16 +553,16 @@ export function UnifiedDeploymentWizard({
   const validateStep4 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
     const checks: ValidationCheck[] = [];
 
-    // Website URL check
+    // Website URL check - always optional but recommended
     const hasWebsite = !!discoveryConfig.websiteUrl?.trim();
     checks.push({
       label: "URL du site cible",
       result: hasWebsite
         ? { valid: true, message: discoveryConfig.websiteUrl.substring(0, 40), severity: "success" }
-        : { valid: false, message: "URL recommandée pour la base de connaissances", severity: "warning" },
+        : { valid: true, message: "Optionnel - recommandé pour la base de connaissances", severity: "warning" },
     });
 
-    // Server auth check for external
+    // Server config is ONLY required for external deployments
     if (serverType === "external") {
       const hasServerEndpoint = !!discoveryConfig.serverEndpoint?.trim();
       checks.push({
@@ -584,17 +584,40 @@ export function UnifiedDeploymentWizard({
             : { valid: false, message: "Secrets d'authentification requis", severity: "error" },
         });
       }
+
+      // Server connection test result for external
+      if (discoveryResult?.serverConnection) {
+        checks.push({
+          label: "Test connexion serveur",
+          result: discoveryResult.serverConnection.status === "connected"
+            ? { valid: true, message: `Connecté (${discoveryResult.serverConnection.latency}ms)`, severity: "success" }
+            : { valid: false, message: discoveryResult.serverConnection.message || "Échec", severity: "error" },
+        });
+      } else if (discoveryConfig.serverEndpoint) {
+        checks.push({
+          label: "Test connexion serveur",
+          result: { valid: false, message: "Lancez la découverte pour tester la connexion", severity: "warning" },
+        });
+      }
+    } else {
+      // For central server, just note that we'll use the internal server
+      checks.push({
+        label: "Serveur de déploiement",
+        result: { valid: true, message: "Serveur central IA Partners", severity: "success" },
+      });
     }
 
-    // Discovery result check
-    checks.push({
-      label: "Découverte de contexte",
-      result: discoveryResult
-        ? { valid: true, message: "Contexte analysé", severity: "success" }
-        : { valid: false, message: "Lancez la découverte avant de continuer", severity: "warning" },
-    });
+    // Discovery result check - optional for internal, recommended for client
+    if (usageType === "client") {
+      checks.push({
+        label: "Découverte de contexte",
+        result: discoveryResult
+          ? { valid: true, message: "Contexte analysé", severity: "success" }
+          : { valid: true, message: "Recommandé - lancez la découverte", severity: "warning" },
+      });
+    }
 
-    // Website analysis success
+    // Website analysis success (if done)
     if (discoveryResult?.website) {
       checks.push({
         label: "Analyse du site",
@@ -602,24 +625,17 @@ export function UnifiedDeploymentWizard({
       });
     }
 
-    // Server connection success
-    if (discoveryResult?.serverConnection) {
-      checks.push({
-        label: "Test connexion serveur",
-        result: discoveryResult.serverConnection.status === "connected"
-          ? { valid: true, message: `Connecté (${discoveryResult.serverConnection.latency}ms)`, severity: "success" }
-          : { valid: false, message: discoveryResult.serverConnection.message || "Échec", severity: "error" },
-      });
-    }
-
-    // For external deployments, require successful connection test
-    const externalConnectionOk = serverType !== "external" || 
-      (discoveryResult?.serverConnection?.status === "connected");
+    // Calculate completion
+    const hasErrors = checks.some(c => !c.result.valid && c.result.severity === "error");
     
-    // Discovery is complete if we have discovery result (or it's optional for internal with no website)
-    const isComplete = usageType === "internal" 
-      ? true // Internal deployments can proceed without discovery
-      : (discoveryResult !== null && externalConnectionOk);
+    // For external deployments: require server endpoint + successful connection
+    // For internal/central: can always proceed
+    const externalConnectionOk = serverType !== "external" || 
+      (!!discoveryConfig.serverEndpoint && discoveryResult?.serverConnection?.status === "connected");
+    
+    const isComplete = serverType === "central" 
+      ? !hasErrors  // Central: just no errors
+      : (!hasErrors && externalConnectionOk); // External: need connection test
 
     return { 
       isComplete, 
