@@ -183,18 +183,18 @@ export function PreDeploymentDiscovery({
           }
         );
 
-        if (!connError && connData) {
+        if (!connError && connData?.success) {
           result.serverConnection = {
-            status: connData.success ? "connected" : "error",
+            status: "connected",
             latency: connData.latency,
             version: connData.version,
             models: connData.models || [],
-            message: connData.error,
+            message: undefined,
           };
         } else {
           result.serverConnection = {
             status: "error",
-            message: connError?.message || "Connexion échouée",
+            message: connError?.message || connData?.error || "Connexion échouée",
           };
         }
 
