@@ -589,7 +589,7 @@ async function loadAgentTasks(
   return taskMap;
 }
 
-// Load sub-agents for specialists
+// Load sub-agents for specialists (from templates - for admin use)
 async function loadAgentSubAgents(
   supabase: AnySupabaseClient,
   agentIds: string[]
@@ -628,7 +628,54 @@ async function loadAgentSubAgents(
     });
   }
 
-  console.log(`Loaded sub-agents for ${subAgentMap.size} agents`);
+  console.log(`Loaded sub-agents for ${subAgentMap.size} agents (from templates)`);
+  return subAgentMap;
+}
+
+// Load sub-agents for deployed specialists (from deployment_sub_agents - for client use)
+async function loadDeploymentSubAgents(
+  supabase: AnySupabaseClient,
+  deploymentIds: string[]
+): Promise<Map<string, SubAgentCapability[]>> {
+  if (deploymentIds.length === 0) return new Map();
+
+  const { data, error } = await supabase
+    .from("deployment_sub_agents")
+    .select(`
+      deployment_id,
+      priority,
+      custom_instructions,
+      sub_agent:sub_agents(id, nom, capability_type, instructions, tools_config)
+    `)
+    .in("deployment_id", deploymentIds)
+    .eq("is_active", true)
+    .order("priority");
+
+  if (error || !data) {
+    console.log("No deployment sub-agents found");
+    return new Map();
+  }
+
+  const subAgentMap = new Map<string, SubAgentCapability[]>();
+  for (const row of data) {
+    if (!row.sub_agent) continue;
+    const sa = Array.isArray(row.sub_agent) ? row.sub_agent[0] : row.sub_agent;
+    if (!sa) continue;
+
+    if (!subAgentMap.has(row.deployment_id)) {
+      subAgentMap.set(row.deployment_id, []);
+    }
+    subAgentMap.get(row.deployment_id)!.push({
+      id: sa.id,
+      nom: sa.nom,
+      capabilityType: sa.capability_type,
+      // Custom instructions override default if provided
+      instructions: row.custom_instructions || sa.instructions,
+      tools: Array.isArray(sa.tools_config) ? sa.tools_config.map((t: unknown) => String(t)) : [],
+    });
+  }
+
+  console.log(`Loaded deployment sub-agents for ${subAgentMap.size} deployments`);
   return subAgentMap;
 }
 
@@ -729,11 +776,26 @@ async function executeSubTask(
   };
   const langInstruction = langInstructions[userLanguage as keyof typeof langInstructions] || langInstructions.fr;
 
+  // Build sub-agent context for parallel execution capabilities
+  let subAgentContext = "";
+  if (agent.subAgents && agent.subAgents.length > 0) {
+    subAgentContext = "\n\n## TES SOUS-AGENTS (capacités parallèles)\n";
+    subAgentContext += "Tu disposes de ces capacités spécialisées pour accomplir ta mission:\n";
+    for (const sa of agent.subAgents) {
+      const instructionPreview = sa.instructions?.substring(0, 80) || "Exécution spécialisée";
+      subAgentContext += `- **${sa.nom}** (${sa.capabilityType}): ${instructionPreview}${sa.instructions && sa.instructions.length > 80 ? "..." : ""}\n`;
+      if (sa.tools.length > 0) {
+        subAgentContext += `  Outils: ${sa.tools.slice(0, 3).join(", ")}${sa.tools.length > 3 ? "..." : ""}\n`;
+      }
+    }
+    subAgentContext += "\nOrchestre ces sous-agents pour maximiser l'efficacité de ta réponse.\n";
+  }
+
   const taskPrompt = `Tu es ${agent.prenom || ""} ${agent.nom}, expert ${agent.categorie || "IA"}.
 
 ## TA MISSION PRINCIPALE
 ${agent.mission || "Assister l'utilisateur avec ton expertise"}
-
+${subAgentContext}
 ## TÂCHE SPÉCIFIQUE À RÉALISER
 **${subTask.taskName}**: ${subTask.description}
 
@@ -1604,8 +1666,16 @@ serve(async (req) => {
         agent.tasks = taskMap.get(agent.id) || [];
       }
       
+      // Load sub-agents from deployment_sub_agents (client-specific customizations)
+      const deploymentIds = deployedAgents.map(a => a.deploymentId);
+      const subAgentMap = await loadDeploymentSubAgents(supabase, deploymentIds);
+      for (const agent of deployedAgents) {
+        agent.subAgents = subAgentMap.get(agent.deploymentId) || [];
+      }
+      
       console.log(`Loaded orchestrator: ${deployedOrchestrator ? `${deployedOrchestrator.prenom || ""} ${deployedOrchestrator.nom}` : "None (using default Alex)"}`);
       console.log(`Loaded ${deployedAgents.length} deployed specialists with ${Array.from(taskMap.values()).flat().length} tasks for client ${clientId}`);
+      console.log(`Loaded ${Array.from(subAgentMap.values()).flat().length} sub-agents across ${subAgentMap.size} deployments`);
 
       // Enrich context with deployed agents
       enrichedClientContext = {
