@@ -810,38 +810,51 @@ async function executeSubTask(
       subAgentContext += "\n";
     }
     
-    // Add decomposition methodology for all agents with sub-agents
+    // Add decomposition methodology with clear pipeline for orchestrator communication
     decompositionInstructions = `
-## MÉTHODOLOGIE DE DÉCOMPOSITION (OBLIGATOIRE)
+## PIPELINE D'EXÉCUTION (OBLIGATOIRE)
 
-**AVANT de répondre, tu DOIS décomposer ta tâche en étapes atomiques:**
+Tu DOIS suivre ce pipeline en 4 étapes pour CHAQUE tâche:
 
-### Étape 1: Analyse de l'Intent
-Identifie l'objectif principal et les sous-objectifs implicites.
+### 1️⃣ DÉCOMPOSITION
+Analyse l'intent et découpe en micro-tâches atomiques:
+- Identifie 2-5 sous-tâches indépendantes
+- Assigne chaque sous-tâche au sous-agent le plus adapté
+- Format: [Sous-Agent] → Action précise
 
-### Étape 2: Planification des Micro-Tâches  
-Découpe en 2-5 micro-tâches indépendantes que tes sous-agents peuvent exécuter en parallèle:
-- Chaque micro-tâche = 1 action claire et mesurable
-- Assigne mentalement chaque micro-tâche au sous-agent le plus adapté
-- Priorise: [URGENT] > [IMPORTANT] > [CONTEXTE]
+### 2️⃣ FORMULATION DE LA RÉPONSE GLOBALE
+Pour chaque micro-tâche, génère le résultat:
+- Exécute mentalement chaque sous-agent assigné
+- Collecte les outputs individuels
+- Vérifie la cohérence inter-tâches
 
-### Étape 3: Exécution Orchestrée
-Structure ta réponse en montrant:
-1. **Analyse**: (1 phrase) Qu'est-ce qui est demandé?
-2. **Décomposition**: Liste les étapes avec le sous-agent responsable
-3. **Synthèse**: Résultat consolidé de toutes les micro-tâches
+### 3️⃣ SYNTHÈSE
+Consolide tous les résultats en une réponse unifiée:
+- Agrège les outputs de chaque sous-agent
+- Élimine les redondances
+- Structure pour clarté maximale
 
-### Exemple de format de réponse:
+### 4️⃣ RÉPONSE À L'ORCHESTRATEUR
+Transmets un livrable clair et actionnable:
+- Format structuré prêt à être intégré
+- Signale si validation humaine requise: [⚠️ VALIDATION]
+- Indique les dépendances ou blocages: [🔗 DÉPENDANCE]
+
+---
+**FORMAT DE SORTIE:**
 \`\`\`
-📋 **Analyse**: [Résumé de la demande en 1 phrase]
+📋 DÉCOMPOSITION (${agent.subAgents.length} sous-agents disponibles):
+• [Sous-Agent A] → [Tâche 1]
+• [Sous-Agent B] → [Tâche 2]
 
-🔄 **Décomposition en ${agent.subAgents.length} étapes parallèles**:
-1. [Nom Sous-Agent 1] → [Action atomique 1]
-2. [Nom Sous-Agent 2] → [Action atomique 2]
-...
+📝 FORMULATION:
+[Résultats détaillés par sous-agent]
 
-✅ **Résultat consolidé**:
-[Synthèse des outputs de chaque étape]
+✅ SYNTHÈSE:
+[Résultat consolidé et actionnable]
+
+🎯 POUR L'ORCHESTRATEUR:
+[Livrable final / Recommandation / Action requise]
 \`\`\`
 `;
   }
@@ -859,12 +872,12 @@ ${userContext}
 
 ## CONSIGNES CRITIQUES
 - ${langInstruction}
-- **TOUJOURS décomposer** ta tâche en micro-étapes avant d'exécuter
-- Montre clairement quel sous-agent gère quelle étape
-- Sois direct et actionnable
-- Si tu as besoin de validation humaine pour une décision importante, indique-le avec [⚠️ VALIDATION REQUISE]
+- **SUIS LE PIPELINE** : Décomposition → Formulation → Synthèse → Réponse Orchestrateur
+- Chaque sous-agent = 1 responsabilité claire
+- Ta réponse finale doit être un **livrable prêt** pour l'orchestrateur
+- Marque [⚠️ VALIDATION] si décision humaine requise, [🔗 DÉPENDANCE] si blocage externe
 
-Exécute la tâche maintenant en suivant la méthodologie de décomposition.`;
+Exécute maintenant en suivant strictement le pipeline en 4 étapes.`;
 
   try {
     const response = await callOllama(taskPrompt);
