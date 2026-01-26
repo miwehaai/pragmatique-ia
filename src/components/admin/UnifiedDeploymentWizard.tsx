@@ -50,11 +50,18 @@ import {
   Radio,
   Search,
   Wifi,
+  Eye,
+  Brain,
 } from "lucide-react";
 import { useTeamComposition, type TeamCompositionAgent } from "@/hooks/useTeamComposition";
 import { TeamCompositionValidator } from "./TeamCompositionValidator";
 import { AgentStatusIndicator, type AgentHealthStatus } from "./AgentHealthBadge";
 import { MultimodalCapabilitiesBadge } from "./MultimodalCapabilitiesBadge";
+import { 
+  PreDeploymentDiscovery, 
+  type DiscoveryConfig, 
+  type DiscoveryResult 
+} from "./PreDeploymentDiscovery";
 
 // ============ Types ============
 interface ValidationResult {
@@ -156,7 +163,8 @@ const STEPS = [
   { id: 1, title: "Équipe", icon: Users, description: "Validation composition" },
   { id: 2, title: "Agents", icon: Bot, description: "Configuration membres" },
   { id: 3, title: "Destination", icon: Target, description: "Cible & serveur" },
-  { id: 4, title: "Déploiement", icon: Rocket, description: "Lancement & tests" },
+  { id: 4, title: "Découverte", icon: Brain, description: "Pré-déploiement" },
+  { id: 5, title: "Déploiement", icon: Rocket, description: "Lancement & tests" },
 ];
 
 export function UnifiedDeploymentWizard({
@@ -179,6 +187,18 @@ export function UnifiedDeploymentWizard({
   const [externalEndpoint, setExternalEndpoint] = useState("");
   const [selectedClientId, setSelectedClientId] = useState("");
   const [autoActivate, setAutoActivate] = useState(true);
+  
+  // Discovery config
+  const [discoveryConfig, setDiscoveryConfig] = useState<DiscoveryConfig>({
+    websiteUrl: "",
+    serverEndpoint: "",
+    serverAuthType: "none",
+    serverApiKey: "",
+    serverUsername: "",
+    serverPassword: "",
+    serverBearerToken: "",
+  });
+  const [discoveryResult, setDiscoveryResult] = useState<DiscoveryResult | null>(null);
   
   // Deployment state
   const [isDeploying, setIsDeploying] = useState(false);
@@ -325,8 +345,28 @@ export function UnifiedDeploymentWizard({
       setIsDeployed(false);
       setDeployedCrewId(null);
       setConnectionTest({ status: "idle" });
+      setDiscoveryResult(null);
+      setDiscoveryConfig({
+        websiteUrl: "",
+        serverEndpoint: "",
+        serverAuthType: "none",
+        serverApiKey: "",
+        serverUsername: "",
+        serverPassword: "",
+        serverBearerToken: "",
+      });
     }
   }, [open, propCrew, mode]);
+
+  // Sync discovery config with server endpoint
+  useEffect(() => {
+    if (serverType === "external" && externalEndpoint) {
+      setDiscoveryConfig((prev) => ({
+        ...prev,
+        serverEndpoint: externalEndpoint,
+      }));
+    }
+  }, [serverType, externalEndpoint]);
 
   // Enhanced validation logic with detailed checks
   const validateStep1 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
@@ -509,7 +549,87 @@ export function UnifiedDeploymentWizard({
     };
   }, [usageType, selectedClientId, clients, serverType, externalEndpoint, connectionTest, autoActivate]);
 
+  // Step 4: Discovery validation
   const validateStep4 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
+    const checks: ValidationCheck[] = [];
+
+    // Website URL check
+    const hasWebsite = !!discoveryConfig.websiteUrl?.trim();
+    checks.push({
+      label: "URL du site cible",
+      result: hasWebsite
+        ? { valid: true, message: discoveryConfig.websiteUrl.substring(0, 40), severity: "success" }
+        : { valid: false, message: "URL recommandée pour la base de connaissances", severity: "warning" },
+    });
+
+    // Server auth check for external
+    if (serverType === "external") {
+      const hasServerEndpoint = !!discoveryConfig.serverEndpoint?.trim();
+      checks.push({
+        label: "Endpoint serveur externe",
+        result: hasServerEndpoint
+          ? { valid: true, message: "Configuré", severity: "success" }
+          : { valid: false, message: "Requis pour déploiement externe", severity: "error" },
+      });
+
+      if (discoveryConfig.serverAuthType !== "none") {
+        const hasAuth =
+          (discoveryConfig.serverAuthType === "api_key" && !!discoveryConfig.serverApiKey) ||
+          (discoveryConfig.serverAuthType === "basic" && !!discoveryConfig.serverUsername && !!discoveryConfig.serverPassword) ||
+          (discoveryConfig.serverAuthType === "bearer" && !!discoveryConfig.serverBearerToken);
+        checks.push({
+          label: "Authentification serveur",
+          result: hasAuth
+            ? { valid: true, message: `${discoveryConfig.serverAuthType} configuré`, severity: "success" }
+            : { valid: false, message: "Secrets d'authentification requis", severity: "error" },
+        });
+      }
+    }
+
+    // Discovery result check
+    checks.push({
+      label: "Découverte de contexte",
+      result: discoveryResult
+        ? { valid: true, message: "Contexte analysé", severity: "success" }
+        : { valid: false, message: "Lancez la découverte avant de continuer", severity: "warning" },
+    });
+
+    // Website analysis success
+    if (discoveryResult?.website) {
+      checks.push({
+        label: "Analyse du site",
+        result: { valid: true, message: discoveryResult.website.business_type, severity: "success" },
+      });
+    }
+
+    // Server connection success
+    if (discoveryResult?.serverConnection) {
+      checks.push({
+        label: "Test connexion serveur",
+        result: discoveryResult.serverConnection.status === "connected"
+          ? { valid: true, message: `Connecté (${discoveryResult.serverConnection.latency}ms)`, severity: "success" }
+          : { valid: false, message: discoveryResult.serverConnection.message || "Échec", severity: "error" },
+      });
+    }
+
+    // For external deployments, require successful connection test
+    const externalConnectionOk = serverType !== "external" || 
+      (discoveryResult?.serverConnection?.status === "connected");
+    
+    // Discovery is complete if we have discovery result (or it's optional for internal with no website)
+    const isComplete = usageType === "internal" 
+      ? true // Internal deployments can proceed without discovery
+      : (discoveryResult !== null && externalConnectionOk);
+
+    return { 
+      isComplete, 
+      errors: checks.filter(c => !c.result.valid && c.result.severity === "error").map(c => c.result.message),
+      checks 
+    };
+  }, [discoveryConfig, discoveryResult, serverType, usageType]);
+
+  // Step 5: Deployment validation
+  const validateStep5 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
     const checks: ValidationCheck[] = [];
 
     if (!isDeployed) {
@@ -551,6 +671,7 @@ export function UnifiedDeploymentWizard({
       case 2: return validateStep2();
       case 3: return validateStep3();
       case 4: return validateStep4();
+      case 5: return validateStep5();
       default: return { isComplete: false, errors: [], checks: [] };
     }
   };
@@ -1380,8 +1501,25 @@ export function UnifiedDeploymentWizard({
                 </div>
               )}
 
-              {/* Step 4: Deployment */}
+              {/* Step 4: Discovery */}
               {currentStep === 4 && (
+                <div className="space-y-4">
+                  <PreDeploymentDiscovery
+                    clientId={usageType === "client" ? selectedClientId : null}
+                    config={discoveryConfig}
+                    onConfigChange={setDiscoveryConfig}
+                    discoveryResult={discoveryResult}
+                    onDiscoveryComplete={setDiscoveryResult}
+                    isExternal={serverType === "external"}
+                  />
+                  
+                  {/* Validation Checklist for Step 4 */}
+                  <ValidationChecklist checks={getStepValidation(4).checks} />
+                </div>
+              )}
+
+              {/* Step 5: Deployment */}
+              {currentStep === 5 && (
                 <div className="space-y-4">
                   {!isDeployed ? (
                     <Card className="border-2 overflow-hidden">
@@ -1414,6 +1552,33 @@ export function UnifiedDeploymentWizard({
                             </div>
                           </div>
                         </div>
+
+                        {/* Discovery Summary */}
+                        {discoveryResult && (
+                          <div className="p-4 bg-primary/5 rounded-lg border border-primary/20">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Brain className="w-4 h-4 text-primary" />
+                              <span className="font-medium text-sm">Contexte découvert</span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {discoveryResult.website && (
+                                <Badge variant="secondary">
+                                  Site: {discoveryResult.website.business_type}
+                                </Badge>
+                              )}
+                              {discoveryResult.serverConnection?.status === "connected" && (
+                                <Badge variant="secondary">
+                                  Serveur: {discoveryResult.serverConnection.latency}ms
+                                </Badge>
+                              )}
+                              {discoveryResult.integrations && (
+                                <Badge variant="secondary">
+                                  {discoveryResult.integrations.length} intégration(s)
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        )}
 
                         <Button 
                           onClick={deployTeam}
@@ -1567,9 +1732,9 @@ export function UnifiedDeploymentWizard({
                         </Button>
                       </div>
                       
-                      {/* Validation Checklist for Step 4 - shows deployment and health status */}
+                      {/* Validation Checklist for Step 5 - shows deployment and health status */}
                       {agentTestResults.length > 0 && (
-                        <ValidationChecklist checks={getStepValidation(4).checks} />
+                        <ValidationChecklist checks={getStepValidation(5).checks} />
                       )}
                     </>
                   )}

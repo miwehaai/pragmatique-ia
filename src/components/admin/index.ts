@@ -8,5 +8,6 @@ export { AgentHealthPanel } from "./AgentHealthPanel";
 export { AgentDeploymentWizard } from "./AgentDeploymentWizard";
 export { UnifiedDeploymentWizard } from "./UnifiedDeploymentWizard";
 export { TeamCompositionValidator, TeamCompositionBadge } from "./TeamCompositionValidator";
-export { ClientToolPermissionsManager } from "./ClientToolPermissionsManager";
+export { PreDeploymentDiscovery } from "./PreDeploymentDiscovery";
+export type { DiscoveryConfig, DiscoveryResult } from "./PreDeploymentDiscovery";
 export { ToolGatewayLogsViewer } from "./ToolGatewayLogsViewer";
