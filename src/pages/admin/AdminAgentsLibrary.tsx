@@ -227,6 +227,37 @@ export default function AdminAgentsLibrary() {
       usage_type: agentDesign.usage_type || "both",
       config_crewai: agentDesign.personality || {},
       tools_crewai: agentDesign.tools?.map((t: any) => t.id || t) || [],
+      // Nouveaux champs JSONB pour cohérence avec AgentUnifiedEditor
+      agent_type: "specialist",
+      use_memory: true,
+      memory_type: "hybrid",
+      memory_config: { max_context_tokens: 8000, retention_days: 90, type: "hybrid" },
+      memory_sharing: "private",
+      learning_enabled: true,
+      learning_config: { auto_improve: true, track_success_patterns: true },
+      modalities: ["text"],
+      workflow_config: {
+        process_type: "sequential",
+        steps: ["planification", "execution", "verification", "refinement", "output"],
+        allow_loops: true,
+        max_iterations: 3,
+        human_in_the_loop: false,
+        delegation_enabled: agentDesign.allow_delegation || false,
+      },
+      deployment_config: {
+        environment: "sovereign",
+        concurrency_limit: 2,
+        auto_scaling: false,
+        versioning_enabled: true,
+        rollback_enabled: true,
+      },
+      guardrails_config: {
+        forbidden_actions: [],
+        confidence_threshold: 0.8,
+        require_human_validation: false,
+        mandatory_logs: true,
+        max_autonomous_actions: 5,
+      },
     };
 
     try {
