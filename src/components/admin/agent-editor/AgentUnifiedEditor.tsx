@@ -1,30 +1,25 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Json } from "@/integrations/supabase/types";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Bot, Brain, Cpu, Wrench, GitBranch, Users, Cloud, Shield,
-  Save, X, Loader2, CheckCircle2, AlertTriangle
+  Bot, Brain, Cpu, Rocket,
+  Save, X, Loader2, AlertTriangle
 } from "lucide-react";
 
-// Import tab components
+// Import tab components - Nouvelle structure simplifiée
 import { IdentityRoleTab } from "./tabs/IdentityRoleTab";
-import { MultimodalCapabilitiesTab } from "./tabs/MultimodalCapabilitiesTab";
+import { ModelsCapabilitiesTab } from "./tabs/ModelsCapabilitiesTab";
 import { MemoryKnowledgeTab } from "./tabs/MemoryKnowledgeTab";
-import { ToolsConnectorsTab } from "./tabs/ToolsConnectorsTab";
-import { WorkflowReasoningTab } from "./tabs/WorkflowReasoningTab";
-import { TeamConfigTab } from "./tabs/TeamConfigTab";
-import { DeploymentInfraTab } from "./tabs/DeploymentInfraTab";
-import { SecurityGuardrailsTab } from "./tabs/SecurityGuardrailsTab";
+import { ReasoningOrchestrationTab } from "./tabs/ReasoningOrchestrationTab";
+import { RuntimeDeploymentTab } from "./tabs/RuntimeDeploymentTab";
 
 // Types
 export interface GpuModel {
@@ -67,7 +62,7 @@ export interface AgentFormData {
   max_iter: number;
   max_rpm: number;
   
-  // Multimodal
+  // Multimodal / Capacités
   vision_enabled: boolean;
   vision_model: string | null;
   image_generation_enabled: boolean;
@@ -84,7 +79,7 @@ export interface AgentFormData {
   learning_config: Record<string, unknown>;
   knowledge_sources: string[];
   
-  // Workflow
+  // Workflow / Raisonnement
   workflow_config: {
     process_type: "sequential" | "hierarchical" | "parallel";
     steps: string[];
@@ -94,7 +89,7 @@ export interface AgentFormData {
     delegation_enabled: boolean;
   };
   
-  // Deployment
+  // Deployment (runtime only, read from deployments)
   deployment_config: {
     environment: "sovereign" | "cloud" | "hybrid";
     concurrency_limit: number;
@@ -103,7 +98,7 @@ export interface AgentFormData {
     rollback_enabled: boolean;
   };
   
-  // Security
+  // Security / Guardrails
   guardrails_config: {
     forbidden_actions: string[];
     confidence_threshold: number;
@@ -113,21 +108,22 @@ export interface AgentFormData {
   };
 }
 
-const TABS = [
+// Onglets pour TEMPLATES (design-time)
+const TEMPLATE_TABS = [
   { id: "identity", label: "Identité & Rôle", icon: Bot },
-  { id: "multimodal", label: "Capacités", icon: Cpu },
-  { id: "memory", label: "Mémoire", icon: Brain },
-  { id: "tools", label: "Outils", icon: Wrench },
-  { id: "workflow", label: "Workflow", icon: GitBranch },
-  { id: "team", label: "Équipe", icon: Users },
-  { id: "deployment", label: "Déploiement", icon: Cloud },
-  { id: "security", label: "Sécurité", icon: Shield },
+  { id: "models", label: "Modèles & Capacités", icon: Cpu },
+  { id: "memory", label: "Mémoire & Connaissances", icon: Brain },
+  { id: "reasoning", label: "Raisonnement & Orchestration", icon: Brain },
 ];
+
+// Onglet additionnel pour DÉPLOYÉS (runtime)
+const DEPLOYED_TAB = { id: "deployment", label: "🚀 Déploiement", icon: Rocket };
 
 interface AgentUnifiedEditorProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   agentId?: string | null;
+  deploymentId?: string | null; // Si fourni, c'est un agent déployé
   onSave?: (agent: AgentFormData) => void;
 }
 
@@ -189,6 +185,7 @@ export function AgentUnifiedEditor({
   open,
   onOpenChange,
   agentId,
+  deploymentId,
   onSave,
 }: AgentUnifiedEditorProps) {
   const queryClient = useQueryClient();
@@ -197,6 +194,12 @@ export function AgentUnifiedEditor({
   const [hasChanges, setHasChanges] = useState(false);
 
   const isEditing = !!agentId;
+  const isDeployed = !!deploymentId;
+
+  // Déterminer les onglets à afficher selon le contexte
+  const availableTabs = isDeployed 
+    ? [...TEMPLATE_TABS, DEPLOYED_TAB] 
+    : TEMPLATE_TABS;
 
   // Fetch GPU models
   const { data: gpuModels = [] } = useQuery({
@@ -226,6 +229,39 @@ export function AgentUnifiedEditor({
       return data;
     },
     enabled: open && !!agentId,
+  });
+
+  // Fetch deployment info if deployed
+  const { data: deploymentInfo } = useQuery({
+    queryKey: ["agent-deployment-info", deploymentId],
+    queryFn: async () => {
+      if (!deploymentId) return null;
+      const { data, error } = await supabase
+        .from("agent_deployments")
+        .select("*")
+        .eq("id", deploymentId)
+        .single();
+      if (error) throw error;
+      
+      // Mapper les données du déploiement avec types explicites
+      const status: "running" | "paused" | "stopped" = 
+        (data.status === "deployed" || data.status === "internal") ? "running" : "paused";
+      
+      return {
+        id: data.id,
+        status,
+        environment: "sovereign" as const,
+        mode: "sovereign" as const,
+        concurrency_limit: 2,
+        gpu_priority: 1,
+        models_used: ["Mistral 7B"],
+        agent_version: data.source_version || "1.0.0",
+        models_version: "latest",
+        deployed_at: data.deployed_at || data.created_at || new Date().toISOString(),
+        endpoint_url: data.endpoint_url,
+      };
+    },
+    enabled: open && !!deploymentId,
   });
 
   // Fetch model configs for agent
@@ -431,7 +467,7 @@ export function AgentUnifiedEditor({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-6xl h-[90vh] p-0 flex flex-col">
+      <DialogContent className="max-w-5xl h-[85vh] p-0 flex flex-col">
         <DialogHeader className="px-6 pt-6 pb-4 border-b shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -443,7 +479,7 @@ export function AgentUnifiedEditor({
                   {isEditing ? `Modifier: ${formData.prenom || ""} ${formData.nom}` : "Nouvel Agent IA"}
                 </DialogTitle>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Configuration complète de l'agent
+                  {isDeployed ? "Agent déployé - Configuration runtime disponible" : "Template d'agent - Configuration design-time"}
                 </p>
               </div>
             </div>
@@ -453,6 +489,9 @@ export function AgentUnifiedEditor({
                   <AlertTriangle className="w-3 h-3 mr-1" />
                   Non sauvegardé
                 </Badge>
+              )}
+              {isDeployed && (
+                <Badge className="bg-green-500">🚀 Déployé</Badge>
               )}
               <Badge variant={formData.actif ? "default" : "secondary"}>
                 {formData.actif ? "Actif" : "Inactif"}
@@ -469,20 +508,23 @@ export function AgentUnifiedEditor({
         ) : (
           <div className="flex-1 flex overflow-hidden">
             {/* Vertical Tab Navigation */}
-            <div className="w-48 border-r bg-muted/30 p-2 shrink-0">
+            <div className="w-56 border-r bg-muted/30 p-2 shrink-0">
               <ScrollArea className="h-full">
                 <nav className="space-y-1">
-                  {TABS.map((tab) => {
+                  {availableTabs.map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeTab === tab.id;
+                    const isDeploymentTab = tab.id === "deployment";
                     return (
                       <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
                         className={cn(
-                          "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all text-left",
+                          "w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm transition-all text-left",
                           isActive
-                            ? "bg-primary text-primary-foreground font-medium"
+                            ? isDeploymentTab 
+                              ? "bg-green-500 text-white font-medium"
+                              : "bg-primary text-primary-foreground font-medium"
                             : "hover:bg-muted text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -514,11 +556,10 @@ export function AgentUnifiedEditor({
                           parentAgents={parentAgents}
                         />
                       )}
-                      {activeTab === "multimodal" && (
-                        <MultimodalCapabilitiesTab
+                      {activeTab === "models" && (
+                        <ModelsCapabilitiesTab
                           formData={formData}
                           updateForm={updateForm}
-                          gpuModels={gpuModels}
                         />
                       )}
                       {activeTab === "memory" && (
@@ -527,34 +568,16 @@ export function AgentUnifiedEditor({
                           updateForm={updateForm}
                         />
                       )}
-                      {activeTab === "tools" && (
-                        <ToolsConnectorsTab
+                      {activeTab === "reasoning" && (
+                        <ReasoningOrchestrationTab
                           formData={formData}
                           updateForm={updateForm}
-                        />
-                      )}
-                      {activeTab === "workflow" && (
-                        <WorkflowReasoningTab
-                          formData={formData}
-                          updateForm={updateForm}
-                        />
-                      )}
-                      {activeTab === "team" && (
-                        <TeamConfigTab
-                          formData={formData}
-                          agentId={agentId}
                         />
                       )}
                       {activeTab === "deployment" && (
-                        <DeploymentInfraTab
-                          formData={formData}
-                          updateForm={updateForm}
-                        />
-                      )}
-                      {activeTab === "security" && (
-                        <SecurityGuardrailsTab
-                          formData={formData}
-                          updateForm={updateForm}
+                        <RuntimeDeploymentTab
+                          deployment={deploymentInfo}
+                          isTemplate={!isDeployed}
                         />
                       )}
                     </motion.div>
