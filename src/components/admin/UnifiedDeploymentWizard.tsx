@@ -307,13 +307,12 @@ export function UnifiedDeploymentWizard({
     enabled: open && !!crew?.id,
   });
 
-  // Fetch clients
+  // Fetch clients - note: clients table doesn't have 'actif' column
   const { data: clients = [] } = useQuery({
     queryKey: ["clients-for-deployment"],
     queryFn: async () => {
       const { data } = await (supabase.from("clients") as any)
         .select("id, nom_entreprise, email_contact, crewai_endpoint")
-        .eq("actif", true)
         .order("nom_entreprise");
       return (data || []) as Client[];
     },
