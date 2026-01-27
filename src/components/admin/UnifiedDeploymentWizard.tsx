@@ -488,16 +488,14 @@ export function UnifiedDeploymentWizard({
       },
     });
 
-    // Client selection check (if client usage)
-    if (usageType === "client") {
-      const selectedClient = clients.find(c => c.id === selectedClientId);
-      checks.push({
-        label: "Client assigné",
-        result: selectedClient
-          ? { valid: true, message: selectedClient.nom_entreprise, severity: "success" }
-          : { valid: false, message: "Veuillez sélectionner un client", severity: "error" },
-      });
-    }
+    // Client selection check - ALWAYS REQUIRED for API verification and billing control
+    const selectedClient = clients.find(c => c.id === selectedClientId);
+    checks.push({
+      label: "Client de rattachement",
+      result: selectedClient
+        ? { valid: true, message: selectedClient.nom_entreprise, severity: "success" }
+        : { valid: false, message: "Client obligatoire (vérification API & facturation)", severity: "error" },
+    });
 
     // Server type check
     checks.push({
@@ -809,11 +807,12 @@ export function UnifiedDeploymentWizard({
   const deployTeam = async () => {
     if (!crew) return;
     
-    const clientId = usageType === "client" ? selectedClientId : null;
-    if (usageType === "client" && !clientId) {
-      toast.error("Veuillez sélectionner un client");
+    // Client is ALWAYS required for API verification and billing control
+    if (!selectedClientId) {
+      toast.error("Client obligatoire pour la vérification API et facturation");
       return;
     }
+    const clientId = selectedClientId;
     
     setIsDeploying(true);
 
@@ -1338,48 +1337,45 @@ export function UnifiedDeploymentWizard({
                     </CardContent>
                   </Card>
 
-                  {/* Client Selection */}
-                  <AnimatePresence>
-                    {usageType === "client" && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                      >
-                        <Card className="border-2 border-accent/30">
-                          <CardHeader className="pb-3">
-                            <CardTitle className="text-base flex items-center gap-2">
-                              <Building className="w-4 h-4 text-accent" />
-                              Client cible
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                              <SelectTrigger className="h-11">
-                                <SelectValue placeholder="Choisir un client..." />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {clients.map((client) => (
-                                  <SelectItem key={client.id} value={client.id}>
-                                    {client.nom_entreprise}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            {selectedClient && (
-                              <div className="mt-3 p-3 bg-muted rounded-lg flex items-center gap-3">
-                                <CheckCircle2 className="w-5 h-5 text-primary" />
-                                <div>
-                                  <p className="font-medium">{selectedClient.nom_entreprise}</p>
-                                  <p className="text-xs text-muted-foreground">{selectedClient.email_contact}</p>
-                                </div>
-                              </div>
-                            )}
-                          </CardContent>
-                        </Card>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  {/* Client Selection - ALWAYS REQUIRED */}
+                  <Card className="border-2 border-accent/30">
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Building className="w-4 h-4 text-accent" />
+                        Client de rattachement
+                        <Badge variant="destructive" className="ml-2 text-xs">Obligatoire</Badge>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <Alert className="border-amber-500/30 bg-amber-500/5">
+                        <AlertTriangle className="w-4 h-4 text-amber-500" />
+                        <AlertDescription className="text-sm text-muted-foreground">
+                          Le client est obligatoire pour la vérification API/Token et la désactivation automatique en cas de résiliation ou défaut de paiement.
+                        </AlertDescription>
+                      </Alert>
+                      <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                        <SelectTrigger className="h-11">
+                          <SelectValue placeholder="Choisir un client..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {clients.map((client) => (
+                            <SelectItem key={client.id} value={client.id}>
+                              {client.nom_entreprise}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {selectedClient && (
+                        <div className="mt-3 p-3 bg-muted rounded-lg flex items-center gap-3">
+                          <CheckCircle2 className="w-5 h-5 text-primary" />
+                          <div>
+                            <p className="font-medium">{selectedClient.nom_entreprise}</p>
+                            <p className="text-xs text-muted-foreground">{selectedClient.email_contact}</p>
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
 
                   {/* Server Type */}
                   <Card className="border-2">

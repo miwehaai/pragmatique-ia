@@ -969,27 +969,41 @@ Réponds maintenant:`;
   }
 }
 
-// Verify user is active and functional
+// Verify user access with comprehensive checks including billing status
 async function verifyUserAccess(
   supabase: AnySupabaseClient,
   clientId: string,
   userId?: string
-): Promise<{ isActive: boolean; reason?: string }> {
-  // Check client status
+): Promise<{ isActive: boolean; reason?: string; code?: string }> {
+  // Check client status and billing
   const { data: client, error: clientError } = await supabase
     .from("clients")
-    .select("id, nom_entreprise, statut")
+    .select("id, nom_entreprise, statut, bloque_paiement, date_blocage, motif_blocage")
     .eq("id", clientId)
     .single();
 
   if (clientError || !client) {
-    return { isActive: false, reason: "Client introuvable" };
+    return { isActive: false, reason: "Client introuvable", code: "CLIENT_NOT_FOUND" };
+  }
+
+  // PRIORITY CHECK: Payment block (subscription default)
+  if (client.bloque_paiement) {
+    console.log(`Client ${clientId} blocked for payment: ${client.motif_blocage}`);
+    return { 
+      isActive: false, 
+      reason: client.motif_blocage || "Compte bloqué pour défaut de paiement",
+      code: "PAYMENT_BLOCKED"
+    };
   }
 
   // Check if client is active (adjust based on your statut values)
-  const activeStatuses = ["actif", "en_cours", "prospect"];
-  if (client.statut && !activeStatuses.includes(client.statut)) {
-    return { isActive: false, reason: "Compte client suspendu" };
+  const blockedStatuses = ["suspendu", "resilie", "inactif", "bloque"];
+  if (client.statut && blockedStatuses.includes(client.statut.toLowerCase())) {
+    return { 
+      isActive: false, 
+      reason: `Compte ${client.statut} - Contactez votre administrateur`,
+      code: "CLIENT_SUSPENDED"
+    };
   }
 
   // If we have a userId, verify the user is active
@@ -1001,15 +1015,66 @@ async function verifyUserAccess(
       .single();
 
     if (userError || !user) {
-      return { isActive: false, reason: "Utilisateur non trouvé" };
+      return { isActive: false, reason: "Utilisateur non trouvé", code: "USER_NOT_FOUND" };
     }
 
     if (!user.actif) {
-      return { isActive: false, reason: "Compte utilisateur désactivé" };
+      return { isActive: false, reason: "Compte utilisateur désactivé", code: "USER_DISABLED" };
     }
 
     if (user.client_id !== clientId) {
-      return { isActive: false, reason: "Utilisateur non autorisé pour ce client" };
+      return { isActive: false, reason: "Utilisateur non autorisé pour ce client", code: "UNAUTHORIZED" };
+    }
+  }
+
+  return { isActive: true };
+}
+
+// Verify deployment access (check if the deployment is allowed to respond)
+async function verifyDeploymentAccess(
+  supabase: AnySupabaseClient,
+  deploymentId: string
+): Promise<{ isActive: boolean; reason?: string }> {
+  // Check deployment status and killswitch
+  const { data: deployment, error } = await supabase
+    .from("agent_deployments")
+    .select(`
+      id, actif, status, killswitch_activated, killswitch_reason,
+      client_id
+    `)
+    .eq("id", deploymentId)
+    .single();
+
+  if (error || !deployment) {
+    return { isActive: false, reason: "Déploiement introuvable" };
+  }
+
+  // Check deployment killswitch
+  if (deployment.killswitch_activated) {
+    return { isActive: false, reason: deployment.killswitch_reason || "Agent désactivé par killswitch" };
+  }
+
+  // Check deployment status
+  if (!deployment.actif || deployment.status === "paused") {
+    return { isActive: false, reason: "Agent en pause" };
+  }
+
+  // Check client payment status if deployment has a client
+  if (deployment.client_id) {
+    const { data: client } = await supabase
+      .from("clients")
+      .select("id, nom_entreprise, statut, bloque_paiement, motif_blocage")
+      .eq("id", deployment.client_id)
+      .single();
+
+    if (client?.bloque_paiement) {
+      return { isActive: false, reason: client.motif_blocage || "Client bloqué pour défaut de paiement" };
+    }
+
+    // Check client subscription status
+    const blockedStatuses = ["suspendu", "resilie", "inactif", "bloque"];
+    if (client?.statut && blockedStatuses.includes(client.statut.toLowerCase())) {
+      return { isActive: false, reason: `Abonnement ${client.statut}` };
     }
   }
 
@@ -1969,6 +2034,23 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
         if (assignedAgent) {
           console.log(`Executing sub-task "${subTask.taskName}" via ${assignedAgent.prenom || ""} ${assignedAgent.nom}`);
           
+          // CRITICAL: Verify deployment access before execution
+          const deploymentAccess = await verifyDeploymentAccess(supabase, assignedAgent.deploymentId);
+          if (!deploymentAccess.isActive) {
+            console.log(`Deployment access denied for ${assignedAgent.nom}: ${deploymentAccess.reason}`);
+            subTask.status = "failed";
+            subTask.result = `⚠️ Agent indisponible: ${deploymentAccess.reason}`;
+            
+            specialistContributions.push({
+              agentName: `${assignedAgent.prenom || ""} ${assignedAgent.nom}`.trim(),
+              agentRole: assignedAgent.categorie || "Spécialiste",
+              response: `⚠️ Cet agent n'est pas disponible actuellement: ${deploymentAccess.reason}`,
+              taskName: subTask.taskName,
+              result: "Accès refusé",
+            });
+            continue;
+          }
+          
           try {
             const taskResult = await executeSubTask(
               supabase,
@@ -2248,6 +2330,30 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
           console.log(`Delegating to: ${specialist.prenom} ${specialist.nom} (${specialist.id})`);
           console.log(`Task: ${delegateAction.task}`);
           console.log(`Specialist capabilities: ${specialist.capabilities?.join(", ") || "none"}`);
+          
+          // CRITICAL: Verify deployment access before delegation
+          const deploymentAccess = await verifyDeploymentAccess(supabase, specialist.deploymentId);
+          if (!deploymentAccess.isActive) {
+            console.log(`Delegation denied - deployment access blocked for ${specialist.nom}: ${deploymentAccess.reason}`);
+            
+            specialistContributions.push({
+              agentName: `${specialist.prenom || ""} ${specialist.nom}`.trim(),
+              agentRole: specialist.categorie || "Spécialiste",
+              response: `⚠️ Cet agent n'est pas disponible actuellement: ${deploymentAccess.reason}`,
+            });
+            
+            // Insert delegation failure message
+            await supabase.from("copilot_messages").insert({
+              conversation_id: convId,
+              role: "tool",
+              content: JSON.stringify({ error: `Agent indisponible: ${deploymentAccess.reason}` }),
+              tool_name: "delegate",
+              tool_args: { agent_id: delegateAction.agent_id, task: delegateAction.task },
+              tool_result: { success: false, reason: deploymentAccess.reason },
+            });
+            
+            continue; // Skip to next action
+          }
           
           try {
             // Check if this is an image generation request AND specialist has image_generation capability
