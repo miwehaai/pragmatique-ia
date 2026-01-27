@@ -21,6 +21,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AIAgentDesignerDialog } from "@/components/admin/AIAgentDesignerDialog";
 import { AITeamDesignerDialog } from "@/components/admin/AITeamDesignerDialog";
+import { AgentUnifiedEditor } from "@/components/admin/agent-editor";
 import { AgentMonitoringPanel } from "@/components/admin/AgentMonitoringPanel";
 import { TeamChatDialog } from "@/components/admin/TeamChatDialog";
 import { AdvancedFilters, FilterConfig } from "@/components/admin/AdvancedFilters";
@@ -288,6 +289,10 @@ export default function AdminAIStudioUnified() {
   const [showDeploymentWizard, setShowDeploymentWizard] = useState(false);
   const [wizardAgent, setWizardAgent] = useState<Agent | null>(null);
   const [showUnifiedDeploymentWizard, setShowUnifiedDeploymentWizard] = useState(false);
+  
+  // Unified Editor state
+  const [showUnifiedEditor, setShowUnifiedEditor] = useState(false);
+  const [unifiedEditorAgentId, setUnifiedEditorAgentId] = useState<string | null>(null);
   const [wizardCrew, setWizardCrew] = useState<Crew | null>(null);
   const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "agents" | "servers">("health");
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
@@ -1010,32 +1015,9 @@ export default function AdminAIStudioUnified() {
   };
 
   const openEditAgent = (agent: Agent) => {
-    setEditingAgent(agent);
-    const toolsConfig = agent.tools_crewai as string[] | null;
-    setAgentForm({
-      nom: agent.nom,
-      prenom: agent.prenom || "",
-      description: agent.description || "",
-      categorie: agent.categorie || "assistant",
-      role_crewai: agent.role_crewai || "",
-      goal_crewai: agent.goal_crewai || "",
-      backstory_crewai: agent.backstory_crewai || "",
-      instructions: agent.instructions || "",
-      allow_delegation: agent.allow_delegation,
-      max_iter: agent.max_iter,
-      max_rpm: null,
-      usage_type: agent.usage_type,
-      actif: agent.actif,
-      est_template: agent.est_template,
-      tone: "",
-      personality_traits: [],
-      communication_style: "",
-      expertise_domain: "",
-      limites: "",
-      sources_donnees: "",
-      tools_crewai: toolsConfig || [],
-    });
-    setShowAgentDialog(true);
+    // Utiliser le nouvel éditeur unifié au lieu de l'ancien formulaire
+    setUnifiedEditorAgentId(agent.id);
+    setShowUnifiedEditor(true);
   };
 
   const openEditCrew = (crew: Crew) => {
@@ -3640,6 +3622,22 @@ Réponds de manière professionnelle et structurée.`;
           queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
           setWizardCrew(null);
           toast.success("Équipe déployée avec succès");
+        }}
+      />
+
+      {/* Unified Agent Editor - Nouvel éditeur 4-5 onglets */}
+      <AgentUnifiedEditor
+        open={showUnifiedEditor}
+        onOpenChange={(open) => {
+          setShowUnifiedEditor(open);
+          if (!open) setUnifiedEditorAgentId(null);
+        }}
+        agentId={unifiedEditorAgentId}
+        onSave={() => {
+          queryClient.invalidateQueries({ queryKey: ["unified-agents"] });
+          queryClient.invalidateQueries({ queryKey: ["unified-deployments"] });
+          setShowUnifiedEditor(false);
+          setUnifiedEditorAgentId(null);
         }}
       />
     </div>
