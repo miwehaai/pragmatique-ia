@@ -215,7 +215,7 @@ export function AgentUnifiedEditor({
     enabled: open,
   });
 
-  // Fetch existing agent if editing
+  // Fetch existing agent if editing (from agents table for templates)
   const { data: existingAgent, isLoading: loadingAgent } = useQuery({
     queryKey: ["agent-editor", agentId],
     queryFn: async () => {
@@ -228,7 +228,23 @@ export function AgentUnifiedEditor({
       if (error) throw error;
       return data;
     },
-    enabled: open && !!agentId,
+    enabled: open && !!agentId && !deploymentId,
+  });
+
+  // Fetch deployed agent data if editing a deployment
+  const { data: deployedAgent, isLoading: loadingDeployedAgent } = useQuery({
+    queryKey: ["deployed-agent-editor", deploymentId],
+    queryFn: async () => {
+      if (!deploymentId) return null;
+      const { data, error } = await supabase
+        .from("agent_deployments")
+        .select("*")
+        .eq("id", deploymentId)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: open && !!deploymentId,
   });
 
   // Fetch deployment info if deployed
@@ -294,9 +310,9 @@ export function AgentUnifiedEditor({
     enabled: open,
   });
 
-  // Populate form when editing
+  // Populate form when editing a template
   useEffect(() => {
-    if (existingAgent) {
+    if (existingAgent && !deploymentId) {
       setFormData({
         id: existingAgent.id,
         nom: existingAgent.nom,
@@ -339,11 +355,53 @@ export function AgentUnifiedEditor({
         guardrails_config: (existingAgent.guardrails_config as AgentFormData["guardrails_config"]) || defaultFormData.guardrails_config,
       });
       setHasChanges(false);
-    } else if (!agentId) {
+    } else if (!agentId && !deploymentId) {
       setFormData(defaultFormData);
       setHasChanges(false);
     }
-  }, [existingAgent, modelConfigs, agentId]);
+  }, [existingAgent, modelConfigs, agentId, deploymentId]);
+
+  // Populate form when editing a deployed agent
+  useEffect(() => {
+    if (deployedAgent && deploymentId) {
+      setFormData({
+        id: deployedAgent.id,
+        nom: deployedAgent.nom,
+        prenom: deployedAgent.prenom,
+        description: deployedAgent.description,
+        agent_type: deployedAgent.agent_type as "orchestrator" | "specialist",
+        parent_agent_id: deployedAgent.parent_deployment_id,
+        domaine_fonctionnel: deployedAgent.domaine_fonctionnel,
+        actif: deployedAgent.actif ?? true,
+        role_crewai: deployedAgent.role_crewai,
+        goal_crewai: deployedAgent.goal_crewai,
+        backstory_crewai: deployedAgent.backstory_crewai,
+        instructions: deployedAgent.instructions,
+        mission: deployedAgent.mission,
+        tools_crewai: Array.isArray(deployedAgent.tools_crewai) ? (deployedAgent.tools_crewai as string[]) : [],
+        allow_delegation: deployedAgent.allow_delegation ?? true,
+        max_iter: deployedAgent.max_iter ?? 10,
+        max_rpm: deployedAgent.max_rpm ?? 60,
+        vision_enabled: deployedAgent.vision_enabled ?? false,
+        vision_model: deployedAgent.vision_model,
+        image_generation_enabled: deployedAgent.image_generation_enabled ?? false,
+        video_generation_enabled: false,
+        modalities: Array.isArray(deployedAgent.modalities) ? (deployedAgent.modalities as string[]) : ["text"],
+        model_configs: [],
+        use_memory: deployedAgent.use_memory ?? true,
+        memory_type: (deployedAgent.memory_type as "short_term" | "long_term" | "hybrid") ?? "long_term",
+        memory_config: (deployedAgent.memory_config as Record<string, unknown>) || {},
+        memory_sharing: "private",
+        learning_enabled: deployedAgent.learning_enabled ?? true,
+        learning_config: (deployedAgent.learning_config as Record<string, unknown>) || {},
+        knowledge_sources: [],
+        workflow_config: defaultFormData.workflow_config,
+        deployment_config: defaultFormData.deployment_config,
+        guardrails_config: defaultFormData.guardrails_config,
+      });
+      setHasChanges(false);
+    }
+  }, [deployedAgent, deploymentId]);
 
   // Update form data
   const updateForm = <K extends keyof AgentFormData>(key: K, value: AgentFormData[K]) => {
@@ -501,7 +559,7 @@ export function AgentUnifiedEditor({
           </div>
         </DialogHeader>
 
-        {loadingAgent ? (
+        {(loadingAgent || loadingDeployedAgent) ? (
           <div className="flex-1 flex items-center justify-center">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
           </div>
