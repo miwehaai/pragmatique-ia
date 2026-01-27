@@ -279,14 +279,22 @@ async function generateImage(prompt: string): Promise<string | null> {
   }
 }
 
-// Call Ollama API
+// Call Ollama API with dynamic generation params
 async function callOllama(
   endpoint: string,
   model: string,
   messages: OllamaMessage[],
-  basicAuth: string
+  basicAuth: string,
+  genParams?: { temperature?: number; max_tokens?: number; num_ctx?: number; timeout?: number }
 ): Promise<{ content: string; error?: string }> {
   try {
+    // Use agent config or sensible defaults
+    const temperature = genParams?.temperature ?? 0.7;
+    const num_predict = genParams?.max_tokens ?? 4096;
+    const num_ctx = genParams?.num_ctx ?? 8192;
+
+    console.log(`Ollama call with params: temp=${temperature}, num_predict=${num_predict}, num_ctx=${num_ctx}`);
+
     const response = await fetch(`${endpoint}/api/chat`, {
       method: "POST",
       headers: {
@@ -298,8 +306,9 @@ async function callOllama(
         messages,
         stream: false,
         options: {
-          temperature: 0.7,
-          num_predict: 2000,
+          temperature,
+          num_predict,
+          num_ctx,
         },
       }),
     });

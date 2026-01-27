@@ -4,7 +4,8 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
-import { Cpu, Eye, Image, Video, MessageSquare, Thermometer, Clock, Zap } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
+import { Cpu, Eye, Image, Video, MessageSquare, Thermometer, Clock, Zap, Box, HelpCircle } from "lucide-react";
 import type { AgentFormData } from "../AgentUnifiedEditor";
 
 interface ModelsCapabilitiesTabProps {
@@ -70,10 +71,12 @@ export function ModelsCapabilitiesTab({
   };
 
   // Paramètres par capacité (stockés dans model_configs simplifiés)
+  // num_ctx = fenêtre de contexte Ollama (taille totale du contexte)
+  // max_tokens = num_predict (tokens de sortie max)
   const getCapabilityParams = (capabilityId: string): Record<string, unknown> => {
     const defaultParams: Record<string, Record<string, unknown>> = {
-      text: { temperature: 0.7, max_tokens: 4096, timeout: 120, streaming: true },
-      vision: { temperature: 0.5, max_tokens: 2048, timeout: 180, streaming: false },
+      text: { temperature: 0.7, max_tokens: 4096, num_ctx: 8192, timeout: 120, streaming: true },
+      vision: { temperature: 0.5, max_tokens: 4096, num_ctx: 8192, timeout: 180, streaming: false },
       image: { quality: "high", steps: 30, timeout: 300, streaming: false },
       video: { quality: "medium", duration: 10, timeout: 600, streaming: false },
     };
@@ -179,62 +182,101 @@ export function ModelsCapabilitiesTab({
                     </p>
                     
                     {cap.id === "text" || cap.id === "vision" ? (
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label className="text-xs flex items-center gap-1">
-                            <Thermometer className="w-3 h-3" />
-                            Température
-                          </Label>
-                          <div className="flex items-center gap-3">
-                            <Slider
-                              value={[Number(params.temperature) || 0.7]}
-                              min={0}
-                              max={2}
-                              step={0.1}
-                              className="flex-1"
-                              onValueChange={([v]) => updateCapabilityParam(cap.id, "temperature", v)}
+                      <TooltipProvider>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label className="text-xs flex items-center gap-1">
+                              <Thermometer className="w-3 h-3" />
+                              Température
+                            </Label>
+                            <div className="flex items-center gap-3">
+                              <Slider
+                                value={[Number(params.temperature) || 0.7]}
+                                min={0}
+                                max={2}
+                                step={0.1}
+                                className="flex-1"
+                                onValueChange={([v]) => updateCapabilityParam(cap.id, "temperature", v)}
+                              />
+                              <span className="text-sm font-mono w-10">
+                                {Number(params.temperature)?.toFixed(1) || "0.7"}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-xs flex items-center gap-1">
+                              <Zap className="w-3 h-3" />
+                              Max tokens (sortie)
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <HelpCircle className="w-3 h-3 text-muted-foreground" />
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-xs">
+                                  <p>Nombre maximum de tokens que le modèle peut générer en réponse. Correspond à <code>num_predict</code> dans Ollama.</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </Label>
+                            <Input
+                              type="number"
+                              min={256}
+                              max={cap.id === "text" ? 128000 : 32000}
+                              value={Number(params.max_tokens) || 4096}
+                              onChange={(e) => updateCapabilityParam(cap.id, "max_tokens", parseInt(e.target.value))}
+                              className="h-8"
                             />
-                            <span className="text-sm font-mono w-10">
-                              {Number(params.temperature)?.toFixed(1) || "0.7"}
-                            </span>
+                            <p className="text-[10px] text-muted-foreground">
+                              Max: {cap.id === "text" ? "128k" : "32k"} tokens
+                            </p>
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-xs flex items-center gap-1">
+                              <Box className="w-3 h-3" />
+                              Context Window
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <HelpCircle className="w-3 h-3 text-muted-foreground" />
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-xs">
+                                  <p>Taille de la fenêtre de contexte Ollama (<code>num_ctx</code>). Inclut l'historique + la réponse. Les grands modèles (Mistral 7B) supportent jusqu'à 32k ou plus.</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </Label>
+                            <Input
+                              type="number"
+                              min={2048}
+                              max={131072}
+                              step={1024}
+                              value={Number(params.num_ctx) || 8192}
+                              onChange={(e) => updateCapabilityParam(cap.id, "num_ctx", parseInt(e.target.value))}
+                              className="h-8"
+                            />
+                            <p className="text-[10px] text-muted-foreground">
+                              2k – 128k (selon modèle GPU)
+                            </p>
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-xs flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              Timeout (sec)
+                            </Label>
+                            <Input
+                              type="number"
+                              min={10}
+                              max={900}
+                              value={Number(params.timeout) || 120}
+                              onChange={(e) => updateCapabilityParam(cap.id, "timeout", parseInt(e.target.value))}
+                              className="h-8"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between p-2 bg-background rounded-lg col-span-2">
+                            <Label className="text-xs">Streaming</Label>
+                            <Switch
+                              checked={Boolean(params.streaming)}
+                              onCheckedChange={(v) => updateCapabilityParam(cap.id, "streaming", v)}
+                            />
                           </div>
                         </div>
-                        <div className="space-y-2">
-                          <Label className="text-xs flex items-center gap-1">
-                            <Zap className="w-3 h-3" />
-                            Max tokens
-                          </Label>
-                          <Input
-                            type="number"
-                            min={256}
-                            max={16384}
-                            value={Number(params.max_tokens) || 4096}
-                            onChange={(e) => updateCapabilityParam(cap.id, "max_tokens", parseInt(e.target.value))}
-                            className="h-8"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label className="text-xs flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            Timeout (sec)
-                          </Label>
-                          <Input
-                            type="number"
-                            min={10}
-                            max={600}
-                            value={Number(params.timeout) || 120}
-                            onChange={(e) => updateCapabilityParam(cap.id, "timeout", parseInt(e.target.value))}
-                            className="h-8"
-                          />
-                        </div>
-                        <div className="flex items-center justify-between p-2 bg-background rounded-lg">
-                          <Label className="text-xs">Streaming</Label>
-                          <Switch
-                            checked={Boolean(params.streaming)}
-                            onCheckedChange={(v) => updateCapabilityParam(cap.id, "streaming", v)}
-                          />
-                        </div>
-                      </div>
+                      </TooltipProvider>
                     ) : cap.id === "image" ? (
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">

@@ -141,11 +141,22 @@ async function callOrchestrator(
   });
 }
 
-async function callOllama(prompt: string, systemPrompt?: string): Promise<string> {
-  const ollamaEndpoint = "https://ollama.i-a.partners/api/generate";
+async function callOllama(
+  prompt: string, 
+  systemPrompt?: string,
+  genParams?: { temperature?: number; max_tokens?: number; num_ctx?: number }
+): Promise<string> {
+  const ollamaEndpoint = "https://ollama.i-a.partners/api/chat";
   const user = Deno.env.get("OLLAMA_USER") || "";
   const pass = Deno.env.get("OLLAMA_PASSWORD") || "";
   const auth = btoa(`${user}:${pass}`);
+
+  // Use agent config or sensible defaults for copilot
+  const temperature = genParams?.temperature ?? 0.7;
+  const num_predict = genParams?.max_tokens ?? 4096;
+  const num_ctx = genParams?.num_ctx ?? 16384; // Copilot needs larger context
+
+  console.log(`Copilot Ollama call: temp=${temperature}, num_predict=${num_predict}, num_ctx=${num_ctx}`);
 
   const messages = [];
   if (systemPrompt) {
@@ -161,8 +172,13 @@ async function callOllama(prompt: string, systemPrompt?: string): Promise<string
     },
     body: JSON.stringify({
       model: "mistral:latest",
-      prompt: systemPrompt ? `${systemPrompt}\n\nUser: ${prompt}` : prompt,
+      messages,
       stream: false,
+      options: {
+        temperature,
+        num_predict,
+        num_ctx,
+      },
     }),
   });
 
@@ -171,7 +187,7 @@ async function callOllama(prompt: string, systemPrompt?: string): Promise<string
   }
 
   const data = await response.json();
-  return data.response || "";
+  return data.message?.content || data.response || "";
 }
 
 // Tool implementations - enhanced with client_id tracking for admin access

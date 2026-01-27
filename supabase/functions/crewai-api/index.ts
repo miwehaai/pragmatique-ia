@@ -477,7 +477,11 @@ serve(async (req) => {
                 { role: "user", content: body.prompt }
               ],
               stream: false,
-              options: { temperature: 0.7, num_predict: 2000 }
+              options: { 
+                temperature: 0.7, 
+                num_predict: 4096,
+                num_ctx: 8192,
+              }
             }),
           });
 
