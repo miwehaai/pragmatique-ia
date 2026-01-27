@@ -246,7 +246,68 @@ serve(async (req) => {
     if (req.method === 'POST' && path === '/start') {
       console.log("Starting OVH instance...");
       
+      // First check current status to avoid starting if already active or starting
+      const currentStatus = await getInstanceStatus();
+      console.log(`Current OVH status before start: ${currentStatus.status}`);
+      
+      // If server is already active, just return success
+      if (currentStatus.status === "ACTIVE") {
+        console.log("Server is already ACTIVE, no need to start");
+        return new Response(
+          JSON.stringify({ success: true, alreadyRunning: true, message: "Server is already running" }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      // If server is in a transitional state (powering-on, BUILD, REBOOT, etc.), don't try to start again
+      const transitionalStates = ["BUILD", "BUILDING", "REBOOT", "HARD_REBOOT", "RESCUE", "MIGRATING", "RESIZE"];
+      if (transitionalStates.includes(currentStatus.status)) {
+        console.log(`Server is in transitional state: ${currentStatus.status}, treating as starting`);
+        
+        // Update database to reflect starting state
+        await supabase
+          .from('server_control')
+          .update({ 
+            last_known_status: 'STARTING',
+            starting: true,
+            starting_until: new Date(Date.now() + LOCK_TTL_MINUTES * 60 * 1000).toISOString(),
+          })
+          .neq('id', '00000000-0000-0000-0000-000000000000');
+        
+        return new Response(
+          JSON.stringify({ success: true, alreadyStarting: true, message: `Server is already ${currentStatus.status}` }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      // Only start if server is truly stopped
+      if (currentStatus.status !== "STOPPED" && currentStatus.status !== "SHUTOFF" && currentStatus.status !== "SHELVED_OFFLOADED") {
+        console.log(`Server in unexpected state: ${currentStatus.status}, attempting start anyway...`);
+      }
+      
       const result = await startInstance();
+      
+      // Handle OVH API errors for already-starting instances (409 Conflict or "powering-on" error)
+      if (!result.success && result.error) {
+        const errorLower = result.error.toLowerCase();
+        if (errorLower.includes("powering-on") || errorLower.includes("task_state") || errorLower.includes("conflict")) {
+          console.log("Server is already powering on (detected from API error), treating as success");
+          
+          await supabase
+            .from('server_control')
+            .update({ 
+              last_known_status: 'STARTING',
+              starting: true,
+              starting_until: new Date(Date.now() + LOCK_TTL_MINUTES * 60 * 1000).toISOString(),
+            })
+            .neq('id', '00000000-0000-0000-0000-000000000000');
+          
+          return new Response(
+            JSON.stringify({ success: true, alreadyStarting: true, message: "Server is already powering on" }),
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+      }
       
       if (result.success) {
         // Update status in database
