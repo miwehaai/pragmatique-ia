@@ -35,7 +35,12 @@ export interface GpuModel {
 export interface AgentModelConfig {
   model_id: string;
   is_primary: boolean;
-  custom_params: Record<string, unknown>;
+  custom_params: Record<string, unknown> & {
+    temperature?: number;
+    max_tokens?: number;  // maps to num_predict in Ollama
+    num_ctx?: number;     // Ollama context window size
+    capability?: string;
+  };
   timeout_seconds: number;
   gpu_priority: number;
 }

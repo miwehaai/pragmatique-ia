@@ -209,7 +209,8 @@ serve(async (req) => {
           stream: false,
           options: {
             temperature: 0.7,
-            num_predict: 300,
+            num_predict: 1024,  // Public chatbot: reasonable default
+            num_ctx: 4096,      // Context window for public chat
           }
         }),
       });

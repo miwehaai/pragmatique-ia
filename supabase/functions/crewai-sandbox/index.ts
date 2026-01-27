@@ -519,7 +519,8 @@ Limites: ${agent.limites || "Aucune limite spécifique."}${toolsDescription}`;
             stream: false,
             options: {
               temperature: 0.7,
-              num_predict: 2000,
+              num_predict: 4096,
+              num_ctx: 8192,
             }
           }),
         });
