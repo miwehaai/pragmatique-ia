@@ -18,8 +18,10 @@ import {
 import { IdentityRoleTab } from "./tabs/IdentityRoleTab";
 import { ModelsCapabilitiesTab } from "./tabs/ModelsCapabilitiesTab";
 import { MemoryKnowledgeTab } from "./tabs/MemoryKnowledgeTab";
-import { ReasoningOrchestrationTab } from "./tabs/ReasoningOrchestrationTab";
+import { AdvancedReasoningTab } from "./tabs/AdvancedReasoningTab";
 import { RuntimeDeploymentTab } from "./tabs/RuntimeDeploymentTab";
+import { LiveActivityMonitor } from "./tabs/LiveActivityMonitor";
+import { Activity, Sparkles } from "lucide-react";
 
 // Types
 export interface GpuModel {
@@ -118,11 +120,14 @@ const TEMPLATE_TABS = [
   { id: "identity", label: "Identité & Rôle", icon: Bot },
   { id: "models", label: "Modèles & Capacités", icon: Cpu },
   { id: "memory", label: "Mémoire & Connaissances", icon: Brain },
-  { id: "reasoning", label: "Raisonnement & Orchestration", icon: Brain },
+  { id: "reasoning", label: "Raisonnement avancé", icon: Sparkles },
 ];
 
-// Onglet additionnel pour DÉPLOYÉS (runtime)
-const DEPLOYED_TAB = { id: "deployment", label: "🚀 Déploiement", icon: Rocket };
+// Onglets additionnels pour DÉPLOYÉS (runtime)
+const DEPLOYED_TABS = [
+  { id: "deployment", label: "🚀 Déploiement", icon: Rocket },
+  { id: "activity", label: "📊 Activité live", icon: Activity },
+];
 
 interface AgentUnifiedEditorProps {
   open: boolean;
@@ -203,7 +208,7 @@ export function AgentUnifiedEditor({
 
   // Déterminer les onglets à afficher selon le contexte
   const availableTabs = isDeployed 
-    ? [...TEMPLATE_TABS, DEPLOYED_TAB] 
+    ? [...TEMPLATE_TABS, ...DEPLOYED_TABS] 
     : TEMPLATE_TABS;
 
   // Fetch GPU models
@@ -632,7 +637,7 @@ export function AgentUnifiedEditor({
                         />
                       )}
                       {activeTab === "reasoning" && (
-                        <ReasoningOrchestrationTab
+                        <AdvancedReasoningTab
                           formData={formData}
                           updateForm={updateForm}
                         />
@@ -641,6 +646,12 @@ export function AgentUnifiedEditor({
                         <RuntimeDeploymentTab
                           deployment={deploymentInfo}
                           isTemplate={!isDeployed}
+                        />
+                      )}
+                      {activeTab === "activity" && (
+                        <LiveActivityMonitor
+                          agentId={agentId || undefined}
+                          deploymentId={deploymentId || undefined}
                         />
                       )}
                     </motion.div>
