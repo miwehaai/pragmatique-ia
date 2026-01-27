@@ -109,15 +109,44 @@ export function EnhancedDeploymentsTab() {
   // Delete agent deployment mutation
   const deleteAgentMutation = useMutation({
     mutationFn: async (id: string) => {
+      // Get the agent deployment to check for crew association
+      const { data: agentDeployment } = await supabase
+        .from("agent_deployments")
+        .select("crew_deployment_id")
+        .eq("id", id)
+        .single();
+      
+      const crewDeploymentId = agentDeployment?.crew_deployment_id;
+      
       // First delete sub-agents
       await supabase.from("deployment_sub_agents").delete().eq("deployment_id", id);
       // Then delete the agent deployment
       const { error } = await supabase.from("agent_deployments").delete().eq("id", id);
       if (error) throw error;
+      
+      // Check if the crew has no more agents and should be deleted
+      if (crewDeploymentId) {
+        const { data: remainingAgents } = await supabase
+          .from("agent_deployments")
+          .select("id")
+          .eq("crew_deployment_id", crewDeploymentId);
+        
+        if (!remainingAgents || remainingAgents.length === 0) {
+          // Delete orphan crew deployment
+          await supabase.from("crew_deployments").delete().eq("id", crewDeploymentId);
+          return { deletedCrew: true };
+        }
+      }
+      return { deletedCrew: false };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["enhanced-agent-deployments"] });
-      toast.success("Déploiement supprimé");
+      if (result?.deletedCrew) {
+        queryClient.invalidateQueries({ queryKey: ["enhanced-crew-deployments"] });
+        toast.success("Déploiement et équipe orpheline supprimés");
+      } else {
+        toast.success("Déploiement supprimé");
+      }
       setDeleteDialog(null);
     },
     onError: () => {
