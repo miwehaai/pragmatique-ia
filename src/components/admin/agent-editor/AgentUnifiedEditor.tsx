@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import type { Json } from "@/integrations/supabase/types";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Bot, Brain, Cpu, Wrench, GitBranch, Users, Cloud, Shield,
@@ -341,14 +342,14 @@ export function AgentUnifiedEditor({
         modalities: data.modalities,
         use_memory: data.use_memory,
         memory_type: data.memory_type,
-        memory_config: data.memory_config as Record<string, unknown>,
+        memory_config: data.memory_config as Json,
         memory_sharing: data.memory_sharing,
         learning_enabled: data.learning_enabled,
-        learning_config: data.learning_config as Record<string, unknown>,
-        knowledge_sources: data.knowledge_sources,
-        workflow_config: data.workflow_config as Record<string, unknown>,
-        deployment_config: data.deployment_config as Record<string, unknown>,
-        guardrails_config: data.guardrails_config as Record<string, unknown>,
+        learning_config: data.learning_config as Json,
+        knowledge_sources: data.knowledge_sources as Json,
+        workflow_config: data.workflow_config as Json,
+        deployment_config: data.deployment_config as Json,
+        guardrails_config: data.guardrails_config as Json,
       };
 
       let savedAgentId = data.id;
@@ -364,7 +365,7 @@ export function AgentUnifiedEditor({
         // Create new
         const { data: newAgent, error } = await supabase
           .from("agents")
-          .insert({ ...agentPayload, usage_type: "interne", est_template: true })
+          .insert([{ ...agentPayload, usage_type: "interne", est_template: true }])
           .select("id")
           .single();
         if (error) throw error;
@@ -382,7 +383,7 @@ export function AgentUnifiedEditor({
             agent_id: savedAgentId as string,
             model_id: mc.model_id,
             is_primary: mc.is_primary,
-            custom_params: mc.custom_params as Record<string, unknown>,
+            custom_params: mc.custom_params as Json,
             timeout_seconds: mc.timeout_seconds,
             gpu_priority: mc.gpu_priority,
           }));
