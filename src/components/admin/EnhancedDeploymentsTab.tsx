@@ -42,6 +42,7 @@ import { cn } from "@/lib/utils";
 export function EnhancedDeploymentsTab() {
   const queryClient = useQueryClient();
   const [expandedDeployment, setExpandedDeployment] = useState<string | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(["internal"])); // Internal open by default
   const [editingEntity, setEditingEntity] = useState<{
     type: "agent" | "crew";
     id: string;
@@ -52,6 +53,18 @@ export function EnhancedDeploymentsTab() {
     id: string;
     name: string;
   } | null>(null);
+
+  const toggleGroupExpanded = (groupKey: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupKey)) {
+        next.delete(groupKey);
+      } else {
+        next.add(groupKey);
+      }
+      return next;
+    });
+  };
 
   // Toggle pause mutation for agents
   const toggleAgentPauseMutation = useMutation({
@@ -319,149 +332,169 @@ export function EnhancedDeploymentsTab() {
                   return groupedByClient[keyA].clientName.localeCompare(groupedByClient[keyB].clientName);
                 });
                 
-                return sortedGroups.map(([groupKey, group]) => (
-                  <div key={groupKey} className="space-y-3">
-                    {/* Client Header */}
-                    <div className="flex items-center gap-3 px-2">
-                      <div className={cn(
-                        "p-2 rounded-lg",
-                        groupKey === "internal" ? "bg-primary/10" : "bg-blue-500/10"
-                      )}>
-                        <Building2 className={cn(
-                          "w-5 h-5",
-                          groupKey === "internal" ? "text-primary" : "text-blue-600"
-                        )} />
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-lg">{group.clientName}</h3>
-                        <p className="text-sm text-muted-foreground">
-                          {group.deployments.length} agent{group.deployments.length > 1 ? "s" : ""} déployé{group.deployments.length > 1 ? "s" : ""}
-                        </p>
-                      </div>
-                      <Badge variant={groupKey === "internal" ? "default" : "secondary"}>
-                        {groupKey === "internal" ? "Usage interne" : "Client"}
-                      </Badge>
-                    </div>
-                    
-                    {/* Agents in this group */}
-                    <div className="space-y-2 pl-4 border-l-2 border-muted ml-5">
-                      {group.deployments.map((deployment: any) => {
-                        const agent = Array.isArray(deployment.agents) ? deployment.agents[0] : deployment.agents;
-                        const isExpanded = expandedDeployment === deployment.id;
+                return sortedGroups.map(([groupKey, group]) => {
+                  const isGroupExpanded = expandedGroups.has(groupKey);
+                  
+                  return (
+                    <Collapsible
+                      key={groupKey}
+                      open={isGroupExpanded}
+                      onOpenChange={() => toggleGroupExpanded(groupKey)}
+                    >
+                      {/* Client Header - Collapsible Trigger */}
+                      <CollapsibleTrigger asChild>
+                        <div className={cn(
+                          "flex items-center gap-3 px-4 py-3 rounded-lg cursor-pointer transition-colors",
+                          "hover:bg-muted/50 border",
+                          isGroupExpanded ? "bg-muted/30 border-primary/30" : "bg-card border-border"
+                        )}>
+                          <div className={cn(
+                            "p-2 rounded-lg",
+                            groupKey === "internal" ? "bg-primary/10" : "bg-blue-500/10"
+                          )}>
+                            <Building2 className={cn(
+                              "w-5 h-5",
+                              groupKey === "internal" ? "text-primary" : "text-blue-600"
+                            )} />
+                          </div>
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">{group.clientName}</h3>
+                            <p className="text-sm text-muted-foreground">
+                              {group.deployments.length} agent{group.deployments.length > 1 ? "s" : ""} déployé{group.deployments.length > 1 ? "s" : ""}
+                            </p>
+                          </div>
+                          <Badge variant={groupKey === "internal" ? "default" : "secondary"}>
+                            {groupKey === "internal" ? "Usage interne" : "Client"}
+                          </Badge>
+                          <ChevronDown className={cn(
+                            "w-5 h-5 text-muted-foreground transition-transform duration-200",
+                            isGroupExpanded && "rotate-180"
+                          )} />
+                        </div>
+                      </CollapsibleTrigger>
+                      
+                      {/* Agents in this group */}
+                      <CollapsibleContent>
+                        <div className="space-y-2 pl-4 border-l-2 border-muted ml-5 mt-3">
+                          {group.deployments.map((deployment: any) => {
+                            const agent = Array.isArray(deployment.agents) ? deployment.agents[0] : deployment.agents;
+                            const isExpanded = expandedDeployment === deployment.id;
 
-                        return (
-                          <Collapsible
-                            key={deployment.id}
-                            open={isExpanded}
-                            onOpenChange={() => setExpandedDeployment(isExpanded ? null : deployment.id)}
-                          >
-                            <Card className="overflow-hidden">
-                              <CollapsibleTrigger asChild>
-                                <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors py-3">
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                      <div className="p-2 rounded-lg bg-primary/10">
-                                        <Bot className="w-4 h-4 text-primary" />
-                                      </div>
-                                      <div>
-                                        <CardTitle className="text-base flex items-center gap-2">
-                                          {deployment.prenom && <span>{deployment.prenom}</span>}
-                                          {deployment.nom}
-                                          {agent?.agent_type === "orchestrator" && (
-                                            <Badge variant="outline" className="text-xs">Orchestrateur</Badge>
-                                          )}
-                                        </CardTitle>
-                                        <div className="flex items-center gap-2 mt-1">
-                                          <Badge variant="outline" className="text-xs gap-1">
-                                            <Wrench className="w-3 h-3" />
-                                            {deployment.sub_agent_count || 0} sous-agents
-                                          </Badge>
-                                          {deployment.vision_enabled && (
-                                            <Badge variant="secondary" className="text-xs">👁️ Vision</Badge>
-                                          )}
-                                          {deployment.image_generation_enabled && (
-                                            <Badge variant="secondary" className="text-xs">🎨 Image</Badge>
-                                          )}
+                            return (
+                              <Collapsible
+                                key={deployment.id}
+                                open={isExpanded}
+                                onOpenChange={() => setExpandedDeployment(isExpanded ? null : deployment.id)}
+                              >
+                                <Card className="overflow-hidden">
+                                  <CollapsibleTrigger asChild>
+                                    <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors py-3">
+                                      <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                          <div className="p-2 rounded-lg bg-primary/10">
+                                            <Bot className="w-4 h-4 text-primary" />
+                                          </div>
+                                          <div>
+                                            <CardTitle className="text-base flex items-center gap-2">
+                                              {deployment.prenom && <span>{deployment.prenom}</span>}
+                                              {deployment.nom}
+                                              {agent?.agent_type === "orchestrator" && (
+                                                <Badge variant="outline" className="text-xs">Orchestrateur</Badge>
+                                              )}
+                                            </CardTitle>
+                                            <div className="flex items-center gap-2 mt-1">
+                                              <Badge variant="outline" className="text-xs gap-1">
+                                                <Wrench className="w-3 h-3" />
+                                                {deployment.sub_agent_count || 0} sous-agents
+                                              </Badge>
+                                              {deployment.vision_enabled && (
+                                                <Badge variant="secondary" className="text-xs">👁️ Vision</Badge>
+                                              )}
+                                              {deployment.image_generation_enabled && (
+                                                <Badge variant="secondary" className="text-xs">🎨 Image</Badge>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          {getStatusBadge(deployment.status, deployment.killswitch_activated)}
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-8 w-8"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              toggleAgentPauseMutation.mutate({
+                                                id: deployment.id,
+                                                currentStatus: deployment.status || "active",
+                                              });
+                                            }}
+                                            disabled={toggleAgentPauseMutation.isPending}
+                                            title={deployment.status === "paused" ? "Réactiver" : "Mettre en pause"}
+                                          >
+                                            {deployment.status === "paused" ? (
+                                              <Play className="w-4 h-4 text-green-600" />
+                                            ) : (
+                                              <Pause className="w-4 h-4 text-amber-500" />
+                                            )}
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-8 w-8"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setEditingEntity({
+                                                type: "agent",
+                                                id: deployment.id,
+                                                name: deployment.nom,
+                                              });
+                                            }}
+                                            title="Modifier avec l'IA"
+                                          >
+                                            <Sparkles className="w-4 h-4 text-amber-500" />
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-8 w-8 text-destructive hover:text-destructive"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setDeleteDialog({
+                                                type: "agent",
+                                                id: deployment.id,
+                                                name: deployment.nom,
+                                              });
+                                            }}
+                                            title="Supprimer"
+                                          >
+                                            <Trash2 className="w-4 h-4" />
+                                          </Button>
+                                          <ChevronDown className={cn(
+                                            "w-5 h-5 transition-transform",
+                                            isExpanded && "rotate-180"
+                                          )} />
                                         </div>
                                       </div>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      {getStatusBadge(deployment.status, deployment.killswitch_activated)}
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          toggleAgentPauseMutation.mutate({
-                                            id: deployment.id,
-                                            currentStatus: deployment.status || "active",
-                                          });
-                                        }}
-                                        disabled={toggleAgentPauseMutation.isPending}
-                                        title={deployment.status === "paused" ? "Réactiver" : "Mettre en pause"}
-                                      >
-                                        {deployment.status === "paused" ? (
-                                          <Play className="w-4 h-4 text-green-600" />
-                                        ) : (
-                                          <Pause className="w-4 h-4 text-amber-500" />
-                                        )}
-                                      </Button>
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setEditingEntity({
-                                            type: "agent",
-                                            id: deployment.id,
-                                            name: deployment.nom,
-                                          });
-                                        }}
-                                        title="Modifier avec l'IA"
-                                      >
-                                        <Sparkles className="w-4 h-4 text-amber-500" />
-                                      </Button>
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8 text-destructive hover:text-destructive"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setDeleteDialog({
-                                            type: "agent",
-                                            id: deployment.id,
-                                            name: deployment.nom,
-                                          });
-                                        }}
-                                        title="Supprimer"
-                                      >
-                                        <Trash2 className="w-4 h-4" />
-                                      </Button>
-                                      <ChevronDown className={cn(
-                                        "w-5 h-5 transition-transform",
-                                        isExpanded && "rotate-180"
-                                      )} />
-                                    </div>
-                                  </div>
-                                </CardHeader>
-                              </CollapsibleTrigger>
-                              <CollapsibleContent>
-                                <CardContent className="pt-0 border-t">
-                                  <DeploymentSubAgentsPanel
-                                    deploymentId={deployment.id}
-                                    deploymentName={deployment.nom}
-                                  />
-                                </CardContent>
-                              </CollapsibleContent>
-                            </Card>
-                          </Collapsible>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ));
+                                    </CardHeader>
+                                  </CollapsibleTrigger>
+                                  <CollapsibleContent>
+                                    <CardContent className="pt-0 border-t">
+                                      <DeploymentSubAgentsPanel
+                                        deploymentId={deployment.id}
+                                        deploymentName={deployment.nom}
+                                      />
+                                    </CardContent>
+                                  </CollapsibleContent>
+                                </Card>
+                              </Collapsible>
+                            );
+                          })}
+                        </div>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  );
+                });
               })()}
             </div>
           )}
