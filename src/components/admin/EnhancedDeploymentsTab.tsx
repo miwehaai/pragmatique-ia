@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DeployedEntityEditor } from "./DeployedEntityEditor";
 import { DeploymentSubAgentsPanel } from "./DeploymentSubAgentsPanel";
+import { AgentUnifiedEditor } from "./agent-editor/AgentUnifiedEditor";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,6 +37,7 @@ import {
   Pause,
   Play,
   Trash2,
+  Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +55,7 @@ export function EnhancedDeploymentsTab() {
     id: string;
     name: string;
   } | null>(null);
+  const [unifiedEditorDeploymentId, setUnifiedEditorDeploymentId] = useState<string | null>(null);
 
   const toggleGroupExpanded = (groupKey: string) => {
     setExpandedGroups((prev) => {
@@ -473,6 +476,18 @@ export function EnhancedDeploymentsTab() {
                                             className="h-8 w-8"
                                             onClick={(e) => {
                                               e.stopPropagation();
+                                              setUnifiedEditorDeploymentId(deployment.id);
+                                            }}
+                                            title="Éditeur unifié"
+                                          >
+                                            <Settings className="w-4 h-4 text-blue-500" />
+                                          </Button>
+                                          <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-8 w-8"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
                                               setEditingEntity({
                                                 type: "agent",
                                                 id: deployment.id,
@@ -643,6 +658,17 @@ export function EnhancedDeploymentsTab() {
           }}
         />
       )}
+
+      {/* Agent Unified Editor Dialog for deployments */}
+      <AgentUnifiedEditor
+        open={!!unifiedEditorDeploymentId}
+        onOpenChange={() => setUnifiedEditorDeploymentId(null)}
+        deploymentId={unifiedEditorDeploymentId}
+        onSave={() => {
+          queryClient.invalidateQueries({ queryKey: ["enhanced-agent-deployments"] });
+          setUnifiedEditorDeploymentId(null);
+        }}
+      />
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteDialog} onOpenChange={() => setDeleteDialog(null)}>
