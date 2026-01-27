@@ -112,6 +112,76 @@ async function updateActivity(supabaseUrl: string, serviceKey: string): Promise<
   }
 }
 
+// Get workflow/reasoning configuration from agent
+function getReasoningConfig(agentConfig: any): {
+  reasoning_mode: string;
+  thinking_budget: number;
+  enable_self_critique: boolean;
+  critique_iterations: number;
+  chain_of_thought_prompt: string;
+  show_reasoning: boolean;
+  max_iterations: number;
+} {
+  const workflowConfig = agentConfig?.workflow_config || {};
+  return {
+    reasoning_mode: workflowConfig.reasoning_mode || "direct",
+    thinking_budget: workflowConfig.thinking_budget || 3,
+    enable_self_critique: workflowConfig.enable_self_critique || false,
+    critique_iterations: workflowConfig.critique_iterations || 2,
+    chain_of_thought_prompt: workflowConfig.chain_of_thought_prompt || "",
+    show_reasoning: workflowConfig.show_reasoning || false,
+    max_iterations: workflowConfig.max_iterations || 3,
+  };
+}
+
+// Build Chain-of-Thought prompt injection
+function buildCoTPrompt(customPrompt?: string): string {
+  return customPrompt || `
+Avant de répondre, suis ces étapes de raisonnement:
+1. 📋 COMPRENDRE: Reformule la demande pour confirmer ta compréhension
+2. 🔍 ANALYSER: Liste les faits pertinents et les hypothèses
+3. 💡 ÉVALUER: Considère plusieurs approches possibles
+4. ✅ DÉCIDER: Choisis la meilleure option avec justification
+5. 📝 RÉPONDRE: Fournis ta réponse finale structurée
+
+Montre ton raisonnement étape par étape.`;
+}
+
+// Build self-critique prompt injection
+function buildSelfCritiquePrompt(critiqueIterations: number): string {
+  return `
+## AUTO-CRITIQUE ACTIVÉE
+Après avoir formulé ta réponse, applique ${critiqueIterations} cycle(s) d'auto-critique:
+
+Pour chaque cycle:
+1. 🔍 ÉVALUATION: Cette réponse est-elle complète, précise et utile?
+2. ❌ FAIBLESSES: Quels aspects peuvent être améliorés?
+3. 💡 AMÉLIORATION: Comment puis-je la rendre meilleure?
+4. 🔄 RÉVISION: Reformule la réponse améliorée
+
+Continue jusqu'à ce que tu sois satisfait de la qualité finale.
+Présente uniquement la version finale optimisée.`;
+}
+
+// Build deep reasoning prompt injection
+function buildDeepReasoningPrompt(thinkingBudget: number): string {
+  return `
+## RAISONNEMENT PROFOND ACTIVÉ
+Tu disposes d'un budget de réflexion de ${thinkingBudget} passes.
+Utilise ce budget pour approfondir ta réflexion avant de répondre.
+
+Pipeline obligatoire:
+1. 📋 PLANIFICATION: Décompose le problème en sous-tâches
+2. ⚡ EXÉCUTION: Traite chaque sous-tâche méthodiquement  
+3. ✅ VÉRIFICATION: Valide la cohérence et l'exactitude
+4. 🔍 CRITIQUE: Identifie les points faibles de ta solution
+5. 🔄 RAFFINEMENT: Améliore basé sur ta critique
+6. 📤 SYNTHÈSE: Présente la réponse finale optimisée
+
+Pour chaque étape, réfléchis profondément avant de passer à la suivante.
+La qualité prime sur la vitesse.`;
+}
+
 // Build a rich system prompt for professional-level agents
 function buildProfessionalSystemPrompt(
   basePrompt: string,
@@ -122,8 +192,26 @@ function buildProfessionalSystemPrompt(
   const canRequestFiles = agentConfig?.can_request_files || false;
   const canGenerateImages = agentConfig?.can_generate_images || false;
   const deliverableTypes = agentConfig?.deliverable_types || ["text"];
+  
+  // Get advanced reasoning configuration
+  const reasoningConfig = getReasoningConfig(agentConfig);
 
   let enhancedPrompt = basePrompt;
+
+  // Add advanced reasoning mode instructions
+  switch (reasoningConfig.reasoning_mode) {
+    case "chain_of_thought":
+      enhancedPrompt += `\n\n${buildCoTPrompt(reasoningConfig.chain_of_thought_prompt)}`;
+      break;
+    case "self_reflection":
+      enhancedPrompt += `\n\n${buildCoTPrompt()}`;
+      enhancedPrompt += `\n\n${buildSelfCritiquePrompt(reasoningConfig.critique_iterations)}`;
+      break;
+    case "deep_reasoning":
+      enhancedPrompt += `\n\n${buildDeepReasoningPrompt(reasoningConfig.thinking_budget)}`;
+      enhancedPrompt += `\n\n${buildSelfCritiquePrompt(reasoningConfig.critique_iterations)}`;
+      break;
+  }
 
   // Add professional quality expectations
   enhancedPrompt += `\n\n## NIVEAU D'EXIGENCE PROFESSIONNEL
@@ -789,18 +877,23 @@ serve(async (req) => {
       }
     }
 
-    // Log operation
+    // Log operation with advanced reasoning details
+    const reasoningConfig = getReasoningConfig(agentConfig);
+    
     if (clientId || crewId || agentId) {
       await supabase.from("agent_operations").insert({
         agent_id: agentId || null,
         crew_id: crewId || null,
         client_id: clientId || null,
-        operation_type: mode === "execute" ? "crew_execution" : "agent_chat",
+        operation_type: mode === "execute" ? "crew_execution" : 
+                        reasoningConfig.reasoning_mode !== "direct" ? "reasoning" : "chat",
         status: "completed",
         input_data: { 
           prompt, 
           attachments_count: attachments.length,
           has_context: Object.keys(context).length > 0,
+          reasoning_mode: reasoningConfig.reasoning_mode,
+          thinking_budget: reasoningConfig.thinking_budget,
         },
         output_data: {
           reply_preview: parsedResponse.reply.slice(0, 500),
@@ -808,6 +901,8 @@ serve(async (req) => {
           image_generations: generatedImages.length,
           deliverables: parsedResponse.deliverables.length,
           provider,
+          reasoning_mode: reasoningConfig.reasoning_mode,
+          self_critique_enabled: reasoningConfig.enable_self_critique,
         },
         started_at: new Date(startTime).toISOString(),
         completed_at: new Date().toISOString(),
