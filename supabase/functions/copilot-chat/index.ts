@@ -1031,6 +1031,9 @@ async function verifyUserAccess(
 }
 
 // Verify deployment access (check if the deployment is allowed to respond)
+// IA Partners internal client ID - bypass billing checks
+const IA_PARTNERS_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
+
 async function verifyDeploymentAccess(
   supabase: AnySupabaseClient,
   deploymentId: string
@@ -1060,7 +1063,8 @@ async function verifyDeploymentAccess(
   }
 
   // Check client payment status if deployment has a client
-  if (deployment.client_id) {
+  // BYPASS for IA Partners internal client - always active
+  if (deployment.client_id && deployment.client_id !== IA_PARTNERS_INTERNAL_CLIENT_ID) {
     const { data: client } = await supabase
       .from("clients")
       .select("id, nom_entreprise, statut, bloque_paiement, motif_blocage")
