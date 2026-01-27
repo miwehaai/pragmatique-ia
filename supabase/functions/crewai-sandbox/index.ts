@@ -486,6 +486,24 @@ serve(async (req) => {
       modelName = ollamaConfig.model;
 
       try {
+        // Load agent model config for dynamic generation parameters
+        const { data: agentModelConfig } = await supabase
+          .from("agent_model_configs")
+          .select("custom_params")
+          .eq("agent_id", agentId)
+          .eq("is_primary", true)
+          .maybeSingle();
+
+        // Extract generation params from agent config
+        const customParams = agentModelConfig?.custom_params || {};
+        const genParams = {
+          temperature: customParams.temperature ?? 0.7,
+          max_tokens: customParams.max_tokens ?? 4096,
+          num_ctx: customParams.num_ctx ?? 8192,
+        };
+
+        console.log(`Sandbox using agent config: temp=${genParams.temperature}, num_predict=${genParams.max_tokens}, num_ctx=${genParams.num_ctx}`);
+
         // Build system prompt from agent config, including tools information
         let toolsDescription = "";
         if (agentTools.length > 0) {
@@ -518,9 +536,9 @@ Limites: ${agent.limites || "Aucune limite spécifique."}${toolsDescription}`;
             ],
             stream: false,
             options: {
-              temperature: 0.7,
-              num_predict: 4096,
-              num_ctx: 8192,
+              temperature: genParams.temperature,
+              num_predict: genParams.max_tokens,
+              num_ctx: genParams.num_ctx,
             }
           }),
         });
