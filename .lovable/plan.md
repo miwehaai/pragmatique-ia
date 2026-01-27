@@ -1,140 +1,84 @@
 
-# Plan : Synchronisation des Sous-Agents avec les Déploiements
+# Plan: Débloquer les limites de tokens et ajouter num_ctx
 
-## Contexte et Problème
+## Objectif
+Transmettre les paramètres de génération (temperature, max_tokens, num_ctx) configurés par agent depuis l'UI vers les edge functions, et augmenter les plafonds UI selon les capacités réelles des modèles GPU souverains.
 
-Les sous-agents sont les "bras droits" des agents spécialistes qui exécutent les tâches en parallèle. Actuellement :
+## Changements prévus
 
-1. **Trigger SQL OK** : `trg_copy_sub_agents_on_deployment` copie automatiquement les sous-agents du template vers `deployment_sub_agents` lors du déploiement
-2. **Problème** : La fonction `copilot-chat` charge les sous-agents depuis `agent_sub_agents` (templates) au lieu de `deployment_sub_agents` (instances déployées)
+### 1. Augmenter les plafonds UI dans ModelsCapabilitiesTab.tsx
+- **Max tokens pour Text** : passer de 16 384 → 128 000 (pour exploiter les modèles compatibles)
+- **Max tokens pour Vision** : passer de 16 384 → 32 000
+- **Ajouter un champ "Context Window" (num_ctx)** : nouvelle option avec valeurs 4096 → 131072
 
-Cela signifie que les modifications de sous-agents faites sur une instance client (ajout/retrait via `DeploymentSubAgentsPanel`) ne sont pas prises en compte lors de l'exécution.
+L'UI affichera un nouveau champ dans les paramètres des capacités "text" et "vision" :
+- 📦 Context Window (num_ctx) - avec aide contextuelle expliquant que c'est la taille de la fenêtre de contexte Ollama
 
----
+### 2. Modifier les Edge Functions pour lire la config agent
 
-## Plan d'Implémentation
-
-### Étape 1 : Modifier `loadAgentSubAgents` dans copilot-chat
-
-Créer une nouvelle fonction `loadDeploymentSubAgents` qui charge depuis `deployment_sub_agents` en utilisant les `deploymentId` au lieu des `source_agent_id`.
+**agent-chat-pro/index.ts** :
+- Charger `model_configs` depuis la table `agent_model_configs` pour l'agent actif
+- Extraire `temperature`, `max_tokens` (→ `num_predict`), `num_ctx` depuis `custom_params`
+- Passer ces valeurs dans les options Ollama au lieu des valeurs hardcodées
 
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│                      FLUX ACTUEL (Incorrect)                     │
-├─────────────────────────────────────────────────────────────────┤
-│  agent_deployments.source_agent_id ──► agent_sub_agents         │
-│  (ID Template)                         (Table Template)          │
-└─────────────────────────────────────────────────────────────────┘
+Avant (hardcodé):
+options: { temperature: 0.7, num_predict: 2000 }
 
-┌─────────────────────────────────────────────────────────────────┐
-│                      FLUX CORRIGÉ                                │
-├─────────────────────────────────────────────────────────────────┤
-│  agent_deployments.id ──► deployment_sub_agents                  │
-│  (Deployment ID)          (Table Instance)                       │
-└─────────────────────────────────────────────────────────────────┘
+Après (dynamique):
+options: { 
+  temperature: agentConfig?.temperature || 0.7, 
+  num_predict: agentConfig?.max_tokens || 4096,
+  num_ctx: agentConfig?.num_ctx || 8192 
+}
 ```
 
-### Étape 2 : Adapter l'appel dans le handler principal
+**copilot-chat/index.ts** :
+- Appliquer la même logique pour le Copilot
 
-Modifier le flux pour :
-- **Clients** : Utiliser `deployment_sub_agents` via les `deploymentId`
-- **Admins** : Continuer à utiliser `agent_sub_agents` (car ils travaillent avec les templates)
+**crewai-sandbox/index.ts** et **crewai-api/index.ts** :
+- Idem pour la cohérence complète du système
 
-### Étape 3 : Injecter les sous-agents dans le contexte d'exécution
+### 3. Ajouter num_ctx dans le formulaire AgentFormData
+- Étendre le type `AgentModelConfig` pour inclure `num_ctx`
+- Mettre à jour `defaultFormData` avec num_ctx par défaut à 8192
 
-Les sous-agents doivent être inclus dans :
-1. Le prompt du spécialiste lors de la délégation
-2. La décomposition de tâches pour que l'orchestrateur connaisse les capacités disponibles
+### 4. Migration des données existantes (optionnel)
+- Les agents existants conserveront leurs valeurs actuelles
+- Les nouveaux agents auront des défauts sensibles (max_tokens: 4096, num_ctx: 8192)
 
 ---
 
-## Détail Technique
+## Détails techniques
 
-### Fichier : `supabase/functions/copilot-chat/index.ts`
-
-**Nouvelle fonction `loadDeploymentSubAgents`** :
-```typescript
-async function loadDeploymentSubAgents(
-  supabase: AnySupabaseClient,
-  deploymentIds: string[]
-): Promise<Map<string, SubAgentCapability[]>> {
-  if (deploymentIds.length === 0) return new Map();
-
-  const { data, error } = await supabase
-    .from("deployment_sub_agents")
-    .select(`
-      deployment_id,
-      priority,
-      custom_instructions,
-      sub_agent:sub_agents(id, nom, capability_type, instructions, tools_config)
-    `)
-    .in("deployment_id", deploymentIds)
-    .eq("is_active", true)
-    .order("priority");
-
-  if (error || !data) return new Map();
-
-  const subAgentMap = new Map<string, SubAgentCapability[]>();
-  for (const row of data) {
-    const sa = Array.isArray(row.sub_agent) ? row.sub_agent[0] : row.sub_agent;
-    if (!sa) continue;
-
-    if (!subAgentMap.has(row.deployment_id)) {
-      subAgentMap.set(row.deployment_id, []);
-    }
-    subAgentMap.get(row.deployment_id)!.push({
-      id: sa.id,
-      nom: sa.nom,
-      capabilityType: sa.capability_type,
-      instructions: row.custom_instructions || sa.instructions,
-      tools: Array.isArray(sa.tools_config) ? sa.tools_config : [],
-    });
-  }
-
-  return subAgentMap;
-}
-```
-
-**Modification du handler principal** (section client) :
-```typescript
-// Pour les clients : charger les sous-agents depuis deployment_sub_agents
-const deploymentIds = deployedAgents.map(a => a.deploymentId);
-const subAgentMap = await loadDeploymentSubAgents(supabase, deploymentIds);
-for (const agent of deployedAgents) {
-  agent.subAgents = subAgentMap.get(agent.deploymentId) || [];
-}
-```
-
-### Étape 4 : Enrichir le prompt de délégation
-
-Modifier `executeSubTask` pour inclure les sous-agents dans les instructions du spécialiste :
-
-```typescript
-// Dans executeSubTask, ajouter au prompt :
-let subAgentContext = "";
-if (agent.subAgents && agent.subAgents.length > 0) {
-  subAgentContext = "\n\n## TES SOUS-AGENTS (capacités parallèles)\n";
-  for (const sa of agent.subAgents) {
-    subAgentContext += `- **${sa.nom}** (${sa.capabilityType}): ${sa.instructions?.substring(0, 100) || "Exécution spécialisée"}\n`;
-  }
-  subAgentContext += "\nTu peux orchestrer ces sous-agents pour accomplir ta mission plus efficacement.\n";
-}
-```
-
----
-
-## Résumé des Changements
+### Fichiers à modifier
 
 | Fichier | Modification |
 |---------|--------------|
-| `supabase/functions/copilot-chat/index.ts` | Ajouter `loadDeploymentSubAgents()`, modifier le chargement pour clients |
-| `supabase/functions/copilot-chat/index.ts` | Enrichir `executeSubTask()` avec contexte sous-agents |
+| `src/components/admin/agent-editor/tabs/ModelsCapabilitiesTab.tsx` | Ajouter champ num_ctx, augmenter max de max_tokens |
+| `src/components/admin/agent-editor/AgentUnifiedEditor.tsx` | Étendre AgentModelConfig type |
+| `supabase/functions/agent-chat-pro/index.ts` | Lire config agent, passer params dynamiques |
+| `supabase/functions/copilot-chat/index.ts` | Idem |
+| `supabase/functions/crewai-sandbox/index.ts` | Idem |
+| `supabase/functions/crewai-api/index.ts` | Idem |
+| `supabase/functions/ai-chat/index.ts` | Idem (chatbot public) |
+
+### Valeurs par défaut recommandées
+
+| Paramètre | Défaut | Min | Max | Description |
+|-----------|--------|-----|-----|-------------|
+| `temperature` | 0.7 | 0 | 2 | Créativité |
+| `max_tokens` (num_predict) | 4096 | 256 | 128000 | Tokens de sortie max |
+| `num_ctx` | 8192 | 2048 | 131072 | Fenêtre de contexte totale |
+| `timeout` | 120 | 10 | 900 | Timeout en secondes |
+
+### Logique de fallback
+Si aucune config agent n'est trouvée, utiliser les valeurs par défaut globales (settings company ou hardcodé).
 
 ---
 
-## Bénéfices
-
-1. **Isolation client** : Chaque client a ses propres sous-agents personnalisés
-2. **Flexibilité** : Les admins peuvent ajouter/retirer des sous-agents par déploiement
-3. **Cohérence** : Le trigger SQL + le chargement fonctionnent ensemble
-4. **Parallélisme** : Les sous-agents peuvent être mentionnés dans le prompt pour guider l'exécution
+## Avantages
+- Exploiter pleinement la puissance de vos modèles GPU locaux
+- Configuration fine par agent selon leur mission (agent créatif = haute température, agent analytique = basse température)
+- Contexte plus large pour les agents complexes
+- Rétrocompatibilité totale avec les agents existants
