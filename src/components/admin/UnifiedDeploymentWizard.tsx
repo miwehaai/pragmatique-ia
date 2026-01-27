@@ -140,6 +140,11 @@ interface Client {
   crewai_endpoint?: string | null;
 }
 
+// IA Partners internal client ID - auto-selected for internal deployments
+const IA_PARTNERS_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
+const IA_PARTNERS_WEBSITE = "https://pragmatique-ia.lovable.app";
+const IA_PARTNERS_SUPABASE_PROJECT = "bsudcnkdclkcplojcvou";
+
 interface AgentHealthResult {
   agentId: string;
   agentName: string;
@@ -368,6 +373,21 @@ export function UnifiedDeploymentWizard({
     }
   }, [serverType, externalEndpoint]);
 
+  // Auto-select IA Partners client for internal deployments
+  useEffect(() => {
+    if (usageType === "internal") {
+      setSelectedClientId(IA_PARTNERS_INTERNAL_CLIENT_ID);
+      // Pre-fill discovery config with IA Partners info
+      setDiscoveryConfig((prev) => ({
+        ...prev,
+        websiteUrl: IA_PARTNERS_WEBSITE,
+      }));
+    } else if (selectedClientId === IA_PARTNERS_INTERNAL_CLIENT_ID) {
+      // Clear if switching away from internal
+      setSelectedClientId("");
+    }
+  }, [usageType]);
+
   // Enhanced validation logic with detailed checks
   const validateStep1 = useCallback((): { isComplete: boolean; errors: string[]; checks: ValidationCheck[] } => {
     const checks: ValidationCheck[] = [];
@@ -488,11 +508,15 @@ export function UnifiedDeploymentWizard({
       },
     });
 
-    // Client selection check - ALWAYS REQUIRED for API verification and billing control
+    // Client selection check - For internal, auto-selected. For client, required.
     const selectedClient = clients.find(c => c.id === selectedClientId);
+    const isInternalAutoSelected = usageType === "internal" && selectedClientId === IA_PARTNERS_INTERNAL_CLIENT_ID;
+    
     checks.push({
       label: "Client de rattachement",
-      result: selectedClient
+      result: isInternalAutoSelected
+        ? { valid: true, message: "IA Partners (auto)", severity: "success" }
+        : selectedClient
         ? { valid: true, message: selectedClient.nom_entreprise, severity: "success" }
         : { valid: false, message: "Client obligatoire (vérification API & facturation)", severity: "error" },
     });
@@ -818,7 +842,8 @@ export function UnifiedDeploymentWizard({
 
     const internalContext = usageType === "internal" ? {
       company: "IA Partners",
-      website: "https://pragmatique-ia.lovable.app",
+      website: IA_PARTNERS_WEBSITE,
+      supabase_project: IA_PARTNERS_SUPABASE_PROJECT,
       access: ["site_web", "admin", "clients_db", "ai_studio", "documents"],
       permissions: ["read_clients", "read_projects", "execute_workflows", "manage_agents"],
     } : null;
@@ -854,7 +879,7 @@ export function UnifiedDeploymentWizard({
         if (!agent) continue;
 
         const enrichedBackstory = usageType === "internal" && agent.backstory_crewai
-          ? `${agent.backstory_crewai}\n\n[CONTEXTE INTERNE] Tu travailles pour IA Partners. Tu as accès au site web (pragmatique-ia.lovable.app), à l'interface d'administration (/admin), à la base de données clients, et à l'AI Studio pour consulter/modifier les agents et équipes.`
+          ? `${agent.backstory_crewai}\n\n[CONTEXTE INTERNE] Tu travailles pour IA Partners. Tu as accès au site web (${IA_PARTNERS_WEBSITE}), à l'interface d'administration (/admin), à la base de données clients (Supabase: ${IA_PARTNERS_SUPABASE_PROJECT}), et à l'AI Studio pour consulter/modifier les agents et équipes.`
           : agent.backstory_crewai;
 
         const { data: agentDeployment, error: agentError } = await supabase
@@ -1337,42 +1362,76 @@ export function UnifiedDeploymentWizard({
                     </CardContent>
                   </Card>
 
-                  {/* Client Selection - ALWAYS REQUIRED */}
-                  <Card className="border-2 border-accent/30">
+                  {/* Client Selection - Show auto for internal, dropdown for client */}
+                  <Card className={cn(
+                    "border-2",
+                    usageType === "internal" ? "border-primary/30" : "border-accent/30"
+                  )}>
                     <CardHeader className="pb-3">
                       <CardTitle className="text-base flex items-center gap-2">
                         <Building className="w-4 h-4 text-accent" />
                         Client de rattachement
-                        <Badge variant="destructive" className="ml-2 text-xs">Obligatoire</Badge>
+                        {usageType === "internal" ? (
+                          <Badge variant="secondary" className="ml-2 text-xs">Auto</Badge>
+                        ) : (
+                          <Badge variant="destructive" className="ml-2 text-xs">Obligatoire</Badge>
+                        )}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      <Alert className="border-amber-500/30 bg-amber-500/5">
-                        <AlertTriangle className="w-4 h-4 text-amber-500" />
-                        <AlertDescription className="text-sm text-muted-foreground">
-                          Le client est obligatoire pour la vérification API/Token et la désactivation automatique en cas de résiliation ou défaut de paiement.
-                        </AlertDescription>
-                      </Alert>
-                      <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                        <SelectTrigger className="h-11">
-                          <SelectValue placeholder="Choisir un client..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {clients.map((client) => (
-                            <SelectItem key={client.id} value={client.id}>
-                              {client.nom_entreprise}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {selectedClient && (
-                        <div className="mt-3 p-3 bg-muted rounded-lg flex items-center gap-3">
-                          <CheckCircle2 className="w-5 h-5 text-primary" />
-                          <div>
-                            <p className="font-medium">{selectedClient.nom_entreprise}</p>
-                            <p className="text-xs text-muted-foreground">{selectedClient.email_contact}</p>
+                      {usageType === "internal" ? (
+                        // Internal deployment: show auto-selected IA Partners info
+                        <div className="space-y-3">
+                          <Alert className="border-primary/30 bg-primary/5">
+                            <Shield className="w-4 h-4 text-primary" />
+                            <AlertDescription className="text-sm">
+                              Déploiement interne automatiquement rattaché à <strong>IA Partners</strong>
+                            </AlertDescription>
+                          </Alert>
+                          <div className="p-4 bg-gradient-to-br from-primary/10 to-accent/10 rounded-lg border border-primary/20">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2 rounded-full bg-primary/20">
+                                <Shield className="w-5 h-5 text-primary" />
+                              </div>
+                              <div>
+                                <p className="font-semibold">IA Partners (Interne)</p>
+                                <p className="text-xs text-muted-foreground">Site: {IA_PARTNERS_WEBSITE}</p>
+                                <p className="text-xs text-muted-foreground">Supabase: {IA_PARTNERS_SUPABASE_PROJECT}</p>
+                              </div>
+                            </div>
                           </div>
                         </div>
+                      ) : (
+                        // Client deployment: show dropdown
+                        <>
+                          <Alert className="border-amber-500/30 bg-amber-500/5">
+                            <AlertTriangle className="w-4 h-4 text-amber-500" />
+                            <AlertDescription className="text-sm text-muted-foreground">
+                              Le client est obligatoire pour la vérification API/Token et la désactivation automatique en cas de résiliation ou défaut de paiement.
+                            </AlertDescription>
+                          </Alert>
+                          <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                            <SelectTrigger className="h-11">
+                              <SelectValue placeholder="Choisir un client..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {clients.filter(c => c.id !== IA_PARTNERS_INTERNAL_CLIENT_ID).map((client) => (
+                                <SelectItem key={client.id} value={client.id}>
+                                  {client.nom_entreprise}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {selectedClient && (
+                            <div className="mt-3 p-3 bg-muted rounded-lg flex items-center gap-3">
+                              <CheckCircle2 className="w-5 h-5 text-primary" />
+                              <div>
+                                <p className="font-medium">{selectedClient.nom_entreprise}</p>
+                                <p className="text-xs text-muted-foreground">{selectedClient.email_contact}</p>
+                              </div>
+                            </div>
+                          )}
+                        </>
                       )}
                     </CardContent>
                   </Card>
