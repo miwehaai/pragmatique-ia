@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,8 +9,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DeployedEntityEditor } from "./DeployedEntityEditor";
 import { DeploymentSubAgentsPanel } from "./DeploymentSubAgentsPanel";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { toast } from "sonner";
 import {
   Bot,
   Users,
@@ -22,7 +33,9 @@ import {
   XCircle,
   AlertTriangle,
   Loader2,
-  Eye,
+  Pause,
+  Play,
+  Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +47,100 @@ export function EnhancedDeploymentsTab() {
     id: string;
     name: string;
   } | null>(null);
+  const [deleteDialog, setDeleteDialog] = useState<{
+    type: "agent" | "crew";
+    id: string;
+    name: string;
+  } | null>(null);
+
+  // Toggle pause mutation for agents
+  const toggleAgentPauseMutation = useMutation({
+    mutationFn: async ({ id, currentStatus }: { id: string; currentStatus: string }) => {
+      const newStatus = currentStatus === "paused" ? "active" : "paused";
+      const { error } = await supabase
+        .from("agent_deployments")
+        .update({ status: newStatus })
+        .eq("id", id);
+      if (error) throw error;
+      return newStatus;
+    },
+    onSuccess: (newStatus) => {
+      queryClient.invalidateQueries({ queryKey: ["enhanced-agent-deployments"] });
+      toast.success(newStatus === "paused" ? "Agent mis en pause" : "Agent réactivé");
+    },
+    onError: () => {
+      toast.error("Erreur lors de la mise à jour du statut");
+    },
+  });
+
+  // Toggle pause mutation for crews
+  const toggleCrewPauseMutation = useMutation({
+    mutationFn: async ({ id, currentStatus }: { id: string; currentStatus: string }) => {
+      const newStatus = currentStatus === "paused" ? "active" : "paused";
+      const { error } = await supabase
+        .from("crew_deployments")
+        .update({ status: newStatus })
+        .eq("id", id);
+      if (error) throw error;
+      return newStatus;
+    },
+    onSuccess: (newStatus) => {
+      queryClient.invalidateQueries({ queryKey: ["enhanced-crew-deployments"] });
+      toast.success(newStatus === "paused" ? "Équipe mise en pause" : "Équipe réactivée");
+    },
+    onError: () => {
+      toast.error("Erreur lors de la mise à jour du statut");
+    },
+  });
+
+  // Delete agent deployment mutation
+  const deleteAgentMutation = useMutation({
+    mutationFn: async (id: string) => {
+      // First delete sub-agents
+      await supabase.from("deployment_sub_agents").delete().eq("deployment_id", id);
+      // Then delete the agent deployment
+      const { error } = await supabase.from("agent_deployments").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["enhanced-agent-deployments"] });
+      toast.success("Déploiement supprimé");
+      setDeleteDialog(null);
+    },
+    onError: () => {
+      toast.error("Erreur lors de la suppression");
+    },
+  });
+
+  // Delete crew deployment mutation
+  const deleteCrewMutation = useMutation({
+    mutationFn: async (id: string) => {
+      // First delete associated agent deployments
+      const { data: agentDeps } = await supabase
+        .from("agent_deployments")
+        .select("id")
+        .eq("crew_deployment_id", id);
+      
+      if (agentDeps && agentDeps.length > 0) {
+        const agentIds = agentDeps.map(a => a.id);
+        await supabase.from("deployment_sub_agents").delete().in("deployment_id", agentIds);
+        await supabase.from("agent_deployments").delete().eq("crew_deployment_id", id);
+      }
+      
+      // Then delete the crew deployment
+      const { error } = await supabase.from("crew_deployments").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["enhanced-crew-deployments"] });
+      queryClient.invalidateQueries({ queryKey: ["enhanced-agent-deployments"] });
+      toast.success("Équipe et agents associés supprimés");
+      setDeleteDialog(null);
+    },
+    onError: () => {
+      toast.error("Erreur lors de la suppression");
+    },
+  });
 
   // Fetch agent deployments with sub-agent count
   const { data: agentDeployments = [], isLoading: loadingAgents } = useQuery({
@@ -100,6 +207,8 @@ export function EnhancedDeploymentsTab() {
       case "active":
       case "deployed":
         return <Badge variant="default" className="gap-1 bg-green-600"><CheckCircle className="w-3 h-3" />Actif</Badge>;
+      case "paused":
+        return <Badge variant="secondary" className="gap-1 bg-amber-500 text-white"><Pause className="w-3 h-3" />Pause</Badge>;
       case "pending":
         return <Badge variant="secondary" className="gap-1"><Loader2 className="w-3 h-3 animate-spin" />En attente</Badge>;
       case "error":
@@ -225,11 +334,32 @@ export function EnhancedDeploymentsTab() {
                                 </div>
                               </div>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2">
                               {getStatusBadge(deployment.status, deployment.killswitch_activated)}
                               <Button
                                 variant="ghost"
-                                size="sm"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleAgentPauseMutation.mutate({
+                                    id: deployment.id,
+                                    currentStatus: deployment.status || "active",
+                                  });
+                                }}
+                                disabled={toggleAgentPauseMutation.isPending}
+                                title={deployment.status === "paused" ? "Réactiver" : "Mettre en pause"}
+                              >
+                                {deployment.status === "paused" ? (
+                                  <Play className="w-4 h-4 text-green-600" />
+                                ) : (
+                                  <Pause className="w-4 h-4 text-amber-500" />
+                                )}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setEditingEntity({
@@ -238,9 +368,25 @@ export function EnhancedDeploymentsTab() {
                                     name: deployment.nom,
                                   });
                                 }}
+                                title="Modifier avec l'IA"
                               >
-                                <Sparkles className="w-4 h-4 mr-1 text-amber-500" />
-                                Modifier (IA)
+                                <Sparkles className="w-4 h-4 text-amber-500" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-destructive hover:text-destructive"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeleteDialog({
+                                    type: "agent",
+                                    id: deployment.id,
+                                    name: deployment.nom,
+                                  });
+                                }}
+                                title="Supprimer"
+                              >
+                                <Trash2 className="w-4 h-4" />
                               </Button>
                               <ChevronDown className={cn(
                                 "w-5 h-5 transition-transform",
@@ -310,18 +456,51 @@ export function EnhancedDeploymentsTab() {
                         {deployment.deployed_at && format(new Date(deployment.deployed_at), "Pp", { locale: fr })}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setEditingEntity({
-                            type: "crew",
-                            id: deployment.id,
-                            name: deployment.nom,
-                          })}
-                        >
-                          <Sparkles className="w-4 h-4 mr-1 text-amber-500" />
-                          Modifier (IA)
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => toggleCrewPauseMutation.mutate({
+                              id: deployment.id,
+                              currentStatus: deployment.status || "active",
+                            })}
+                            disabled={toggleCrewPauseMutation.isPending}
+                            title={deployment.status === "paused" ? "Réactiver" : "Mettre en pause"}
+                          >
+                            {deployment.status === "paused" ? (
+                              <Play className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <Pause className="w-4 h-4 text-amber-500" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setEditingEntity({
+                              type: "crew",
+                              id: deployment.id,
+                              name: deployment.nom,
+                            })}
+                            title="Modifier avec l'IA"
+                          >
+                            <Sparkles className="w-4 h-4 text-amber-500" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive hover:text-destructive"
+                            onClick={() => setDeleteDialog({
+                              type: "crew",
+                              id: deployment.id,
+                              name: deployment.nom,
+                            })}
+                            title="Supprimer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -347,6 +526,47 @@ export function EnhancedDeploymentsTab() {
           }}
         />
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteDialog} onOpenChange={() => setDeleteDialog(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer le déploiement ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteDialog?.type === "crew" ? (
+                <>
+                  Cette action supprimera l'équipe <strong>{deleteDialog?.name}</strong> ainsi que tous les agents déployés associés.
+                  Cette action est irréversible.
+                </>
+              ) : (
+                <>
+                  Cette action supprimera l'agent <strong>{deleteDialog?.name}</strong> et ses sous-agents associés.
+                  Cette action est irréversible.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (deleteDialog?.type === "agent") {
+                  deleteAgentMutation.mutate(deleteDialog.id);
+                } else if (deleteDialog?.type === "crew") {
+                  deleteCrewMutation.mutate(deleteDialog.id);
+                }
+              }}
+              disabled={deleteAgentMutation.isPending || deleteCrewMutation.isPending}
+            >
+              {(deleteAgentMutation.isPending || deleteCrewMutation.isPending) && (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              )}
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
