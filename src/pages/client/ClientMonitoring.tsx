@@ -1,16 +1,52 @@
+import { useState } from "react";
 import { useClientAuth } from "@/hooks/useClientAuth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Activity, BarChart3, Clock, AlertCircle, TrendingUp, ThumbsUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Activity, BarChart3, Clock, AlertCircle, TrendingUp, ThumbsUp, Users, Eye } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
-import { SectionTitleWithHelp, StatCardWithHelp } from "@/components/client/HelpTooltip";
+import { SectionTitleWithHelp } from "@/components/client/HelpTooltip";
+import { ClientTeamMonitor } from "@/components/client/ClientTeamMonitor";
+
+interface CrewDeployment {
+  id: string;
+  nom: string;
+  description: string | null;
+  status: string | null;
+  _count?: { members: number };
+}
 
 export default function ClientMonitoring() {
   const { clientUser } = useClientAuth();
+  const [selectedCrew, setSelectedCrew] = useState<{ id: string; name: string } | null>(null);
+
+  // Fetch crew deployments for this client
+  const { data: crewDeployments = [], isLoading: loadingCrews } = useQuery({
+    queryKey: ["client-crew-deployments", clientUser?.client_id],
+    queryFn: async () => {
+      if (!clientUser?.client_id) return [];
+      
+      const { data, error } = await supabase
+        .from("crew_deployments")
+        .select(`
+          id, nom, description, status,
+          crew_deployment_members(id)
+        `)
+        .eq("client_id", clientUser.client_id)
+        .eq("actif", true);
+      
+      if (error) throw error;
+      
+      return (data || []).map(crew => ({
+        ...crew,
+        _count: { members: crew.crew_deployment_members?.length || 0 }
+      })) as CrewDeployment[];
+    },
+    enabled: !!clientUser?.client_id,
+  });
 
   const { data: monitoringData, isLoading } = useQuery({
     queryKey: ["client-monitoring", clientUser?.client_id],
@@ -73,7 +109,7 @@ export default function ClientMonitoring() {
     tauxErreur: stat.taux_erreur,
   })) || [];
 
-  if (isLoading) {
+  if (isLoading || loadingCrews) {
     return (
       <div className="space-y-6">
         <SectionTitleWithHelp
@@ -95,9 +131,60 @@ export default function ClientMonitoring() {
     <div className="space-y-6">
       <SectionTitleWithHelp
         title="Monitoring IA"
-        description="Statistiques d'usage de vos agents IA"
+        description="Statistiques d'usage et suivi en temps réel de vos agents IA"
         tooltip="Visualisez les performances de vos agents IA : nombre de requêtes, temps de réponse, taux d'erreur et score de satisfaction utilisateurs."
       />
+
+      {/* Real-time Team Monitoring Section */}
+      {crewDeployments.length > 0 && (
+        <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              Équipes IA en temps réel
+            </CardTitle>
+            <CardDescription>
+              Surveillez l'activité de vos équipes d'agents et interagissez directement avec eux
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {crewDeployments.map((crew) => (
+                <div
+                  key={crew.id}
+                  className="flex items-center justify-between p-4 rounded-lg border bg-card hover:shadow-md transition-shadow"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <Users className="w-5 h-5 text-primary" />
+                    </div>
+                    <div>
+                      <h4 className="font-medium">{crew.nom}</h4>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <Badge variant="outline" className="text-xs">
+                          {crew._count?.members || 0} agents
+                        </Badge>
+                        {crew.status === "active" && (
+                          <Badge variant="outline" className="text-xs bg-green-500/10 text-green-600 border-green-500/20">
+                            Actif
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => setSelectedCrew({ id: crew.id, name: crew.nom })}
+                  >
+                    <Eye className="w-4 h-4 mr-1" />
+                    Voir
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {monitoringData?.stats && monitoringData.stats.length > 0 ? (
         <>
@@ -222,15 +309,27 @@ export default function ClientMonitoring() {
           </Card>
         </>
       ) : (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <Activity className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">Aucune donnée de monitoring</h3>
-            <p className="text-muted-foreground text-center max-w-md">
-              Les statistiques d'usage de vos agents IA apparaîtront ici une fois qu'ils seront en activité.
-            </p>
-          </CardContent>
-        </Card>
+        !crewDeployments.length && (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <Activity className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Aucune donnée de monitoring</h3>
+              <p className="text-muted-foreground text-center max-w-md">
+                Les statistiques d'usage de vos agents IA apparaîtront ici une fois qu'ils seront en activité.
+              </p>
+            </CardContent>
+          </Card>
+        )
+      )}
+
+      {/* Team Monitor Dialog */}
+      {selectedCrew && (
+        <ClientTeamMonitor
+          crewDeploymentId={selectedCrew.id}
+          crewName={selectedCrew.name}
+          open={!!selectedCrew}
+          onOpenChange={(open) => !open && setSelectedCrew(null)}
+        />
       )}
     </div>
   );
