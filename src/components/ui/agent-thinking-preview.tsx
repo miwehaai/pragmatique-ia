@@ -25,6 +25,7 @@ import {
   Eye,
   Cpu,
   Zap,
+  ShieldCheck,
 } from "lucide-react";
 
 export type ThinkingStepType = 
@@ -38,6 +39,7 @@ export type ThinkingStepType =
   | "tool_call"
   | "web_search"
   | "image_generation"
+  | "human_validation"
   | "completed"
   | "error";
 
@@ -85,6 +87,7 @@ const STEP_ICONS: Record<ThinkingStepType, React.ReactNode> = {
   tool_call: <Wrench className="w-3.5 h-3.5" />,
   web_search: <Globe className="w-3.5 h-3.5" />,
   image_generation: <ImageIcon className="w-3.5 h-3.5" />,
+  human_validation: <ShieldCheck className="w-3.5 h-3.5" />,
   completed: <CheckCircle2 className="w-3.5 h-3.5" />,
   error: <XCircle className="w-3.5 h-3.5" />,
 };
