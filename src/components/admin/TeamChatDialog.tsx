@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
 import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
 import { AgentThinkingPreview, ThinkingStep } from "@/components/ui/agent-thinking-preview";
+import { HumanValidationCard, HumanValidationRequest, ValidationStatus } from "@/components/ui/human-validation-card";
 import {
   Users,
   Send,
@@ -25,14 +26,22 @@ import {
   CheckCircle2,
   ListChecks,
   RefreshCw,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+interface ValidationItem {
+  request: HumanValidationRequest;
+  status: ValidationStatus;
+  taskId?: string;
+}
+
 interface Message {
-  role: "user" | "assistant" | "system";
+  role: "user" | "assistant" | "system" | "validation";
   content: string;
   agentName?: string;
   timestamp?: Date;
+  validationRequest?: HumanValidationRequest;
 }
 
 interface TeamMember {
@@ -98,9 +107,12 @@ export function TeamChatDialog({
   const [executionStatus, setExecutionStatus] = useState<"idle" | "running" | "completed" | "failed">("idle");
   const [thinkingSteps, setThinkingSteps] = useState<ThinkingStep[]>([]);
   const [elapsedTime, setElapsedTime] = useState(0);
+  const [pendingValidations, setPendingValidations] = useState<Map<string, ValidationItem>>(new Map());
+  const [waitingForValidation, setWaitingForValidation] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
+  const validationResolvers = useRef<Map<string, (approved: boolean, comment?: string) => void>>(new Map());
 
   // Voice to text hook
   const { isListening, isSupported, isConnecting, toggleListening, resetTranscript } = useElevenLabsSTT({
@@ -401,6 +413,91 @@ INSTRUCTIONS:
       content: `🤖 Conversation réinitialisée. L'équipe **${crew?.nom}** est prête à vous aider!`,
       timestamp: new Date(),
     }]);
+    setPendingValidations(new Map());
+  };
+
+  // Request human validation and wait for response
+  const requestHumanValidation = async (
+    task: Task,
+    agentName: string,
+    context: string
+  ): Promise<{ approved: boolean; comment?: string }> => {
+    return new Promise((resolve) => {
+      const validationId = `validation-${task.id}-${Date.now()}`;
+      
+      const validationRequest: HumanValidationRequest = {
+        id: validationId,
+        title: `Validation requise: ${task.nom}`,
+        description: context,
+        details: `Tâche: ${task.nom}\nDescription: ${task.description}\nRésultat attendu: ${task.expected_output || "Non spécifié"}`,
+        agentName,
+        taskName: task.nom,
+        priority: "high",
+        createdAt: new Date(),
+      };
+
+      // Store resolver for this validation
+      validationResolvers.current.set(validationId, (approved, comment) => {
+        resolve({ approved, comment });
+      });
+
+      // Add validation item
+      setPendingValidations(prev => {
+        const newMap = new Map(prev);
+        newMap.set(validationId, { request: validationRequest, status: "pending", taskId: task.id });
+        return newMap;
+      });
+
+      // Add validation message to chat
+      setMessages(prev => [...prev, {
+        role: "validation" as const,
+        content: "",
+        validationRequest,
+        timestamp: new Date(),
+      }]);
+
+      setWaitingForValidation(validationId);
+    });
+  };
+
+  const handleValidationApprove = (id: string, comment?: string) => {
+    const resolver = validationResolvers.current.get(id);
+    if (resolver) {
+      resolver(true, comment);
+      validationResolvers.current.delete(id);
+    }
+    
+    setPendingValidations(prev => {
+      const newMap = new Map(prev);
+      const item = newMap.get(id);
+      if (item) {
+        newMap.set(id, { ...item, status: "approved" });
+      }
+      return newMap;
+    });
+
+    setWaitingForValidation(null);
+    toast.success("Validation approuvée");
+  };
+
+  const handleValidationReject = (id: string, reason?: string) => {
+    const resolver = validationResolvers.current.get(id);
+    if (resolver) {
+      resolver(false, reason);
+      validationResolvers.current.delete(id);
+    }
+    
+    setPendingValidations(prev => {
+      const newMap = new Map(prev);
+      const item = newMap.get(id);
+      if (item) {
+        newMap.set(id, { ...item, status: "rejected" });
+      }
+      return newMap;
+    });
+
+    setWaitingForValidation(null);
+    toast.info("Validation refusée");
   };
 
   const executeTeamWorkflow = async () => {
@@ -437,9 +534,45 @@ INSTRUCTIONS:
 
       setMessages(prev => [...prev, {
         role: "system",
-        content: `⏳ **Tâche ${task.ordre + 1}/${tasks.length}:** ${task.nom}\n📋 ${task.description}\n👤 Assigné à: ${agentName}`,
+        content: `⏳ **Tâche ${task.ordre + 1}/${tasks.length}:** ${task.nom}\n📋 ${task.description}\n👤 Assigné à: ${agentName}${task.human_input ? "\n🔐 **Validation humaine requise**" : ""}`,
         timestamp: new Date(),
       }]);
+
+      // Check if human validation is required for this task
+      if (task.human_input) {
+        setThinkingSteps(prev => prev.map(s => 
+          s.id === taskStepId 
+            ? { ...s, type: "human_validation" as const, label: "En attente de validation", isActive: true }
+            : s
+        ));
+
+        const validationResult = await requestHumanValidation(
+          task,
+          `${agentPrenom} ${agentName}`.trim(),
+          `L'agent "${agentName}" demande votre autorisation avant d'exécuter cette tâche sensible.`
+        );
+
+        if (!validationResult.approved) {
+          setThinkingSteps(prev => prev.map(s => 
+            s.id === taskStepId 
+              ? { ...s, type: "error" as const, label: "Validation refusée", detail: validationResult.comment, isActive: false, completedAt: new Date() }
+              : s
+          ));
+          setMessages(prev => [...prev, {
+            role: "system",
+            content: `⛔ **Tâche annulée:** ${task.nom}\n${validationResult.comment ? `Raison: ${validationResult.comment}` : "Validation refusée par l'utilisateur"}`,
+            timestamp: new Date(),
+          }]);
+          continue; // Skip to next task
+        }
+
+        // Update step to show approved
+        setThinkingSteps(prev => prev.map(s => 
+          s.id === taskStepId 
+            ? { ...s, type: "processing" as const, label: `Exécution: ${task.nom}`, isActive: true }
+            : s
+        ));
+      }
 
       // Call AI for task execution using agent-chat-pro
       try {
@@ -573,14 +706,35 @@ INSTRUCTIONS:
             {/* Messages */}
             <ScrollArea ref={scrollRef} className="flex-1 px-4 py-4">
               <div className="space-y-4">
-                {messages.map((msg, i) => (
-                  <div
-                    key={i}
-                    className={cn(
-                      "flex gap-3",
-                      msg.role === "user" && "justify-end"
-                    )}
-                  >
+                {messages.map((msg, i) => {
+                  // Handle validation messages specially
+                  if (msg.role === "validation" && msg.validationRequest) {
+                    const validationItem = pendingValidations.get(msg.validationRequest.id);
+                    return (
+                      <div key={i} className="flex gap-3">
+                        <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
+                          <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                        </div>
+                        <div className="flex-1 max-w-[90%]">
+                          <HumanValidationCard
+                            request={msg.validationRequest}
+                            status={validationItem?.status || "pending"}
+                            onApprove={handleValidationApprove}
+                            onReject={handleValidationReject}
+                          />
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={i}
+                      className={cn(
+                        "flex gap-3",
+                        msg.role === "user" && "justify-end"
+                      )}
+                    >
                     {msg.role === "assistant" && (
                       <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                         <Bot className="w-4 h-4 text-primary" />
@@ -617,7 +771,8 @@ INSTRUCTIONS:
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
 
                 {/* Agent Thinking Preview - Live cognitive process */}
                 {thinkingSteps.length > 0 && !serverStarting && (
