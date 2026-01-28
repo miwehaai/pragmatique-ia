@@ -141,11 +141,11 @@ async function callOrchestrator(
   });
 }
 
-// Analyze query complexity to dynamically allocate tokens
+// Analyze query complexity for dynamic OUTPUT token allocation
+// CRITICAL: Thinking tokens (num_ctx) stay MAXIMIZED - only response length is adjusted
 function analyzeQueryComplexity(prompt: string, historyLength: number = 0): {
   complexity: "trivial" | "simple" | "moderate" | "complex" | "deep";
-  suggestedMaxTokens: number;
-  thinkingRatio: number;
+  suggestedOutputTokens: number;
   responseGuidance: string;
 } {
   const promptLower = prompt.toLowerCase().trim();
@@ -186,8 +186,7 @@ function analyzeQueryComplexity(prompt: string, historyLength: number = 0): {
   if (trivialPatterns.some(p => p.test(promptLower))) {
     return {
       complexity: "trivial",
-      suggestedMaxTokens: 150,
-      thinkingRatio: 0.2,
+      suggestedOutputTokens: 150,
       responseGuidance: "MODE RAPIDE: Réponse courte (1-2 phrases max).",
     };
   }
@@ -196,8 +195,7 @@ function analyzeQueryComplexity(prompt: string, historyLength: number = 0): {
   if (wordCount <= 8 && simplePatterns.some(p => p.test(promptLower))) {
     return {
       complexity: "simple",
-      suggestedMaxTokens: 400,
-      thinkingRatio: 0.3,
+      suggestedOutputTokens: 400,
       responseGuidance: "Réponse directe en 2-4 phrases.",
     };
   }
@@ -207,8 +205,7 @@ function analyzeQueryComplexity(prompt: string, historyLength: number = 0): {
   if (hasDeepIndicator || (wordCount > 100 && historyLength > 10)) {
     return {
       complexity: "deep",
-      suggestedMaxTokens: 8000,
-      thinkingRatio: 0.7,
+      suggestedOutputTokens: 8000,
       responseGuidance: "Réflexion approfondie autorisée.",
     };
   }
@@ -218,8 +215,7 @@ function analyzeQueryComplexity(prompt: string, historyLength: number = 0): {
   if (hasComplexIndicator || wordCount > 50) {
     return {
       complexity: "complex",
-      suggestedMaxTokens: 4000,
-      thinkingRatio: 0.5,
+      suggestedOutputTokens: 4000,
       responseGuidance: "Réponse structurée détaillée.",
     };
   }
@@ -227,8 +223,7 @@ function analyzeQueryComplexity(prompt: string, historyLength: number = 0): {
   // Moderate by default
   return {
     complexity: "moderate",
-    suggestedMaxTokens: 1500,
-    thinkingRatio: 0.4,
+    suggestedOutputTokens: 1500,
     responseGuidance: "Réponse équilibrée.",
   };
 }
@@ -246,9 +241,10 @@ async function callOllama(
   // Use agent config or sensible defaults for copilot
   const temperature = genParams?.temperature ?? 0.7;
   const num_predict = genParams?.max_tokens ?? 4096;
-  const num_ctx = genParams?.num_ctx ?? 16384; // Copilot needs larger context
+  // CRITICAL: num_ctx is always MAXIMIZED for deep thinking - never reduced
+  const num_ctx = genParams?.num_ctx ?? 65536;
 
-  console.log(`Copilot Ollama call: temp=${temperature}, num_predict=${num_predict}, num_ctx=${num_ctx}`);
+  console.log(`Copilot Ollama call: temp=${temperature}, num_predict=${num_predict}, num_ctx=${num_ctx} (MAXIMIZED)`);
 
   const messages = [];
   if (systemPrompt) {
@@ -268,8 +264,8 @@ async function callOllama(
       stream: false,
       options: {
         temperature,
-        num_predict,
-        num_ctx,
+        num_predict,  // Dynamic OUTPUT length
+        num_ctx,      // ALWAYS MAXIMIZED for thinking
       },
     }),
   });
@@ -2111,10 +2107,11 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
     const userLanguage = detectLanguage(text);
     console.log(`Detected language: ${userLanguage}`);
 
-    // Analyze query complexity for dynamic token allocation
+    // Analyze query complexity for dynamic OUTPUT token allocation
+    // CRITICAL: num_ctx (thinking/context) stays MAXIMIZED - only response length is adjusted
     const historyLen = history?.length || 0;
     const queryAnalysis = analyzeQueryComplexity(text, historyLen);
-    console.log(`Copilot query complexity: ${queryAnalysis.complexity}, suggested tokens: ${queryAnalysis.suggestedMaxTokens}`);
+    console.log(`Copilot query complexity: ${queryAnalysis.complexity}, output_tokens: ${queryAnalysis.suggestedOutputTokens}, num_ctx: MAXIMIZED`);
 
     const baseSystemPrompt = await buildCopilotSystemPrompt(supabase, deployedOrchestrator, deployedAgents.length > 0 ? deployedAgents : undefined, userLanguage);
     
@@ -2129,11 +2126,11 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
     const enrichedSystemPrompt = baseSystemPrompt + clientContextPrompt + dynamicGuidance;
     const copilotPrompt = `${historyContext}\n\nUser: ${text}${contextInfo}\n\nAssistant:`;
 
-    // Call copilot with dynamic token allocation
-    const dynamicMaxTokens = queryAnalysis.suggestedMaxTokens;
-    console.log(`Copilot using dynamic max_tokens: ${dynamicMaxTokens}`);
+    // Call copilot with dynamic OUTPUT token allocation (num_ctx stays MAXIMIZED)
+    const dynamicOutputTokens = queryAnalysis.suggestedOutputTokens;
+    console.log(`Copilot using dynamic output_tokens: ${dynamicOutputTokens}, num_ctx: MAXIMIZED`);
     
-    const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt, { max_tokens: dynamicMaxTokens });
+    const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt, { max_tokens: dynamicOutputTokens });
     const copilotResponse = parseCopilotResponse(copilotRawResponse, source);
 
     // ==========================================

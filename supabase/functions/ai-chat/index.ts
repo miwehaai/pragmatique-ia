@@ -71,10 +71,12 @@ async function checkAndRecordRateLimit(ip: string, functionName: string): Promis
   }
 }
 
-// Analyze query complexity for dynamic token allocation
+// Analyze query complexity for dynamic OUTPUT token allocation
+// Note: Thinking tokens (num_ctx) stay MAXIMIZED - only response length is adjusted
 function analyzeQueryComplexity(prompt: string): {
   complexity: "trivial" | "simple" | "moderate" | "complex";
-  suggestedMaxTokens: number;
+  suggestedOutputTokens: number;
+  responseGuidance: string;
 } {
   const promptLower = prompt.toLowerCase().trim();
   const wordCount = prompt.split(/\s+/).length;
@@ -88,21 +90,37 @@ function analyzeQueryComplexity(prompt: string): {
   ];
   
   if (trivialPatterns.some(p => p.test(promptLower))) {
-    return { complexity: "trivial", suggestedMaxTokens: 100 };
+    return { 
+      complexity: "trivial", 
+      suggestedOutputTokens: 100,
+      responseGuidance: "Réponse ultra-courte (1-2 phrases)."
+    };
   }
   
   // Simple questions
   if (wordCount <= 6) {
-    return { complexity: "simple", suggestedMaxTokens: 256 };
+    return { 
+      complexity: "simple", 
+      suggestedOutputTokens: 256,
+      responseGuidance: "Réponse directe et concise."
+    };
   }
   
   // Complex questions
   if (wordCount > 30 || promptLower.includes("explique") || promptLower.includes("détail")) {
-    return { complexity: "complex", suggestedMaxTokens: 1024 };
+    return { 
+      complexity: "complex", 
+      suggestedOutputTokens: 1024,
+      responseGuidance: "Réponse détaillée autorisée."
+    };
   }
   
   // Moderate by default
-  return { complexity: "moderate", suggestedMaxTokens: 512 };
+  return { 
+    complexity: "moderate", 
+    suggestedOutputTokens: 512,
+    responseGuidance: "Réponse équilibrée."
+  };
 }
 
 const SYSTEM_PROMPT = `Tu es l'assistant virtuel d'ia-partners, une agence spécialisée dans l'accompagnement des PME et ETI dans leur transformation IA.
@@ -230,9 +248,11 @@ serve(async (req) => {
     console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${basicAuth ? 'basic' : 'none'}`);
 
     try {
-      // Analyze complexity for dynamic token allocation
+      // Analyze complexity for dynamic OUTPUT token allocation
+      // CRITICAL: num_ctx (thinking/context) stays MAXIMIZED for deep reasoning
+      // Only num_predict (output length) is adjusted based on query complexity
       const queryAnalysis = analyzeQueryComplexity(message);
-      console.log(`Query complexity: ${queryAnalysis.complexity}, max_tokens: ${queryAnalysis.suggestedMaxTokens}`);
+      console.log(`Query complexity: ${queryAnalysis.complexity}, output_tokens: ${queryAnalysis.suggestedOutputTokens}, num_ctx: MAXIMIZED`);
 
       // Call central Ollama server with Basic authentication
       const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
@@ -247,8 +267,8 @@ serve(async (req) => {
           stream: false,
           options: {
             temperature: 0.7,
-            num_predict: queryAnalysis.suggestedMaxTokens,  // Dynamic based on query
-            num_ctx: 4096,
+            num_predict: queryAnalysis.suggestedOutputTokens,  // Dynamic OUTPUT length
+            num_ctx: 32768,  // MAXIMIZED thinking/context - always full capacity
           }
         }),
       });

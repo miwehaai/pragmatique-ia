@@ -112,11 +112,11 @@ async function updateActivity(supabaseUrl: string, serviceKey: string): Promise<
   }
 }
 
-// Analyze query complexity to dynamically allocate tokens
+// Analyze query complexity for dynamic OUTPUT token allocation
+// CRITICAL: Thinking tokens (num_ctx) stay MAXIMIZED - only response length is adjusted
 function analyzeQueryComplexity(prompt: string, history: any[]): {
   complexity: "trivial" | "simple" | "moderate" | "complex" | "deep";
-  suggestedMaxTokens: number;
-  thinkingRatio: number; // How much of the budget to allocate to reasoning vs output
+  suggestedOutputTokens: number;
   responseGuidance: string;
 } {
   const promptLower = prompt.toLowerCase().trim();
@@ -159,14 +159,12 @@ function analyzeQueryComplexity(prompt: string, history: any[]): {
   if (trivialPatterns.some(p => p.test(promptLower))) {
     return {
       complexity: "trivial",
-      suggestedMaxTokens: 150,
-      thinkingRatio: 0.2, // 80% for quick response
+      suggestedOutputTokens: 150,
       responseGuidance: `## RÉPONSE CONCISE REQUISE
 Ce message est une salutation ou un simple échange social.
 - Réponds en 1-2 phrases maximum
 - Sois chaleureux mais bref
-- Ne développe pas, ne pose pas de questions complexes
-- Garde ta réflexion pour les vraies tâches`,
+- Ne développe pas, ne pose pas de questions complexes`,
     };
   }
   
@@ -174,8 +172,7 @@ Ce message est une salutation ou un simple échange social.
   if (wordCount <= 8 && simplePatterns.some(p => p.test(promptLower))) {
     return {
       complexity: "simple",
-      suggestedMaxTokens: 400,
-      thinkingRatio: 0.3,
+      suggestedOutputTokens: 400,
       responseGuidance: `## RÉPONSE DIRECTE
 Question simple nécessitant une réponse factuelle.
 - Va droit au but en 2-4 phrases
@@ -189,8 +186,7 @@ Question simple nécessitant une réponse factuelle.
   if (hasDeepIndicator || (wordCount > 100 && historyLength > 10)) {
     return {
       complexity: "deep",
-      suggestedMaxTokens: 8000,
-      thinkingRatio: 0.7, // 70% for deep thinking
+      suggestedOutputTokens: 8000,
       responseGuidance: `## RÉFLEXION APPROFONDIE AUTORISÉE
 Cette demande nécessite une analyse en profondeur.
 - Prends le temps de structurer ta réflexion
@@ -205,8 +201,7 @@ Cette demande nécessite une analyse en profondeur.
   if (hasComplexIndicator || wordCount > 50) {
     return {
       complexity: "complex",
-      suggestedMaxTokens: 4000,
-      thinkingRatio: 0.5,
+      suggestedOutputTokens: 4000,
       responseGuidance: `## RÉPONSE STRUCTURÉE
 Cette demande requiert une réponse élaborée.
 - Structure ta réponse avec des sections claires
@@ -218,8 +213,7 @@ Cette demande requiert une réponse élaborée.
   // Moderate by default
   return {
     complexity: "moderate",
-    suggestedMaxTokens: 1500,
-    thinkingRatio: 0.4,
+    suggestedOutputTokens: 1500,
     responseGuidance: `## RÉPONSE ÉQUILIBRÉE
 Ajuste ta réponse à la complexité de la demande.
 - Sois complet mais pas verbeux
@@ -762,9 +756,10 @@ serve(async (req) => {
       agentConfig = agent;
     }
 
-    // Analyze query complexity for dynamic token allocation
+    // Analyze query complexity for dynamic OUTPUT token allocation
+    // CRITICAL: num_ctx (thinking/context) stays MAXIMIZED - only num_predict (output) is adjusted
     const queryAnalysis = analyzeQueryComplexity(prompt, history);
-    console.log(`Query complexity: ${queryAnalysis.complexity}, suggested tokens: ${queryAnalysis.suggestedMaxTokens}, thinking ratio: ${queryAnalysis.thinkingRatio}`);
+    console.log(`Query complexity: ${queryAnalysis.complexity}, output_tokens: ${queryAnalysis.suggestedOutputTokens}, num_ctx: MAXIMIZED`);
 
     // Build enhanced system prompt with dynamic response guidance
     const enhancedSystemPrompt = buildProfessionalSystemPrompt(
@@ -867,7 +862,7 @@ serve(async (req) => {
           const basicAuth = btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`);
 
           // Load agent-specific generation params from model config
-          let genParams = { temperature: 0.7, max_tokens: 4096, num_ctx: 8192 };
+          let genParams = { temperature: 0.7, max_tokens: 4096, num_ctx: 65536 }; // Default: MAXIMIZED context
           if (agentId) {
             const { data: agentModelConfig } = await supabase
               .from("agent_model_configs")
@@ -880,15 +875,16 @@ serve(async (req) => {
               genParams = {
                 temperature: agentModelConfig.custom_params.temperature ?? 0.7,
                 max_tokens: agentModelConfig.custom_params.max_tokens ?? 4096,
-                num_ctx: agentModelConfig.custom_params.num_ctx ?? 8192,
+                // CRITICAL: num_ctx is always MAXIMIZED for deep thinking
+                num_ctx: agentModelConfig.custom_params.num_ctx ?? 65536,
               };
             }
           }
           
-          // Apply dynamic token allocation based on query complexity
-          // For simple queries, reduce max_tokens to encourage concise responses
-          const dynamicMaxTokens = Math.min(genParams.max_tokens, queryAnalysis.suggestedMaxTokens);
-          console.log(`Dynamic max_tokens: ${dynamicMaxTokens} (config: ${genParams.max_tokens}, suggested: ${queryAnalysis.suggestedMaxTokens})`);
+          // Apply dynamic OUTPUT token allocation based on query complexity
+          // CRITICAL: Only response length (num_predict) is adjusted - thinking capacity (num_ctx) stays FULL
+          const dynamicOutputTokens = Math.min(genParams.max_tokens, queryAnalysis.suggestedOutputTokens);
+          console.log(`Dynamic output_tokens: ${dynamicOutputTokens} (config: ${genParams.max_tokens}, suggested: ${queryAnalysis.suggestedOutputTokens}), num_ctx: ${genParams.num_ctx} (FULL)`);
 
           const result = await callOllama(
             aiSettings.ollama_central_endpoint,
@@ -897,8 +893,8 @@ serve(async (req) => {
             basicAuth,
             {
               temperature: genParams.temperature,
-              max_tokens: dynamicMaxTokens,
-              num_ctx: genParams.num_ctx,
+              max_tokens: dynamicOutputTokens,  // Dynamic OUTPUT length only
+              num_ctx: genParams.num_ctx,        // ALWAYS MAXIMIZED for thinking
             }
           );
 
