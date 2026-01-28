@@ -71,6 +71,40 @@ async function checkAndRecordRateLimit(ip: string, functionName: string): Promis
   }
 }
 
+// Analyze query complexity for dynamic token allocation
+function analyzeQueryComplexity(prompt: string): {
+  complexity: "trivial" | "simple" | "moderate" | "complex";
+  suggestedMaxTokens: number;
+} {
+  const promptLower = prompt.toLowerCase().trim();
+  const wordCount = prompt.split(/\s+/).length;
+  
+  // Trivial greetings
+  const trivialPatterns = [
+    /^(bonjour|salut|hello|hi|hey|coucou|bonsoir)[\s!.,?]*$/i,
+    /^(merci|thanks|ok|d'accord|parfait|super)[\s!.,?]*$/i,
+    /^(oui|non|yes|no)[\s!.,?]*$/i,
+    /^(au revoir|bye|à bientôt)[\s!.,?]*$/i,
+  ];
+  
+  if (trivialPatterns.some(p => p.test(promptLower))) {
+    return { complexity: "trivial", suggestedMaxTokens: 100 };
+  }
+  
+  // Simple questions
+  if (wordCount <= 6) {
+    return { complexity: "simple", suggestedMaxTokens: 256 };
+  }
+  
+  // Complex questions
+  if (wordCount > 30 || promptLower.includes("explique") || promptLower.includes("détail")) {
+    return { complexity: "complex", suggestedMaxTokens: 1024 };
+  }
+  
+  // Moderate by default
+  return { complexity: "moderate", suggestedMaxTokens: 512 };
+}
+
 const SYSTEM_PROMPT = `Tu es l'assistant virtuel d'ia-partners, une agence spécialisée dans l'accompagnement des PME et ETI dans leur transformation IA.
 
 RÈGLES IMPORTANTES:
@@ -196,6 +230,10 @@ serve(async (req) => {
     console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${basicAuth ? 'basic' : 'none'}`);
 
     try {
+      // Analyze complexity for dynamic token allocation
+      const queryAnalysis = analyzeQueryComplexity(message);
+      console.log(`Query complexity: ${queryAnalysis.complexity}, max_tokens: ${queryAnalysis.suggestedMaxTokens}`);
+
       // Call central Ollama server with Basic authentication
       const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
         method: "POST",
@@ -209,8 +247,8 @@ serve(async (req) => {
           stream: false,
           options: {
             temperature: 0.7,
-            num_predict: 1024,  // Public chatbot: reasonable default
-            num_ctx: 4096,      // Context window for public chat
+            num_predict: queryAnalysis.suggestedMaxTokens,  // Dynamic based on query
+            num_ctx: 4096,
           }
         }),
       });

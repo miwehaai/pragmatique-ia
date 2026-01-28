@@ -112,6 +112,121 @@ async function updateActivity(supabaseUrl: string, serviceKey: string): Promise<
   }
 }
 
+// Analyze query complexity to dynamically allocate tokens
+function analyzeQueryComplexity(prompt: string, history: any[]): {
+  complexity: "trivial" | "simple" | "moderate" | "complex" | "deep";
+  suggestedMaxTokens: number;
+  thinkingRatio: number; // How much of the budget to allocate to reasoning vs output
+  responseGuidance: string;
+} {
+  const promptLower = prompt.toLowerCase().trim();
+  const wordCount = prompt.split(/\s+/).length;
+  const historyLength = history?.length || 0;
+  
+  // Trivial greetings and acknowledgments
+  const trivialPatterns = [
+    /^(bonjour|salut|hello|hi|hey|coucou|bonsoir)[\s!.,?]*$/i,
+    /^(merci|thanks|ok|d'accord|parfait|super|génial|cool)[\s!.,?]*$/i,
+    /^(oui|non|yes|no)[\s!.,?]*$/i,
+    /^(au revoir|bye|à bientôt|ciao)[\s!.,?]*$/i,
+    /^ça va\s*\??$/i,
+    /^comment (vas-tu|allez-vous|ça va)\s*\??$/i,
+  ];
+  
+  // Simple questions (factual, short answers expected)
+  const simplePatterns = [
+    /^(qu'?est[- ]ce que|c'est quoi|quel est|quelle est)\s+\w+/i,
+    /^(qui est|où est|quand est)\s+/i,
+    /^(comment s'appelle|quel jour|quelle heure)/i,
+  ];
+  
+  // Complex indicators
+  const complexIndicators = [
+    "analyse", "compare", "évalue", "stratégie", "plan", "recommandation",
+    "comment faire pour", "explique en détail", "développe", "argumente",
+    "avantages et inconvénients", "pour et contre", "optimise",
+    "crée", "génère", "rédige", "écris", "produis", "conçois",
+  ];
+  
+  // Deep reasoning indicators
+  const deepIndicators = [
+    "business plan", "audit", "diagnostic complet", "étude de marché",
+    "analyse approfondie", "rapport détaillé", "stratégie complète",
+    "refactorisation", "architecture", "conception système",
+  ];
+  
+  // Check trivial
+  if (trivialPatterns.some(p => p.test(promptLower))) {
+    return {
+      complexity: "trivial",
+      suggestedMaxTokens: 150,
+      thinkingRatio: 0.2, // 80% for quick response
+      responseGuidance: `## RÉPONSE CONCISE REQUISE
+Ce message est une salutation ou un simple échange social.
+- Réponds en 1-2 phrases maximum
+- Sois chaleureux mais bref
+- Ne développe pas, ne pose pas de questions complexes
+- Garde ta réflexion pour les vraies tâches`,
+    };
+  }
+  
+  // Check simple
+  if (wordCount <= 8 && simplePatterns.some(p => p.test(promptLower))) {
+    return {
+      complexity: "simple",
+      suggestedMaxTokens: 400,
+      thinkingRatio: 0.3,
+      responseGuidance: `## RÉPONSE DIRECTE
+Question simple nécessitant une réponse factuelle.
+- Va droit au but en 2-4 phrases
+- Pas de préambules ni de reformulations
+- Réponds directement à la question posée`,
+    };
+  }
+  
+  // Check deep
+  const hasDeepIndicator = deepIndicators.some(ind => promptLower.includes(ind));
+  if (hasDeepIndicator || (wordCount > 100 && historyLength > 10)) {
+    return {
+      complexity: "deep",
+      suggestedMaxTokens: 8000,
+      thinkingRatio: 0.7, // 70% for deep thinking
+      responseGuidance: `## RÉFLEXION APPROFONDIE AUTORISÉE
+Cette demande nécessite une analyse en profondeur.
+- Prends le temps de structurer ta réflexion
+- Décompose le problème en sous-parties
+- Fournis une réponse complète et détaillée
+- La qualité prime sur la concision`,
+    };
+  }
+  
+  // Check complex
+  const hasComplexIndicator = complexIndicators.some(ind => promptLower.includes(ind));
+  if (hasComplexIndicator || wordCount > 50) {
+    return {
+      complexity: "complex",
+      suggestedMaxTokens: 4000,
+      thinkingRatio: 0.5,
+      responseGuidance: `## RÉPONSE STRUCTURÉE
+Cette demande requiert une réponse élaborée.
+- Structure ta réponse avec des sections claires
+- Argumente tes recommandations
+- Fournis des exemples concrets si pertinent`,
+    };
+  }
+  
+  // Moderate by default
+  return {
+    complexity: "moderate",
+    suggestedMaxTokens: 1500,
+    thinkingRatio: 0.4,
+    responseGuidance: `## RÉPONSE ÉQUILIBRÉE
+Ajuste ta réponse à la complexité de la demande.
+- Sois complet mais pas verbeux
+- Concentre-toi sur l'essentiel`,
+  };
+}
+
 // Get workflow/reasoning configuration from agent
 function getReasoningConfig(agentConfig: any): {
   reasoning_mode: string;
@@ -182,11 +297,12 @@ Pour chaque étape, réfléchis profondément avant de passer à la suivante.
 La qualité prime sur la vitesse.`;
 }
 
-// Build a rich system prompt for professional-level agents
+// Build a rich system prompt for professional-level agents with dynamic token allocation
 function buildProfessionalSystemPrompt(
   basePrompt: string,
   agentConfig: any,
-  context: Record<string, any>
+  context: Record<string, any>,
+  queryAnalysis?: ReturnType<typeof analyzeQueryComplexity>
 ): string {
   const modalities = agentConfig?.modalities || ["text"];
   const canRequestFiles = agentConfig?.can_request_files || false;
@@ -198,23 +314,52 @@ function buildProfessionalSystemPrompt(
 
   let enhancedPrompt = basePrompt;
 
-  // Add advanced reasoning mode instructions
-  switch (reasoningConfig.reasoning_mode) {
-    case "chain_of_thought":
-      enhancedPrompt += `\n\n${buildCoTPrompt(reasoningConfig.chain_of_thought_prompt)}`;
-      break;
-    case "self_reflection":
-      enhancedPrompt += `\n\n${buildCoTPrompt()}`;
-      enhancedPrompt += `\n\n${buildSelfCritiquePrompt(reasoningConfig.critique_iterations)}`;
-      break;
-    case "deep_reasoning":
-      enhancedPrompt += `\n\n${buildDeepReasoningPrompt(reasoningConfig.thinking_budget)}`;
-      enhancedPrompt += `\n\n${buildSelfCritiquePrompt(reasoningConfig.critique_iterations)}`;
-      break;
+  // CRITICAL: Add dynamic response guidance based on query complexity
+  if (queryAnalysis) {
+    enhancedPrompt += `\n\n${queryAnalysis.responseGuidance}`;
+    
+    // For trivial/simple queries, skip heavy reasoning modes
+    if (queryAnalysis.complexity === "trivial" || queryAnalysis.complexity === "simple") {
+      // Don't add chain of thought for trivial queries - just respond naturally
+      if (queryAnalysis.complexity === "trivial") {
+        enhancedPrompt += `\n\n⚡ MODE RAPIDE: Réponds directement sans analyse approfondie.`;
+      }
+    } else {
+      // Add advanced reasoning mode instructions for complex queries
+      switch (reasoningConfig.reasoning_mode) {
+        case "chain_of_thought":
+          enhancedPrompt += `\n\n${buildCoTPrompt(reasoningConfig.chain_of_thought_prompt)}`;
+          break;
+        case "self_reflection":
+          enhancedPrompt += `\n\n${buildCoTPrompt()}`;
+          enhancedPrompt += `\n\n${buildSelfCritiquePrompt(reasoningConfig.critique_iterations)}`;
+          break;
+        case "deep_reasoning":
+          enhancedPrompt += `\n\n${buildDeepReasoningPrompt(reasoningConfig.thinking_budget)}`;
+          enhancedPrompt += `\n\n${buildSelfCritiquePrompt(reasoningConfig.critique_iterations)}`;
+          break;
+      }
+    }
+  } else {
+    // Fallback to original behavior if no analysis
+    switch (reasoningConfig.reasoning_mode) {
+      case "chain_of_thought":
+        enhancedPrompt += `\n\n${buildCoTPrompt(reasoningConfig.chain_of_thought_prompt)}`;
+        break;
+      case "self_reflection":
+        enhancedPrompt += `\n\n${buildCoTPrompt()}`;
+        enhancedPrompt += `\n\n${buildSelfCritiquePrompt(reasoningConfig.critique_iterations)}`;
+        break;
+      case "deep_reasoning":
+        enhancedPrompt += `\n\n${buildDeepReasoningPrompt(reasoningConfig.thinking_budget)}`;
+        enhancedPrompt += `\n\n${buildSelfCritiquePrompt(reasoningConfig.critique_iterations)}`;
+        break;
+    }
   }
 
-  // Add professional quality expectations
-  enhancedPrompt += `\n\n## NIVEAU D'EXIGENCE PROFESSIONNEL
+  // Add professional quality expectations (condensed for simple queries)
+  if (!queryAnalysis || queryAnalysis.complexity !== "trivial") {
+    enhancedPrompt += `\n\n## NIVEAU D'EXIGENCE PROFESSIONNEL
 
 Tu dois produire un travail de qualité professionnelle, directement exploitable en production.
 - Tes réponses doivent être structurées, claires et complètes
@@ -222,6 +367,7 @@ Tu dois produire un travail de qualité professionnelle, directement exploitable
 - Tes livrables doivent respecter les standards du métier
 
 `;
+  }
 
   // Add multimodal capabilities
   if (modalities.includes("image_input") || modalities.includes("document_analysis")) {
@@ -616,11 +762,16 @@ serve(async (req) => {
       agentConfig = agent;
     }
 
-    // Build enhanced system prompt
+    // Analyze query complexity for dynamic token allocation
+    const queryAnalysis = analyzeQueryComplexity(prompt, history);
+    console.log(`Query complexity: ${queryAnalysis.complexity}, suggested tokens: ${queryAnalysis.suggestedMaxTokens}, thinking ratio: ${queryAnalysis.thinkingRatio}`);
+
+    // Build enhanced system prompt with dynamic response guidance
     const enhancedSystemPrompt = buildProfessionalSystemPrompt(
       systemPrompt || `Tu es un assistant IA professionnel. Réponds de manière structurée et utile.`,
       agentConfig,
-      context
+      context,
+      queryAnalysis
     );
 
     const startTime = Date.now();
@@ -715,13 +866,40 @@ serve(async (req) => {
 
           const basicAuth = btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`);
 
-          console.log(`Calling Ollama with model: ${selectedModel}, hasImages: ${hasImages}`);
+          // Load agent-specific generation params from model config
+          let genParams = { temperature: 0.7, max_tokens: 4096, num_ctx: 8192 };
+          if (agentId) {
+            const { data: agentModelConfig } = await supabase
+              .from("agent_model_configs")
+              .select("custom_params")
+              .eq("agent_id", agentId)
+              .eq("is_primary", true)
+              .maybeSingle();
+            
+            if (agentModelConfig?.custom_params) {
+              genParams = {
+                temperature: agentModelConfig.custom_params.temperature ?? 0.7,
+                max_tokens: agentModelConfig.custom_params.max_tokens ?? 4096,
+                num_ctx: agentModelConfig.custom_params.num_ctx ?? 8192,
+              };
+            }
+          }
           
+          // Apply dynamic token allocation based on query complexity
+          // For simple queries, reduce max_tokens to encourage concise responses
+          const dynamicMaxTokens = Math.min(genParams.max_tokens, queryAnalysis.suggestedMaxTokens);
+          console.log(`Dynamic max_tokens: ${dynamicMaxTokens} (config: ${genParams.max_tokens}, suggested: ${queryAnalysis.suggestedMaxTokens})`);
+
           const result = await callOllama(
             aiSettings.ollama_central_endpoint,
             selectedModel,
             ollamaMessages,
-            basicAuth
+            basicAuth,
+            {
+              temperature: genParams.temperature,
+              max_tokens: dynamicMaxTokens,
+              num_ctx: genParams.num_ctx,
+            }
           );
 
           if (result.error) {
