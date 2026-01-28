@@ -37,6 +37,7 @@ import { AgentSubAgentsPanel } from "@/components/admin/AgentSubAgentsPanel";
 import { EnhancedDeploymentsTab } from "@/components/admin/EnhancedDeploymentsTab";
 import { TeamMonitoringDialog } from "@/components/admin/team-monitoring";
 import { AgentTrainingDialog } from "@/components/admin/AgentTrainingDialog";
+import { LiveExecutionViewer } from "@/components/admin/live-execution";
 import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
 import {
   Bot,
@@ -329,7 +330,7 @@ export default function AdminAIStudioUnified() {
   const [showUnifiedEditor, setShowUnifiedEditor] = useState(false);
   const [unifiedEditorAgentId, setUnifiedEditorAgentId] = useState<string | null>(null);
   const [wizardCrew, setWizardCrew] = useState<Crew | null>(null);
-  const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "agents" | "servers">("health");
+  const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "live" | "agents" | "servers">("health");
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
   const [mergedCrewName, setMergedCrewName] = useState("");
   const [mergedCrewDescription, setMergedCrewDescription] = useState("");
@@ -1853,6 +1854,15 @@ export default function AdminAIStudioUnified() {
               Santé
             </Button>
             <Button
+              variant={monitoringSubTab === "live" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setMonitoringSubTab("live")}
+              className="gap-2"
+            >
+              <Eye className="w-4 h-4" />
+              Live
+            </Button>
+            <Button
               variant={monitoringSubTab === "agents" ? "default" : "ghost"}
               size="sm"
               onClick={() => setMonitoringSubTab("agents")}
@@ -1874,6 +1884,12 @@ export default function AdminAIStudioUnified() {
           
           {monitoringSubTab === "health" ? (
             <AgentHealthPanel />
+          ) : monitoringSubTab === "live" ? (
+            <LiveExecutionViewer 
+              showHeader={true}
+              showFilters={true}
+              defaultExpanded={true}
+            />
           ) : monitoringSubTab === "agents" ? (
             <AgentMonitoringPanel isAdmin={true} />
           ) : (
