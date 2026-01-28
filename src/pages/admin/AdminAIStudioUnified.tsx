@@ -39,7 +39,7 @@ import { TeamMonitoringDialog } from "@/components/admin/team-monitoring";
 import { AgentTrainingDialog } from "@/components/admin/AgentTrainingDialog";
 import { LiveExecutionViewer } from "@/components/admin/live-execution";
 import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
-import { ProChatInterface } from "@/components/chat/ProChatInterface";
+import { DiscussionPanel } from "@/components/admin/DiscussionPanel";
 import {
   Bot,
   Plus,
@@ -343,16 +343,6 @@ export default function AdminAIStudioUnified() {
   const [editingTeamData, setEditingTeamData] = useState<Crew | null>(null);
   const [monitoringCrew, setMonitoringCrew] = useState<{ id: string; name: string } | null>(null);
   const [trainingAgent, setTrainingAgent] = useState<{ id: string; name: string } | null>(null);
-  
-  // Chat state for inline chat in Discussion tab
-  const [chatTarget, setChatTarget] = useState<{
-    type: "crew" | "agent";
-    id: string;
-    name: string;
-    crewId?: string;
-    agentId?: string;
-    clientId?: string;
-  } | null>(null);
   
   // Query to fetch agents when editing a team
   const { data: editingTeamAgents = [] } = useQuery({
@@ -1714,203 +1704,10 @@ export default function AdminAIStudioUnified() {
 
         {/* ==================== CHAT TAB ==================== */}
         <TabsContent value="chat" className="h-[calc(100vh-16rem)]">
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-            {/* Left sidebar - Entity selector */}
-            <div className="lg:col-span-1 flex flex-col gap-3">
-              <Card className="flex-1 flex flex-col overflow-hidden">
-                <CardHeader className="pb-2 shrink-0">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <Users className="w-4 h-4" />
-                    Équipes
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex-1 overflow-hidden p-2">
-                  <ScrollArea className="h-full">
-                    {crewDeployments.length === 0 ? (
-                      <div className="text-center py-6 text-muted-foreground">
-                        <Users className="w-6 h-6 mx-auto mb-2 opacity-50" />
-                        <p className="text-xs">Aucune équipe déployée</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        {crewDeployments.map((deployment: any) => {
-                          const clientData = Array.isArray(deployment.clients) ? deployment.clients[0] : deployment.clients;
-                          const isInternal = !deployment.client_id || deployment.status === "internal";
-                          const isSelected = chatTarget?.type === "crew" && chatTarget.id === deployment.id;
-                          
-                          return (
-                            <div
-                              key={deployment.id}
-                              onClick={() => {
-                                setChatTarget({
-                                  type: "crew",
-                                  id: deployment.id,
-                                  name: deployment.nom,
-                                  crewId: deployment.source_crew_id || deployment.id,
-                                  clientId: deployment.client_id || undefined,
-                                });
-                              }}
-                              className={cn(
-                                "p-2 rounded-lg border cursor-pointer transition-all",
-                                isSelected
-                                  ? "border-primary bg-primary/10 ring-1 ring-primary"
-                                  : isInternal
-                                  ? "hover:border-primary/50 hover:bg-primary/5"
-                                  : "hover:border-green-500/50 hover:bg-green-500/5"
-                              )}
-                            >
-                              <div className="flex items-center gap-2">
-                                <div className={cn(
-                                  "w-7 h-7 rounded-full flex items-center justify-center shrink-0",
-                                  isInternal ? "bg-primary/20" : "bg-green-500/20"
-                                )}>
-                                  {isInternal ? (
-                                    <Building2 className="w-3.5 h-3.5 text-primary" />
-                                  ) : (
-                                    <Globe className="w-3.5 h-3.5 text-green-600" />
-                                  )}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <h4 className="font-medium text-xs truncate">{deployment.nom}</h4>
-                                  <p className="text-[10px] text-muted-foreground truncate">
-                                    {isInternal ? "IA Partners" : clientData?.nom_entreprise || "Client"}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </ScrollArea>
-                </CardContent>
-              </Card>
-
-              <Card className="flex-1 flex flex-col overflow-hidden">
-                <CardHeader className="pb-2 shrink-0">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <Bot className="w-4 h-4" />
-                    Agents
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex-1 overflow-hidden p-2">
-                  <ScrollArea className="h-full">
-                    {deployments.filter((d: any) => d.actif && !d.killswitch_activated).length === 0 ? (
-                      <div className="text-center py-6 text-muted-foreground">
-                        <Bot className="w-6 h-6 mx-auto mb-2 opacity-50" />
-                        <p className="text-xs">Aucun agent actif</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        {deployments.filter((d: any) => d.actif && !d.killswitch_activated).map((d: any) => {
-                          const clientData = Array.isArray(d.clients) ? d.clients[0] : d.clients;
-                          const isInternal = !d.client_id;
-                          const isSelected = chatTarget?.type === "agent" && chatTarget.id === d.id;
-                          
-                          return (
-                            <div
-                              key={d.id}
-                              onClick={() => {
-                                setChatTarget({
-                                  type: "agent",
-                                  id: d.id,
-                                  name: d.nom,
-                                  agentId: d.source_agent_id || d.id,
-                                  clientId: d.client_id || undefined,
-                                });
-                              }}
-                              className={cn(
-                                "p-2 rounded-lg border cursor-pointer transition-all flex items-center gap-2",
-                                isSelected
-                                  ? "border-primary bg-primary/10 ring-1 ring-primary"
-                                  : isInternal
-                                  ? "hover:border-primary/50 hover:bg-primary/5"
-                                  : "hover:border-green-500/50 hover:bg-green-500/5"
-                              )}
-                            >
-                              <Bot className={cn("w-3.5 h-3.5 shrink-0", isInternal ? "text-primary" : "text-green-600")} />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-xs font-medium truncate">{d.nom}</p>
-                                <p className="text-[10px] text-muted-foreground truncate">
-                                  {isInternal ? "Interne" : clientData?.nom_entreprise?.slice(0, 12) || "Externe"}
-                                </p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </ScrollArea>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Right side - Chat interface */}
-            <div className="lg:col-span-3 h-full">
-              {chatTarget ? (
-                <Card className="h-full flex flex-col overflow-hidden">
-                  <CardHeader className="pb-2 shrink-0 border-b">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        {chatTarget.type === "crew" ? (
-                          <Users className="w-4 h-4 text-primary" />
-                        ) : (
-                          <Bot className="w-4 h-4 text-primary" />
-                        )}
-                        {chatTarget.name}
-                      </CardTitle>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setChatTarget(null)}
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex-1 overflow-hidden p-0">
-                    <ProChatInterface
-                      key={chatTarget.id}
-                      agentId={chatTarget.agentId}
-                      crewId={chatTarget.crewId}
-                      clientId={chatTarget.clientId}
-                      agentName={chatTarget.name}
-                      className="h-full"
-                    />
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card className="h-full flex items-center justify-center">
-                  <div className="text-center p-8">
-                    <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                      <MessagesSquare className="w-8 h-8 text-primary" />
-                    </div>
-                    <h3 className="text-lg font-semibold mb-2">Sélectionnez une entité</h3>
-                    <p className="text-sm text-muted-foreground max-w-md">
-                      Choisissez une équipe ou un agent déployé dans la liste à gauche pour démarrer une conversation.
-                    </p>
-                    <div className="mt-6 grid grid-cols-3 gap-3 max-w-sm mx-auto">
-                      <div className="p-3 rounded-lg bg-muted/50 text-center">
-                        <Users className="w-5 h-5 mx-auto text-primary mb-1" />
-                        <p className="text-lg font-bold">{crewDeployments.length}</p>
-                        <p className="text-[10px] text-muted-foreground">Équipes</p>
-                      </div>
-                      <div className="p-3 rounded-lg bg-muted/50 text-center">
-                        <Bot className="w-5 h-5 mx-auto text-primary mb-1" />
-                        <p className="text-lg font-bold">{deployments.filter((d: any) => d.actif && !d.killswitch_activated).length}</p>
-                        <p className="text-[10px] text-muted-foreground">Agents</p>
-                      </div>
-                      <div className="p-3 rounded-lg bg-muted/50 text-center">
-                        <ListChecks className="w-5 h-5 mx-auto text-primary mb-1" />
-                        <p className="text-lg font-bold">{executions.filter(e => e.status === "completed").length}</p>
-                        <p className="text-[10px] text-muted-foreground">Exécutions</p>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              )}
-            </div>
-          </div>
+          <DiscussionPanel
+            crewDeployments={crewDeployments}
+            agentDeployments={deployments}
+          />
         </TabsContent>
 
         {/* ==================== MONITORING TAB ==================== */}
