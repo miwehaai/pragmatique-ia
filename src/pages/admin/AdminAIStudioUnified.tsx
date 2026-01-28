@@ -541,9 +541,10 @@ export default function AdminAIStudioUnified() {
           client_id,
           source_crew_id,
           clients(nom_entreprise),
-          crews:source_crew_id(objectif, use_memory)
+          crews:source_crew_id(objectif, use_memory),
+          crew_deployment_members(id)
         `)
-        .or("actif.eq.true,status.eq.internal")
+        .eq("actif", true)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data || [];
