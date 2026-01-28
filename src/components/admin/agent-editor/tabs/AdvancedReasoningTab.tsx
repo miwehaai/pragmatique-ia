@@ -4,10 +4,13 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "sonner";
 import {
   Brain, ArrowRight, RotateCcw, MessageSquare, CheckCircle2,
-  Sparkles, AlertTriangle, ShieldCheck, Info, Lightbulb, Eye
+  Sparkles, AlertTriangle, ShieldCheck, Info, Lightbulb, Eye,
+  Briefcase, Palette, Headphones, Code, Zap
 } from "lucide-react";
 import type { AgentFormData } from "../AgentUnifiedEditor";
 
@@ -48,6 +51,78 @@ const REASONING_MODES = [
     description: "Planification → Exécution → Vérification → Critique → Raffinement",
     badge: "Expert",
     badgeColor: "bg-amber-500/10 text-amber-600",
+  },
+];
+
+// Profils métier pré-configurés
+const BUSINESS_PROFILES = [
+  {
+    id: "analytical",
+    label: "Analytique",
+    icon: Briefcase,
+    description: "Finance, Audit, Data - Précision et rigueur maximales",
+    color: "text-blue-600 bg-blue-500/10",
+    config: {
+      reasoning_mode: "deep_reasoning",
+      thinking_budget: 8,
+      enable_self_critique: true,
+      critique_iterations: 3,
+      max_iterations: 15,
+      steps: ["planification", "execution", "verification", "critique", "refinement", "output"],
+      allow_loops: true,
+      show_reasoning: false,
+    },
+  },
+  {
+    id: "creative",
+    label: "Créatif",
+    icon: Palette,
+    description: "Marketing, Design, Contenu - Liberté et inspiration",
+    color: "text-purple-600 bg-purple-500/10",
+    config: {
+      reasoning_mode: "self_reflection",
+      thinking_budget: 6,
+      enable_self_critique: true,
+      critique_iterations: 2,
+      max_iterations: 8,
+      steps: ["reasoning", "output", "critique", "refinement"],
+      allow_loops: true,
+      show_reasoning: false,
+    },
+  },
+  {
+    id: "support",
+    label: "Support",
+    icon: Headphones,
+    description: "Service client, FAQ, Assistance - Rapidité et clarté",
+    color: "text-green-600 bg-green-500/10",
+    config: {
+      reasoning_mode: "chain_of_thought",
+      thinking_budget: 3,
+      enable_self_critique: false,
+      critique_iterations: 1,
+      max_iterations: 3,
+      steps: ["reasoning", "output"],
+      allow_loops: false,
+      show_reasoning: false,
+    },
+  },
+  {
+    id: "technical",
+    label: "Technique",
+    icon: Code,
+    description: "Dev, Ops, Infrastructure - Précision et vérification",
+    color: "text-amber-600 bg-amber-500/10",
+    config: {
+      reasoning_mode: "deep_reasoning",
+      thinking_budget: 7,
+      enable_self_critique: true,
+      critique_iterations: 2,
+      max_iterations: 12,
+      steps: ["planification", "execution", "verification", "critique", "refinement", "output"],
+      allow_loops: true,
+      show_reasoning: true, // Les techs veulent voir le raisonnement
+    },
   },
 ];
 
@@ -118,6 +193,20 @@ export function AdvancedReasoningTab({ formData, updateForm }: AdvancedReasoning
     
     updateWorkflow(modeConfigs[mode] || modeConfigs.direct);
   };
+
+  const applyBusinessProfile = (profileId: string) => {
+    const profile = BUSINESS_PROFILES.find(p => p.id === profileId);
+    if (profile) {
+      updateWorkflow(profile.config);
+      toast.success(`Profil "${profile.label}" appliqué`);
+    }
+  };
+
+  // Detect current profile match
+  const currentProfile = BUSINESS_PROFILES.find(
+    p => p.config.reasoning_mode === advancedConfig.reasoning_mode &&
+         p.config.thinking_budget === advancedConfig.thinking_budget
+  );
 
   return (
     <div className="space-y-6">
@@ -194,6 +283,50 @@ export function AdvancedReasoningTab({ formData, updateForm }: AdvancedReasoning
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Profils métier pré-configurés */}
+      <Card className="border-primary/20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Zap className="w-5 h-5 text-primary" />
+            Profils métier
+            {currentProfile && (
+              <Badge variant="secondary" className={currentProfile.color}>
+                {currentProfile.label} actif
+              </Badge>
+            )}
+          </CardTitle>
+          <CardDescription>
+            Appliquez une configuration optimisée selon le domaine d'activité de l'agent
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {BUSINESS_PROFILES.map((profile) => {
+              const Icon = profile.icon;
+              const isActive = currentProfile?.id === profile.id;
+              return (
+                <Button
+                  key={profile.id}
+                  variant={isActive ? "default" : "outline"}
+                  className={`h-auto flex-col items-start p-4 gap-2 ${
+                    isActive ? "" : "hover:border-primary/50"
+                  }`}
+                  onClick={() => applyBusinessProfile(profile.id)}
+                >
+                  <div className="flex items-center gap-2 w-full">
+                    <Icon className={`w-4 h-4 ${isActive ? "" : profile.color.split(" ")[0]}`} />
+                    <span className="font-medium text-sm">{profile.label}</span>
+                  </div>
+                  <p className="text-xs text-left opacity-70 line-clamp-2">
+                    {profile.description}
+                  </p>
+                </Button>
+              );
+            })}
+          </div>
         </CardContent>
       </Card>
 
