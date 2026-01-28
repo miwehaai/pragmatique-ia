@@ -572,15 +572,22 @@ Pour mieux vous accompagner, j'ai quelques questions :`;
   return { reply, questions };
 }
 
-// Generate image using Lovable AI (fallback for Ollama which doesn't generate images)
-async function generateImage(prompt: string): Promise<string | null> {
+// Generate image using Lovable AI and store in Supabase Storage
+// Returns: { base64: string, storedUrl: string | null } - storedUrl is signed URL for external access (WhatsApp)
+async function generateImage(
+  prompt: string,
+  supabase?: any,
+  metadata?: { agentId?: string; clientId?: string; crewId?: string }
+): Promise<{ base64: string | null; storedUrl: string | null }> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) {
     console.log("LOVABLE_API_KEY not available for image generation");
-    return null;
+    return { base64: null, storedUrl: null };
   }
 
   try {
+    console.log(`Generating image with Lovable AI: ${prompt.slice(0, 80)}...`);
+    
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -594,14 +601,103 @@ async function generateImage(prompt: string): Promise<string | null> {
       }),
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.error(`Image generation failed: ${response.status}`);
+      return { base64: null, storedUrl: null };
+    }
 
     const data = await response.json();
-    const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-    return imageUrl || null;
+    const base64DataUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    
+    if (!base64DataUrl) {
+      console.log("No image in response");
+      return { base64: null, storedUrl: null };
+    }
+
+    console.log("Image generated successfully, storing to bucket...");
+    
+    // If no supabase client provided, return base64 only
+    if (!supabase) {
+      return { base64: base64DataUrl, storedUrl: null };
+    }
+
+    // Extract base64 data and mime type
+    const matches = base64DataUrl.match(/^data:([^;]+);base64,(.+)$/);
+    if (!matches) {
+      console.log("Invalid base64 format, returning as-is");
+      return { base64: base64DataUrl, storedUrl: null };
+    }
+    
+    const mimeType = matches[1];
+    const base64Data = matches[2];
+    const extension = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg";
+    
+    // Generate unique filename
+    const timestamp = Date.now();
+    const randomId = Math.random().toString(36).substring(2, 10);
+    const clientFolder = metadata?.clientId || "global";
+    const fileName = `${clientFolder}/${timestamp}-${randomId}.${extension}`;
+    
+    // Convert base64 to Uint8Array for upload
+    const binaryString = atob(base64Data);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+
+    // Upload to ai_images bucket
+    const { data: uploadData, error: uploadError } = await supabase.storage
+      .from("ai_images")
+      .upload(fileName, bytes, {
+        contentType: mimeType,
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error("Failed to upload image to storage:", uploadError);
+      // Fallback: return base64 only
+      return { base64: base64DataUrl, storedUrl: null };
+    }
+
+    console.log(`Image stored at: ai_images/${fileName}`);
+
+    // Create 24h signed URL for external access (WhatsApp/Twilio)
+    const { data: signedData, error: signedError } = await supabase.storage
+      .from("ai_images")
+      .createSignedUrl(fileName, 86400); // 24 hours
+
+    if (signedError) {
+      console.error("Failed to create signed URL:", signedError);
+      return { base64: base64DataUrl, storedUrl: null };
+    }
+
+    console.log(`Signed URL created (24h validity): ${signedData.signedUrl.slice(0, 80)}...`);
+
+    // Log to generated_images table for tracking
+    try {
+      await supabase.from("generated_images").insert({
+        agent_id: metadata?.agentId || null,
+        client_id: metadata?.clientId || null,
+        crew_id: metadata?.crewId || null,
+        prompt: prompt.slice(0, 1000),
+        workflow_name: "lovable-ai-gemini",
+        image_url: signedData.signedUrl,
+        storage_path: fileName,
+        status: "completed",
+        generation_time_ms: Date.now() - timestamp,
+      });
+    } catch (logError) {
+      console.warn("Failed to log generated image:", logError);
+    }
+
+    return { 
+      base64: base64DataUrl, 
+      storedUrl: signedData.signedUrl 
+    };
   } catch (e) {
     console.error("Image generation error:", e);
-    return null;
+    return { base64: null, storedUrl: null };
   }
 }
 
@@ -1116,6 +1212,18 @@ serve(async (req) => {
 
     // Parse agent response for special commands
     const parsedResponse = parseAgentResponse(rawReply);
+    
+    // ALSO parse the original user prompt for [GENERATE_IMAGE:] commands
+    // This allows direct image generation requests from users
+    const userImageRegex = /\[GENERATE_IMAGE:\s*([^\]]+)\]/gi;
+    let userImageMatch;
+    while ((userImageMatch = userImageRegex.exec(prompt)) !== null) {
+      const userImagePrompt = userImageMatch[1].trim();
+      if (!parsedResponse.imageGenerations.includes(userImagePrompt)) {
+        parsedResponse.imageGenerations.push(userImagePrompt);
+        console.log(`User requested image generation: ${userImagePrompt.slice(0, 50)}...`);
+      }
+    }
 
     // Extract multimodal config from agent
     const multimodalConfig: AgentMultimodalConfig = {
@@ -1131,13 +1239,15 @@ serve(async (req) => {
     };
 
     // Generate requested images
+    // generatedImages: base64 for UI display, generatedImageUrls: signed URLs for external (WhatsApp)
     const generatedImages: string[] = [];
-    const pendingValidationImages: Array<{ prompt: string; imageUrl: string }> = [];
+    const generatedImageUrls: string[] = [];
+    const pendingValidationImages: Array<{ prompt: string; imageUrl: string; storedUrl?: string }> = [];
 
     for (const imagePrompt of parsedResponse.imageGenerations) {
-      // Check if agent can generate images
+      // Check if agent can generate images OR global multimodal is enabled
       if (!multimodalConfig.image_generation_enabled && !aiSettings.multimodal_enabled) {
-        console.log("Image generation disabled for this agent");
+        console.log("Image generation disabled for this agent and globally");
         continue;
       }
 
@@ -1149,7 +1259,7 @@ serve(async (req) => {
       console.log(`Generating image: ${enhancedPrompt.slice(0, 50)}...`);
       
       // Try ComfyUI first if enabled, fallback to Lovable AI
-      let imageUrl: string | null = null;
+      let imageResult: { base64: string | null; storedUrl: string | null } = { base64: null, storedUrl: null };
       
       if (aiSettings.comfyui_enabled && aiSettings.multimodal_enabled) {
         // ComfyUI integration would go here
@@ -1157,36 +1267,30 @@ serve(async (req) => {
         console.log("ComfyUI enabled but using Lovable AI for image generation");
       }
       
-      // Use Lovable AI for image generation
-      imageUrl = await generateImage(enhancedPrompt);
+      // Use Lovable AI for image generation with storage
+      imageResult = await generateImage(enhancedPrompt, supabase, {
+        agentId: agentId || undefined,
+        clientId: clientId || undefined,
+        crewId: crewId || undefined,
+      });
       
-      if (imageUrl) {
+      if (imageResult.base64) {
         // Check if human validation is required
         if (multimodalConfig.requires_human_validation && 
             (multimodalConfig.validation_types?.includes("image_generation") || multimodalConfig.validation_types?.length === 0)) {
-          // Save to generated_images table with pending status
-          const { data: savedImage, error: saveError } = await supabase
-            .from("generated_images")
-            .insert({
-              agent_id: agentId || null,
-              client_id: clientId || null,
-              crew_id: crewId || null,
-              prompt: enhancedPrompt,
-              workflow_name: multimodalConfig.comfyui_workflows?.[0] || "txt2img",
-              image_url: imageUrl,
-              status: "pending",
-              generation_time_ms: Date.now() - startTime,
-            })
-            .select()
-            .single();
-
-          if (!saveError && savedImage) {
-            pendingValidationImages.push({ prompt: enhancedPrompt, imageUrl });
-            console.log(`Image saved for validation: ${savedImage.id}`);
-          }
+          // Image already saved by generateImage, just track for validation
+          pendingValidationImages.push({ 
+            prompt: enhancedPrompt, 
+            imageUrl: imageResult.base64,
+            storedUrl: imageResult.storedUrl || undefined,
+          });
+          console.log(`Image pending validation`);
         } else {
           // No validation required, add directly to response
-          generatedImages.push(imageUrl);
+          generatedImages.push(imageResult.base64);
+          if (imageResult.storedUrl) {
+            generatedImageUrls.push(imageResult.storedUrl);
+          }
         }
       }
     }
@@ -1230,6 +1334,7 @@ serve(async (req) => {
         reply: parsedResponse.reply,
         fileRequests: parsedResponse.fileRequests,
         generatedImages,
+        generatedImageUrls, // Signed URLs for external access (WhatsApp/Twilio)
         pendingValidationImages,
         deliverables: parsedResponse.deliverables,
         questions: parsedResponse.questions,
@@ -1244,6 +1349,7 @@ serve(async (req) => {
           latencyMs,
           attachmentsProcessed: attachments.length,
           multimodalEnabled: aiSettings.multimodal_enabled,
+          imagesStoredCount: generatedImageUrls.length,
         },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
