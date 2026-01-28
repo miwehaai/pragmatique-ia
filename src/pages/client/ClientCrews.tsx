@@ -12,8 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Users, Play, Clock, CheckCircle, XCircle, Loader2, History, Eye, MessagesSquare } from "lucide-react";
+import { Users, Play, Clock, CheckCircle, XCircle, Loader2, History, Eye, MessagesSquare, Activity } from "lucide-react";
 import { ClientTeamChatDialog } from "@/components/client/TeamChatDialog";
+import { ClientTeamMonitor } from "@/components/client/ClientTeamMonitor";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -51,6 +52,7 @@ export default function ClientCrews() {
   const [isChatDialogOpen, setIsChatDialogOpen] = useState(false);
   const [selectedExecution, setSelectedExecution] = useState<Execution | null>(null);
   const [inputValues, setInputValues] = useState<Record<string, string>>({});
+  const [monitoringCrew, setMonitoringCrew] = useState<{ id: string; name: string } | null>(null);
 
   // Fetch crews for the client
   const { data: crews = [], isLoading: crewsLoading } = useQuery({
@@ -246,8 +248,13 @@ export default function ClientCrews() {
                         <Button size="sm" variant="outline" onClick={() => {
                           setSelectedCrew(crew);
                           setIsChatDialogOpen(true);
-                        }}>
+                        }} title="Discuter">
                           <MessagesSquare className="h-4 w-4" />
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => {
+                          setMonitoringCrew({ id: crew.id, name: crew.nom_crew });
+                        }} title="Monitoring en direct">
+                          <Activity className="h-4 w-4 text-green-500" />
                         </Button>
                         <DialogContent>
                           <DialogHeader>
@@ -518,6 +525,16 @@ export default function ClientCrews() {
         crew={selectedCrew}
         clientId={clientUser?.client_id || ""}
       />
+
+      {/* Team Monitoring Dialog */}
+      {monitoringCrew && (
+        <ClientTeamMonitor
+          crewDeploymentId={monitoringCrew.id}
+          crewName={monitoringCrew.name}
+          open={!!monitoringCrew}
+          onOpenChange={(open) => !open && setMonitoringCrew(null)}
+        />
+      )}
     </div>
   );
 }

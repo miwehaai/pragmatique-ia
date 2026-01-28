@@ -35,6 +35,7 @@ import { DeploymentsDashboard } from "@/components/admin/DeploymentsDashboard";
 import { SubAgentsManager } from "@/components/admin/SubAgentsManager";
 import { AgentSubAgentsPanel } from "@/components/admin/AgentSubAgentsPanel";
 import { EnhancedDeploymentsTab } from "@/components/admin/EnhancedDeploymentsTab";
+import { TeamMonitoringDialog } from "@/components/admin/team-monitoring";
 import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
 import {
   Bot,
@@ -331,6 +332,7 @@ export default function AdminAIStudioUnified() {
   const [mergedCrewName, setMergedCrewName] = useState("");
   const [mergedCrewDescription, setMergedCrewDescription] = useState("");
   const [editingTeamData, setEditingTeamData] = useState<Crew | null>(null);
+  const [monitoringCrew, setMonitoringCrew] = useState<{ id: string; name: string } | null>(null);
   
   // Query to fetch agents when editing a team
   const { data: editingTeamAgents = [] } = useQuery({
@@ -1569,6 +1571,21 @@ export default function AdminAIStudioUnified() {
                       }} title="Discuter avec l'équipe">
                         <MessagesSquare className="w-4 h-4" />
                       </Button>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => setMonitoringCrew({ id: crew.id, name: crew.nom })}
+                              title="Monitoring en direct"
+                            >
+                              <Activity className="w-4 h-4 text-green-500" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Monitoring en temps réel de l'équipe</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                       <Button variant="outline" size="sm" onClick={() => {
                         setEditingTeamData(crew);
                         setShowAITeamDesigner(true);
@@ -3738,6 +3755,16 @@ Réponds de manière professionnelle et structurée.`;
           setUnifiedEditorAgentId(null);
         }}
       />
+
+      {/* Team Live Monitoring Dialog */}
+      {monitoringCrew && (
+        <TeamMonitoringDialog
+          crewId={monitoringCrew.id}
+          crewName={monitoringCrew.name}
+          open={!!monitoringCrew}
+          onOpenChange={(open) => !open && setMonitoringCrew(null)}
+        />
+      )}
     </div>
   );
 }

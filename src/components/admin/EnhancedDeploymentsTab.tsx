@@ -10,6 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { DeployedEntityEditor } from "./DeployedEntityEditor";
 import { DeploymentSubAgentsPanel } from "./DeploymentSubAgentsPanel";
 import { AgentUnifiedEditor } from "./agent-editor/AgentUnifiedEditor";
+import { TeamMonitoringDialog } from "./team-monitoring/TeamMonitoringDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +39,7 @@ import {
   Play,
   Trash2,
   Settings,
+  Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +58,11 @@ export function EnhancedDeploymentsTab() {
     name: string;
   } | null>(null);
   const [unifiedEditorDeploymentId, setUnifiedEditorDeploymentId] = useState<string | null>(null);
+  const [monitoringCrew, setMonitoringCrew] = useState<{
+    id: string;
+    name: string;
+    sourceCrewId: string;
+  } | null>(null);
 
   const toggleGroupExpanded = (groupKey: string) => {
     setExpandedGroups((prev) => {
@@ -610,6 +617,19 @@ export function EnhancedDeploymentsTab() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
+                            onClick={() => setMonitoringCrew({
+                              id: deployment.id,
+                              name: deployment.nom,
+                              sourceCrewId: deployment.source_crew_id,
+                            })}
+                            title="Monitoring en direct"
+                          >
+                            <Activity className="w-4 h-4 text-green-500" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
                             onClick={() => setEditingEntity({
                               type: "crew",
                               id: deployment.id,
@@ -669,6 +689,16 @@ export function EnhancedDeploymentsTab() {
           setUnifiedEditorDeploymentId(null);
         }}
       />
+
+      {/* Team Live Monitoring Dialog */}
+      {monitoringCrew && (
+        <TeamMonitoringDialog
+          crewId={monitoringCrew.sourceCrewId}
+          crewName={monitoringCrew.name}
+          open={!!monitoringCrew}
+          onOpenChange={(open) => !open && setMonitoringCrew(null)}
+        />
+      )}
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteDialog} onOpenChange={() => setDeleteDialog(null)}>
