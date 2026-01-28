@@ -94,6 +94,13 @@ export interface AgentFormData {
     max_iterations: number;
     human_in_the_loop: boolean;
     delegation_enabled: boolean;
+    // Advanced reasoning
+    reasoning_mode?: "direct" | "chain_of_thought" | "self_reflection" | "deep_reasoning";
+    thinking_budget?: number;
+    enable_self_critique?: boolean;
+    critique_iterations?: number;
+    chain_of_thought_prompt?: string;
+    show_reasoning?: boolean;
   };
   
   // Deployment (runtime only, read from deployments)
@@ -169,11 +176,18 @@ const defaultFormData: AgentFormData = {
   knowledge_sources: [],
   workflow_config: {
     process_type: "sequential",
-    steps: ["planification", "execution", "verification", "refinement", "output"],
-    allow_loops: true,
+    steps: ["reasoning", "output"],
+    allow_loops: false,
     max_iterations: 3,
     human_in_the_loop: false,
     delegation_enabled: true,
+    // Advanced reasoning defaults - Chain-of-Thought par défaut
+    reasoning_mode: "chain_of_thought",
+    thinking_budget: 5,
+    enable_self_critique: false,
+    critique_iterations: 2,
+    chain_of_thought_prompt: "",
+    show_reasoning: false,
   },
   deployment_config: {
     environment: "sovereign",

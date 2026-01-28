@@ -20,7 +20,9 @@ const AGENT_SYNC_FIELDS = [
   'can_request_files', 'can_generate_images', 'expertise_level', 'output_format',
   'required_context', 'domaine_fonctionnel', 'agent_type',
   // Memory and learning capabilities
-  'use_memory', 'memory_type', 'memory_config', 'learning_enabled', 'learning_config'
+  'use_memory', 'memory_type', 'memory_config', 'learning_enabled', 'learning_config',
+  // Advanced reasoning and workflow - AUTO-SYNC
+  'workflow_config', 'guardrails_config',
 ];
 
 // Fields to sync from crew template to crew_deployments
