@@ -1657,7 +1657,7 @@ export default function AdminAIStudioUnified() {
                         <p className="text-xs mt-1">Déployez une équipe depuis l'onglet "Déploiements"</p>
                       </div>
                     ) : (
-                      <div className="space-y-2">
+                        <div className="space-y-2">
                         {crewDeployments.map((deployment: any) => {
                           const clientData = Array.isArray(deployment.clients) ? deployment.clients[0] : deployment.clients;
                           const crewData = Array.isArray(deployment.crews) ? deployment.crews[0] : deployment.crews;
@@ -1684,35 +1684,61 @@ export default function AdminAIStudioUnified() {
                                 setShowTeamChatDialog(true);
                               }}
                               className={cn(
-                                "p-3 rounded-lg border cursor-pointer transition-all hover:bg-muted/50",
-                                "flex items-center gap-3"
+                                "p-3 rounded-lg border cursor-pointer transition-all hover:shadow-md",
+                                isInternal ? "hover:border-primary/50 bg-primary/5" : "hover:border-green-500/50 bg-green-500/5"
                               )}
                             >
-                              <div className={cn(
-                                "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                                isInternal ? "bg-primary/10" : "bg-green-500/10"
-                              )}>
-                                <Users className={cn("w-5 h-5", isInternal ? "text-primary" : "text-green-600")} />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <h4 className="font-medium text-sm truncate">{deployment.nom}</h4>
-                                  {deployment.actif ? (
-                                    <Badge variant="default" className="shrink-0 text-xs">Actif</Badge>
+                              <div className="flex items-center gap-3">
+                                <div className={cn(
+                                  "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                                  isInternal ? "bg-primary/20" : "bg-green-500/20"
+                                )}>
+                                  {isInternal ? (
+                                    <Building2 className="w-5 h-5 text-primary" />
                                   ) : (
-                                    <Badge variant="secondary" className="shrink-0 text-xs">Inactif</Badge>
+                                    <Globe className="w-5 h-5 text-green-600" />
                                   )}
                                 </div>
-                                <p className="text-xs text-muted-foreground">
-                                  {isInternal ? "🏢 Interne" : `📍 ${clientData?.nom_entreprise || "Client"}`}
-                                </p>
-                                <div className="flex items-center gap-2 mt-1">
-                                  <Badge variant="outline" className="text-xs">
-                                    {deployment.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
-                                  </Badge>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <h4 className="font-medium text-sm truncate">{deployment.nom}</h4>
+                                    {/* Badge Interne/Externe */}
+                                    {isInternal ? (
+                                      <Badge className="shrink-0 text-[10px] px-1.5 py-0 bg-primary/20 text-primary border-primary/30 hover:bg-primary/30">
+                                        <Building2 className="w-3 h-3 mr-1" />
+                                        Interne
+                                      </Badge>
+                                    ) : (
+                                      <Badge className="shrink-0 text-[10px] px-1.5 py-0 bg-green-500/20 text-green-700 border-green-500/30 hover:bg-green-500/30">
+                                        <Globe className="w-3 h-3 mr-1" />
+                                        Externe
+                                      </Badge>
+                                    )}
+                                    {deployment.actif ? (
+                                      <Badge variant="default" className="shrink-0 text-[10px] px-1.5 py-0">Actif</Badge>
+                                    ) : (
+                                      <Badge variant="secondary" className="shrink-0 text-[10px] px-1.5 py-0">Inactif</Badge>
+                                    )}
+                                  </div>
+                                  {/* Client name */}
+                                  <p className="text-xs font-medium mt-1">
+                                    {isInternal ? (
+                                      <span className="text-primary">IA Partners</span>
+                                    ) : (
+                                      <span className="text-green-700">{clientData?.nom_entreprise || "Client non identifié"}</span>
+                                    )}
+                                  </p>
+                                  <div className="flex items-center gap-2 mt-1">
+                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                                      {deployment.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
+                                    </Badge>
+                                    <span className="text-[10px] text-muted-foreground">
+                                      {deployment.crew_deployment_members?.length || 0} agents
+                                    </span>
+                                  </div>
                                 </div>
+                                <ArrowRight className="w-4 h-4 text-muted-foreground" />
                               </div>
-                              <ArrowRight className="w-4 h-4 text-muted-foreground" />
                             </div>
                           );
                         })}
@@ -1737,17 +1763,28 @@ export default function AdminAIStudioUnified() {
                           return (
                             <div
                               key={d.id}
-                              className="p-2 rounded border text-xs flex items-center gap-2 hover:bg-muted/50 cursor-pointer"
+                              className={cn(
+                                "p-2 rounded border text-xs flex items-center gap-2 cursor-pointer transition-all",
+                                isInternal 
+                                  ? "hover:bg-primary/10 hover:border-primary/30" 
+                                  : "hover:bg-green-500/10 hover:border-green-500/30"
+                              )}
                               onClick={() => {
-                                // Could open individual agent chat - for now show info
                                 toast.info(`Agent: ${d.nom} ${agentData?.nom ? `(${agentData.nom})` : ""}`);
                               }}
                             >
-                              <Bot className="w-3 h-3 text-primary" />
-                              <span className="truncate flex-1">{d.nom}</span>
-                              <span className="text-muted-foreground">
-                                {isInternal ? "🏢" : clientData?.nom_entreprise?.slice(0, 8) || "Client"}
-                              </span>
+                              <Bot className={cn("w-3 h-3", isInternal ? "text-primary" : "text-green-600")} />
+                              <span className="truncate flex-1 font-medium">{d.nom}</span>
+                              {isInternal ? (
+                                <Badge className="text-[9px] px-1 py-0 bg-primary/20 text-primary border-primary/30">
+                                  <Building2 className="w-2.5 h-2.5 mr-0.5" />
+                                  Int
+                                </Badge>
+                              ) : (
+                                <Badge className="text-[9px] px-1 py-0 bg-green-500/20 text-green-700 border-green-500/30 truncate max-w-[60px]">
+                                  {clientData?.nom_entreprise?.slice(0, 6) || "Ext"}
+                                </Badge>
+                              )}
                             </div>
                           );
                         })}
