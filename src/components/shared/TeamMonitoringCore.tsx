@@ -18,10 +18,11 @@ import {
   Activity, Bot, Brain, CheckCircle2, Clock, Loader2, MessageSquare,
   Users, Wrench, XCircle, Search, Sparkles, ChevronDown, ChevronUp,
   Send, RefreshCw, Lightbulb, AlertTriangle, BookOpen, GraduationCap,
-  Eye, EyeOff, Shield,
+  Eye, EyeOff, Shield, History, Pencil, Save, X, Trash2,
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { useAgentChatSessions, saveMessageCorrectionAsLearning, ChatSessionMessage } from "@/hooks/useAgentChatSessions";
 
 // Types
 interface CrewMember {
@@ -64,6 +65,7 @@ interface Message {
   timestamp: Date;
   isCorrection?: boolean;
   isLearning?: boolean;
+  correctedContent?: string;
 }
 
 interface AgentLiveState {
@@ -138,6 +140,19 @@ export function TeamMonitoringCore({
   const [chatInput, setChatInput] = useState("");
   const [activeTab, setActiveTab] = useState("chat");
   const [saveAsLearning, setSaveAsLearning] = useState(true);
+  const [showHistory, setShowHistory] = useState(false);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState("");
+
+  // Chat sessions hook for history
+  const { sessions, saveSession, deleteSession } = useAgentChatSessions({
+    deploymentId: isAdmin ? undefined : chatAgent?.deploymentId,
+    agentId: isAdmin ? chatAgent?.agentId : undefined,
+    clientId,
+    sessionType: "monitoring",
+    enabled: open && !!chatAgent,
+  });
 
   // Fetch crew members - different query based on admin vs client
   const { data: crewMembers = [] } = useQuery({
@@ -392,6 +407,96 @@ export function TeamMonitoringCore({
     setChatAgent(agent);
     setChatMessages([]);
     setActiveTab("chat");
+    setCurrentSessionId(null);
+    setShowHistory(false);
+  };
+
+  // Handle message correction
+  const handleStartCorrection = (message: Message) => {
+    setEditingMessageId(message.id);
+    setEditContent(message.content);
+  };
+
+  const handleSaveCorrection = async (message: Message) => {
+    if (!editContent.trim() || editContent === message.content || !chatAgent) {
+      setEditingMessageId(null);
+      return;
+    }
+
+    try {
+      await saveMessageCorrectionAsLearning({
+        originalMessage: {
+          id: message.id,
+          role: message.role,
+          content: message.content,
+          timestamp: message.timestamp.toISOString(),
+        },
+        correctedContent: editContent,
+        agentId: isAdmin ? chatAgent.agentId : undefined,
+        deploymentId: !isAdmin ? chatAgent.deploymentId : undefined,
+        clientId,
+        isAdmin,
+      });
+
+      setChatMessages((prev) =>
+        prev.map((m) =>
+          m.id === message.id
+            ? { ...m, correctedContent: editContent, isLearning: true }
+            : m
+        )
+      );
+
+      toast.success(isAdmin ? "✏️ Correction enregistrée (invisible pour les clients)" : "✏️ Correction enregistrée");
+      queryClient.invalidateQueries({ queryKey: ["agent-learnings"] });
+    } catch (error) {
+      toast.error("Erreur lors de l'enregistrement de la correction");
+    }
+
+    setEditingMessageId(null);
+    setEditContent("");
+  };
+
+  // Save current session
+  const handleSaveSession = async () => {
+    if (chatMessages.length === 0 || !chatAgent) return;
+
+    const sessionMessages: ChatSessionMessage[] = chatMessages.map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      timestamp: m.timestamp.toISOString(),
+      isCorrection: m.isCorrection,
+      correctedContent: m.correctedContent,
+    }));
+
+    const sessionId = await saveSession.mutateAsync({
+      sessionId: currentSessionId || undefined,
+      messages: sessionMessages,
+      contextSummary: `Session monitoring avec ${chatAgent.agentName}`,
+      metadata: { agentName: chatAgent.agentName, isAdmin },
+    });
+
+    setCurrentSessionId(sessionId);
+    toast.success("Session sauvegardée");
+  };
+
+  // Load session from history
+  const loadSession = (session: typeof sessions[0]) => {
+    const loadedMessages: Message[] = session.messages
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({
+        id: m.id,
+        role: m.role as "user" | "assistant",
+        content: m.content,
+        timestamp: new Date(m.timestamp),
+        isCorrection: m.isCorrection,
+        correctedContent: m.correctedContent,
+        isLearning: !!m.correctedContent,
+      }));
+    setChatMessages(loadedMessages);
+    setCurrentSessionId(session.id);
+    setShowHistory(false);
+    toast.success("Session chargée");
   };
 
   // Auto-scroll
@@ -448,10 +553,83 @@ export function TeamMonitoringCore({
                 <Bot className="w-5 h-5 text-primary" />
                 <span className="font-medium">Chat avec {chatAgent.agentName}</span>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => setChatAgent(null)}>
-                Retour à l'équipe
-              </Button>
+              <div className="flex items-center gap-2">
+                {chatMessages.length > 0 && (
+                  <>
+                    <Button variant="outline" size="sm" onClick={handleSaveSession} disabled={saveSession.isPending}>
+                      <Save className="w-4 h-4 mr-1" />
+                      Sauvegarder
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setShowHistory(!showHistory)}>
+                      <History className="w-4 h-4 mr-1" />
+                      Historique
+                      {sessions.length > 0 && (
+                        <Badge variant="secondary" className="ml-1 text-xs">{sessions.length}</Badge>
+                      )}
+                    </Button>
+                  </>
+                )}
+                <Button variant="ghost" size="sm" onClick={() => setChatAgent(null)}>
+                  Retour à l'équipe
+                </Button>
+              </div>
             </div>
+
+            {/* History Panel */}
+            <AnimatePresence>
+              {showHistory && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                >
+                  <Card className="mb-4">
+                    <CardHeader className="py-3">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <History className="w-4 h-4" />
+                        10 dernières sessions
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="py-2">
+                      {sessions.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">Aucune session enregistrée</p>
+                      ) : (
+                        <div className="space-y-2 max-h-[150px] overflow-y-auto">
+                          {sessions.map((session) => (
+                            <div 
+                              key={session.id} 
+                              className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/50 cursor-pointer"
+                              onClick={() => loadSession(session)}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Clock className="w-3 h-3 text-muted-foreground" />
+                                <span className="text-xs">
+                                  {format(new Date(session.started_at), "d MMM HH:mm", { locale: fr })}
+                                </span>
+                                <Badge variant="outline" className="text-xs">
+                                  {session.messages.length} msg
+                                </Badge>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  deleteSession.mutate(session.id);
+                                }}
+                              >
+                                <Trash2 className="w-3 h-3 text-destructive" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               <TabsList className="grid w-full grid-cols-2">
@@ -480,18 +658,64 @@ export function TeamMonitoringCore({
                           )}
                         >
                           <div className={cn(
-                            "max-w-[80%] rounded-lg p-3",
+                            "max-w-[80%] rounded-lg p-3 relative group",
                             message.role === "user"
                               ? "bg-primary text-primary-foreground"
                               : "bg-muted"
                           )}>
-                            <p className="text-sm whitespace-pre-wrap">{message.content}</p>
-                            <p className={cn(
-                              "text-xs mt-1",
-                              message.role === "user" ? "text-primary-foreground/70" : "text-muted-foreground"
-                            )}>
-                              {format(message.timestamp, "HH:mm", { locale: fr })}
-                            </p>
+                            {message.role === "assistant" && editingMessageId === message.id ? (
+                              <div className="space-y-2">
+                                <Textarea
+                                  value={editContent}
+                                  onChange={(e) => setEditContent(e.target.value)}
+                                  className="min-h-[80px] bg-background text-sm"
+                                />
+                                <div className="flex gap-2">
+                                  <Button size="sm" onClick={() => handleSaveCorrection(message)}>
+                                    <Save className="w-3 h-3 mr-1" />
+                                    Enregistrer
+                                  </Button>
+                                  <Button size="sm" variant="ghost" onClick={() => setEditingMessageId(null)}>
+                                    <X className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                {message.correctedContent ? (
+                                  <>
+                                    <p className="text-sm line-through text-muted-foreground">{message.content}</p>
+                                    <p className="text-sm whitespace-pre-wrap mt-1 border-t pt-1">{message.correctedContent}</p>
+                                  </>
+                                ) : (
+                                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                                )}
+                                <p className={cn(
+                                  "text-xs mt-1",
+                                  message.role === "user" ? "text-primary-foreground/70" : "text-muted-foreground"
+                                )}>
+                                  {format(message.timestamp, "HH:mm", { locale: fr })}
+                                  {message.isLearning && (
+                                    <Badge variant="outline" className="ml-2 text-xs">
+                                      <Pencil className="w-2 h-2 mr-1" />
+                                      Corrigé
+                                    </Badge>
+                                  )}
+                                </p>
+                                {/* Correction button on hover for assistant messages */}
+                                {message.role === "assistant" && !message.correctedContent && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    onClick={() => handleStartCorrection(message)}
+                                    title="Corriger cette réponse"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </Button>
+                                )}
+                              </>
+                            )}
                           </div>
                         </motion.div>
                       ))}

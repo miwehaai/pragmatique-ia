@@ -19,6 +19,12 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   GraduationCap,
   Send,
   Bot,
@@ -38,7 +44,15 @@ import {
   Clock,
   TrendingUp,
   Users,
+  History,
+  Pencil,
+  Save,
+  X,
+  MoreVertical,
 } from "lucide-react";
+import { useAgentChatSessions, saveMessageCorrectionAsLearning, ChatSessionMessage } from "@/hooks/useAgentChatSessions";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
 
 interface AgentTrainingDialogProps {
   agentId: string;
@@ -54,6 +68,7 @@ interface TrainingMessage {
   timestamp: Date;
   feedbackScore?: number;
   savedAsLearning?: boolean;
+  correctedContent?: string;
 }
 
 interface AgentLearning {
@@ -75,14 +90,24 @@ export function AgentTrainingDialog({
   onOpenChange,
 }: AgentTrainingDialogProps) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"training" | "knowledge" | "stats">("training");
+  const [activeTab, setActiveTab] = useState<"training" | "history" | "knowledge" | "stats">("training");
   const [messages, setMessages] = useState<TrainingMessage[]>([]);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [saveResponses, setSaveResponses] = useState(true);
   const [trainingCategory, setTrainingCategory] = useState("general");
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const messageIdCounter = useRef(0);
+
+  // Chat sessions hook for history
+  const { sessions, saveSession, deleteSession } = useAgentChatSessions({
+    agentId,
+    sessionType: "training",
+    enabled: open && !!agentId,
+  });
 
   // Fetch existing learnings for this template
   const { data: learnings = [], isLoading: learningsLoading } = useQuery({
@@ -305,6 +330,98 @@ Catégorie d'entraînement: ${trainingCategory}`;
     );
   };
 
+  // Handle message correction
+  const handleStartCorrection = (message: TrainingMessage) => {
+    setEditingMessageId(message.id);
+    setEditContent(message.content);
+  };
+
+  const handleSaveCorrection = async (message: TrainingMessage) => {
+    if (!editContent.trim() || editContent === message.content) {
+      setEditingMessageId(null);
+      return;
+    }
+
+    try {
+      // Save correction as learning
+      await saveMessageCorrectionAsLearning({
+        originalMessage: {
+          id: message.id,
+          role: message.role,
+          content: message.content,
+          timestamp: message.timestamp.toISOString(),
+        },
+        correctedContent: editContent,
+        agentId,
+        isAdmin: true,
+      });
+
+      // Update message in state
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === message.id
+            ? { ...m, correctedContent: editContent, savedAsLearning: true }
+            : m
+        )
+      );
+
+      toast.success("✏️ Correction enregistrée comme apprentissage");
+      queryClient.invalidateQueries({ queryKey: ["agent-template-learnings", agentId] });
+    } catch (error) {
+      toast.error("Erreur lors de l'enregistrement de la correction");
+    }
+
+    setEditingMessageId(null);
+    setEditContent("");
+  };
+
+  // Save current session to history
+  const handleSaveSession = async () => {
+    if (messages.length === 0) return;
+
+    const sessionMessages: ChatSessionMessage[] = messages.map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      timestamp: m.timestamp.toISOString(),
+      feedbackScore: m.feedbackScore,
+      correctedContent: m.correctedContent,
+    }));
+
+    const sessionId = await saveSession.mutateAsync({
+      sessionId: currentSessionId || undefined,
+      messages: sessionMessages,
+      contextSummary: `Session d'entraînement - ${trainingCategory}`,
+      metadata: { category: trainingCategory },
+    });
+
+    setCurrentSessionId(sessionId);
+    toast.success("Session sauvegardée");
+  };
+
+  // Load a session from history
+  const loadSession = (session: typeof sessions[0]) => {
+    const loadedMessages: TrainingMessage[] = session.messages.map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      timestamp: new Date(m.timestamp),
+      feedbackScore: m.feedbackScore,
+      savedAsLearning: !!m.feedbackScore,
+      correctedContent: m.correctedContent,
+    }));
+    setMessages(loadedMessages);
+    setCurrentSessionId(session.id);
+    setActiveTab("training");
+    toast.success("Session chargée");
+  };
+
+  // Start new session
+  const handleNewSession = () => {
+    setMessages([]);
+    setCurrentSessionId(null);
+  };
+
   // Scroll to bottom on new messages
   useEffect(() => {
     if (scrollRef.current) {
@@ -315,6 +432,7 @@ Catégorie d'entraînement: ${trainingCategory}`;
   // Calculate stats
   const successPatterns = learnings.filter((l) => l.learning_type === "success_pattern").length;
   const improvementNeeded = learnings.filter((l) => l.learning_type === "improvement_needed").length;
+  const userCorrections = learnings.filter((l) => l.learning_type === "user_correction").length;
   const activeLearnings = learnings.filter((l) => l.is_active).length;
 
   const TRAINING_CATEGORIES = [
@@ -347,23 +465,50 @@ Catégorie d'entraînement: ${trainingCategory}`;
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="mx-6 w-fit">
-            <TabsTrigger value="training" className="gap-2">
-              <Brain className="h-4 w-4" />
-              Entraînement
-            </TabsTrigger>
-            <TabsTrigger value="knowledge" className="gap-2">
-              <BookOpen className="h-4 w-4" />
-              Base de connaissances
-              {activeLearnings > 0 && (
-                <Badge variant="secondary" className="ml-1">{activeLearnings}</Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="stats" className="gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Statistiques
-            </TabsTrigger>
-          </TabsList>
+          <div className="flex items-center justify-between mx-6">
+            <TabsList className="w-fit">
+              <TabsTrigger value="training" className="gap-2">
+                <Brain className="h-4 w-4" />
+                Entraînement
+              </TabsTrigger>
+              <TabsTrigger value="history" className="gap-2">
+                <History className="h-4 w-4" />
+                Historique
+                {sessions.length > 0 && (
+                  <Badge variant="secondary" className="ml-1">{sessions.length}</Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="knowledge" className="gap-2">
+                <BookOpen className="h-4 w-4" />
+                Connaissances
+                {activeLearnings > 0 && (
+                  <Badge variant="secondary" className="ml-1">{activeLearnings}</Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="stats" className="gap-2">
+                <TrendingUp className="h-4 w-4" />
+                Stats
+              </TabsTrigger>
+            </TabsList>
+
+            {/* Session actions */}
+            {activeTab === "training" && (
+              <div className="flex items-center gap-2">
+                {messages.length > 0 && (
+                  <>
+                    <Button variant="outline" size="sm" onClick={handleSaveSession} disabled={saveSession.isPending}>
+                      <Save className="h-4 w-4 mr-1" />
+                      Sauvegarder
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={handleNewSession}>
+                      <RefreshCw className="h-4 w-4 mr-1" />
+                      Nouvelle
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Training Tab */}
           <TabsContent value="training" className="flex-1 flex flex-col overflow-hidden m-0 p-6 pt-4">
@@ -430,40 +575,102 @@ Catégorie d'entraînement: ${trainingCategory}`;
                       >
                         {message.role === "assistant" ? (
                           <>
-                            <div className="bg-muted rounded-2xl rounded-tl-md px-4 py-2 whitespace-pre-wrap">
-                              {message.content}
-                            </div>
-                            {/* Feedback buttons */}
-                            {!message.savedAsLearning && (
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-7 text-xs gap-1 text-green-600 hover:text-green-700 hover:bg-green-50"
-                                  onClick={() => handleFeedback(message.id, true)}
-                                >
-                                  <ThumbsUp className="h-3 w-3" />
-                                  Bonne réponse
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-7 text-xs gap-1 text-orange-600 hover:text-orange-700 hover:bg-orange-50"
-                                  onClick={() => handleFeedback(message.id, false)}
-                                >
-                                  <ThumbsDown className="h-3 w-3" />
-                                  À améliorer
-                                </Button>
+                            {editingMessageId === message.id ? (
+                              <div className="space-y-2">
+                                <Textarea
+                                  value={editContent}
+                                  onChange={(e) => setEditContent(e.target.value)}
+                                  className="min-h-[100px] bg-background"
+                                  placeholder="Corrigez la réponse..."
+                                />
+                                <div className="flex gap-2">
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleSaveCorrection(message)}
+                                    className="gap-1"
+                                  >
+                                    <Save className="h-3 w-3" />
+                                    Enregistrer correction
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setEditingMessageId(null)}
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </Button>
+                                </div>
                               </div>
-                            )}
-                            {message.savedAsLearning && (
-                              <Badge variant="outline" className="text-xs">
-                                {message.feedbackScore === 1 ? (
-                                  <><CheckCircle2 className="h-3 w-3 mr-1 text-green-500" /> Validé</>
-                                ) : (
-                                  <><AlertCircle className="h-3 w-3 mr-1 text-orange-500" /> Noté pour amélioration</>
+                            ) : (
+                              <>
+                                <div className="relative group">
+                                  <div className="bg-muted rounded-2xl rounded-tl-md px-4 py-2 whitespace-pre-wrap">
+                                    {message.correctedContent ? (
+                                      <>
+                                        <p className="line-through text-muted-foreground text-sm">{message.content}</p>
+                                        <p className="mt-2 border-t pt-2">{message.correctedContent}</p>
+                                      </>
+                                    ) : (
+                                      message.content
+                                    )}
+                                  </div>
+                                  {/* Correction button */}
+                                  {!message.correctedContent && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                                      onClick={() => handleStartCorrection(message)}
+                                      title="Corriger la réponse"
+                                    >
+                                      <Pencil className="h-3 w-3" />
+                                    </Button>
+                                  )}
+                                </div>
+                                {/* Feedback buttons */}
+                                {!message.savedAsLearning && !message.correctedContent && (
+                                  <div className="flex items-center gap-2">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 text-xs gap-1 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                      onClick={() => handleFeedback(message.id, true)}
+                                    >
+                                      <ThumbsUp className="h-3 w-3" />
+                                      Bonne réponse
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 text-xs gap-1 text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                      onClick={() => handleFeedback(message.id, false)}
+                                    >
+                                      <ThumbsDown className="h-3 w-3" />
+                                      À améliorer
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 text-xs gap-1 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                      onClick={() => handleStartCorrection(message)}
+                                    >
+                                      <Pencil className="h-3 w-3" />
+                                      Corriger
+                                    </Button>
+                                  </div>
                                 )}
-                              </Badge>
+                                {message.savedAsLearning && (
+                                  <Badge variant="outline" className="text-xs">
+                                    {message.correctedContent ? (
+                                      <><Pencil className="h-3 w-3 mr-1 text-blue-500" /> Corrigé</>
+                                    ) : message.feedbackScore === 1 ? (
+                                      <><CheckCircle2 className="h-3 w-3 mr-1 text-green-500" /> Validé</>
+                                    ) : (
+                                      <><AlertCircle className="h-3 w-3 mr-1 text-orange-500" /> Noté pour amélioration</>
+                                    )}
+                                  </Badge>
+                                )}
+                              </>
                             )}
                           </>
                         ) : (
@@ -515,6 +722,61 @@ Catégorie d'entraînement: ${trainingCategory}`;
             </div>
           </TabsContent>
 
+          {/* History Tab */}
+          <TabsContent value="history" className="flex-1 overflow-hidden m-0 p-6 pt-4">
+            <ScrollArea className="h-full">
+              {sessions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
+                  <History className="h-12 w-12 mb-2 opacity-20" />
+                  <p>Aucune session enregistrée</p>
+                  <p className="text-sm">Les sessions de training seront sauvegardées ici</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {sessions.map((session) => (
+                    <Card key={session.id} className="cursor-pointer hover:bg-muted/50 transition-colors">
+                      <CardHeader className="py-3 px-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Clock className="h-4 w-4 text-muted-foreground" />
+                            <span className="font-medium text-sm">
+                              {format(new Date(session.started_at), "d MMM yyyy 'à' HH:mm", { locale: fr })}
+                            </span>
+                            <Badge variant="outline" className="text-xs">
+                              {session.messages.length} messages
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => loadSession(session)}
+                            >
+                              Charger
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive hover:text-destructive"
+                              onClick={() => deleteSession.mutate(session.id)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      {session.context_summary && (
+                        <CardContent className="py-2 px-4">
+                          <p className="text-xs text-muted-foreground">{session.context_summary}</p>
+                        </CardContent>
+                      )}
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </TabsContent>
+
           {/* Knowledge Base Tab */}
           <TabsContent value="knowledge" className="flex-1 overflow-hidden m-0 p-6 pt-4">
             <ScrollArea className="h-full">
@@ -539,6 +801,11 @@ Catégorie d'entraînement: ${trainingCategory}`;
                               <Badge className="bg-green-100 text-green-700">
                                 <CheckCircle2 className="h-3 w-3 mr-1" />
                                 Succès
+                              </Badge>
+                            ) : learning.learning_type === "user_correction" ? (
+                              <Badge className="bg-blue-100 text-blue-700">
+                                <Pencil className="h-3 w-3 mr-1" />
+                                Correction
                               </Badge>
                             ) : (
                               <Badge className="bg-orange-100 text-orange-700">
