@@ -221,24 +221,26 @@ INSTRUCTIONS:
     }
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sandbox-test`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-        },
-        body: JSON.stringify({
+      // Utiliser agent-chat-pro pour cohérence avec l'architecture agent moderne
+      const { data, error: invokeError } = await supabase.functions.invoke("agent-chat-pro", {
+        body: {
           prompt: userMessage,
           systemPrompt: buildSystemPrompt(),
-          agentName: crew.nom,
+          crewId: crew.id,
           history: messages.filter(m => m.role !== "system").map(m => ({
             role: m.role,
             content: m.content,
           })),
-        }),
+          context: {
+            crew_name: crew.nom,
+            crew_process: crew.process,
+            use_memory: crew.use_memory,
+          },
+          mode: "chat",
+        },
       });
 
-      const data = await response.json();
+      if (invokeError) throw invokeError;
 
       // Handle server starting state
       if (data.serverStarting) {
@@ -268,8 +270,8 @@ INSTRUCTIONS:
       setServerStarting(false);
       setIsLoading(false);
 
-      if (!response.ok) {
-        throw new Error(data.error || "Erreur lors de l'appel IA");
+      if (data.error) {
+        throw new Error(data.error);
       }
 
       if (data.reply) {
@@ -353,24 +355,25 @@ INSTRUCTIONS:
         timestamp: new Date(),
       }]);
 
-      // Call AI for task execution
+      // Call AI for task execution using agent-chat-pro
       try {
-        const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sandbox-test`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          },
-          body: JSON.stringify({
+        const { data, error: invokeError } = await supabase.functions.invoke("agent-chat-pro", {
+          body: {
             prompt: `Exécute la tâche suivante:\n\nTâche: ${task.nom}\nDescription: ${task.description}\nRésultat attendu: ${task.expected_output || "Non spécifié"}\n\nDonne une réponse complète et structurée.`,
             systemPrompt: `Tu es ${assignedAgent?.agents?.prenom || ""} ${agentName}, un agent IA spécialisé.\nRôle: ${assignedAgent?.agents?.role_crewai || "Agent"}\nObjectif: ${assignedAgent?.agents?.goal_crewai || "Accomplir la tâche"}\n${assignedAgent?.agents?.backstory_crewai || ""}\n${assignedAgent?.agents?.instructions || ""}`,
-            agentName: agentName,
-          }),
+            crewId: crew.id,
+            context: {
+              task_name: task.nom,
+              task_ordre: task.ordre,
+              execution_mode: true,
+            },
+            mode: "execute",
+          },
         });
 
-        const data = await response.json();
+        if (invokeError) throw invokeError;
 
-        if (data.serverStarting) {
+        if (data?.serverStarting) {
           setMessages(prev => [...prev, {
             role: "assistant",
             content: `⏳ Le serveur IA démarre... Veuillez patienter quelques minutes et relancer l'exécution.`,
@@ -381,7 +384,7 @@ INSTRUCTIONS:
           return;
         }
 
-        if (data.reply) {
+        if (data?.reply) {
           setMessages(prev => [...prev, {
             role: "assistant",
             content: `✅ **Résultat de ${agentName}:**\n\n${data.reply}`,

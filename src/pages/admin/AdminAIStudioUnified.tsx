@@ -1185,20 +1185,10 @@ export default function AdminAIStudioUnified() {
             Gestion unifiée des agents, équipes et déploiements IA
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowUnifiedDeploymentWizard(true)} className="border-amber-400 hover:bg-amber-50">
-            <Sparkles className="w-4 h-4 mr-2 text-amber-600" />
-            Déployer une équipe
-          </Button>
-          <Button variant="outline" onClick={() => setShowAIAgentDesigner(true)}>
-            <Bot className="w-4 h-4 mr-2" />
-            Créer Agent (IA)
-          </Button>
-          <Button variant="outline" onClick={() => setShowAITeamDesigner(true)}>
-            <Users className="w-4 h-4 mr-2" />
-            Créer Équipe (IA)
-          </Button>
-        </div>
+        <Button variant="outline" onClick={() => setShowUnifiedDeploymentWizard(true)} className="border-amber-400 hover:bg-amber-50">
+          <Rocket className="w-4 h-4 mr-2 text-amber-600" />
+          Déployer
+        </Button>
       </div>
 
       {/* Filters + AI Creation Buttons */}
@@ -1226,15 +1216,15 @@ export default function AdminAIStudioUnified() {
           </Select>
         </div>
         
-        {/* AI Creation Buttons */}
+        {/* AI Creation Buttons - unified in header */}
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowAIAgentDesigner(true)} className="border-primary/50 hover:bg-primary/10">
-            <Sparkles className="w-4 h-4 mr-2 text-primary" />
-            Créer un Agent IA
+          <Button variant="outline" onClick={() => setShowAIAgentDesigner(true)} className="border-primary/50 hover:bg-primary/10 gap-2">
+            <Sparkles className="w-4 h-4 text-primary" />
+            Agent IA
           </Button>
-          <Button variant="outline" onClick={() => setShowAITeamDesigner(true)} className="border-primary/50 hover:bg-primary/10">
-            <Sparkles className="w-4 h-4 mr-2 text-primary" />
-            Créer une Équipe IA
+          <Button variant="outline" onClick={() => setShowAITeamDesigner(true)} className="border-primary/50 hover:bg-primary/10 gap-2">
+            <Users className="w-4 h-4 text-primary" />
+            Équipe IA
           </Button>
         </div>
       </div>
