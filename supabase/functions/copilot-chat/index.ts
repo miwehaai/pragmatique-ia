@@ -278,6 +278,85 @@ async function callOllama(
   return data.message?.content || data.response || "";
 }
 
+// RÈGLE FONDAMENTALE: Générer une réponse de fallback garantie
+// L'orchestrateur ne doit JAMAIS planter sans retourner une réponse utile
+function generateGuaranteedFallbackReply(errorMessage: string, originalPrompt?: string): {
+  reply: string;
+  questions: string[];
+} {
+  // Analyser le type d'erreur pour adapter la réponse
+  const isNetworkError = errorMessage.includes("fetch") || errorMessage.includes("network") || errorMessage.includes("timeout");
+  const isAuthError = errorMessage.includes("auth") || errorMessage.includes("401") || errorMessage.includes("403");
+  const isRateLimitError = errorMessage.includes("429") || errorMessage.includes("rate");
+  const isServerError = errorMessage.includes("500") || errorMessage.includes("503");
+  
+  let reply: string;
+  const questions: string[] = [];
+  
+  if (isNetworkError || isServerError) {
+    reply = `Je rencontre actuellement une difficulté technique temporaire. 🔧
+
+Pas de panique ! Je reste disponible pour vous aider. Pouvez-vous me préciser :`;
+    questions.push("Quel est l'objectif principal de votre demande ?");
+    questions.push("Y a-t-il une urgence particulière ?");
+    questions.push("Souhaitez-vous que je réessaie ou préférez-vous reformuler ?");
+  } else if (isRateLimitError) {
+    reply = `Le système est très sollicité en ce moment. ⏳
+
+Pour vous aider dès que possible, pouvez-vous me donner plus de contexte ?`;
+    questions.push("Quelle est votre priorité principale ?");
+  } else if (isAuthError) {
+    reply = `Je rencontre un souci d'accès temporaire. 🔐
+
+En attendant, je peux quand même vous orienter. Que cherchez-vous à accomplir ?`;
+    questions.push("Quel type d'aide recherchez-vous ?");
+  } else {
+    // Fallback générique intelligent
+    reply = `Je n'ai pas pu traiter votre demande de manière optimale, mais je suis là pour vous aider ! 💡
+
+Pour mieux vous accompagner :`;
+    
+    if (originalPrompt) {
+      // Analyser le prompt pour générer des questions contextuelles
+      const isAboutDocument = /document|fichier|pdf|image/i.test(originalPrompt);
+      const isAboutCreation = /crée|génère|fais|écris|rédige/i.test(originalPrompt);
+      const isAboutAnalysis = /analyse|évalue|compare|examine/i.test(originalPrompt);
+      const isAboutMarketing = /marketing|campagne|publicité|social/i.test(originalPrompt);
+      const isAboutFinance = /facture|devis|paiement|comptabilité/i.test(originalPrompt);
+      
+      if (isAboutDocument) {
+        questions.push("Quel type de document souhaitez-vous traiter ?");
+        questions.push("Avez-vous le fichier prêt à partager ?");
+      } else if (isAboutCreation) {
+        questions.push("Pouvez-vous me décrire plus précisément ce que vous souhaitez créer ?");
+        questions.push("Y a-t-il un format ou style particulier souhaité ?");
+      } else if (isAboutAnalysis) {
+        questions.push("Quels éléments spécifiques souhaitez-vous analyser ?");
+        questions.push("Quel niveau de détail attendez-vous ?");
+      } else if (isAboutMarketing) {
+        questions.push("Quel est votre objectif marketing principal ?");
+        questions.push("Quelle est votre cible ?");
+      } else if (isAboutFinance) {
+        questions.push("De quel type de document financier avez-vous besoin ?");
+        questions.push("Y a-t-il des informations spécifiques à inclure ?");
+      } else {
+        questions.push("Pouvez-vous reformuler votre demande avec plus de détails ?");
+        questions.push("Quel résultat attendez-vous idéalement ?");
+      }
+    } else {
+      questions.push("Comment puis-je vous aider aujourd'hui ?");
+      questions.push("Avez-vous un projet spécifique en cours ?");
+    }
+  }
+  
+  // Toujours au moins une question
+  if (questions.length === 0) {
+    questions.push("Comment puis-je vous aider ?");
+  }
+  
+  return { reply, questions };
+}
+
 // Tool implementations - enhanced with client_id tracking for admin access
 async function toolImageGenerate(
   supabase: AnySupabaseClient,
@@ -1805,6 +1884,9 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Variable pour capturer l'input utilisateur pour le fallback
+  let userInputText = "";
+
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -1812,6 +1894,7 @@ serve(async (req) => {
 
     const body: ChatRequest = await req.json();
     const { conversationId, source, externalId, text, attachments, clientId, clientContext } = body;
+    userInputText = text || ""; // Capture pour le fallback
 
     // Get user from auth header if present
     const authHeader = req.headers.get("Authorization");
@@ -2674,10 +2757,26 @@ Réponds directement, sans introduction ni conclusion formelle.`;
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : "Unknown error";
     console.error("Copilot chat error:", err);
+    
+    // RÈGLE FONDAMENTALE: Toujours retourner une réponse, jamais un échec silencieux
+    const fallbackReply = generateGuaranteedFallbackReply(errorMsg, userInputText);
+    
     return new Response(
-      JSON.stringify({ error: errorMsg }),
+      JSON.stringify({ 
+        success: true, // Mark as success to ensure client processes normally
+        reply: fallbackReply.reply,
+        questions: fallbackReply.questions,
+        messages: [fallbackReply.reply],
+        specialistContributions: [],
+        needsApproval: false,
+        artifacts: [],
+        toolResults: [],
+        _meta: {
+          recovered: true,
+          originalError: errorMsg,
+        },
+      }),
       {
-        status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       }
     );
