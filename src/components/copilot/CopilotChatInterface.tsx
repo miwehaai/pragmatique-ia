@@ -6,6 +6,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
+  LivePreviewCard,
+  ImageGenerationPreview,
+  DocumentEditPreview,
+  PreviewStatus,
+} from "@/components/ui/live-preview-card";
+import {
   Send,
   Paperclip,
   Bot,
@@ -229,36 +235,60 @@ export function CopilotChatInterface({
             </div>
           )}
 
-          {/* Artifacts cards */}
+          {/* Artifacts cards - Now using LivePreviewCard */}
           {isAssistant && message.artifacts && message.artifacts.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-2">
-              {message.artifacts.map((artifact) => (
-                <Card
-                  key={artifact.id}
-                  className="cursor-pointer hover:bg-muted/50 transition-colors overflow-hidden"
-                  onClick={() => onArtifactClick?.(artifact.id)}
-                >
-                  {/* Preview thumbnail for image artifacts */}
-                  {artifact.type === "image_generated" && artifact.previewUrl && (
-                    <div className="w-full h-24 overflow-hidden">
-                      <img 
-                        src={artifact.previewUrl} 
-                        alt="Aperçu" 
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
-                  <CardContent className="p-3 flex items-center gap-2">
-                    {getArtifactIcon(artifact.type)}
-                    <span className="text-sm">
-                      {artifact.type === "image_generated" && "Image générée"}
-                      {artifact.type === "image_analysis" && "Analyse d'image"}
-                      {artifact.type === "pdf_analysis" && "Analyse PDF"}
-                    </span>
-                    {getStatusBadge("ready_for_review")}
-                  </CardContent>
-                </Card>
-              ))}
+            <div className="flex flex-col gap-2 mt-2 w-full max-w-sm">
+              {message.artifacts.map((artifact) => {
+                const getArtifactDetails = () => {
+                  switch (artifact.type) {
+                    case "image_generated":
+                      return {
+                        type: "image" as const,
+                        description: "Image générée par l'IA",
+                        status: "completed" as PreviewStatus,
+                      };
+                    case "image_analysis":
+                      return {
+                        type: "document" as const,
+                        description: "Analyse d'image terminée",
+                        status: "completed" as PreviewStatus,
+                      };
+                    case "pdf_analysis":
+                      return {
+                        type: "document" as const,
+                        description: "Analyse de document PDF",
+                        status: "completed" as PreviewStatus,
+                      };
+                    default:
+                      return {
+                        type: "file" as const,
+                        description: "Artefact créé",
+                        status: "completed" as PreviewStatus,
+                      };
+                  }
+                };
+
+                const details = getArtifactDetails();
+
+                return (
+                  <LivePreviewCard
+                    key={artifact.id}
+                    fileName={
+                      artifact.type === "image_generated"
+                        ? "generated-image.png"
+                        : artifact.type === "pdf_analysis"
+                        ? "analysis.pdf"
+                        : "artifact"
+                    }
+                    description={details.description}
+                    type={details.type}
+                    status={details.status}
+                    previewImage={artifact.previewUrl}
+                    onAction={() => onArtifactClick?.(artifact.id)}
+                    actionLabel="Voir détails"
+                  />
+                );
+              })}
             </div>
           )}
 
