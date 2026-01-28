@@ -8,6 +8,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
 import { FileDropzone } from "@/components/ui/file-dropzone";
+import { 
+  LivePreviewCard, 
+  CodeEditPreview, 
+  ImageGenerationPreview, 
+  DocumentEditPreview,
+  PreviewStatus 
+} from "@/components/ui/live-preview-card";
 import { useAgentChatPro, ChatMessage, ChatAttachment, FileRequest, Deliverable } from "@/hooks/useAgentChatPro";
 import { useAgentOperationsStream } from "@/hooks/useAgentOperationsStream";
 import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
@@ -234,90 +241,45 @@ export function ProChatInterface({
     </Card>
   );
 
-  const renderDeliverable = (deliverable: Deliverable, index: number) => (
-    <Card key={index} className="border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800">
-      <CardContent className="p-3">
-        <div className="flex items-start justify-between gap-2 mb-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
-            <Badge variant="outline" className="text-xs bg-green-100 dark:bg-green-900/30">
-              {deliverable.type}
-            </Badge>
-            <span className="text-sm font-medium text-green-800 dark:text-green-200">
-              {deliverable.title}
-            </span>
-          </div>
-          <div className="flex gap-1">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7"
-                    onClick={() => copyToClipboard(deliverable.content)}
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Copier</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7"
-                    onClick={() => {
-                      const blob = new Blob([deliverable.content], { type: "text/plain" });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `${deliverable.title}.txt`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Télécharger</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-zinc-900 rounded p-2 text-sm whitespace-pre-wrap max-h-40 overflow-y-auto">
-          {deliverable.content}
-        </div>
-      </CardContent>
-    </Card>
-  );
+  // Helper to determine preview type from deliverable
+  const getDeliverablePreviewType = (type: string) => {
+    if (type.includes("code") || type.includes("script")) return "code";
+    if (type.includes("image")) return "image";
+    if (type.includes("document") || type.includes("pdf")) return "document";
+    return "file";
+  };
+
+  const renderDeliverable = (deliverable: Deliverable, index: number) => {
+    const previewType = getDeliverablePreviewType(deliverable.type);
+    
+    // Use the new LivePreviewCard for a modern look
+    return (
+      <LivePreviewCard
+        key={index}
+        fileName={deliverable.title}
+        description={`${deliverable.type} - ${deliverable.content.slice(0, 80)}${deliverable.content.length > 80 ? "..." : ""}`}
+        type={previewType}
+        status="completed"
+        previewCode={previewType === "code" ? deliverable.content.slice(0, 500) : undefined}
+        codeLanguage={previewType === "code" ? "typescript" : undefined}
+        onAction={() => {
+          copyToClipboard(deliverable.content);
+          toast.success("Contenu copié");
+        }}
+        actionLabel="Copier"
+      />
+    );
+  };
 
   const renderGeneratedImage = (imageUrl: string, index: number) => (
-    <Card key={index} className="overflow-hidden">
-      <img
-        src={imageUrl}
-        alt={`Image générée ${index + 1}`}
-        className="w-full max-h-64 object-contain bg-zinc-100 dark:bg-zinc-800"
-      />
-      <CardContent className="p-2 flex justify-end gap-1">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            const a = document.createElement("a");
-            a.href = imageUrl;
-            a.download = `image-${Date.now()}.png`;
-            a.click();
-          }}
-        >
-          <Download className="w-4 h-4 mr-1" />
-          Télécharger
-        </Button>
-      </CardContent>
-    </Card>
+    <ImageGenerationPreview
+      key={index}
+      fileName={`image-${index + 1}.png`}
+      description="Image générée par l'IA"
+      imageUrl={imageUrl}
+      status="completed"
+      onViewFull={() => window.open(imageUrl, "_blank")}
+    />
   );
 
   const renderMessage = (message: ChatMessage) => {
