@@ -40,6 +40,7 @@ import { AgentTrainingDialog } from "@/components/admin/AgentTrainingDialog";
 import { LiveExecutionViewer } from "@/components/admin/live-execution";
 import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
 import { DiscussionPanel } from "@/components/admin/DiscussionPanel";
+import { EntityActionsMenu, buildAgentActions, buildCrewActions } from "@/components/admin/studio";
 import {
   Bot,
   Plus,
@@ -1482,64 +1483,28 @@ export default function AdminAIStudioUnified() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openHistory("agent", agent.id, agent.nom)} title="Historique">
-                          <History className="w-4 h-4" />
-                        </Button>
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                onClick={() => {
-                                  setWizardAgent(agent);
-                                  setShowDeploymentWizard(true);
-                                }} 
-                                title="Assistant de déploiement"
-                              >
-                                <Rocket className="w-4 h-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Assistant de déploiement guidé</TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                        {(agent.usage_type === "externe" || agent.usage_type === "mixte") && (
-                          <Button variant="ghost" size="icon" onClick={() => openDeployAgent(agent)} title="Déploiement rapide">
-                            <Upload className="w-4 h-4" />
-                          </Button>
-                        )}
-                        {/* Training button for template agents */}
-                        {agent.est_template && (
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  onClick={() => setTrainingAgent({ id: agent.id, name: agent.nom })}
-                                  title="Entraîner l'agent"
-                                  className="text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                                >
-                                  <GraduationCap className="w-4 h-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>Training AI - Entraîner le template</TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        )}
-                        <Button variant="ghost" size="icon" onClick={() => duplicateAgentMutation.mutate(agent)} title="Dupliquer">
-                          <Copy className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => openEditAgent(agent)} title="Modifier">
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => {
-                          if (confirm("Supprimer cet agent ?")) deleteAgentMutation.mutate(agent.id);
-                        }} title="Supprimer">
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
+                      <EntityActionsMenu
+                        entityType="agent"
+                        entityName={agent.nom}
+                        actions={buildAgentActions(agent, {
+                          onEdit: () => openEditAgent(agent),
+                          onDuplicate: () => duplicateAgentMutation.mutate(agent),
+                          onDelete: () => {
+                            if (confirm("Supprimer cet agent ?")) deleteAgentMutation.mutate(agent.id);
+                          },
+                          onDeploy: () => {
+                            setWizardAgent(agent);
+                            setShowDeploymentWizard(true);
+                          },
+                          onQuickDeploy: (agent.usage_type === "externe" || agent.usage_type === "mixte") 
+                            ? () => openDeployAgent(agent)
+                            : undefined,
+                          onHistory: () => openHistory("agent", agent.id, agent.nom),
+                          onTraining: agent.est_template 
+                            ? () => setTrainingAgent({ id: agent.id, name: agent.nom })
+                            : undefined,
+                        })}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -1639,56 +1604,30 @@ export default function AdminAIStudioUnified() {
                         <Eye className="w-4 h-4 mr-1" />
                         Voir
                       </Button>
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                            onClick={() => {
-                                setWizardCrew(crew);
-                                setShowUnifiedDeploymentWizard(true);
-                              }}
-                              title="Assistant de déploiement"
-                            >
-                              <Rocket className="w-4 h-4" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Assistant de déploiement d'équipe</TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                      <Button variant="outline" size="sm" onClick={() => {
-                        setSelectedCrew(crew);
-                        setShowTeamChatDialog(true);
-                      }} title="Discuter avec l'équipe">
-                        <MessagesSquare className="w-4 h-4" />
-                      </Button>
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              onClick={() => setMonitoringCrew({ id: crew.id, name: crew.nom })}
-                              title="Monitoring en direct"
-                            >
-                              <Activity className="w-4 h-4 text-green-500" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Monitoring en temps réel de l'équipe</TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                      <Button variant="outline" size="sm" onClick={() => {
-                        setEditingTeamData(crew);
-                        setShowAITeamDesigner(true);
-                      }} title="Modifier l'équipe et ses agents">
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => {
-                        if (confirm("Supprimer cette équipe ?")) deleteCrewMutation.mutate(crew.id);
-                      }}>
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                      <EntityActionsMenu
+                        entityType="crew"
+                        entityName={crew.nom}
+                        actions={buildCrewActions(crew, {
+                          onEdit: () => {
+                            setEditingTeamData(crew);
+                            setShowAITeamDesigner(true);
+                          },
+                          onDeploy: () => {
+                            setWizardCrew(crew);
+                            setShowUnifiedDeploymentWizard(true);
+                          },
+                          onChat: () => {
+                            setSelectedCrew(crew);
+                            setShowTeamChatDialog(true);
+                          },
+                          onMonitoring: () => setMonitoringCrew({ id: crew.id, name: crew.nom }),
+                          onHistory: () => openHistory("crew", crew.id, crew.nom),
+                          onDelete: () => {
+                            if (confirm("Supprimer cette équipe ?")) deleteCrewMutation.mutate(crew.id);
+                          },
+                        })}
+                        triggerClassName="h-8 w-8"
+                      />
                     </div>
                   </CardContent>
                 </Card>
