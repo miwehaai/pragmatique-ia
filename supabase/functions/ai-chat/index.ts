@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
+import { analyzeQueryComplexity, getOllamaCentralConfig } from "../_shared/query-analysis.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -71,58 +72,6 @@ async function checkAndRecordRateLimit(ip: string, functionName: string): Promis
   }
 }
 
-// Analyze query complexity for dynamic OUTPUT token allocation
-// Note: Thinking tokens (num_ctx) stay MAXIMIZED - only response length is adjusted
-function analyzeQueryComplexity(prompt: string): {
-  complexity: "trivial" | "simple" | "moderate" | "complex";
-  suggestedOutputTokens: number;
-  responseGuidance: string;
-} {
-  const promptLower = prompt.toLowerCase().trim();
-  const wordCount = prompt.split(/\s+/).length;
-  
-  // Trivial greetings
-  const trivialPatterns = [
-    /^(bonjour|salut|hello|hi|hey|coucou|bonsoir)[\s!.,?]*$/i,
-    /^(merci|thanks|ok|d'accord|parfait|super)[\s!.,?]*$/i,
-    /^(oui|non|yes|no)[\s!.,?]*$/i,
-    /^(au revoir|bye|à bientôt)[\s!.,?]*$/i,
-  ];
-  
-  if (trivialPatterns.some(p => p.test(promptLower))) {
-    return { 
-      complexity: "trivial", 
-      suggestedOutputTokens: 100,
-      responseGuidance: "Réponse ultra-courte (1-2 phrases)."
-    };
-  }
-  
-  // Simple questions
-  if (wordCount <= 6) {
-    return { 
-      complexity: "simple", 
-      suggestedOutputTokens: 256,
-      responseGuidance: "Réponse directe et concise."
-    };
-  }
-  
-  // Complex questions
-  if (wordCount > 30 || promptLower.includes("explique") || promptLower.includes("détail")) {
-    return { 
-      complexity: "complex", 
-      suggestedOutputTokens: 1024,
-      responseGuidance: "Réponse détaillée autorisée."
-    };
-  }
-  
-  // Moderate by default
-  return { 
-    complexity: "moderate", 
-    suggestedOutputTokens: 512,
-    responseGuidance: "Réponse équilibrée."
-  };
-}
-
 const SYSTEM_PROMPT = `Tu es l'assistant virtuel d'ia-partners, une agence spécialisée dans l'accompagnement des PME et ETI dans leur transformation IA.
 
 RÈGLES IMPORTANTES:
@@ -140,34 +89,6 @@ SERVICES D'IA-PARTNERS:
 
 Pour toute question détaillée, oriente vers le formulaire de contact ou propose un appel découverte.`;
 
-// Get central Ollama configuration
-async function getOllamaCentralConfig(supabase: any): Promise<{
-  endpoint: string;
-  model: string;
-  enabled: boolean;
-} | null> {
-  try {
-    const { data, error } = await supabase
-      .from('company_settings')
-      .select('ollama_central_endpoint, ollama_central_model, ollama_central_enabled')
-      .limit(1)
-      .single();
-
-    if (error || !data) {
-      console.error('Failed to get Ollama central config:', error);
-      return null;
-    }
-
-    return {
-      endpoint: data.ollama_central_endpoint || 'https://ollama.i-a.partners',
-      model: data.ollama_central_model || 'mistral',
-      enabled: data.ollama_central_enabled ?? true,
-    };
-  } catch (e) {
-    console.error('Error fetching Ollama config:', e);
-    return null;
-  }
-}
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
