@@ -10,7 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
 import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
-import { LivePreviewCard, PreviewStatus } from "@/components/ui/live-preview-card";
+import { AgentThinkingPreview, ThinkingStep } from "@/components/ui/agent-thinking-preview";
 import {
   Users,
   Send,
@@ -27,17 +27,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-// Live execution step tracking
-interface ExecutionStep {
-  id: string;
-  type: "thinking" | "processing" | "generating" | "completed" | "error";
-  label: string;
-  description: string;
-  progress?: number;
-  fileName?: string;
-  startedAt: Date;
-}
 
 interface Message {
   role: "user" | "assistant" | "system";
@@ -107,8 +96,8 @@ export function TeamChatDialog({
   const [tasks, setTasks] = useState<Task[]>([]);
   const [executionMode, setExecutionMode] = useState<"chat" | "execute">("chat");
   const [executionStatus, setExecutionStatus] = useState<"idle" | "running" | "completed" | "failed">("idle");
-  const [currentStep, setCurrentStep] = useState<ExecutionStep | null>(null);
-
+  const [thinkingSteps, setThinkingSteps] = useState<ThinkingStep[]>([]);
+  const [elapsedTime, setElapsedTime] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
@@ -176,6 +165,19 @@ export function TeamChatDialog({
     return () => clearInterval(interval);
   }, [serverStarting]);
 
+  // Elapsed time counter for thinking preview
+  useEffect(() => {
+    if (!isLoading) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      setElapsedTime(Math.floor((Date.now() - startTimeRef.current) / 1000));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isLoading]);
+
   // Cleanup
   useEffect(() => {
     return () => {
@@ -231,21 +233,33 @@ INSTRUCTIONS:
       }]);
       setIsLoading(true);
       startTimeRef.current = Date.now();
+      setElapsedTime(0);
       
-      // Set live preview step
-      setCurrentStep({
-        id: `step-${Date.now()}`,
+      // Set initial thinking step
+      const stepId = `step-${Date.now()}`;
+      setThinkingSteps([{
+        id: stepId,
         type: "thinking",
         label: "Analyse de la requête",
-        description: userMessage.slice(0, 60) + (userMessage.length > 60 ? "..." : ""),
-        fileName: `${crew?.nom || "team"}-response`,
+        detail: userMessage.slice(0, 80) + (userMessage.length > 80 ? "..." : ""),
+        agentName: crew?.nom,
         startedAt: new Date(),
-      });
+        isActive: true,
+      }]);
     }
 
     try {
       // Update step to processing
-      setCurrentStep(prev => prev ? { ...prev, type: "processing", label: "L'équipe travaille" } : null);
+      setThinkingSteps(prev => prev.map((s, i) => 
+        i === 0 ? { ...s, isActive: false, completedAt: new Date() } : s
+      ).concat([{
+        id: `step-${Date.now()}-process`,
+        type: "processing",
+        label: "L'équipe travaille",
+        agentName: crew?.nom,
+        startedAt: new Date(),
+        isActive: true,
+      }]));
       
       // Utiliser agent-chat-pro pour cohérence avec l'architecture agent moderne
       const { data, error: invokeError } = await supabase.functions.invoke("agent-chat-pro", {
@@ -295,19 +309,33 @@ INSTRUCTIONS:
 
       setServerStarting(false);
       setIsLoading(false);
-      setCurrentStep(null);
 
       if (data.error) {
-        setCurrentStep(prev => prev ? { ...prev, type: "error", label: "Erreur" } : null);
+        // Add error step
+        setThinkingSteps(prev => prev.map(s => ({ ...s, isActive: false })).concat([{
+          id: `step-${Date.now()}-error`,
+          type: "error",
+          label: "Erreur",
+          detail: data.error,
+          startedAt: new Date(),
+          completedAt: new Date(),
+          isActive: false,
+        }]));
+        setTimeout(() => setThinkingSteps([]), 2000);
         throw new Error(data.error);
       }
 
       if (data.reply) {
-        // Mark step as completed
-        setCurrentStep(prev => prev ? { ...prev, type: "completed", label: "Réponse générée" } : null);
+        // Mark all steps as completed
+        setThinkingSteps(prev => prev.map(s => ({
+          ...s, 
+          isActive: false, 
+          completedAt: s.completedAt || new Date(),
+          type: s.type === "processing" ? "completed" : s.type
+        })));
         
         // Small delay to show completion before clearing
-        setTimeout(() => setCurrentStep(null), 500);
+        setTimeout(() => setThinkingSteps([]), 800);
         
         setMessages(prev => [...prev, {
           role: "assistant",
@@ -331,8 +359,16 @@ INSTRUCTIONS:
       console.error("Chat error:", error);
       setServerStarting(false);
       setIsLoading(false);
-      setCurrentStep(prev => prev ? { ...prev, type: "error", label: "Erreur de communication" } : null);
-      setTimeout(() => setCurrentStep(null), 2000);
+      setThinkingSteps(prev => prev.map(s => ({ ...s, isActive: false })).concat([{
+        id: `step-${Date.now()}-error`,
+        type: "error",
+        label: "Erreur de communication",
+        detail: error instanceof Error ? error.message : "Erreur inconnue",
+        startedAt: new Date(),
+        completedAt: new Date(),
+        isActive: false,
+      }]));
+      setTimeout(() => setThinkingSteps([]), 2000);
       toast.error(error instanceof Error ? error.message : "Erreur lors de la communication");
       setMessages(prev => [...prev, {
         role: "assistant",
@@ -384,17 +420,20 @@ INSTRUCTIONS:
     for (const task of tasks) {
       const assignedAgent = members.find(m => m.agent_id === task.agent_id);
       const agentName = assignedAgent?.agents?.nom || "Agent";
+      const agentPrenom = assignedAgent?.agents?.prenom || "";
 
-      // Show live preview for current task
-      setCurrentStep({
-        id: `task-${task.id}`,
+      // Add thinking step for current task
+      const taskStepId = `task-${task.id}-${Date.now()}`;
+      setThinkingSteps(prev => [...prev.map(s => ({ ...s, isActive: false, completedAt: s.completedAt || new Date() })), {
+        id: taskStepId,
         type: "processing",
         label: `Tâche ${task.ordre + 1}/${tasks.length}: ${task.nom}`,
-        description: task.description.slice(0, 80) + (task.description.length > 80 ? "..." : ""),
-        fileName: `${agentName}-${task.nom}`.replace(/\s+/g, "-").toLowerCase(),
-        progress: ((task.ordre) / tasks.length) * 100,
+        detail: task.description.slice(0, 80) + (task.description.length > 80 ? "..." : ""),
+        agentName: `${agentPrenom} ${agentName}`.trim(),
+        agentRole: assignedAgent?.agents?.role_crewai || "Agent",
         startedAt: new Date(),
-      });
+        isActive: true,
+      }]);
 
       setMessages(prev => [...prev, {
         role: "system",
@@ -407,7 +446,7 @@ INSTRUCTIONS:
         const { data, error: invokeError } = await supabase.functions.invoke("agent-chat-pro", {
           body: {
             prompt: `Exécute la tâche suivante:\n\nTâche: ${task.nom}\nDescription: ${task.description}\nRésultat attendu: ${task.expected_output || "Non spécifié"}\n\nDonne une réponse complète et structurée.`,
-            systemPrompt: `Tu es ${assignedAgent?.agents?.prenom || ""} ${agentName}, un agent IA spécialisé.\nRôle: ${assignedAgent?.agents?.role_crewai || "Agent"}\nObjectif: ${assignedAgent?.agents?.goal_crewai || "Accomplir la tâche"}\n${assignedAgent?.agents?.backstory_crewai || ""}\n${assignedAgent?.agents?.instructions || ""}`,
+            systemPrompt: `Tu es ${agentPrenom} ${agentName}, un agent IA spécialisé.\nRôle: ${assignedAgent?.agents?.role_crewai || "Agent"}\nObjectif: ${assignedAgent?.agents?.goal_crewai || "Accomplir la tâche"}\n${assignedAgent?.agents?.backstory_crewai || ""}\n${assignedAgent?.agents?.instructions || ""}`,
             crewId: crew.id,
             context: {
               task_name: task.nom,
@@ -421,7 +460,11 @@ INSTRUCTIONS:
         if (invokeError) throw invokeError;
 
         if (data?.serverStarting) {
-          setCurrentStep(prev => prev ? { ...prev, type: "error", label: "Serveur en démarrage" } : null);
+          setThinkingSteps(prev => prev.map(s => 
+            s.id === taskStepId 
+              ? { ...s, type: "error" as const, label: "Serveur en démarrage", isActive: false, completedAt: new Date() }
+              : s
+          ));
           setMessages(prev => [...prev, {
             role: "assistant",
             content: `⏳ Le serveur IA démarre... Veuillez patienter quelques minutes et relancer l'exécution.`,
@@ -429,12 +472,17 @@ INSTRUCTIONS:
             timestamp: new Date(),
           }]);
           setExecutionStatus("idle");
-          setCurrentStep(null);
+          setTimeout(() => setThinkingSteps([]), 2000);
           return;
         }
 
         if (data?.reply) {
-          setCurrentStep(prev => prev ? { ...prev, type: "completed", label: "Tâche terminée" } : null);
+          // Mark task step as completed
+          setThinkingSteps(prev => prev.map(s => 
+            s.id === taskStepId 
+              ? { ...s, type: "completed" as const, label: "Tâche terminée", isActive: false, completedAt: new Date() }
+              : s
+          ));
           setMessages(prev => [...prev, {
             role: "assistant",
             content: `✅ **Résultat de ${agentName}:**\n\n${data.reply}`,
@@ -444,19 +492,24 @@ INSTRUCTIONS:
         }
       } catch (error) {
         console.error("Task execution error:", error);
-        setCurrentStep(prev => prev ? { ...prev, type: "error", label: "Erreur d'exécution" } : null);
+        setThinkingSteps(prev => prev.map(s => 
+          s.id === taskStepId 
+            ? { ...s, type: "error" as const, label: "Erreur d'exécution", detail: error instanceof Error ? error.message : "Erreur", isActive: false, completedAt: new Date() }
+            : s
+        ));
         setMessages(prev => [...prev, {
           role: "assistant",
           content: `❌ Erreur lors de l'exécution de la tâche: ${error instanceof Error ? error.message : "Erreur inconnue"}`,
           timestamp: new Date(),
         }]);
         setExecutionStatus("failed");
-        setCurrentStep(null);
+        setTimeout(() => setThinkingSteps([]), 2000);
         return;
       }
     }
 
-    setCurrentStep(null);
+    // Clear thinking steps and mark complete
+    setTimeout(() => setThinkingSteps([]), 1000);
     setExecutionStatus("completed");
     setMessages(prev => [...prev, {
       role: "system",
@@ -566,24 +619,19 @@ INSTRUCTIONS:
                   </div>
                 ))}
 
-                {/* Live Preview Card - Lovable style */}
-                {currentStep && !serverStarting && (
+                {/* Agent Thinking Preview - Live cognitive process */}
+                {thinkingSteps.length > 0 && !serverStarting && (
                   <div className="flex gap-3">
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                       <Bot className="w-4 h-4 text-primary" />
                     </div>
-                    <div className="flex-1 max-w-[85%]">
-                      <LivePreviewCard
-                        fileName={currentStep.fileName || "response"}
-                        description={currentStep.description}
-                        status={
-                          currentStep.type === "thinking" ? "editing" :
-                          currentStep.type === "processing" ? "generating" :
-                          currentStep.type === "completed" ? "completed" :
-                          currentStep.type === "error" ? "error" : "generating"
-                        }
-                        type="custom"
-                        progress={currentStep.progress}
+                    <div className="flex-1 max-w-[90%]">
+                      <AgentThinkingPreview
+                        agentName={crew?.nom || "Équipe"}
+                        steps={thinkingSteps}
+                        isStreaming={isLoading}
+                        elapsedTime={elapsedTime}
+                        modelUsed="gemini-2.5-flash"
                       />
                     </div>
                   </div>
