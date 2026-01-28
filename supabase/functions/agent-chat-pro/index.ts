@@ -474,6 +474,77 @@ function parseAgentResponse(response: string): {
   };
 }
 
+// RÈGLE FONDAMENTALE: Générer une réponse de fallback garantie
+// Un agent ne doit JAMAIS planter sans retourner une réponse utile
+function generateGuaranteedFallbackReply(errorMessage: string, originalPrompt?: string): {
+  reply: string;
+  questions: string[];
+} {
+  // Analyser le type d'erreur pour adapter la réponse
+  const isNetworkError = errorMessage.includes("fetch") || errorMessage.includes("network") || errorMessage.includes("timeout");
+  const isAuthError = errorMessage.includes("auth") || errorMessage.includes("401") || errorMessage.includes("403");
+  const isRateLimitError = errorMessage.includes("429") || errorMessage.includes("rate");
+  const isServerError = errorMessage.includes("500") || errorMessage.includes("503");
+  
+  let reply: string;
+  const questions: string[] = [];
+  
+  if (isNetworkError || isServerError) {
+    reply = `Je rencontre actuellement une difficulté technique temporaire pour traiter votre demande complètement. 🔧
+
+Cependant, je reste à votre disposition ! Pouvez-vous me préciser :`;
+    questions.push("Quel est l'objectif principal de votre demande ?");
+    questions.push("Y a-t-il une urgence particulière ?");
+    questions.push("Souhaitez-vous que je réessaie ou préférez-vous reformuler différemment ?");
+  } else if (isRateLimitError) {
+    reply = `Le système est très sollicité en ce moment. ⏳
+
+Pour vous aider au mieux dès que possible, pouvez-vous me donner plus de contexte sur votre besoin ?`;
+    questions.push("Quelle est votre priorité principale ?");
+  } else if (isAuthError) {
+    reply = `Je rencontre un souci d'accès aux ressources nécessaires. 🔐
+
+En attendant la résolution, je peux quand même vous orienter. Que cherchez-vous à accomplir ?`;
+    questions.push("Quel type d'aide recherchez-vous ?");
+  } else {
+    // Fallback générique avec questions de clarification
+    reply = `Je n'ai pas pu traiter votre demande de manière optimale, mais je suis là pour vous aider ! 💡
+
+Pour mieux vous accompagner, j'ai quelques questions :`;
+    
+    if (originalPrompt) {
+      // Analyser le prompt pour générer des questions contextuelles
+      const isAboutDocument = /document|fichier|pdf|image/i.test(originalPrompt);
+      const isAboutCreation = /crée|génère|fais|écris|rédige/i.test(originalPrompt);
+      const isAboutAnalysis = /analyse|évalue|compare|examine/i.test(originalPrompt);
+      
+      if (isAboutDocument) {
+        questions.push("Quel type de document souhaitez-vous traiter ?");
+        questions.push("Avez-vous le fichier prêt à partager ?");
+      } else if (isAboutCreation) {
+        questions.push("Pouvez-vous me décrire plus précisément ce que vous souhaitez créer ?");
+        questions.push("Y a-t-il un format ou style particulier souhaité ?");
+      } else if (isAboutAnalysis) {
+        questions.push("Quels éléments spécifiques souhaitez-vous analyser ?");
+        questions.push("Quel niveau de détail attendez-vous ?");
+      } else {
+        questions.push("Pouvez-vous reformuler votre demande avec plus de détails ?");
+        questions.push("Quel résultat attendez-vous idéalement ?");
+      }
+    } else {
+      questions.push("Comment puis-je vous aider aujourd'hui ?");
+      questions.push("Avez-vous un projet spécifique en cours ?");
+    }
+  }
+  
+  // Toujours ajouter une question de fallback si aucune n'a été générée
+  if (questions.length === 0) {
+    questions.push("Comment puis-je vous aider ?");
+  }
+  
+  return { reply, questions };
+}
+
 // Generate image using Lovable AI (fallback for Ollama which doesn't generate images)
 async function generateImage(prompt: string): Promise<string | null> {
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -704,9 +775,13 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Variable pour capturer l'input utilisateur pour le fallback
+  let userInputPrompt = "";
+
   try {
     const body: ChatRequest = await req.json();
     const { prompt, systemPrompt, agentId, crewId, clientId, history = [], attachments = [], context = {}, mode = "chat" } = body;
+    userInputPrompt = prompt || ""; // Capture pour le fallback
 
     if (!prompt || typeof prompt !== "string") {
       return new Response(
@@ -1110,9 +1185,27 @@ serve(async (req) => {
     );
   } catch (error) {
     console.error("Error in agent-chat-pro:", error);
+    
+    // RÈGLE FONDAMENTALE: Toujours retourner une réponse utile, jamais un échec silencieux
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    
+    // Générer une réponse de fallback intelligente
+    const fallbackReply = generateGuaranteedFallbackReply(errorMessage, userInputPrompt);
+    
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      JSON.stringify({ 
+        reply: fallbackReply.reply,
+        questions: fallbackReply.questions,
+        fileRequests: [],
+        generatedImages: [],
+        deliverables: [],
+        _meta: {
+          source: "fallback-recovery",
+          error: errorMessage,
+          recovered: true,
+        },
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
 });
