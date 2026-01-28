@@ -34,9 +34,21 @@ export default function ClientAgents() {
   const { data: agents = [], isLoading } = useQuery({
     queryKey: ["client-agents", clientUser?.client_id],
     queryFn: async () => {
+      // D'abord récupérer les projets du client
+      const { data: projets } = await supabase
+        .from("projets")
+        .select("id")
+        .eq("client_id", clientUser?.client_id);
+
+      if (!projets || projets.length === 0) return [];
+
+      const projetIds = projets.map(p => p.id);
+
+      // Puis récupérer les agents liés à ces projets
       const { data, error } = await supabase
         .from("agents_ia")
         .select("id, nom_agent, mission, actif, version, lien_interface, date_mise_en_production")
+        .in("projet_id", projetIds)
         .order("nom_agent", { ascending: true });
 
       if (error) throw error;
