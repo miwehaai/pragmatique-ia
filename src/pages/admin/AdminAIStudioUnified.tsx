@@ -36,6 +36,7 @@ import { SubAgentsManager } from "@/components/admin/SubAgentsManager";
 import { AgentSubAgentsPanel } from "@/components/admin/AgentSubAgentsPanel";
 import { EnhancedDeploymentsTab } from "@/components/admin/EnhancedDeploymentsTab";
 import { TeamMonitoringDialog } from "@/components/admin/team-monitoring";
+import { AgentTrainingDialog } from "@/components/admin/AgentTrainingDialog";
 import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
 import {
   Bot,
@@ -75,6 +76,7 @@ import {
   Heart,
   RefreshCw,
   Rocket,
+  GraduationCap,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -333,6 +335,7 @@ export default function AdminAIStudioUnified() {
   const [mergedCrewDescription, setMergedCrewDescription] = useState("");
   const [editingTeamData, setEditingTeamData] = useState<Crew | null>(null);
   const [monitoringCrew, setMonitoringCrew] = useState<{ id: string; name: string } | null>(null);
+  const [trainingAgent, setTrainingAgent] = useState<{ id: string; name: string } | null>(null);
   
   // Query to fetch agents when editing a team
   const { data: editingTeamAgents = [] } = useQuery({
@@ -1435,6 +1438,25 @@ export default function AdminAIStudioUnified() {
                           <Button variant="ghost" size="icon" onClick={() => openDeployAgent(agent)} title="Déploiement rapide">
                             <Upload className="w-4 h-4" />
                           </Button>
+                        )}
+                        {/* Training button for template agents */}
+                        {agent.est_template && (
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  onClick={() => setTrainingAgent({ id: agent.id, name: agent.nom })}
+                                  title="Entraîner l'agent"
+                                  className="text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                                >
+                                  <GraduationCap className="w-4 h-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Training AI - Entraîner le template</TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
                         )}
                         <Button variant="ghost" size="icon" onClick={() => duplicateAgentMutation.mutate(agent)} title="Dupliquer">
                           <Copy className="w-4 h-4" />
@@ -3763,6 +3785,16 @@ Réponds de manière professionnelle et structurée.`;
           crewName={monitoringCrew.name}
           open={!!monitoringCrew}
           onOpenChange={(open) => !open && setMonitoringCrew(null)}
+        />
+      )}
+
+      {/* Agent Training Dialog for Templates */}
+      {trainingAgent && (
+        <AgentTrainingDialog
+          agentId={trainingAgent.id}
+          agentName={trainingAgent.name}
+          open={!!trainingAgent}
+          onOpenChange={(open) => !open && setTrainingAgent(null)}
         />
       )}
     </div>

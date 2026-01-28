@@ -296,7 +296,8 @@ function buildProfessionalSystemPrompt(
   basePrompt: string,
   agentConfig: any,
   context: Record<string, any>,
-  queryAnalysis?: ReturnType<typeof analyzeQueryComplexity>
+  queryAnalysis?: ReturnType<typeof analyzeQueryComplexity>,
+  templateLearnings?: any[]
 ): string {
   const modalities = agentConfig?.modalities || ["text"];
   const canRequestFiles = agentConfig?.can_request_files || false;
@@ -417,6 +418,32 @@ Pour chaque livrable, indique clairement:
 - Les prochaines étapes si nécessaires
 
 `;
+  }
+
+  // CRITICAL: Inject template learnings for deployed agents (TTL propagation)
+  if (templateLearnings && templateLearnings.length > 0) {
+    const successPatterns = templateLearnings.filter(l => l.learning_type === "success_pattern");
+    const improvements = templateLearnings.filter(l => l.learning_type === "improvement_needed");
+    
+    if (successPatterns.length > 0) {
+      enhancedPrompt += `## PATTERNS VALIDÉS (apprentissages du template)
+Voici des exemples de réponses qui ont été validées comme excellentes:
+${successPatterns.slice(0, 5).map(l => `- ${l.category || 'général'}: ${l.content.slice(0, 200)}...`).join("\n")}
+
+Inspire-toi de ces patterns pour maintenir la qualité et la cohérence.
+
+`;
+    }
+    
+    if (improvements.length > 0) {
+      enhancedPrompt += `## CORRECTIONS À APPLIQUER
+Ces points ont été identifiés comme nécessitant une amélioration:
+${improvements.slice(0, 3).map(l => `- ${l.content.slice(0, 150)}...`).join("\n")}
+
+Évite ces erreurs et applique les corrections suggérées.
+
+`;
+    }
   }
 
   return enhancedPrompt;
@@ -822,13 +849,50 @@ serve(async (req) => {
 
     // Load agent configuration if agentId provided
     let agentConfig: any = null;
+    let templateLearnings: any[] = [];
+    let deploymentId: string | null = null;
+    
     if (agentId) {
-      const { data: agent } = await supabase
-        .from("agents")
-        .select("*")
+      // First check if this is a deployment or a template
+      const { data: deployment } = await supabase
+        .from("agent_deployments")
+        .select("id, source_agent_id, client_id")
         .eq("id", agentId)
-        .single();
-      agentConfig = agent;
+        .maybeSingle();
+      
+      if (deployment) {
+        // This is a deployed agent - load config from deployment and fetch template learnings
+        deploymentId = deployment.id;
+        const sourceAgentId = deployment.source_agent_id;
+        
+        const { data: agent } = await supabase
+          .from("agent_deployments")
+          .select("*")
+          .eq("id", agentId)
+          .single();
+        agentConfig = agent;
+        
+        // CRITICAL: Fetch template learnings for propagation (TTL sync on each API call)
+        const { data: learnings } = await supabase
+          .from("agent_learnings")
+          .select("*")
+          .eq("agent_id", sourceAgentId)
+          .is("deployment_id", null) // Only template-level learnings
+          .eq("is_active", true)
+          .order("confidence_score", { ascending: false })
+          .limit(20);
+        
+        templateLearnings = learnings || [];
+        console.log(`Loaded ${templateLearnings.length} template learnings for deployment ${agentId}`);
+      } else {
+        // This is a template agent
+        const { data: agent } = await supabase
+          .from("agents")
+          .select("*")
+          .eq("id", agentId)
+          .single();
+        agentConfig = agent;
+      }
     }
 
     // Analyze query complexity for dynamic OUTPUT token allocation
@@ -836,12 +900,13 @@ serve(async (req) => {
     const queryAnalysis = analyzeQueryComplexity(prompt, history);
     console.log(`Query complexity: ${queryAnalysis.complexity}, output_tokens: ${queryAnalysis.suggestedOutputTokens}, num_ctx: MAXIMIZED`);
 
-    // Build enhanced system prompt with dynamic response guidance
+    // Build enhanced system prompt with dynamic response guidance and template learnings
     const enhancedSystemPrompt = buildProfessionalSystemPrompt(
       systemPrompt || `Tu es un assistant IA professionnel. Réponds de manière structurée et utile.`,
       agentConfig,
       context,
-      queryAnalysis
+      queryAnalysis,
+      templateLearnings // Pass template learnings for TTL propagation
     );
 
     const startTime = Date.now();
