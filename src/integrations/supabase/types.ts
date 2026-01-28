@@ -8693,6 +8693,7 @@ export type Database = {
         Args: { p_api_key_id: string }
         Returns: undefined
       }
+      is_admin: { Args: never; Returns: boolean }
       is_apporteur_affaires: { Args: never; Returns: boolean }
       is_client_admin: { Args: never; Returns: boolean }
       is_consultant_bpi: { Args: never; Returns: boolean }
