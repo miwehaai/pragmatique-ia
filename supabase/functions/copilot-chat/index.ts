@@ -141,6 +141,98 @@ async function callOrchestrator(
   });
 }
 
+// Analyze query complexity to dynamically allocate tokens
+function analyzeQueryComplexity(prompt: string, historyLength: number = 0): {
+  complexity: "trivial" | "simple" | "moderate" | "complex" | "deep";
+  suggestedMaxTokens: number;
+  thinkingRatio: number;
+  responseGuidance: string;
+} {
+  const promptLower = prompt.toLowerCase().trim();
+  const wordCount = prompt.split(/\s+/).length;
+  
+  // Trivial greetings and acknowledgments
+  const trivialPatterns = [
+    /^(bonjour|salut|hello|hi|hey|coucou|bonsoir)[\s!.,?]*$/i,
+    /^(merci|thanks|ok|d'accord|parfait|super|génial|cool)[\s!.,?]*$/i,
+    /^(oui|non|yes|no)[\s!.,?]*$/i,
+    /^(au revoir|bye|à bientôt|ciao)[\s!.,?]*$/i,
+    /^ça va\s*\??$/i,
+    /^comment (vas-tu|allez-vous|ça va)\s*\??$/i,
+  ];
+  
+  // Simple questions
+  const simplePatterns = [
+    /^(qu'?est[- ]ce que|c'est quoi|quel est|quelle est)\s+\w+/i,
+    /^(qui est|où est|quand est)\s+/i,
+    /^(comment s'appelle|quel jour|quelle heure)/i,
+  ];
+  
+  // Complex indicators
+  const complexIndicators = [
+    "analyse", "compare", "évalue", "stratégie", "plan", "recommandation",
+    "comment faire pour", "explique en détail", "développe", "argumente",
+    "avantages et inconvénients", "pour et contre", "optimise",
+    "crée", "génère", "rédige", "écris", "produis", "conçois",
+  ];
+  
+  // Deep reasoning indicators
+  const deepIndicators = [
+    "business plan", "audit", "diagnostic complet", "étude de marché",
+    "analyse approfondie", "rapport détaillé", "stratégie complète",
+  ];
+  
+  // Check trivial
+  if (trivialPatterns.some(p => p.test(promptLower))) {
+    return {
+      complexity: "trivial",
+      suggestedMaxTokens: 150,
+      thinkingRatio: 0.2,
+      responseGuidance: "MODE RAPIDE: Réponse courte (1-2 phrases max).",
+    };
+  }
+  
+  // Check simple
+  if (wordCount <= 8 && simplePatterns.some(p => p.test(promptLower))) {
+    return {
+      complexity: "simple",
+      suggestedMaxTokens: 400,
+      thinkingRatio: 0.3,
+      responseGuidance: "Réponse directe en 2-4 phrases.",
+    };
+  }
+  
+  // Check deep
+  const hasDeepIndicator = deepIndicators.some(ind => promptLower.includes(ind));
+  if (hasDeepIndicator || (wordCount > 100 && historyLength > 10)) {
+    return {
+      complexity: "deep",
+      suggestedMaxTokens: 8000,
+      thinkingRatio: 0.7,
+      responseGuidance: "Réflexion approfondie autorisée.",
+    };
+  }
+  
+  // Check complex
+  const hasComplexIndicator = complexIndicators.some(ind => promptLower.includes(ind));
+  if (hasComplexIndicator || wordCount > 50) {
+    return {
+      complexity: "complex",
+      suggestedMaxTokens: 4000,
+      thinkingRatio: 0.5,
+      responseGuidance: "Réponse structurée détaillée.",
+    };
+  }
+  
+  // Moderate by default
+  return {
+    complexity: "moderate",
+    suggestedMaxTokens: 1500,
+    thinkingRatio: 0.4,
+    responseGuidance: "Réponse équilibrée.",
+  };
+}
+
 async function callOllama(
   prompt: string, 
   systemPrompt?: string,
@@ -2019,12 +2111,29 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
     const userLanguage = detectLanguage(text);
     console.log(`Detected language: ${userLanguage}`);
 
+    // Analyze query complexity for dynamic token allocation
+    const historyLen = history?.length || 0;
+    const queryAnalysis = analyzeQueryComplexity(text, historyLen);
+    console.log(`Copilot query complexity: ${queryAnalysis.complexity}, suggested tokens: ${queryAnalysis.suggestedMaxTokens}`);
+
     const baseSystemPrompt = await buildCopilotSystemPrompt(supabase, deployedOrchestrator, deployedAgents.length > 0 ? deployedAgents : undefined, userLanguage);
-    const enrichedSystemPrompt = baseSystemPrompt + clientContextPrompt;
+    
+    // Inject response guidance based on complexity
+    let dynamicGuidance = "";
+    if (queryAnalysis.complexity === "trivial") {
+      dynamicGuidance = `\n\n⚡ RÉPONSE RAPIDE REQUISE: "${queryAnalysis.responseGuidance}" Ne développe pas inutilement.`;
+    } else if (queryAnalysis.complexity === "simple") {
+      dynamicGuidance = `\n\n📝 ${queryAnalysis.responseGuidance}`;
+    }
+    
+    const enrichedSystemPrompt = baseSystemPrompt + clientContextPrompt + dynamicGuidance;
     const copilotPrompt = `${historyContext}\n\nUser: ${text}${contextInfo}\n\nAssistant:`;
 
-    // Call copilot (Mistral)
-    const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt);
+    // Call copilot with dynamic token allocation
+    const dynamicMaxTokens = queryAnalysis.suggestedMaxTokens;
+    console.log(`Copilot using dynamic max_tokens: ${dynamicMaxTokens}`);
+    
+    const copilotRawResponse = await callOllama(copilotPrompt, enrichedSystemPrompt, { max_tokens: dynamicMaxTokens });
     const copilotResponse = parseCopilotResponse(copilotRawResponse, source);
 
     // ==========================================
