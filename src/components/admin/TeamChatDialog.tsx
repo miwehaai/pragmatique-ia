@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { VoiceInputButton } from "@/components/ui/voice-input-button";
 import { useElevenLabsSTT } from "@/hooks/useElevenLabsSTT";
+import { LivePreviewCard, PreviewStatus } from "@/components/ui/live-preview-card";
 import {
   Users,
   Send,
@@ -26,6 +27,17 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+// Live execution step tracking
+interface ExecutionStep {
+  id: string;
+  type: "thinking" | "processing" | "generating" | "completed" | "error";
+  label: string;
+  description: string;
+  progress?: number;
+  fileName?: string;
+  startedAt: Date;
+}
 
 interface Message {
   role: "user" | "assistant" | "system";
@@ -95,6 +107,7 @@ export function TeamChatDialog({
   const [tasks, setTasks] = useState<Task[]>([]);
   const [executionMode, setExecutionMode] = useState<"chat" | "execute">("chat");
   const [executionStatus, setExecutionStatus] = useState<"idle" | "running" | "completed" | "failed">("idle");
+  const [currentStep, setCurrentStep] = useState<ExecutionStep | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -218,9 +231,22 @@ INSTRUCTIONS:
       }]);
       setIsLoading(true);
       startTimeRef.current = Date.now();
+      
+      // Set live preview step
+      setCurrentStep({
+        id: `step-${Date.now()}`,
+        type: "thinking",
+        label: "Analyse de la requête",
+        description: userMessage.slice(0, 60) + (userMessage.length > 60 ? "..." : ""),
+        fileName: `${crew?.nom || "team"}-response`,
+        startedAt: new Date(),
+      });
     }
 
     try {
+      // Update step to processing
+      setCurrentStep(prev => prev ? { ...prev, type: "processing", label: "L'équipe travaille" } : null);
+      
       // Utiliser agent-chat-pro pour cohérence avec l'architecture agent moderne
       const { data, error: invokeError } = await supabase.functions.invoke("agent-chat-pro", {
         body: {
@@ -269,12 +295,20 @@ INSTRUCTIONS:
 
       setServerStarting(false);
       setIsLoading(false);
+      setCurrentStep(null);
 
       if (data.error) {
+        setCurrentStep(prev => prev ? { ...prev, type: "error", label: "Erreur" } : null);
         throw new Error(data.error);
       }
 
       if (data.reply) {
+        // Mark step as completed
+        setCurrentStep(prev => prev ? { ...prev, type: "completed", label: "Réponse générée" } : null);
+        
+        // Small delay to show completion before clearing
+        setTimeout(() => setCurrentStep(null), 500);
+        
         setMessages(prev => [...prev, {
           role: "assistant",
           content: data.reply,
@@ -297,6 +331,8 @@ INSTRUCTIONS:
       console.error("Chat error:", error);
       setServerStarting(false);
       setIsLoading(false);
+      setCurrentStep(prev => prev ? { ...prev, type: "error", label: "Erreur de communication" } : null);
+      setTimeout(() => setCurrentStep(null), 2000);
       toast.error(error instanceof Error ? error.message : "Erreur lors de la communication");
       setMessages(prev => [...prev, {
         role: "assistant",
@@ -344,10 +380,21 @@ INSTRUCTIONS:
       timestamp: new Date(),
     }]);
 
-    // Simulate execution for each task
+    // Execute each task with live preview
     for (const task of tasks) {
       const assignedAgent = members.find(m => m.agent_id === task.agent_id);
       const agentName = assignedAgent?.agents?.nom || "Agent";
+
+      // Show live preview for current task
+      setCurrentStep({
+        id: `task-${task.id}`,
+        type: "processing",
+        label: `Tâche ${task.ordre + 1}/${tasks.length}: ${task.nom}`,
+        description: task.description.slice(0, 80) + (task.description.length > 80 ? "..." : ""),
+        fileName: `${agentName}-${task.nom}`.replace(/\s+/g, "-").toLowerCase(),
+        progress: ((task.ordre) / tasks.length) * 100,
+        startedAt: new Date(),
+      });
 
       setMessages(prev => [...prev, {
         role: "system",
@@ -374,6 +421,7 @@ INSTRUCTIONS:
         if (invokeError) throw invokeError;
 
         if (data?.serverStarting) {
+          setCurrentStep(prev => prev ? { ...prev, type: "error", label: "Serveur en démarrage" } : null);
           setMessages(prev => [...prev, {
             role: "assistant",
             content: `⏳ Le serveur IA démarre... Veuillez patienter quelques minutes et relancer l'exécution.`,
@@ -381,10 +429,12 @@ INSTRUCTIONS:
             timestamp: new Date(),
           }]);
           setExecutionStatus("idle");
+          setCurrentStep(null);
           return;
         }
 
         if (data?.reply) {
+          setCurrentStep(prev => prev ? { ...prev, type: "completed", label: "Tâche terminée" } : null);
           setMessages(prev => [...prev, {
             role: "assistant",
             content: `✅ **Résultat de ${agentName}:**\n\n${data.reply}`,
@@ -394,16 +444,19 @@ INSTRUCTIONS:
         }
       } catch (error) {
         console.error("Task execution error:", error);
+        setCurrentStep(prev => prev ? { ...prev, type: "error", label: "Erreur d'exécution" } : null);
         setMessages(prev => [...prev, {
           role: "assistant",
           content: `❌ Erreur lors de l'exécution de la tâche: ${error instanceof Error ? error.message : "Erreur inconnue"}`,
           timestamp: new Date(),
         }]);
         setExecutionStatus("failed");
+        setCurrentStep(null);
         return;
       }
     }
 
+    setCurrentStep(null);
     setExecutionStatus("completed");
     setMessages(prev => [...prev, {
       role: "system",
@@ -513,13 +566,25 @@ INSTRUCTIONS:
                   </div>
                 ))}
 
-                {isLoading && !serverStarting && (
+                {/* Live Preview Card - Lovable style */}
+                {currentStep && !serverStarting && (
                   <div className="flex gap-3">
-                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                       <Bot className="w-4 h-4 text-primary" />
                     </div>
-                    <div className="bg-muted rounded-lg px-4 py-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                    <div className="flex-1 max-w-[85%]">
+                      <LivePreviewCard
+                        fileName={currentStep.fileName || "response"}
+                        description={currentStep.description}
+                        status={
+                          currentStep.type === "thinking" ? "editing" :
+                          currentStep.type === "processing" ? "generating" :
+                          currentStep.type === "completed" ? "completed" :
+                          currentStep.type === "error" ? "error" : "generating"
+                        }
+                        type="custom"
+                        progress={currentStep.progress}
+                      />
                     </div>
                   </div>
                 )}
