@@ -39,6 +39,7 @@ import { TeamMonitoringDialog } from "@/components/admin/team-monitoring";
 import { AgentTrainingDialog } from "@/components/admin/AgentTrainingDialog";
 import { LiveExecutionViewer } from "@/components/admin/live-execution";
 import { syncAgentToDeployments, syncCrewToDeployments } from "@/hooks/useTemplateSyncToDeployments";
+import { ProChatInterface } from "@/components/chat/ProChatInterface";
 import {
   Bot,
   Plus,
@@ -82,6 +83,7 @@ import {
   TrendingUp,
   CheckCircle,
   BarChart,
+  X,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -341,6 +343,16 @@ export default function AdminAIStudioUnified() {
   const [editingTeamData, setEditingTeamData] = useState<Crew | null>(null);
   const [monitoringCrew, setMonitoringCrew] = useState<{ id: string; name: string } | null>(null);
   const [trainingAgent, setTrainingAgent] = useState<{ id: string; name: string } | null>(null);
+  
+  // Chat state for inline chat in Discussion tab
+  const [chatTarget, setChatTarget] = useState<{
+    type: "crew" | "agent";
+    id: string;
+    name: string;
+    crewId?: string;
+    agentId?: string;
+    clientId?: string;
+  } | null>(null);
   
   // Query to fetch agents when editing a team
   const { data: editingTeamAgents = [] } = useQuery({
@@ -1701,111 +1713,69 @@ export default function AdminAIStudioUnified() {
         </TabsContent>
 
         {/* ==================== CHAT TAB ==================== */}
-        <TabsContent value="chat" className="space-y-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2">
-                <MessagesSquare className="w-5 h-5 text-primary" />
-                Discussion avec les équipes et agents déployés
-              </CardTitle>
-              <CardDescription>
-                Discutez avec les équipes et agents actuellement déployés (internes ou clients)
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Deployed crews and agents selector */}
-                <div className="space-y-3">
-                  <Label className="text-sm font-medium">Équipes déployées</Label>
-                  <ScrollArea className="h-[300px] border rounded-lg p-2">
+        <TabsContent value="chat" className="h-[calc(100vh-16rem)]">
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
+            {/* Left sidebar - Entity selector */}
+            <div className="lg:col-span-1 flex flex-col gap-3">
+              <Card className="flex-1 flex flex-col overflow-hidden">
+                <CardHeader className="pb-2 shrink-0">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Users className="w-4 h-4" />
+                    Équipes
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1 overflow-hidden p-2">
+                  <ScrollArea className="h-full">
                     {crewDeployments.length === 0 ? (
-                      <div className="text-center py-8 text-muted-foreground">
-                        <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                        <p>Aucune équipe déployée</p>
-                        <p className="text-xs mt-1">Déployez une équipe depuis l'onglet "Déploiements"</p>
+                      <div className="text-center py-6 text-muted-foreground">
+                        <Users className="w-6 h-6 mx-auto mb-2 opacity-50" />
+                        <p className="text-xs">Aucune équipe déployée</p>
                       </div>
                     ) : (
-                        <div className="space-y-2">
+                      <div className="space-y-1">
                         {crewDeployments.map((deployment: any) => {
                           const clientData = Array.isArray(deployment.clients) ? deployment.clients[0] : deployment.clients;
-                          const crewData = Array.isArray(deployment.crews) ? deployment.crews[0] : deployment.crews;
                           const isInternal = !deployment.client_id || deployment.status === "internal";
+                          const isSelected = chatTarget?.type === "crew" && chatTarget.id === deployment.id;
                           
                           return (
                             <div
                               key={deployment.id}
                               onClick={() => {
-                                // Create a crew-like object for the chat dialog
-                                setSelectedCrew({
-                                  id: deployment.source_crew_id || deployment.id,
-                                  nom: deployment.nom,
-                                  description: deployment.description,
-                                  objectif: crewData?.objectif || null,
-                                  process: deployment.process || "sequential",
-                                  is_verbose: false,
-                                  use_memory: crewData?.use_memory || false,
-                                  usage_type: deployment.usage_type || "interne",
-                                  actif: deployment.actif,
-                                  client_id: deployment.client_id || null,
-                                  created_at: new Date().toISOString(),
+                                setChatTarget({
+                                  type: "crew",
+                                  id: deployment.id,
+                                  name: deployment.nom,
+                                  crewId: deployment.source_crew_id || deployment.id,
+                                  clientId: deployment.client_id || undefined,
                                 });
-                                setShowTeamChatDialog(true);
                               }}
                               className={cn(
-                                "p-3 rounded-lg border cursor-pointer transition-all hover:shadow-md",
-                                isInternal ? "hover:border-primary/50 bg-primary/5" : "hover:border-green-500/50 bg-green-500/5"
+                                "p-2 rounded-lg border cursor-pointer transition-all",
+                                isSelected
+                                  ? "border-primary bg-primary/10 ring-1 ring-primary"
+                                  : isInternal
+                                  ? "hover:border-primary/50 hover:bg-primary/5"
+                                  : "hover:border-green-500/50 hover:bg-green-500/5"
                               )}
                             >
-                              <div className="flex items-center gap-3">
+                              <div className="flex items-center gap-2">
                                 <div className={cn(
-                                  "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                                  "w-7 h-7 rounded-full flex items-center justify-center shrink-0",
                                   isInternal ? "bg-primary/20" : "bg-green-500/20"
                                 )}>
                                   {isInternal ? (
-                                    <Building2 className="w-5 h-5 text-primary" />
+                                    <Building2 className="w-3.5 h-3.5 text-primary" />
                                   ) : (
-                                    <Globe className="w-5 h-5 text-green-600" />
+                                    <Globe className="w-3.5 h-3.5 text-green-600" />
                                   )}
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <h4 className="font-medium text-sm truncate">{deployment.nom}</h4>
-                                    {/* Badge Interne/Externe */}
-                                    {isInternal ? (
-                                      <Badge className="shrink-0 text-[10px] px-1.5 py-0 bg-primary/20 text-primary border-primary/30 hover:bg-primary/30">
-                                        <Building2 className="w-3 h-3 mr-1" />
-                                        Interne
-                                      </Badge>
-                                    ) : (
-                                      <Badge className="shrink-0 text-[10px] px-1.5 py-0 bg-green-500/20 text-green-700 border-green-500/30 hover:bg-green-500/30">
-                                        <Globe className="w-3 h-3 mr-1" />
-                                        Externe
-                                      </Badge>
-                                    )}
-                                    {deployment.actif ? (
-                                      <Badge variant="default" className="shrink-0 text-[10px] px-1.5 py-0">Actif</Badge>
-                                    ) : (
-                                      <Badge variant="secondary" className="shrink-0 text-[10px] px-1.5 py-0">Inactif</Badge>
-                                    )}
-                                  </div>
-                                  {/* Client name */}
-                                  <p className="text-xs font-medium mt-1">
-                                    {isInternal ? (
-                                      <span className="text-primary">IA Partners</span>
-                                    ) : (
-                                      <span className="text-green-700">{clientData?.nom_entreprise || "Client non identifié"}</span>
-                                    )}
+                                  <h4 className="font-medium text-xs truncate">{deployment.nom}</h4>
+                                  <p className="text-[10px] text-muted-foreground truncate">
+                                    {isInternal ? "IA Partners" : clientData?.nom_entreprise || "Client"}
                                   </p>
-                                  <div className="flex items-center gap-2 mt-1">
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                                      {deployment.process === "sequential" ? "Séquentiel" : "Hiérarchique"}
-                                    </Badge>
-                                    <span className="text-[10px] text-muted-foreground">
-                                      {deployment.crew_deployment_members?.length || 0} agents
-                                    </span>
-                                  </div>
                                 </div>
-                                <ArrowRight className="w-4 h-4 text-muted-foreground" />
                               </div>
                             </div>
                           );
@@ -1813,107 +1783,134 @@ export default function AdminAIStudioUnified() {
                       </div>
                     )}
                   </ScrollArea>
+                </CardContent>
+              </Card>
 
-                  <Label className="text-sm font-medium mt-4">Agents déployés</Label>
-                  <ScrollArea className="h-[180px] border rounded-lg p-2">
+              <Card className="flex-1 flex flex-col overflow-hidden">
+                <CardHeader className="pb-2 shrink-0">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Bot className="w-4 h-4" />
+                    Agents
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1 overflow-hidden p-2">
+                  <ScrollArea className="h-full">
                     {deployments.filter((d: any) => d.actif && !d.killswitch_activated).length === 0 ? (
-                      <div className="text-center py-4 text-muted-foreground">
-                        <Bot className="w-6 h-6 mx-auto mb-1 opacity-50" />
+                      <div className="text-center py-6 text-muted-foreground">
+                        <Bot className="w-6 h-6 mx-auto mb-2 opacity-50" />
                         <p className="text-xs">Aucun agent actif</p>
                       </div>
                     ) : (
                       <div className="space-y-1">
-                        {deployments.filter((d: any) => d.actif && !d.killswitch_activated).slice(0, 10).map((d: any) => {
+                        {deployments.filter((d: any) => d.actif && !d.killswitch_activated).map((d: any) => {
                           const clientData = Array.isArray(d.clients) ? d.clients[0] : d.clients;
-                          const agentData = Array.isArray(d.agents) ? d.agents[0] : d.agents;
                           const isInternal = !d.client_id;
+                          const isSelected = chatTarget?.type === "agent" && chatTarget.id === d.id;
                           
                           return (
                             <div
                               key={d.id}
-                              className={cn(
-                                "p-2 rounded border text-xs flex items-center gap-2 cursor-pointer transition-all",
-                                isInternal 
-                                  ? "hover:bg-primary/10 hover:border-primary/30" 
-                                  : "hover:bg-green-500/10 hover:border-green-500/30"
-                              )}
                               onClick={() => {
-                                toast.info(`Agent: ${d.nom} ${agentData?.nom ? `(${agentData.nom})` : ""}`);
+                                setChatTarget({
+                                  type: "agent",
+                                  id: d.id,
+                                  name: d.nom,
+                                  agentId: d.source_agent_id || d.id,
+                                  clientId: d.client_id || undefined,
+                                });
                               }}
-                            >
-                              <Bot className={cn("w-3 h-3", isInternal ? "text-primary" : "text-green-600")} />
-                              <span className="truncate flex-1 font-medium">{d.nom}</span>
-                              {isInternal ? (
-                                <Badge className="text-[9px] px-1 py-0 bg-primary/20 text-primary border-primary/30">
-                                  <Building2 className="w-2.5 h-2.5 mr-0.5" />
-                                  Int
-                                </Badge>
-                              ) : (
-                                <Badge className="text-[9px] px-1 py-0 bg-green-500/20 text-green-700 border-green-500/30 truncate max-w-[60px]">
-                                  {clientData?.nom_entreprise?.slice(0, 6) || "Ext"}
-                                </Badge>
+                              className={cn(
+                                "p-2 rounded-lg border cursor-pointer transition-all flex items-center gap-2",
+                                isSelected
+                                  ? "border-primary bg-primary/10 ring-1 ring-primary"
+                                  : isInternal
+                                  ? "hover:border-primary/50 hover:bg-primary/5"
+                                  : "hover:border-green-500/50 hover:bg-green-500/5"
                               )}
+                            >
+                              <Bot className={cn("w-3.5 h-3.5 shrink-0", isInternal ? "text-primary" : "text-green-600")} />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium truncate">{d.nom}</p>
+                                <p className="text-[10px] text-muted-foreground truncate">
+                                  {isInternal ? "Interne" : clientData?.nom_entreprise?.slice(0, 12) || "Externe"}
+                                </p>
+                              </div>
                             </div>
                           );
                         })}
                       </div>
                     )}
                   </ScrollArea>
-                </div>
+                </CardContent>
+              </Card>
+            </div>
 
-                {/* Instructions panel */}
-                <div className="md:col-span-2 space-y-4">
-                  <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-6 border border-primary/20">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
-                        <Sparkles className="w-6 h-6 text-primary" />
+            {/* Right side - Chat interface */}
+            <div className="lg:col-span-3 h-full">
+              {chatTarget ? (
+                <Card className="h-full flex flex-col overflow-hidden">
+                  <CardHeader className="pb-2 shrink-0 border-b">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        {chatTarget.type === "crew" ? (
+                          <Users className="w-4 h-4 text-primary" />
+                        ) : (
+                          <Bot className="w-4 h-4 text-primary" />
+                        )}
+                        {chatTarget.name}
+                      </CardTitle>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setChatTarget(null)}
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="flex-1 overflow-hidden p-0">
+                    <ProChatInterface
+                      key={chatTarget.id}
+                      agentId={chatTarget.agentId}
+                      crewId={chatTarget.crewId}
+                      clientId={chatTarget.clientId}
+                      agentName={chatTarget.name}
+                      className="h-full"
+                    />
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="h-full flex items-center justify-center">
+                  <div className="text-center p-8">
+                    <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
+                      <MessagesSquare className="w-8 h-8 text-primary" />
+                    </div>
+                    <h3 className="text-lg font-semibold mb-2">Sélectionnez une entité</h3>
+                    <p className="text-sm text-muted-foreground max-w-md">
+                      Choisissez une équipe ou un agent déployé dans la liste à gauche pour démarrer une conversation.
+                    </p>
+                    <div className="mt-6 grid grid-cols-3 gap-3 max-w-sm mx-auto">
+                      <div className="p-3 rounded-lg bg-muted/50 text-center">
+                        <Users className="w-5 h-5 mx-auto text-primary mb-1" />
+                        <p className="text-lg font-bold">{crewDeployments.length}</p>
+                        <p className="text-[10px] text-muted-foreground">Équipes</p>
                       </div>
-                      <div>
-                        <h3 className="text-lg font-semibold mb-2">Comment ça marche ?</h3>
-                        <ul className="space-y-2 text-sm text-muted-foreground">
-                          <li className="flex items-start gap-2">
-                            <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>Sélectionnez une équipe <strong>déployée</strong> pour ouvrir le chat</span>
-                          </li>
-                          <li className="flex items-start gap-2">
-                            <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>🏢 = Interne (IA Partners) | 📍 = Client spécifique</span>
-                          </li>
-                          <li className="flex items-start gap-2">
-                            <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>Les agents répondent dans la langue du message</span>
-                          </li>
-                          <li className="flex items-start gap-2">
-                            <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                            <span>L'orchestrateur peut déléguer à des spécialistes si besoin</span>
-                          </li>
-                        </ul>
+                      <div className="p-3 rounded-lg bg-muted/50 text-center">
+                        <Bot className="w-5 h-5 mx-auto text-primary mb-1" />
+                        <p className="text-lg font-bold">{deployments.filter((d: any) => d.actif && !d.killswitch_activated).length}</p>
+                        <p className="text-[10px] text-muted-foreground">Agents</p>
+                      </div>
+                      <div className="p-3 rounded-lg bg-muted/50 text-center">
+                        <ListChecks className="w-5 h-5 mx-auto text-primary mb-1" />
+                        <p className="text-lg font-bold">{executions.filter(e => e.status === "completed").length}</p>
+                        <p className="text-[10px] text-muted-foreground">Exécutions</p>
                       </div>
                     </div>
                   </div>
-
-                  {/* Quick stats - deployments */}
-                  <div className="grid grid-cols-3 gap-4">
-                    <Card className="p-4 text-center">
-                      <Users className="w-6 h-6 mx-auto text-primary mb-2" />
-                      <p className="text-2xl font-bold">{crewDeployments.length}</p>
-                      <p className="text-xs text-muted-foreground">Équipes déployées</p>
-                    </Card>
-                    <Card className="p-4 text-center">
-                      <Bot className="w-6 h-6 mx-auto text-primary mb-2" />
-                      <p className="text-2xl font-bold">{deployments.filter((d: any) => d.actif && !d.killswitch_activated).length}</p>
-                      <p className="text-xs text-muted-foreground">Agents actifs</p>
-                    </Card>
-                    <Card className="p-4 text-center">
-                      <ListChecks className="w-6 h-6 mx-auto text-primary mb-2" />
-                      <p className="text-2xl font-bold">{executions.filter(e => e.status === "completed").length}</p>
-                      <p className="text-xs text-muted-foreground">Exécutions réussies</p>
-                    </Card>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+                </Card>
+              )}
+            </div>
+          </div>
         </TabsContent>
 
         {/* ==================== MONITORING TAB ==================== */}
