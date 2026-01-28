@@ -572,65 +572,85 @@ Pour mieux vous accompagner, j'ai quelques questions :`;
   return { reply, questions };
 }
 
-// Generate image using Lovable AI and store in Supabase Storage
+// Generate image using ComfyUI orchestrator on ollama.i-a.partners and store in Supabase Storage
 // Returns: { base64: string, storedUrl: string | null } - storedUrl is signed URL for external access (WhatsApp)
 async function generateImage(
   prompt: string,
   supabase?: any,
-  metadata?: { agentId?: string; clientId?: string; crewId?: string }
+  metadata?: { agentId?: string; clientId?: string; crewId?: string },
+  settings?: AISettings
 ): Promise<{ base64: string | null; storedUrl: string | null }> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  if (!LOVABLE_API_KEY) {
-    console.log("LOVABLE_API_KEY not available for image generation");
-    return { base64: null, storedUrl: null };
-  }
+  const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
+  const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
+  const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : "";
+  
+  // Use configured orchestrator endpoint or default
+  const orchestratorEndpoint = settings?.orchestrator_endpoint || "https://ollama.i-a.partners/mm";
+  const workflow = settings?.comfyui_workflow_default || "flux-schnell";
 
   try {
-    console.log(`Generating image with Lovable AI: ${prompt.slice(0, 80)}...`);
+    console.log(`Generating image via ComfyUI orchestrator: ${orchestratorEndpoint}`);
+    console.log(`Prompt: ${prompt.slice(0, 100)}..., Workflow: ${workflow}`);
     
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const startTime = Date.now();
+    
+    // Call the multimodal orchestrator for text-to-image
+    const response = await fetch(`${orchestratorEndpoint}/text-to-image`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
+        ...(basicAuth && { "Authorization": `Basic ${basicAuth}` }),
       },
       body: JSON.stringify({
-        model: "google/gemini-3-pro-image-preview",
-        messages: [{ role: "user", content: prompt }],
-        modalities: ["image", "text"],
+        prompt: prompt,
+        workflow: workflow,
+        // Add quality settings from metadata if available
+        width: 1024,
+        height: 1024,
+        steps: 20,
       }),
     });
 
     if (!response.ok) {
-      console.error(`Image generation failed: ${response.status}`);
+      const errorText = await response.text();
+      console.error(`ComfyUI orchestrator error: ${response.status} - ${errorText}`);
       return { base64: null, storedUrl: null };
     }
 
     const data = await response.json();
-    const base64DataUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
     
-    if (!base64DataUrl) {
-      console.log("No image in response");
+    // The orchestrator returns base64 image data
+    const base64Data = data.image || data.base64 || data.result?.image;
+    
+    if (!base64Data) {
+      console.log("No image data in ComfyUI response:", Object.keys(data));
       return { base64: null, storedUrl: null };
     }
 
-    console.log("Image generated successfully, storing to bucket...");
+    const generationTime = Date.now() - startTime;
+    console.log(`Image generated in ${generationTime}ms, storing to bucket...`);
+    
+    // Build full base64 data URL
+    const mimeType = data.mime_type || data.mimeType || "image/png";
+    const base64DataUrl = base64Data.startsWith("data:") 
+      ? base64Data 
+      : `data:${mimeType};base64,${base64Data}`;
     
     // If no supabase client provided, return base64 only
     if (!supabase) {
       return { base64: base64DataUrl, storedUrl: null };
     }
 
-    // Extract base64 data and mime type
+    // Extract base64 data for storage
     const matches = base64DataUrl.match(/^data:([^;]+);base64,(.+)$/);
     if (!matches) {
       console.log("Invalid base64 format, returning as-is");
       return { base64: base64DataUrl, storedUrl: null };
     }
     
-    const mimeType = matches[1];
-    const base64Data = matches[2];
-    const extension = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg";
+    const storageMimeType = matches[1];
+    const rawBase64 = matches[2];
+    const extension = storageMimeType.includes("png") ? "png" : storageMimeType.includes("webp") ? "webp" : "jpg";
     
     // Generate unique filename
     const timestamp = Date.now();
@@ -639,7 +659,7 @@ async function generateImage(
     const fileName = `${clientFolder}/${timestamp}-${randomId}.${extension}`;
     
     // Convert base64 to Uint8Array for upload
-    const binaryString = atob(base64Data);
+    const binaryString = atob(rawBase64);
     const bytes = new Uint8Array(binaryString.length);
     for (let i = 0; i < binaryString.length; i++) {
       bytes[i] = binaryString.charCodeAt(i);
@@ -649,7 +669,7 @@ async function generateImage(
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from("ai_images")
       .upload(fileName, bytes, {
-        contentType: mimeType,
+        contentType: storageMimeType,
         cacheControl: "3600",
         upsert: false,
       });
@@ -672,7 +692,7 @@ async function generateImage(
       return { base64: base64DataUrl, storedUrl: null };
     }
 
-    console.log(`Signed URL created (24h validity): ${signedData.signedUrl.slice(0, 80)}...`);
+    console.log(`Signed URL created (24h validity)`);
 
     // Log to generated_images table for tracking
     try {
@@ -681,11 +701,11 @@ async function generateImage(
         client_id: metadata?.clientId || null,
         crew_id: metadata?.crewId || null,
         prompt: prompt.slice(0, 1000),
-        workflow_name: "lovable-ai-gemini",
+        workflow_name: workflow,
         image_url: signedData.signedUrl,
         storage_path: fileName,
         status: "completed",
-        generation_time_ms: Date.now() - timestamp,
+        generation_time_ms: generationTime,
       });
     } catch (logError) {
       console.warn("Failed to log generated image:", logError);
@@ -696,7 +716,7 @@ async function generateImage(
       storedUrl: signedData.signedUrl 
     };
   } catch (e) {
-    console.error("Image generation error:", e);
+    console.error("ComfyUI image generation error:", e);
     return { base64: null, storedUrl: null };
   }
 }
@@ -1256,23 +1276,19 @@ serve(async (req) => {
         ? `${imagePrompt}, ${multimodalConfig.default_image_style}`
         : imagePrompt;
 
-      console.log(`Generating image: ${enhancedPrompt.slice(0, 50)}...`);
+      console.log(`Generating image via ComfyUI: ${enhancedPrompt.slice(0, 50)}...`);
       
-      // Try ComfyUI first if enabled, fallback to Lovable AI
-      let imageResult: { base64: string | null; storedUrl: string | null } = { base64: null, storedUrl: null };
-      
-      if (aiSettings.comfyui_enabled && aiSettings.multimodal_enabled) {
-        // ComfyUI integration would go here
-        // For now, fallback to Lovable AI
-        console.log("ComfyUI enabled but using Lovable AI for image generation");
-      }
-      
-      // Use Lovable AI for image generation with storage
-      imageResult = await generateImage(enhancedPrompt, supabase, {
-        agentId: agentId || undefined,
-        clientId: clientId || undefined,
-        crewId: crewId || undefined,
-      });
+      // Use ComfyUI orchestrator for image generation
+      const imageResult = await generateImage(
+        enhancedPrompt, 
+        supabase, 
+        {
+          agentId: agentId || undefined,
+          clientId: clientId || undefined,
+          crewId: crewId || undefined,
+        },
+        aiSettings
+      );
       
       if (imageResult.base64) {
         // Check if human validation is required
