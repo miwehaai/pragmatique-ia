@@ -78,6 +78,10 @@ import {
   RefreshCw,
   Rocket,
   GraduationCap,
+  Lightbulb,
+  TrendingUp,
+  CheckCircle,
+  BarChart,
 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -330,7 +334,7 @@ export default function AdminAIStudioUnified() {
   const [showUnifiedEditor, setShowUnifiedEditor] = useState(false);
   const [unifiedEditorAgentId, setUnifiedEditorAgentId] = useState<string | null>(null);
   const [wizardCrew, setWizardCrew] = useState<Crew | null>(null);
-  const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "live" | "agents" | "servers">("health");
+  const [monitoringSubTab, setMonitoringSubTab] = useState<"health" | "live" | "agents" | "servers" | "metrics">("health");
   const [selectedCrewsForMerge, setSelectedCrewsForMerge] = useState<string[]>([]);
   const [mergedCrewName, setMergedCrewName] = useState("");
   const [mergedCrewDescription, setMergedCrewDescription] = useState("");
@@ -563,6 +567,78 @@ export default function AdminAIStudioUnified() {
       return data as Client[];
     },
   });
+
+  // ==================== MONITORING QUERIES (from AdminMonitoring) ====================
+  const { data: monitoringData = [], isLoading: loadingMonitoring } = useQuery({
+    queryKey: ["monitoring-ia"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("monitoring_ia")
+        .select("*, agents_ia(nom_agent, projets(nom_projet, clients(nom_entreprise)))")
+        .order("periode", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: suggestionsData = [], isLoading: loadingSuggestions } = useQuery({
+    queryKey: ["suggestions-ia-ops"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("suggestions_ia_ops")
+        .select("*, agents_ia(nom_agent, projets(nom_projet))")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  // Stats derived from monitoring data
+  const monitoringStats = {
+    totalRequetes: monitoringData?.reduce((acc, m) => acc + (m as any).nb_requetes, 0) || 0,
+    avgSatisfaction:
+      monitoringData?.length
+        ? (monitoringData.reduce((acc, m) => acc + ((m as any).score_satisfaction || 0), 0) / monitoringData.length).toFixed(1)
+        : "N/A",
+    avgResponseTime:
+      monitoringData?.length
+        ? Math.round(monitoringData.reduce((acc, m) => acc + ((m as any).temps_moyen_reponse_ms || 0), 0) / monitoringData.length)
+        : 0,
+    pendingSuggestions: suggestionsData?.filter((s: any) => !s.traite).length || 0,
+  };
+
+  const markSuggestionProcessed = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("suggestions_ia_ops").update({ traite: true }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["suggestions-ia-ops"] });
+      toast.success("Suggestion marquée comme traitée");
+    },
+  });
+
+  const getSuggestionTypeIcon = (type: string) => {
+    switch (type) {
+      case "performance":
+        return <TrendingUp className="w-4 h-4" />;
+      case "qualite":
+        return <CheckCircle className="w-4 h-4" />;
+      case "securite":
+        return <AlertTriangle className="w-4 h-4" />;
+      default:
+        return <Lightbulb className="w-4 h-4" />;
+    }
+  };
+
+  const getPriorityBadge = (priorite: string) => {
+    const variants: Record<string, "secondary" | "default" | "destructive"> = {
+      basse: "secondary",
+      normale: "default",
+      haute: "destructive",
+    };
+    return <Badge variant={variants[priorite] || "secondary"}>{priorite}</Badge>;
+  };
 
   // ==================== MUTATIONS ====================
   const saveAgentMutation = useMutation({
@@ -1843,7 +1919,7 @@ export default function AdminAIStudioUnified() {
         {/* ==================== MONITORING TAB ==================== */}
         <TabsContent value="monitoring" className="space-y-4">
           {/* Sub-tabs for monitoring */}
-          <div className="flex items-center gap-2 p-1 bg-muted rounded-lg w-fit">
+          <div className="flex items-center gap-2 p-1 bg-muted rounded-lg w-fit flex-wrap">
             <Button
               variant={monitoringSubTab === "health" ? "default" : "ghost"}
               size="sm"
@@ -1872,6 +1948,20 @@ export default function AdminAIStudioUnified() {
               Opérations
             </Button>
             <Button
+              variant={monitoringSubTab === "metrics" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setMonitoringSubTab("metrics")}
+              className="gap-2"
+            >
+              <BarChart className="w-4 h-4" />
+              Métriques
+              {monitoringStats.pendingSuggestions > 0 && (
+                <Badge variant="destructive" className="ml-1 text-xs">
+                  {monitoringStats.pendingSuggestions}
+                </Badge>
+              )}
+            </Button>
+            <Button
               variant={monitoringSubTab === "servers" ? "default" : "ghost"}
               size="sm"
               onClick={() => setMonitoringSubTab("servers")}
@@ -1892,6 +1982,188 @@ export default function AdminAIStudioUnified() {
             />
           ) : monitoringSubTab === "agents" ? (
             <AgentMonitoringPanel isAdmin={true} />
+          ) : monitoringSubTab === "metrics" ? (
+            <div className="space-y-6">
+              {/* Stats Cards */}
+              <div className="grid gap-4 md:grid-cols-4">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Total requêtes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{monitoringStats.totalRequetes.toLocaleString()}</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Satisfaction moyenne</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{monitoringStats.avgSatisfaction}/5</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Temps réponse moyen</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{monitoringStats.avgResponseTime} ms</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Suggestions en attente</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{monitoringStats.pendingSuggestions}</div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Metrics Sub-Tabs */}
+              <Tabs defaultValue="monitoring-data">
+                <TabsList>
+                  <TabsTrigger value="monitoring-data">
+                    <Activity className="w-4 h-4 mr-2" />
+                    Données de monitoring
+                  </TabsTrigger>
+                  <TabsTrigger value="suggestions">
+                    <Lightbulb className="w-4 h-4 mr-2" />
+                    Suggestions IA Ops
+                    {monitoringStats.pendingSuggestions > 0 && (
+                      <Badge variant="destructive" className="ml-2">
+                        {monitoringStats.pendingSuggestions}
+                      </Badge>
+                    )}
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="monitoring-data" className="mt-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Données de monitoring</CardTitle>
+                      <CardDescription>Performance des agents IA par période</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {loadingMonitoring ? (
+                        <p className="text-center py-8 text-muted-foreground">Chargement...</p>
+                      ) : !monitoringData?.length ? (
+                        <div className="text-center py-12">
+                          <Activity className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
+                          <p className="text-muted-foreground">Aucune donnée de monitoring</p>
+                        </div>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Période</TableHead>
+                              <TableHead>Agent</TableHead>
+                              <TableHead>Requêtes</TableHead>
+                              <TableHead>Temps moyen</TableHead>
+                              <TableHead>Taux erreur</TableHead>
+                              <TableHead>Satisfaction</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {monitoringData.map((m: any) => (
+                              <TableRow key={m.id}>
+                                <TableCell className="font-medium">{m.periode}</TableCell>
+                                <TableCell>
+                                  {m.agents_ia?.nom_agent}
+                                  <br />
+                                  <span className="text-xs text-muted-foreground">
+                                    {m.agents_ia?.projets?.nom_projet}
+                                  </span>
+                                </TableCell>
+                                <TableCell>{m.nb_requetes.toLocaleString()}</TableCell>
+                                <TableCell>{m.temps_moyen_reponse_ms ? `${m.temps_moyen_reponse_ms} ms` : "-"}</TableCell>
+                                <TableCell>
+                                  {m.taux_erreur !== null ? (
+                                    <span className={m.taux_erreur > 5 ? "text-destructive" : ""}>
+                                      {m.taux_erreur.toFixed(1)}%
+                                    </span>
+                                  ) : (
+                                    "-"
+                                  )}
+                                </TableCell>
+                                <TableCell>{m.score_satisfaction ? `${m.score_satisfaction}/5` : "-"}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="suggestions" className="mt-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Suggestions IA Ops</CardTitle>
+                      <CardDescription>Recommandations d'amélioration générées automatiquement</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {loadingSuggestions ? (
+                        <p className="text-center py-8 text-muted-foreground">Chargement...</p>
+                      ) : !suggestionsData?.length ? (
+                        <div className="text-center py-12">
+                          <Lightbulb className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
+                          <p className="text-muted-foreground">Aucune suggestion</p>
+                        </div>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Type</TableHead>
+                              <TableHead>Agent</TableHead>
+                              <TableHead>Contenu</TableHead>
+                              <TableHead>Priorité</TableHead>
+                              <TableHead>Statut</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {suggestionsData.map((s: any) => (
+                              <TableRow key={s.id} className={s.traite ? "opacity-50" : ""}>
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                    {getSuggestionTypeIcon(s.type_suggestion)}
+                                    <span className="capitalize">{s.type_suggestion}</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell>{s.agents_ia?.nom_agent}</TableCell>
+                                <TableCell className="max-w-md">{s.contenu}</TableCell>
+                                <TableCell>{getPriorityBadge(s.priorite)}</TableCell>
+                                <TableCell>
+                                  {s.traite ? (
+                                    <Badge variant="secondary">Traité</Badge>
+                                  ) : (
+                                    <Badge variant="default">En attente</Badge>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  {!s.traite && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => markSuggestionProcessed.mutate(s.id)}
+                                      disabled={markSuggestionProcessed.isPending}
+                                    >
+                                      <CheckCircle className="w-4 h-4 mr-1" />
+                                      Marquer traité
+                                    </Button>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+            </div>
           ) : (
             <CrewAIServersMonitoring />
           )}

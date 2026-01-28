@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { lazy, Suspense } from "react";
 
 // Critical path - loaded immediately
@@ -29,7 +29,6 @@ const AdminFinances = lazy(() => import("./pages/admin/AdminFinances"));
 const AdminPlaceholder = lazy(() => import("./pages/admin/AdminPlaceholder"));
 const AdminWorkflows = lazy(() => import("./pages/admin/AdminWorkflows"));
 const AdminAgentsLibrary = lazy(() => import("./pages/admin/AdminAgentsLibrary"));
-const AdminMonitoring = lazy(() => import("./pages/admin/AdminMonitoring"));
 const AdminImpact = lazy(() => import("./pages/admin/AdminImpact"));
 const AdminApiLicences = lazy(() => import("./pages/admin/AdminApiLicences"));
 const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
@@ -131,7 +130,7 @@ const App = () => (
               <Route path="workflows" element={<AdminWorkflows />} />
               <Route path="ai-studio" element={<AdminAIStudioUnified />} />
               <Route path="agents-library" element={<AdminAgentsLibrary />} />
-              <Route path="monitoring" element={<AdminMonitoring />} />
+              <Route path="monitoring" element={<Navigate to="/admin/ai-studio?tab=monitoring" replace />} />
               <Route path="impact" element={<AdminImpact />} />
               <Route path="api-licences" element={<AdminApiLicences />} />
               <Route path="integrations" element={<AdminIntegrations />} />
