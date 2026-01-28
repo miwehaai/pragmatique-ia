@@ -52,13 +52,14 @@ export function DiscussionPanel({ crewDeployments, agentDeployments }: Discussio
       type: "crew" as const,
       id: d.id,
       name: d.nom,
-      description: d.description || "Équipe d'agents",
+      description: d.description || d.crews?.objectif || "Équipe d'agents",
       crewId: d.source_crew_id || d.id,
       clientId: d.client_id || undefined,
       isInternal: !d.client_id || d.status === "internal",
       clientName: Array.isArray(d.clients) ? d.clients[0]?.nom_entreprise : d.clients?.nom_entreprise,
-      agentCount: d.agent_count || 0,
+      agentCount: d.crew_deployment_members?.length || 0,
       status: d.status,
+      usageType: d.usage_type,
     }));
 
     const agents = agentDeployments
