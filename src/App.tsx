@@ -19,7 +19,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const SignaturePage = lazy(() => import("./pages/SignaturePage"));
 
 // Admin imports - lazy loaded
-const AdminLayout = lazy(() => import("./components/admin/AdminLayout").then(m => ({ default: m.AdminLayout })));
+const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const AdminDemandes = lazy(() => import("./pages/admin/AdminDemandes"));
 const AdminClients = lazy(() => import("./pages/admin/AdminClients"));

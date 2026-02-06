@@ -134,7 +134,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   },
 ];
 
-export function AdminLayout() {
+export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAdmin, isLoading, signOut } = useAdminAuth();
