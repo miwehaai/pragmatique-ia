@@ -422,7 +422,7 @@ const handler = async (req: Request): Promise<Response> => {
                       <span style="display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: #0a0a0f; border-radius: 10px; border: 1px solid rgba(34, 211, 238, 0.4);">
                         <span style="font-family: Georgia, serif; color: #22d3ee; font-size: 30px; line-height: 1;">α<sup style="font-size: 12px; font-style: italic; position: relative; top: -10px;">i</sup></span>
                       </span>
-                      <span style="font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; color: #ffffff; font-size: 20px;">iα-partners</span>
+                      <span style="font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; color: #ffffff; font-size: 20px;">Miweha.ai</span>
                     </div>
                   </td>
                 </tr>

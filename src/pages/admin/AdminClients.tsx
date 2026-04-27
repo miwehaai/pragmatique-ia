@@ -736,7 +736,7 @@ export default function AdminClients() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-display font-bold">Clients</h1>
-          <p className="text-muted-foreground">Gérez les clients AI-Partners</p>
+          <p className="text-muted-foreground">Gérez les clients Miweha.ai</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => refetch()}>

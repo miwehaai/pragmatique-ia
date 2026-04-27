@@ -110,7 +110,7 @@ export default function ClientApiKeys() {
       <SectionTitleWithHelp
         title="Clés API"
         description="Gérez vos clés d'accès API et intégrez vos agents"
-        tooltip="Vos clés API permettent d'authentifier les appels vers les services AI-Partners. Utilisez-les pour intégrer vos agents IA dans vos applications."
+        tooltip="Vos clés API permettent d'authentifier les appels vers les services Miweha.ai. Utilisez-les pour intégrer vos agents IA dans vos applications."
       />
 
       {/* Statistics Cards */}
@@ -181,7 +181,7 @@ export default function ClientApiKeys() {
               <div className="text-sm">
                 <p className="font-medium text-amber-600 dark:text-amber-400">Sécurité renforcée</p>
                 <p className="text-muted-foreground">
-                  Pour des raisons de sécurité, les clés API sont partiellement masquées. Contactez l'équipe AI-Partners si vous avez besoin d'accéder à une clé complète.
+                  Pour des raisons de sécurité, les clés API sont partiellement masquées. Contactez l'équipe Miweha.ai si vous avez besoin d'accéder à une clé complète.
                 </p>
               </div>
             </CardContent>
@@ -259,7 +259,7 @@ export default function ClientApiKeys() {
                 <Key className="h-12 w-12 text-muted-foreground mb-4" />
                 <h3 className="text-lg font-semibold mb-2">Aucune clé API</h3>
                 <p className="text-muted-foreground text-center max-w-md">
-                  Vos clés API apparaîtront ici une fois générées par l'équipe AI-Partners.
+                  Vos clés API apparaîtront ici une fois générées par l'équipe Miweha.ai.
                 </p>
               </CardContent>
             </Card>
@@ -503,7 +503,7 @@ print(data["reply"])`}
               <div className="text-sm">
                 <p className="font-medium text-primary">Besoin d'aide ?</p>
                 <p className="text-muted-foreground">
-                  Contactez l'équipe AI-Partners pour obtenir de l'aide sur l'intégration de vos agents dans vos applications.
+                  Contactez l'équipe Miweha.ai pour obtenir de l'aide sur l'intégration de vos agents dans vos applications.
                 </p>
               </div>
             </CardContent>

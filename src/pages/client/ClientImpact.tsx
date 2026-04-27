@@ -251,7 +251,7 @@ export default function ClientImpact() {
             <TrendingUp className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-semibold mb-2">Aucune donnée d'impact</h3>
             <p className="text-muted-foreground text-center max-w-md">
-              Les données d'impact IA apparaîtront ici une fois les premiers KPIs mesurés par l'équipe AI-Partners.
+              Les données d'impact IA apparaîtront ici une fois les premiers KPIs mesurés par l'équipe Miweha.ai.
             </p>
           </CardContent>
         </Card>

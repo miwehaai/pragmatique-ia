@@ -759,7 +759,7 @@ export function AgentDeploymentWizard({
                           <div>
                             <p className="font-medium">Interne</p>
                             <p className="text-xs text-muted-foreground">
-                              Usage I-A Partners
+                              Usage Miweha.ai
                             </p>
                           </div>
                         </div>

@@ -183,7 +183,7 @@ interface Client {
 
 // ==================== CONSTANTS ====================
 const USAGE_TYPES = [
-  { value: "interne", label: "Interne (AI Partners)", icon: Building2, color: "bg-purple-500" },
+  { value: "interne", label: "Interne (Miweha.ai)", icon: Building2, color: "bg-purple-500" },
   { value: "externe", label: "Externe (Clients)", icon: Globe, color: "bg-blue-500" },
   { value: "mixte", label: "Mixte (Les deux)", icon: Shuffle, color: "bg-green-500" },
 ];
@@ -3232,7 +3232,7 @@ Réponds de manière professionnelle et structurée.`;
                   <SelectItem value="serveur_aipartners">
                     <div className="flex items-center gap-2">
                       <Cloud className="w-4 h-4" />
-                      Serveur AI Partners (Basic Auth)
+                      Serveur Miweha.ai (Basic Auth)
                     </div>
                   </SelectItem>
                   <SelectItem value="serveur_client">

@@ -140,7 +140,7 @@ export default function ClientWorkflows() {
             <GitBranch className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-semibold mb-2">Aucun workflow configuré</h3>
             <p className="text-muted-foreground text-center max-w-md">
-              Vos workflows d'automatisation IA apparaîtront ici une fois configurés par l'équipe AI-Partners.
+              Vos workflows d'automatisation IA apparaîtront ici une fois configurés par l'équipe Miweha.ai.
             </p>
           </CardContent>
         </Card>

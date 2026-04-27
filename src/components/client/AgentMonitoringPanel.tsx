@@ -336,7 +336,7 @@ export function ClientAgentMonitoringPanel() {
                       {status.server_type && (
                         <CardDescription className="flex items-center gap-1">
                           <Server className="w-3 h-3" />
-                          {status.server_type === "serveur_client" ? "Votre serveur" : "Serveur AI Partners"}
+                          {status.server_type === "serveur_client" ? "Votre serveur" : "Serveur Miweha.ai"}
                         </CardDescription>
                       )}
                     </CardHeader>
