@@ -30,7 +30,7 @@ const ServicesSection = () => {
       {!skip3D && (
         <div className="absolute inset-0 opacity-40 pointer-events-none">
           <Suspense fallback={null}>
-            <AmbientScene variant="octahedron" particleCount={560} />
+            <AmbientScene variant="octahedron" />
           </Suspense>
         </div>
       )}
@@ -38,7 +38,7 @@ const ServicesSection = () => {
       <div className="container mx-auto px-4 relative z-10">
         <div
           ref={headerRef}
-          className={`text-center max-w-2xl mx-auto mb-16 transition-all duration-500 ${
+          className={`text-center max-w-2xl mx-auto mb-16 transition-all duration-reveal ${
             headerVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
           }`}
         >
@@ -54,18 +54,18 @@ const ServicesSection = () => {
             return (
               <div
                 key={index}
-                className={`transition-all duration-500 ${
+                className={`transition-all duration-reveal ${
                   cardsVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-16"
                 }`}
                 style={{ transitionDelay: cardsVisible ? `${index * 120}ms` : "0ms" }}
               >
-                <Card3D intensity={25}>
-                  <Card className="bg-card/60 backdrop-blur-md border-border/50 hover:border-primary/50 transition-all duration-500 group hover:glow h-full overflow-hidden relative">
+                <Card3D>
+                  <Card className="bg-card/60 backdrop-blur-md border-border/50 hover:border-primary/50 transition-all duration-reveal group hover:glow h-full overflow-hidden relative">
                     {/* Gradient hover overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-br from-primary/0 via-primary/0 to-primary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary/0 via-primary/0 to-primary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-reveal pointer-events-none" />
                     <CardHeader className="relative">
                       <div
-                        className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary/20 to-accent/10 border border-primary/30 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:rotate-6 transition-all duration-500"
+                        className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary/20 to-accent/10 border border-primary/30 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:rotate-6 transition-all duration-reveal"
                         style={{ transformStyle: "preserve-3d", transform: "translateZ(40px)" }}
                       >
                         <service.icon className="w-7 h-7 text-primary" />

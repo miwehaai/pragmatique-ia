@@ -32,7 +32,7 @@ const PromiseSection = () => {
           style={{ transform: reducedMotion ? undefined : `translateY(${offset}px)`, willChange: "transform" }}
         >
           <Suspense fallback={null}>
-            <AmbientScene variant="torus" particleCount={490} />
+            <AmbientScene variant="torus" />
           </Suspense>
         </div>
       )}
@@ -42,7 +42,7 @@ const PromiseSection = () => {
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             <div
               ref={leftRef}
-              className={`transition-all duration-500 ${
+              className={`transition-all duration-reveal ${
                 leftVisible ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-12"
               }`}
             >
@@ -55,7 +55,7 @@ const PromiseSection = () => {
                 {checklist.map((item, index) => (
                   <div
                     key={index}
-                    className={`flex items-center gap-3 transition-all duration-500 ${
+                    className={`flex items-center gap-3 transition-all duration-reveal ${
                       leftVisible ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4"
                     }`}
                     style={{ transitionDelay: leftVisible ? `${300 + index * 100}ms` : "0ms" }}
@@ -73,13 +73,13 @@ const PromiseSection = () => {
               {promises.map((promise, index) => (
                 <div
                   key={index}
-                  className={`transition-all duration-500 ${
+                  className={`transition-all duration-reveal ${
                     rightVisible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-12"
                   }`}
                   style={{ transitionDelay: rightVisible ? `${index * 150}ms` : "0ms" }}
                 >
-                  <Card3D intensity={22}>
-                    <div className="flex items-start gap-4 p-6 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 hover:border-primary/40 transition-all duration-500 group hover:glow-sm">
+                  <Card3D>
+                    <div className="flex items-start gap-4 p-6 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 hover:border-primary/40 transition-all duration-reveal group hover:glow-sm">
                       <div
                         className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/20 to-accent/10 border border-primary/30 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform"
                         style={{ transform: "translateZ(30px)" }}
