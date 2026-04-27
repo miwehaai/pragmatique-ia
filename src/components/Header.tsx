@@ -48,6 +48,50 @@ const Header = () => {
     { label: t('common.contact'), href: "/#contact" },
   ];
 
+  // Groupes pour le menu déroulant desktop (NavigationMenu)
+  type MenuEntry = { label: string; href: string; description: string; isRoute?: boolean };
+  const discoverGroup: MenuEntry[] = [
+    { label: t('common.story'), href: "/#story", description: "Pourquoi nous existons" },
+    { label: t('common.services'), href: "/#services", description: "Nos offres IA pour PME et ETI" },
+    { label: t('common.promise'), href: "/#promesse", description: "Engagement et résultats" },
+    { label: t('common.osezIA'), href: "/osez-ia", description: "Programme d'accompagnement", isRoute: true },
+  ];
+  const resourcesGroup: MenuEntry[] = [
+    { label: "Blog", href: "/blog", description: "Articles et insights", isRoute: true },
+    { label: t('common.faq'), href: "/faq", description: "Questions fréquentes", isRoute: true },
+    { label: t('common.contact'), href: "/#contact", description: "Nous écrire" },
+  ];
+
+  const renderMenuEntry = (entry: MenuEntry) => {
+    const content = (
+      <div className="text-sm font-medium leading-none text-foreground">{entry.label}</div>
+    );
+    const description = (
+      <p className="line-clamp-2 text-xs leading-snug text-muted-foreground mt-1">
+        {entry.description}
+      </p>
+    );
+    const className =
+      "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground";
+    return (
+      <li key={entry.label}>
+        <NavigationMenuLink asChild>
+          {entry.isRoute ? (
+            <Link to={entry.href} className={className} onClick={handleLinkClick}>
+              {content}
+              {description}
+            </Link>
+          ) : (
+            <a href={entry.href} className={className} onClick={handleLinkClick}>
+              {content}
+              {description}
+            </a>
+          )}
+        </NavigationMenuLink>
+      </li>
+    );
+  };
+
   const handleLinkClick = () => {
     setIsMenuOpen(false);
   };
