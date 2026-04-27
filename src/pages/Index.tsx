@@ -41,7 +41,7 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen">
       <SEO
         title="Miweha.ai - Conseil en Intelligence Artificielle pour PME & ETI"
         description="Miweha.ai accompagne les PME, ETI et cabinets professionnels dans leur transformation digitale grâce à l'IA souveraine. Experts France Num & BPI France. Résultats mesurables dès les premières semaines."

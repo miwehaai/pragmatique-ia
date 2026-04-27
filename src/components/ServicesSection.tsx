@@ -23,12 +23,12 @@ const ServicesSection = () => {
 
   return (
     <section id="services" className="py-24 relative overflow-hidden">
-      {/* Background */}
-      <div className="absolute inset-0 bg-gradient-to-b from-background via-secondary/20 to-background" />
+      {/* Subtle tint overlay — keeps the global 3D background visible behind content */}
+      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-secondary/10 to-transparent pointer-events-none" />
 
       {/* 3D Ambient layer — skipped on mobile/reduced-motion */}
       {!skip3D && (
-        <div className="absolute inset-0 opacity-40 pointer-events-none">
+        <div className="absolute inset-0 opacity-30 pointer-events-none">
           <Suspense fallback={null}>
             <AmbientScene variant="octahedron" />
           </Suspense>
