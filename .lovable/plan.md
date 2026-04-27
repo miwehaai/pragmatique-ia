@@ -1,63 +1,57 @@
-# Nouvelle charte graphique — Soft Tech (clair) + Cyan Tech (sombre)
+## Problème
 
-## Palette retenue
+Sur le viewport actuel (~960 px) le header desktop affiche en ligne : 7 liens de navigation + sélecteur de langue + toggle de thème + bouton "Nous contacter" + bouton "Espace client". L'ensemble dépasse la largeur disponible et certains éléments deviennent illisibles ou sont écrasés.
 
-**Clair — Soft Tech (défaut)**
-- Fond : gris perle `#F7F8FB`
-- Surfaces / cartes : blanc pur `#FFFFFF`
-- Texte : ardoise `#131826`
-- Primaire : indigo `#4F46E5`
-- Accent (succès, ROI, confirmations) : menthe `#10B981`
-- Bordures : gris bleuté `#DEE2EB`
+## Solution proposée
 
-**Sombre — Cyan Tech (conservé)**
-- Charte actuelle inchangée : fond `#0A0E14`, primaire cyan `#0BC2E8`, accent bleu électrique. Garantit la continuité pour les utilisateurs habitués.
+Remplacer la liste de liens à plat par un **menu déroulant unique** dans le header desktop, en utilisant le composant `NavigationMenu` (shadcn) déjà présent dans le projet. Les actions principales (CTA "Nous contacter", "Espace client", langue, thème) restent visibles directement.
 
-**Bascule** : auto selon `prefers-color-scheme` au premier chargement, toggle soleil/lune dans le header (sauvegarde en `localStorage`), s'applique partout (public + admin + portail client).
+### Comportement
 
-## Modifications fichiers
+Header desktop (md et plus) après modification :
 
-### 1. `src/index.css` — refonte des tokens
-- `:root` : 100 % nouveaux tokens clairs (gris perle / indigo / menthe) + `color-scheme: light`.
-- `.dark` : tokens cyan d'origine intégralement conservés + `color-scheme: dark`.
-- Tokens custom : `--glow-primary`, `--glow-accent`, `--gradient-start`, `--gradient-end` adaptés à chaque mode.
-- Aucune classe Tailwind dans les composants ne change : tout passe par les tokens sémantiques (`bg-background`, `text-foreground`, `border-border`, `bg-primary`, etc.) — donc un seul fichier touché pour 95 % du visuel.
+```text
+[Logo Miweha.ai]   [Menu ▾]   [FR/EN]  [☼]  [Nous contacter]  [Espace client]
+```
 
-### 2. `src/hooks/useTheme.ts` — nouveau hook
-- Lit `localStorage.theme` ; sinon `prefers-color-scheme`.
-- Pose/retire la classe `.dark` sur `<html>`.
-- Écoute les changements de l'OS si l'utilisateur n'a pas forcé un mode.
-- Expose `theme` ('light' | 'dark' | 'system') et `setTheme(next)`.
+Au survol / clic sur "Menu", un panneau déroulant s'ouvre avec deux groupes :
 
-### 3. `src/main.tsx` — bootstrap anti-flash
-- Ajout d'un petit script inline qui pose `.dark` **avant** le rendu React si nécessaire (évite le flash blanc en mode sombre).
+- **Découvrir** : Notre histoire, Services, Notre promesse, Osez l'IA
+- **Ressources** : Blog, FAQ, Contact
 
-### 4. `src/components/ThemeToggle.tsx` — nouveau composant
-- Bouton soleil/lune (lucide `Sun` / `Moon`) avec animation de rotation.
-- 3 états cyclés : Clair → Sombre → Système.
-- Tooltip explicatif.
+Chaque entrée a son libellé + une courte description (1 ligne) pour donner du contexte premium B2B.
 
-### 5. `src/components/Header.tsx` — intégration du toggle
-- Insertion de `<ThemeToggle />` à côté du `<LanguageSwitcher />` (desktop + mobile).
+Sur mobile, l'overlay plein écran existant est conservé tel quel (il fonctionne déjà bien).
 
-### 6. `src/components/PublicBackground.tsx` — adaptation Jarvis
-- Le fond 3D Jarvis (cyan) reste superbe en sombre. En clair, on baisse fortement son opacité (`0.08` max au lieu de `0.55`) pour qu'il devienne une signature subtile sans écraser la lisibilité du texte foncé sur fond clair.
-- Le vignettage radial s'inverse en clair (centre transparent → bords légèrement teintés blanc).
+## Détails techniques
 
-### 7. `src/components/JarvisCursor.tsx` — couleurs adaptées
-- Le curseur utilise déjà `hsl(var(--primary))` — il devient automatiquement indigo en clair, cyan en sombre. Aucun changement de logique, juste ajustement de `mix-blend-mode` (passer de `screen` à `multiply` en clair pour qu'il reste visible sur fond blanc).
+Fichier modifié : `src/components/Header.tsx`
 
-## Ce qui ne bouge pas
-- Aucun composant fonctionnel modifié (boutons, cartes, formulaires, tableaux, dashboards admin/client).
-- Tous les composants shadcn restent identiques (ils consomment déjà les tokens sémantiques).
-- Logo, polices (Space Grotesk + Inter), icônes, animations, carrousel, tout est préservé.
-- Charte sombre actuelle 100 % conservée pour les utilisateurs qui la préfèrent.
+- Importer `NavigationMenu`, `NavigationMenuList`, `NavigationMenuItem`, `NavigationMenuTrigger`, `NavigationMenuContent`, `NavigationMenuLink` depuis `@/components/ui/navigation-menu`.
+- Remplacer le bloc `Desktop Navigation` (lignes 64–95) par :
+  - Un `NavigationMenu` avec un seul `NavigationMenuTrigger` libellé "Menu" (icône chevron déjà fournie par shadcn).
+  - Un `NavigationMenuContent` contenant une grille 2 colonnes (`grid grid-cols-2 gap-3 p-4 w-[480px]`) listant les 7 liens regroupés.
+  - Chaque item utilise `NavigationMenuLink asChild` enveloppant un `Link` (routes internes) ou `<a>` (ancres `#`), avec titre + description en `text-sm text-muted-foreground`.
+  - Conserver à droite, hors du menu : `LanguageSwitcher`, `ThemeToggle`, `ContactForm` (CTA), bouton "Espace client".
+- Aucun changement sur le bloc mobile (lignes 109–174).
+- Styles conformes à la charte : tokens sémantiques uniquement (`bg-popover`, `text-foreground`, `hover:bg-accent`, etc.), pas de couleurs en dur.
 
-## Résultat attendu
-- Site public : clair, lumineux, professionnel par défaut — image rassurante pour dirigeants PME/ETI.
-- Espace client / admin : même charte cohérente.
-- Bascule fluide en sombre via le toggle pour ceux qui préfèrent (ou auto-détection nuit).
-- Zéro flash de thème au chargement.
-- Aucune régression sur les composants existants grâce aux tokens sémantiques.
+### Liste des entrées du menu déroulant
 
-Validez pour que j'applique.
+| Groupe | Label | Cible | Description courte |
+|---|---|---|---|
+| Découvrir | Notre histoire | `/#story` | Pourquoi nous existons |
+| Découvrir | Services | `/#services` | Nos offres IA pour PME/ETI |
+| Découvrir | Notre promesse | `/#promesse` | Engagement et résultats |
+| Découvrir | Osez l'IA | `/osez-ia` | Programme d'accompagnement |
+| Ressources | Blog | `/blog` | Articles et insights |
+| Ressources | FAQ | `/faq` | Questions fréquentes |
+| Ressources | Contact | `/#contact` | Nous écrire |
+
+Libellés tirés de `t('common.*')` comme aujourd'hui.
+
+## Hors périmètre
+
+- Pas de modification du menu mobile.
+- Pas de modification des routes ni du contenu des pages cibles.
+- Pas de changement du thème ni des couleurs.
