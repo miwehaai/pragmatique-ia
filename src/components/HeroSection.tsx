@@ -87,12 +87,12 @@ const HeroSection = () => {
         <div className="max-w-4xl mx-auto text-center">
           {/* Badge */}
           <div
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 backdrop-blur-md mb-8 transition-all duration-reveal pointer-events-auto ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 dark:bg-primary/10 border border-primary/25 dark:border-primary/30 backdrop-blur-md mb-8 shadow-sm dark:shadow-none transition-all duration-reveal pointer-events-auto ${
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
             }`}
           >
             <Sparkles className="w-4 h-4 text-primary animate-pulse" />
-            <span className="text-sm font-medium text-primary">{t('hero.badge')}</span>
+            <span className="text-sm font-semibold text-primary">{t('hero.badge')}</span>
           </div>
 
           {/* Carrousel d'accroches : titre + sous-titre */}
