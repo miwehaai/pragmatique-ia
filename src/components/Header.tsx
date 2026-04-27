@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactForm from "./ContactForm";
 import LanguageSwitcher from "./LanguageSwitcher";
+import ThemeToggle from "./ThemeToggle";
 import logoSvg from "@/assets/logo-miweha.svg";
 import { useLanguage } from "@/i18n/LanguageContext";
 
@@ -81,6 +82,7 @@ const Header = () => {
               )
             ))}
             <LanguageSwitcher variant="minimal" />
+            <ThemeToggle />
             <ContactForm
               trigger={<Button className="glow-sm">{t('common.contactUs')}</Button>}
             />
@@ -141,13 +143,14 @@ const Header = () => {
             ))}
             
             {/* Language Switcher in Mobile */}
-            <div 
-              className={`py-3 px-4 transition-all duration-300 ${
+            <div
+              className={`py-3 px-4 flex items-center justify-between gap-3 transition-all duration-300 ${
                 isMenuOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4"
               }`}
               style={{ transitionDelay: isMenuOpen ? `${navLinks.length * 50}ms` : "0ms" }}
             >
               <LanguageSwitcher />
+              <ThemeToggle />
             </div>
             
             <div 
