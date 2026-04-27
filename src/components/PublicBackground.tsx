@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { use3DPerf } from "@/hooks/use3DPerf";
 import { useAmbientVariant } from "@/hooks/useAmbientVariant";
+import { useCalmMode } from "@/hooks/useCalmMode";
 import { onAmbientPulse, pulseAmbient } from "@/lib/ambientPulse";
 
 const AmbientScene = lazy(() =>
@@ -15,6 +16,7 @@ const PublicBackground = () => {
   const { pathname } = useLocation();
   const { skip3D } = use3DPerf();
   const [userVariant] = useAmbientVariant();
+  const [calm] = useCalmMode();
   const wrapRef = useRef<HTMLDivElement>(null);
   const pulseRef = useRef<HTMLDivElement>(null);
   const [pulseKey, setPulseKey] = useState(0);
@@ -23,11 +25,14 @@ const PublicBackground = () => {
   const isPrivate = PRIVATE_PREFIXES.some((p) => pathname.startsWith(p));
   const active = !skip3D && !isPrivate;
 
-  // Cursor parallax
+  // Cursor parallax — dampened in calm mode
   useEffect(() => {
     if (!active) return;
     const el = wrapRef.current;
     if (!el) return;
+    // Reset transform when toggling calm so we don't keep stale offsets
+    el.style.transform = "translate3d(0, 0, 0) scale(1)";
+    if (calm) return; // skip parallax entirely when calm
     let raf = 0;
     const onMove = (e: MouseEvent) => {
       cancelAnimationFrame(raf);
@@ -42,7 +47,7 @@ const PublicBackground = () => {
       window.removeEventListener("mousemove", onMove);
       cancelAnimationFrame(raf);
     };
-  }, [active]);
+  }, [active, calm]);
 
   // Listen for explicit pulse events (from Card3D hover, etc.)
   useEffect(() => {

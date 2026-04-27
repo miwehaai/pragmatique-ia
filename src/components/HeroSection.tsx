@@ -4,6 +4,7 @@ import { Sparkles, ArrowRight } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { use3DPerf } from "@/hooks/use3DPerf";
+import { useCalmMode } from "@/hooks/useCalmMode";
 
 const HeroScene = lazy(() => import("@/components/three/HeroScene").then(m => ({ default: m.HeroScene })));
 
@@ -11,6 +12,7 @@ const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
   const { skip3D } = use3DPerf();
+  const [calm] = useCalmMode();
   const mouseRef = useRef<{ x: number; y: number; vx: number; vy: number; click: number }>({ x: 0, y: 0, vx: 0, vy: 0, click: 0 });
 
   useEffect(() => {
@@ -18,15 +20,19 @@ const HeroSection = () => {
     let lastX = 0;
     let lastY = 0;
     let lastT = performance.now();
+    // Mode Calme: dampen mouse-derived amplitude/velocity so the HUD breathes gently
+    const amp = calm ? 0.35 : 1;
 
     const handleMove = (e: MouseEvent) => {
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = -((e.clientY / window.innerHeight) * 2 - 1);
+      const nx = ((e.clientX / window.innerWidth) * 2 - 1) * amp;
+      const ny = -(((e.clientY / window.innerHeight) * 2 - 1)) * amp;
       const now = performance.now();
       const dt = Math.max(16, now - lastT);
       // Velocity in normalized units / second, clamped
-      const vx = Math.max(-2, Math.min(2, ((nx - lastX) / dt) * 1000 * 0.4));
-      const vy = Math.max(-2, Math.min(2, ((ny - lastY) / dt) * 1000 * 0.4));
+      const vMax = calm ? 0.6 : 2;
+      const vScale = calm ? 0.15 : 0.4;
+      const vx = Math.max(-vMax, Math.min(vMax, ((nx - lastX) / dt) * 1000 * vScale));
+      const vy = Math.max(-vMax, Math.min(vMax, ((ny - lastY) / dt) * 1000 * vScale));
       mouseRef.current.x = nx;
       mouseRef.current.y = ny;
       mouseRef.current.vx = vx;
@@ -37,6 +43,8 @@ const HeroSection = () => {
     };
 
     const handleClick = () => {
+      // Skip click pulse entirely in calm mode
+      if (calm) return;
       mouseRef.current.click = 1;
       // Decay click pulse
       const decay = () => {
@@ -63,7 +71,7 @@ const HeroSection = () => {
       window.removeEventListener("mousedown", handleClick);
       cancelAnimationFrame(raf);
     };
-  }, [skip3D]);
+  }, [skip3D, calm]);
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
