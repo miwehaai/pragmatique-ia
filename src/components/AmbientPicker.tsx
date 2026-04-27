@@ -1,4 +1,5 @@
 import { Sparkles, Check } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,6 +11,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAmbientVariant, AmbientVariant } from "@/hooks/useAmbientVariant";
 import { use3DPerf } from "@/hooks/use3DPerf";
+
+const PRIVATE_PREFIXES = ["/admin", "/portail", "/partenaire"];
 
 const OPTIONS: { value: AmbientVariant; label: string; hint: string }[] = [
   { value: "octahedron", label: "Octa", hint: "Cristallin, géométrique" },
@@ -24,8 +27,10 @@ const OPTIONS: { value: AmbientVariant; label: string; hint: string }[] = [
 export const AmbientPicker = () => {
   const [variant, setVariant] = useAmbientVariant();
   const { skip3D } = use3DPerf();
+  const { pathname } = useLocation();
 
-  if (skip3D) return null;
+  const isPrivate = PRIVATE_PREFIXES.some((p) => pathname.startsWith(p));
+  if (skip3D || isPrivate) return null;
 
   return (
     <div className="fixed bottom-4 left-4 z-40 print:hidden">
