@@ -3,30 +3,41 @@ import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { use3DPerf } from "@/hooks/use3DPerf";
 
 const HeroScene = lazy(() => import("@/components/three/HeroScene").then(m => ({ default: m.HeroScene })));
 
 const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
+  const { skip3D } = use3DPerf();
   const mouseRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
+    if (skip3D) return;
     const handleMove = (e: MouseEvent) => {
       mouseRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouseRef.current.y = -((e.clientY / window.innerHeight) * 2 - 1);
     };
     window.addEventListener("mousemove", handleMove);
     return () => window.removeEventListener("mousemove", handleMove);
-  }, []);
+  }, [skip3D]);
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
-      {/* 3D Scene background */}
+      {/* 3D Scene background — disabled on mobile / reduced-motion */}
       <div className="absolute inset-0 z-0">
-        <Suspense fallback={null}>
-          <HeroScene mouseRef={mouseRef} />
-        </Suspense>
+        {skip3D ? (
+          <>
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_hsl(var(--primary)/0.15),_transparent_60%)]" />
+            <div className="absolute top-1/4 left-1/4 w-72 h-72 bg-primary/10 rounded-full blur-3xl" />
+            <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-accent/10 rounded-full blur-3xl" />
+          </>
+        ) : (
+          <Suspense fallback={null}>
+            <HeroScene mouseRef={mouseRef} />
+          </Suspense>
+        )}
         {/* Vignette + readability overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/20 to-background pointer-events-none" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_30%,_hsl(var(--background))_85%)] pointer-events-none" />
