@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactForm from "./ContactForm";
 import LanguageSwitcher from "./LanguageSwitcher";
+import ThemeToggle from "./ThemeToggle";
 import logoSvg from "@/assets/logo-miweha.svg";
 import { useLanguage } from "@/i18n/LanguageContext";
 
