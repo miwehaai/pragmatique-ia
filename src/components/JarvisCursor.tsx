@@ -100,10 +100,11 @@ const JarvisCursor = () => {
       window.removeEventListener("mouseup", onUp);
       document.removeEventListener("mouseleave", onLeave);
       cancelAnimationFrame(raf);
+      document.documentElement.classList.remove("jarvis-cursor-active");
     };
-  }, [isPrivate, calm]);
+  }, [calm]);
 
-  if (isPrivate || calm) return null;
+  if (calm) return null;
 
   return (
     <>
