@@ -89,8 +89,8 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
           <div className="text-center text-sm text-muted-foreground">
             <p>{t('common.address')}</p>
             <p className="mt-1">
-              <a href="mailto:contact@i-a.partners" className="hover:text-foreground transition-colors">
-                contact@i-a.partners
+              <a href="mailto:contact@miweha.ai" className="hover:text-foreground transition-colors">
+                contact@miweha.ai
               </a>
             </p>
           </div>
@@ -106,7 +106,7 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
               </Link>
             </nav>
             <p className="text-xs text-muted-foreground text-center">
-              © {new Date().getFullYear()} ia-partners. {t('common.allRightsReserved')}
+              © {new Date().getFullYear()} Miweha.ai. {t('common.allRightsReserved')}
             </p>
           </div>
         </div>

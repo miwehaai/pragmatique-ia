@@ -15,13 +15,13 @@ const SEO = ({
   description,
   canonical,
   type = "website",
-  image = "https://ia-partners.fr/og-image.png",
+  image = "https://miweha.ai/og-image-miweha.png",
   noindex = false,
   structuredData,
 }: SEOProps) => {
-  const siteName = "ia-partners";
+  const siteName = "Miweha.ai";
   const fullTitle = title === siteName ? title : `${title} | ${siteName}`;
-  const baseUrl = "https://ia-partners.fr";
+  const baseUrl = "https://miweha.ai";
   const canonicalUrl = canonical ? `${baseUrl}${canonical}` : undefined;
 
   return (
