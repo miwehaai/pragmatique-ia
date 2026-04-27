@@ -11,16 +11,58 @@ const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
   const { skip3D } = use3DPerf();
-  const mouseRef = useRef({ x: 0, y: 0 });
+  const mouseRef = useRef({ x: 0, y: 0, vx: 0, vy: 0, click: 0 });
 
   useEffect(() => {
     if (skip3D) return;
+    let lastX = 0;
+    let lastY = 0;
+    let lastT = performance.now();
+
     const handleMove = (e: MouseEvent) => {
-      mouseRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouseRef.current.y = -((e.clientY / window.innerHeight) * 2 - 1);
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = -((e.clientY / window.innerHeight) * 2 - 1);
+      const now = performance.now();
+      const dt = Math.max(16, now - lastT);
+      // Velocity in normalized units / second, clamped
+      const vx = Math.max(-2, Math.min(2, ((nx - lastX) / dt) * 1000 * 0.4));
+      const vy = Math.max(-2, Math.min(2, ((ny - lastY) / dt) * 1000 * 0.4));
+      mouseRef.current.x = nx;
+      mouseRef.current.y = ny;
+      mouseRef.current.vx = vx;
+      mouseRef.current.vy = vy;
+      lastX = nx;
+      lastY = ny;
+      lastT = now;
     };
+
+    const handleClick = () => {
+      mouseRef.current.click = 1;
+      // Decay click pulse
+      const decay = () => {
+        mouseRef.current.click *= 0.9;
+        if (mouseRef.current.click > 0.01) requestAnimationFrame(decay);
+        else mouseRef.current.click = 0;
+      };
+      requestAnimationFrame(decay);
+    };
+
+    // Decay velocity continuously when mouse stops
+    let raf = 0;
+    const decayLoop = () => {
+      mouseRef.current.vx *= 0.92;
+      mouseRef.current.vy *= 0.92;
+      raf = requestAnimationFrame(decayLoop);
+    };
+    raf = requestAnimationFrame(decayLoop);
+
     window.addEventListener("mousemove", handleMove);
-    return () => window.removeEventListener("mousemove", handleMove);
+    window.addEventListener("mousedown", handleClick);
+    return () => {
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mousedown", handleClick);
+      cancelAnimationFrame(raf);
+    };
   }, [skip3D]);
 
   return (
