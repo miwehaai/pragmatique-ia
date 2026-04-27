@@ -146,202 +146,74 @@ const RadarSweep = ({ radius = 2.4 }: { radius?: number }) => {
 };
 
 // ---------------------------------------------------------------------
-// Central reactor core — multi-layer pulsating energy core
-// Outer halo, energy shells, orbiting particles, lens flare bursts.
+// Central reactor core — clean Jarvis-style core, strong cursor reactivity
 // ---------------------------------------------------------------------
-const OrbitingParticles = ({ count = 32, radius = 0.85 }: { count?: number; radius?: number }) => {
-  const groupRef = useRef<THREE.Group>(null);
-  const items = useMemo(
-    () =>
-      Array.from({ length: count }).map((_, i) => ({
-        angle: (i / count) * Math.PI * 2,
-        tilt: (Math.random() - 0.5) * 0.6,
-        speed: 0.4 + Math.random() * 0.6,
-        radiusJitter: radius + (Math.random() - 0.5) * 0.18,
-        size: 0.025 + Math.random() * 0.035,
-      })),
-    [count, radius]
-  );
-  useFrame((state) => {
-    if (!groupRef.current) return;
-    const t = state.clock.elapsedTime;
-    groupRef.current.children.forEach((child, i) => {
-      const it = items[i];
-      const angle = it.angle + t * it.speed;
-      child.position.set(
-        Math.cos(angle) * it.radiusJitter,
-        Math.sin(angle) * it.radiusJitter * Math.cos(it.tilt),
-        Math.sin(angle) * it.radiusJitter * Math.sin(it.tilt)
-      );
-    });
-  });
-  return (
-    <group ref={groupRef}>
-      {items.map((it, i) => (
-        <mesh key={i}>
-          <sphereGeometry args={[it.size, 8, 8]} />
-          <meshBasicMaterial color={HUD_SOFT} transparent opacity={0.85} toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
-  );
-};
-
-const EnergyShell = ({
-  baseRadius,
-  pulseSpeed = 1,
-  amplitude = 0.12,
-  color = HUD_COLOR,
-  baseOpacity = 0.18,
-  segments = 48,
-}: {
-  baseRadius: number;
-  pulseSpeed?: number;
-  amplitude?: number;
-  color?: string;
-  baseOpacity?: number;
-  segments?: number;
-}) => {
-  const ref = useRef<THREE.Mesh>(null);
-  useFrame((state, _delta) => {
-    if (!ref.current) return;
-    const t = state.clock.elapsedTime;
-    const scale = 1 + Math.sin(t * pulseSpeed) * amplitude;
-    ref.current.scale.setScalar(scale);
-    const mat = ref.current.material as THREE.MeshBasicMaterial;
-    mat.opacity = baseOpacity + Math.sin(t * pulseSpeed * 1.3) * (baseOpacity * 0.5);
-    ref.current.rotation.y += 0.003;
-    ref.current.rotation.x += 0.0015;
-  });
-  return (
-    <mesh ref={ref}>
-      <sphereGeometry args={[baseRadius, segments, segments]} />
-      <meshBasicMaterial color={color} transparent opacity={baseOpacity} toneMapped={false} wireframe />
-    </mesh>
-  );
-};
-
 const ReactorCore = ({ mouse }: { mouse: React.MutableRefObject<MouseState> }) => {
   const shellRef = useRef<THREE.Mesh>(null);
   const innerRef = useRef<THREE.Mesh>(null);
   const nucleusRef = useRef<THREE.Mesh>(null);
   const haloRef = useRef<THREE.Mesh>(null);
-  const flareRef = useRef<THREE.Mesh>(null);
-  const ring1Ref = useRef<THREE.Mesh>(null);
-  const ring2Ref = useRef<THREE.Mesh>(null);
-  const ring3Ref = useRef<THREE.Mesh>(null);
+  const ringRef = useRef<THREE.Mesh>(null);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     const click = mouse.current.click;
     const speed = Math.hypot(mouse.current.vx, mouse.current.vy);
-    const energy = click * 0.6 + speed * 0.4;
+    // Energy = how much the user is interacting (cursor speed + click pulses).
+    const energy = click * 0.7 + Math.min(speed, 1.5) * 0.5;
 
-    // Outer shell — slow breathing
     if (shellRef.current) {
-      const pulse = 1 + Math.sin(t * 1.6) * 0.08 + energy * 0.5;
+      const pulse = 1 + Math.sin(t * 1.4) * 0.05 + energy * 0.35;
       shellRef.current.scale.setScalar(pulse);
-      shellRef.current.rotation.y = t * 0.25;
+      shellRef.current.rotation.y = t * 0.18;
       (shellRef.current.material as THREE.MeshBasicMaterial).opacity =
-        0.16 + Math.sin(t * 1.6) * 0.06 + energy * 0.2;
+        0.1 + Math.sin(t * 1.4) * 0.03 + energy * 0.18;
     }
-    // Inner glow — faster, more intense
     if (innerRef.current) {
-      const i = 1 + Math.sin(t * 3.2) * 0.22 + energy * 0.7;
+      const i = 1 + Math.sin(t * 2.6) * 0.12 + energy * 0.5;
       innerRef.current.scale.setScalar(i);
-      const mat = innerRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.45 + Math.sin(t * 3.2) * 0.2 + energy * 0.3;
+      (innerRef.current.material as THREE.MeshBasicMaterial).opacity =
+        0.28 + Math.sin(t * 2.6) * 0.1 + energy * 0.3;
     }
-    // Nucleus — flicker bright with rapid pulse
     if (nucleusRef.current) {
-      const n = 1 + Math.sin(t * 6) * 0.12 + Math.sin(t * 17) * 0.04 + energy * 0.5;
+      const n = 1 + Math.sin(t * 5) * 0.08 + energy * 0.6;
       nucleusRef.current.scale.setScalar(n);
     }
-    // Halo billboard always faces camera, breathes
     if (haloRef.current) {
       haloRef.current.lookAt(state.camera.position);
-      const h = 1 + Math.sin(t * 1.2) * 0.18 + energy * 0.6;
+      const h = 1 + Math.sin(t * 1.0) * 0.1 + energy * 0.5;
       haloRef.current.scale.setScalar(h);
       (haloRef.current.material as THREE.MeshBasicMaterial).opacity =
-        0.22 + Math.sin(t * 1.2) * 0.08 + energy * 0.2;
+        0.12 + Math.sin(t * 1.0) * 0.04 + energy * 0.2;
     }
-    // Lens flare bursts — quick rays scaling outward
-    if (flareRef.current) {
-      flareRef.current.lookAt(state.camera.position);
-      const burst = 1 + (Math.sin(t * 4) * 0.5 + 0.5) * 0.6 + energy * 0.8;
-      flareRef.current.scale.setScalar(burst);
-      flareRef.current.rotation.z = t * 0.5;
-      (flareRef.current.material as THREE.MeshBasicMaterial).opacity =
-        0.08 + (Math.sin(t * 4) * 0.5 + 0.5) * 0.18 + energy * 0.25;
-    }
-    // Saturn-style energy rings, counter-rotating in 3D
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.x = Math.PI / 2.2 + Math.sin(t * 0.8) * 0.05;
-      ring1Ref.current.rotation.z = t * 0.6;
-    }
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.x = Math.PI / 2.6;
-      ring2Ref.current.rotation.y = t * -0.5;
-    }
-    if (ring3Ref.current) {
-      ring3Ref.current.rotation.x = Math.PI / 3 + Math.sin(t * 0.6) * 0.1;
-      ring3Ref.current.rotation.z = t * -0.35;
+    if (ringRef.current) {
+      ringRef.current.rotation.x = Math.PI / 2.4;
+      ringRef.current.rotation.z = t * 0.35;
     }
   });
 
   return (
     <group>
-      {/* Halo billboard (back-most): big soft glow */}
       <mesh ref={haloRef} position={[0, 0, -0.05]}>
-        <circleGeometry args={[1.8, 64]} />
-        <meshBasicMaterial color={HUD_SOFT} transparent opacity={0.22} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <circleGeometry args={[1.4, 64]} />
+        <meshBasicMaterial color={HUD_SOFT} transparent opacity={0.14} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending} />
       </mesh>
-
-      {/* Lens flare star burst */}
-      <mesh ref={flareRef} position={[0, 0, -0.04]}>
-        <ringGeometry args={[0.05, 1.4, 16, 1]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.12} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} />
-      </mesh>
-
-      {/* Energy shells — multiple wireframe spheres breathing at different rhythms */}
-      <EnergyShell baseRadius={0.78} pulseSpeed={0.9} amplitude={0.1} color={HUD_COLOR} baseOpacity={0.14} segments={32} />
-      <EnergyShell baseRadius={0.62} pulseSpeed={1.4} amplitude={0.14} color={HUD_SOFT} baseOpacity={0.18} segments={24} />
-
-      {/* Outer translucent shell */}
       <mesh ref={shellRef}>
         <sphereGeometry args={[0.55, 48, 48]} />
-        <meshBasicMaterial color={HUD_COLOR} transparent opacity={0.2} toneMapped={false} blending={THREE.AdditiveBlending} />
+        <meshBasicMaterial color={HUD_COLOR} transparent opacity={0.12} toneMapped={false} blending={THREE.AdditiveBlending} />
       </mesh>
-
-      {/* Inner glowing core */}
       <mesh ref={innerRef}>
-        <sphereGeometry args={[0.32, 32, 32]} />
-        <meshBasicMaterial color={HUD_SOFT} transparent opacity={0.6} toneMapped={false} blending={THREE.AdditiveBlending} />
+        <sphereGeometry args={[0.3, 32, 32]} />
+        <meshBasicMaterial color={HUD_SOFT} transparent opacity={0.35} toneMapped={false} blending={THREE.AdditiveBlending} />
       </mesh>
-
-      {/* Bright nucleus */}
       <mesh ref={nucleusRef}>
-        <sphereGeometry args={[0.12, 24, 24]} />
+        <sphereGeometry args={[0.1, 24, 24]} />
         <meshBasicMaterial color="#ffffff" toneMapped={false} />
       </mesh>
-
-      {/* Saturn-style energy rings around the core */}
-      <mesh ref={ring1Ref}>
-        <torusGeometry args={[0.78, 0.012, 12, 96]} />
-        <meshBasicMaterial color={HUD_COLOR} transparent opacity={0.7} toneMapped={false} />
+      <mesh ref={ringRef}>
+        <torusGeometry args={[0.85, 0.008, 10, 96]} />
+        <meshBasicMaterial color={HUD_COLOR} transparent opacity={0.45} toneMapped={false} />
       </mesh>
-      <mesh ref={ring2Ref}>
-        <torusGeometry args={[0.92, 0.008, 10, 96]} />
-        <meshBasicMaterial color={HUD_SOFT} transparent opacity={0.5} toneMapped={false} />
-      </mesh>
-      <mesh ref={ring3Ref}>
-        <torusGeometry args={[1.05, 0.006, 10, 96]} />
-        <meshBasicMaterial color={HUD_DEEP} transparent opacity={0.45} toneMapped={false} />
-      </mesh>
-
-      {/* Orbiting energy particles */}
-      <OrbitingParticles count={28} radius={0.82} />
-      <OrbitingParticles count={18} radius={1.15} />
     </group>
   );
 };
