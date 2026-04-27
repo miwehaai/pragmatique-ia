@@ -46,7 +46,7 @@ const CTASection = () => {
                   className={`relative text-2xl sm:text-3xl md:text-5xl font-display font-bold mb-4 transition-all duration-reveal delay-300 ${
                     isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
                   }`}
-                  style={{ transform: isVisible ? "translateZ(30px)" : undefined, textShadow: "0 0 30px hsl(var(--primary) / 0.3)" }}
+                  style={{ transform: isVisible ? "translateZ(30px)" : undefined }}
                 >
                   {t('cta.title')}{" "}
                   <span className="text-gradient">{t('cta.titleHighlight')}</span>{" "}
