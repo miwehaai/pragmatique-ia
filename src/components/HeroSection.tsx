@@ -68,7 +68,7 @@ const HeroSection = () => {
   useEffect(() => {
     const id = window.setInterval(() => {
       setPitchIndex((i) => (i + 1) % PITCHES.length);
-    }, 6000);
+    }, 5000);
     return () => window.clearInterval(id);
   }, [PITCHES.length]);
 
