@@ -110,7 +110,7 @@ export function TeamChatDialog({
   const [pendingValidations, setPendingValidations] = useState<Map<string, ValidationItem>>(new Map());
   const [waitingForValidation, setWaitingForValidation] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startTimeRef = useRef<number>(0);
   const validationResolvers = useRef<Map<string, (approved: boolean, comment?: string) => void>>(new Map());
 

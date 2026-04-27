@@ -30,7 +30,7 @@ export function useSessionTimeout({
   
   const lastActivityRef = useRef(Date.now());
   const warningShownRef = useRef(false);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetTimer = useCallback(() => {
     lastActivityRef.current = Date.now();
