@@ -1,18 +1,59 @@
-import { Suspense, useRef, useMemo } from "react";
+import { Suspense, useRef, useMemo, useState, useEffect } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Float, Points, PointMaterial, Ring, Line } from "@react-three/drei";
 import * as THREE from "three";
 
 /* ----------------------------------------------------------------------
-   Hero IA — Jarvis-style Holographic HUD
-   Concentric arcs, radial scan, data grid, floating tech glyphs.
-   Strong cursor reactivity (camera parallax + HUD tilt + scan attract).
+   Hero IA — Holographic HUD (theme-aware)
+   - Dark theme: cyan/blue Jarvis palette
+   - Light theme: indigo/mint Soft Tech palette (much softer opacities)
    ---------------------------------------------------------------------- */
 
-// JARVIS palette — cyan/blue holographic
-const HUD_COLOR = "#22d3ee";
-const HUD_DEEP = "#0ea5e9";
-const HUD_SOFT = "#67e8f9";
+// Theme-aware palette. Updated whenever the `dark` class on <html> toggles.
+type Palette = {
+  HUD_COLOR: string;
+  HUD_DEEP: string;
+  HUD_SOFT: string;
+  // Global multiplier applied to opacities so the HUD stays readable on light bg
+  intensity: number;
+};
+
+const DARK_PALETTE: Palette = {
+  HUD_COLOR: "#22d3ee", // cyan-400
+  HUD_DEEP: "#0ea5e9",  // sky-500
+  HUD_SOFT: "#67e8f9",  // cyan-300
+  intensity: 1,
+};
+
+const LIGHT_PALETTE: Palette = {
+  HUD_COLOR: "#4f46e5", // indigo-600 (primary)
+  HUD_DEEP: "#6366f1",  // indigo-500
+  HUD_SOFT: "#10b981",  // mint / emerald-500 (accent)
+  intensity: 0.55,      // softer on light bg
+};
+
+const ThemeContext: { current: Palette } = { current: DARK_PALETTE };
+
+const useThemePalette = (): Palette => {
+  const [palette, setPalette] = useState<Palette>(() =>
+    typeof document !== "undefined" && document.documentElement.classList.contains("dark")
+      ? DARK_PALETTE
+      : LIGHT_PALETTE
+  );
+  useEffect(() => {
+    const update = () => {
+      const isDark = document.documentElement.classList.contains("dark");
+      const next = isDark ? DARK_PALETTE : LIGHT_PALETTE;
+      ThemeContext.current = next;
+      setPalette(next);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+  return palette;
+};
 
 // Shared mouse state shape used across all scene components
 export type MouseState = { x: number; y: number; vx: number; vy: number; click: number };
