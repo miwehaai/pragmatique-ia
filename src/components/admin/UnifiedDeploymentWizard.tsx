@@ -141,7 +141,7 @@ interface Client {
 }
 
 // Miweha.ai internal client ID - auto-selected for internal deployments
-const IA_PARTNERS_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
+const MIWEHA_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
 const MIWEHA_WEBSITE = "https://miweha.ai";
 const MIWEHA_SUPABASE_PROJECT = "bsudcnkdclkcplojcvou";
 
@@ -375,13 +375,13 @@ export function UnifiedDeploymentWizard({
   // Auto-select Miweha.ai client for internal deployments
   useEffect(() => {
     if (usageType === "internal") {
-      setSelectedClientId(IA_PARTNERS_INTERNAL_CLIENT_ID);
+      setSelectedClientId(MIWEHA_INTERNAL_CLIENT_ID);
       // Pre-fill discovery config with Miweha.ai info
       setDiscoveryConfig((prev) => ({
         ...prev,
         websiteUrl: MIWEHA_WEBSITE,
       }));
-    } else if (selectedClientId === IA_PARTNERS_INTERNAL_CLIENT_ID) {
+    } else if (selectedClientId === MIWEHA_INTERNAL_CLIENT_ID) {
       // Clear if switching away from internal
       setSelectedClientId("");
     }
@@ -509,7 +509,7 @@ export function UnifiedDeploymentWizard({
 
     // Client selection check - For internal, auto-selected. For client, required.
     const selectedClient = clients.find(c => c.id === selectedClientId);
-    const isInternalAutoSelected = usageType === "internal" && selectedClientId === IA_PARTNERS_INTERNAL_CLIENT_ID;
+    const isInternalAutoSelected = usageType === "internal" && selectedClientId === MIWEHA_INTERNAL_CLIENT_ID;
     
     checks.push({
       label: "Client de rattachement",
@@ -1414,7 +1414,7 @@ export function UnifiedDeploymentWizard({
                               <SelectValue placeholder="Choisir un client..." />
                             </SelectTrigger>
                             <SelectContent>
-                              {clients.filter(c => c.id !== IA_PARTNERS_INTERNAL_CLIENT_ID).map((client) => (
+                              {clients.filter(c => c.id !== MIWEHA_INTERNAL_CLIENT_ID).map((client) => (
                                 <SelectItem key={client.id} value={client.id}>
                                   {client.nom_entreprise}
                                 </SelectItem>
