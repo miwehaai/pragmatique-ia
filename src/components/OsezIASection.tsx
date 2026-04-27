@@ -5,21 +5,25 @@ import { Link } from "react-router-dom";
 import EligibilityForm from "./EligibilityForm";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { Card3D } from "@/components/three/Card3D";
+import { use3DPerf } from "@/hooks/use3DPerf";
 
 const AmbientScene = lazy(() => import("@/components/three/AmbientScene").then(m => ({ default: m.AmbientScene })));
 
 const OsezIASection = () => {
   const { ref: contentRef, isVisible: contentVisible } = useScrollAnimation();
   const { ref: cardRef, isVisible: cardVisible } = useScrollAnimation();
+  const { skip3D } = use3DPerf();
 
   return (
     <section className="py-20 bg-secondary/30 relative overflow-hidden">
-      {/* 3D Ambient layer */}
-      <div className="absolute inset-0 opacity-30 pointer-events-none">
-        <Suspense fallback={null}>
-          <AmbientScene variant="icosahedron" particleCount={300} />
-        </Suspense>
-      </div>
+      {/* 3D Ambient layer — skipped on mobile/reduced-motion */}
+      {!skip3D && (
+        <div className="absolute inset-0 opacity-30 pointer-events-none">
+          <Suspense fallback={null}>
+            <AmbientScene variant="icosahedron" particleCount={300} />
+          </Suspense>
+        </div>
+      )}
 
       <div className="container mx-auto px-4 relative z-10">
         <div className="max-w-5xl mx-auto">
