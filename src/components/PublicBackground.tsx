@@ -21,6 +21,10 @@ const PublicBackground = () => {
   const pulseRef = useRef<HTMLDivElement>(null);
   const [pulseKey, setPulseKey] = useState(0);
   const [pulseValue, setPulseValue] = useState(0);
+  // "Jarvis discret" — true when the user has been idle (no mouse movement) for a few seconds.
+  // When idle, we fade the 3D backdrop further and suppress ambient pulses.
+  const [idle, setIdle] = useState(false);
+  const idleRef = useRef(false);
 
   // Shared cursor state powering the Jarvis HUD reactivity.
   const mouseRef = useRef<MouseState>({ x: 0, y: 0, vx: 0, vy: 0, click: 0 });
@@ -29,12 +33,30 @@ const PublicBackground = () => {
   const active = !skip3D && !isPrivate;
 
   // Cursor tracking — feeds the HeroScene Jarvis HUD (parallax + tilt + click pulse)
+  // Also drives "Jarvis discret": idle = no mouse movement for IDLE_MS.
   useEffect(() => {
     if (!active) return;
     let lastX = 0;
     let lastY = 0;
     let lastT = performance.now();
     const amp = calm ? 0.35 : 1;
+    const IDLE_MS = calm ? 1500 : 2500;
+
+    let idleTimer: number | undefined;
+    const markActive = () => {
+      if (idleRef.current) {
+        idleRef.current = false;
+        setIdle(false);
+      }
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        idleRef.current = true;
+        setIdle(true);
+        setPulseValue(0);
+        mouseRef.current.vx = 0;
+        mouseRef.current.vy = 0;
+      }, IDLE_MS);
+    };
 
     const handleMove = (e: MouseEvent) => {
       const nx = ((e.clientX / window.innerWidth) * 2 - 1) * amp;
@@ -52,11 +74,13 @@ const PublicBackground = () => {
       lastX = nx;
       lastY = ny;
       lastT = now;
+      markActive();
     };
 
     const handleClick = () => {
       if (calm) return;
       mouseRef.current.click = 1;
+      markActive();
       const decay = () => {
         mouseRef.current.click *= 0.9;
         if (mouseRef.current.click > 0.01) requestAnimationFrame(decay);
@@ -73,12 +97,15 @@ const PublicBackground = () => {
     };
     raf = requestAnimationFrame(decayLoop);
 
+    markActive();
+
     window.addEventListener("mousemove", handleMove);
     window.addEventListener("mousedown", handleClick);
     return () => {
       window.removeEventListener("mousemove", handleMove);
       window.removeEventListener("mousedown", handleClick);
       cancelAnimationFrame(raf);
+      window.clearTimeout(idleTimer);
     };
   }, [active, calm]);
 
@@ -86,6 +113,8 @@ const PublicBackground = () => {
   useEffect(() => {
     if (!active) return;
     return onAmbientPulse((v) => {
+      // In "Jarvis discret" idle mode, suppress temporary ambient pulses entirely.
+      if (idleRef.current) return;
       setPulseValue(v);
       setPulseKey((k) => k + 1);
     });
@@ -102,7 +131,8 @@ const PublicBackground = () => {
         entries.forEach((entry) => {
           if (entry.isIntersecting && !seen.has(entry.target)) {
             seen.add(entry.target);
-            pulseAmbient("soft");
+            // Skip the scroll-driven flash if user is idle
+            if (!idleRef.current) pulseAmbient("soft");
           }
         });
       },
@@ -129,8 +159,11 @@ const PublicBackground = () => {
     <div
       ref={wrapRef}
       className="fixed inset-0 -z-10 pointer-events-none"
-      // Reduced overall opacity so Jarvis stays present but never overwhelms content
-      style={{ opacity: 0.55 }}
+      // "Jarvis discret": fade the 3D backdrop further when the user is idle.
+      style={{
+        opacity: idle ? 0.22 : 0.55,
+        transition: "opacity 1200ms ease",
+      }}
     >
       <Suspense fallback={null}>
         <HeroScene mouseRef={mouseRef} />
