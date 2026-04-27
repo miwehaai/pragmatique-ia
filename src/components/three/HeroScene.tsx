@@ -242,17 +242,17 @@ const JarvisHUD = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: nu
       <ReactorCore mouse={mouse} />
 
       {/* Inner ring + tick marks */}
-      <Ringline radius={0.95} opacity={0.5} />
+      <Ringline radius={0.95} opacity={0.28} />
       <TickRing radius={1.05} count={48} length={0.06} />
 
       {/* Mid arcs — counter-rotating */}
-      <Arc radius={1.45} arc={Math.PI * 1.4} speed={0.3} tilt={0.2} opacity={0.85} />
-      <Arc radius={1.55} arc={Math.PI * 0.9} speed={-0.45} tilt={1.1} opacity={0.7} />
-      <Ringline radius={1.7} opacity={0.25} />
+      <Arc radius={1.45} arc={Math.PI * 1.4} speed={0.3} tilt={0.2} opacity={0.5} />
+      <Arc radius={1.55} arc={Math.PI * 0.9} speed={-0.45} tilt={1.1} opacity={0.4} />
+      <Ringline radius={1.7} opacity={0.14} />
 
       {/* Outer arcs — slower, larger */}
-      <Arc radius={2.1} arc={Math.PI * 1.6} speed={0.18} tilt={-0.4} opacity={0.6} />
-      <Arc radius={2.25} arc={Math.PI * 0.6} speed={-0.22} tilt={2.1} opacity={0.55} />
+      <Arc radius={2.1} arc={Math.PI * 1.6} speed={0.18} tilt={-0.4} opacity={0.32} />
+      <Arc radius={2.25} arc={Math.PI * 0.6} speed={-0.22} tilt={2.1} opacity={0.28} />
       <TickRing radius={2.4} count={72} length={0.1} />
 
       {/* Radar sweep on top */}
@@ -260,10 +260,10 @@ const JarvisHUD = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: nu
 
       {/* Tilted equator ring (3D depth feel) */}
       <group rotation={[Math.PI / 2.4, 0, 0]}>
-        <Ringline radius={1.9} opacity={0.3} />
+        <Ringline radius={1.9} opacity={0.16} />
       </group>
       <group rotation={[Math.PI / 2.2, 0, Math.PI / 6]}>
-        <Ringline radius={2.05} opacity={0.2} />
+        <Ringline radius={2.05} opacity={0.12} />
       </group>
     </group>
   );
