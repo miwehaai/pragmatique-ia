@@ -272,7 +272,7 @@ const handler = async (req: Request): Promise<Response> => {
               <p>Vous pouvez consulter le document signé et télécharger le certificat de signature dans votre espace client.</p>
             </div>
             <div class="footer">
-              <p>i-a.partners - Signature électronique sécurisée</p>
+              <p>miweha.ai - Signature électronique sécurisée</p>
             </div>
           </div>
         </body>
@@ -308,7 +308,7 @@ const handler = async (req: Request): Promise<Response> => {
               <p>Vous pouvez le contacter pour plus d'informations.</p>
             </div>
             <div class="footer">
-              <p>i-a.partners - Signature électronique sécurisée</p>
+              <p>miweha.ai - Signature électronique sécurisée</p>
             </div>
           </div>
         </body>
@@ -316,7 +316,7 @@ const handler = async (req: Request): Promise<Response> => {
       `;
 
     await resend.emails.send({
-      from: "i-a.partners <noreply@i-a.partners>",
+      from: "miweha.ai <noreply@miweha.ai>",
       to: [signatureRequest.demandeur_email],
       subject: emailSubject,
       html: emailHtml,

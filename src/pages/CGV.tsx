@@ -8,7 +8,7 @@ const CGV = () => {
     <div className="min-h-screen bg-background">
       <SEO
         title="Conditions Générales de Vente - CGV"
-        description="Consultez les conditions générales de vente d'ia-partners : tarifs, délais, propriété intellectuelle, confidentialité et responsabilité pour nos services de conseil en IA."
+        description="Consultez les conditions générales de vente d'Miweha.ai : tarifs, délais, propriété intellectuelle, confidentialité et responsabilité pour nos services de conseil en IA."
         canonical="/cgv"
       />
       <Header />
@@ -24,14 +24,14 @@ const CGV = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">1. Objet</h2>
               <p>
-                Les présentes Conditions Générales de Vente (CGV) régissent les relations contractuelles entre ia-partners 
+                Les présentes Conditions Générales de Vente (CGV) régissent les relations contractuelles entre Miweha.ai 
                 et ses clients dans le cadre de la fourniture de services de conseil et d'accompagnement en intelligence artificielle.
               </p>
             </section>
 
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">2. Services proposés</h2>
-              <p>ia-partners propose les services suivants :</p>
+              <p>Miweha.ai propose les services suivants :</p>
               <ul className="list-disc pl-6 space-y-2">
                 <li>Audit IA : Analyse des processus et identification des opportunités d'automatisation</li>
                 <li>Automatisation : Mise en place de workflows automatisés avec l'IA</li>
@@ -60,7 +60,7 @@ const CGV = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">5. Délais de réalisation</h2>
               <p>
-                Les délais de réalisation sont donnés à titre indicatif. ia-partners s'engage à mettre en œuvre tous les moyens 
+                Les délais de réalisation sont donnés à titre indicatif. Miweha.ai s'engage à mettre en œuvre tous les moyens 
                 nécessaires pour respecter les délais convenus. Tout retard significatif sera communiqué au client.
               </p>
             </section>
@@ -69,7 +69,7 @@ const CGV = () => {
               <h2 className="text-xl font-display font-semibold text-foreground">6. Propriété intellectuelle</h2>
               <p>
                 Sauf accord contraire, les livrables produits dans le cadre des prestations deviennent la propriété du client 
-                après paiement intégral. ia-partners conserve la propriété de ses méthodes, outils et savoir-faire.
+                après paiement intégral. Miweha.ai conserve la propriété de ses méthodes, outils et savoir-faire.
               </p>
             </section>
 
@@ -84,8 +84,8 @@ const CGV = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">8. Responsabilité</h2>
               <p>
-                ia-partners s'engage à exécuter ses prestations avec diligence et professionnalisme. Sa responsabilité 
-                est limitée au montant des prestations facturées. ia-partners ne peut être tenue responsable des dommages 
+                Miweha.ai s'engage à exécuter ses prestations avec diligence et professionnalisme. Sa responsabilité 
+                est limitée au montant des prestations facturées. Miweha.ai ne peut être tenue responsable des dommages 
                 indirects ou consécutifs.
               </p>
             </section>
@@ -113,8 +113,8 @@ const CGV = () => {
               </p>
               <ul className="list-disc pl-6 space-y-2">
                 <li><strong>Adresse :</strong> 50 avenue des Champs Élysées, 75008 Paris</li>
-                <li><strong>Email :</strong> <a href="mailto:contact@i-a.partners" className="text-primary hover:underline">contact@i-a.partners</a></li>
-                <li><strong>Site web :</strong> <a href="https://i-a.partners" className="text-primary hover:underline">i-a.partners</a></li>
+                <li><strong>Email :</strong> <a href="mailto:contact@miweha.ai" className="text-primary hover:underline">contact@miweha.ai</a></li>
+                <li><strong>Site web :</strong> <a href="https://miweha.ai" className="text-primary hover:underline">miweha.ai</a></li>
               </ul>
             </section>
           </div>

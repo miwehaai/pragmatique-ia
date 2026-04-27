@@ -14,7 +14,7 @@ const NotFound = () => {
     <div className="flex min-h-screen items-center justify-center bg-background">
       <SEO
         title="Page non trouvée - Erreur 404"
-        description="La page que vous recherchez n'existe pas ou a été déplacée. Retournez à l'accueil d'ia-partners pour découvrir nos services de conseil en IA."
+        description="La page que vous recherchez n'existe pas ou a été déplacée. Retournez à l'accueil d'Miweha.ai pour découvrir nos services de conseil en IA."
         noindex={true}
       />
       <div className="text-center px-4">

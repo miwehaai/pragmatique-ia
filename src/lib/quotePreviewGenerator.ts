@@ -170,7 +170,7 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
-    doc.text("IA-Partners", margin + 35, 22);
+    doc.text("Miweha.ai", margin + 35, 22);
     
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
@@ -180,7 +180,7 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     doc.setFontSize(7);
     doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
     doc.text("50 avenue des Champs-Élysées, 75008 Paris", margin + 35, 38);
-    doc.text("contact@i-a.partners", margin + 35, 44);
+    doc.text("contact@miweha.ai", margin + 35, 44);
     
     doc.setFontSize(8);
     doc.setFont("helvetica", "bold");
@@ -214,7 +214,7 @@ export function generateQuotePreviewPDF(data: QuotePreviewData): jsPDF {
     doc.text(`Document généré le ${new Date().toLocaleDateString("fr-FR")} | Réf: ${docRef}`, pageWidth / 2, footerY + 20, { align: "center" });
     
     doc.setFontSize(6);
-    doc.text("Document confidentiel - IA-Partners © " + new Date().getFullYear(), pageWidth / 2, footerY + 27, { align: "center" });
+    doc.text("Document confidentiel - Miweha.ai © " + new Date().getFullYear(), pageWidth / 2, footerY + 27, { align: "center" });
   };
 
   addHeader();

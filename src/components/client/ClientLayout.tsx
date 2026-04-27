@@ -298,8 +298,8 @@ function ClientLayoutInner({
       <div className="p-4 border-b border-sidebar-border">
         <Link to="/" className="flex items-center gap-3">
           <img
-            src="/logo-ia-partners-50x50.png"
-            alt="IA Partners"
+            src="/logo-miweha-50x50.png"
+            alt="Miweha.ai"
             className="w-8 h-8"
           />
           {sidebarOpen && (

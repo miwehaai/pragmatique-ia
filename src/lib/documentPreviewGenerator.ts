@@ -104,7 +104,7 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
-    doc.text("IA-Partners", margin, 22);
+    doc.text("Miweha.ai", margin, 22);
     
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
@@ -114,7 +114,7 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     doc.setFontSize(7);
     doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
     doc.text("50 avenue des Champs-Élysées, 75008 Paris", margin, 38);
-    doc.text("contact@i-a.partners", margin, 44);
+    doc.text("contact@miweha.ai", margin, 44);
     
     doc.setFontSize(8);
     doc.setFont("helvetica", "bold");
@@ -148,7 +148,7 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     doc.text(`Document généré le ${new Date().toLocaleDateString("fr-FR")} | Réf: ${docRef}`, pageWidth / 2, footerY + 20, { align: "center" });
     
     doc.setFontSize(6);
-    doc.text("Document confidentiel - IA-Partners © " + new Date().getFullYear(), pageWidth / 2, footerY + 27, { align: "center" });
+    doc.text("Document confidentiel - Miweha.ai © " + new Date().getFullYear(), pageWidth / 2, footerY + 27, { align: "center" });
   };
 
   // ==================== HELPER FUNCTIONS ====================
@@ -242,7 +242,7 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     const nonSolicitationAmount = data.nonSolicitationAmount || "30000";
     
     addInfoBox([
-      "IA-Partners",
+      "Miweha.ai",
       "50 avenue des Champs-Élysées, 75008 Paris",
       "SIREN en cours d'obtention",
       "Représentée par Mimouni Rubens, Directeur commercial",
@@ -251,9 +251,9 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     addBoldText("Entre les soussignés :");
     y -= 5;
     
-    addText("1. IA-Partners,", 5);
+    addText("1. Miweha.ai,", 5);
     addText("Société SAS, située 50 avenue des Champs-Élysées, 75008 Paris, en cours d'immatriculation au RCS de Paris, représentée par Mimouni Rubens, en qualité de Directeur commercial,", 15);
-    addText("(ci-après dénommée \"la Partie Divulgatrice\" ou \"IA-Partners\"),", 15);
+    addText("(ci-après dénommée \"la Partie Divulgatrice\" ou \"Miweha.ai\"),", 15);
     y -= 5;
     
     addText(`2. ${data.recipientCompany || data.recipientName},`, 5);
@@ -264,7 +264,7 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     y -= 10;
     
     addArticle("Objet du présent accord");
-    addText("Le présent accord a pour objet de définir les conditions dans lesquelles IA-Partners communique des informations confidentielles dans le cadre de :");
+    addText("Le présent accord a pour objet de définir les conditions dans lesquelles Miweha.ai communique des informations confidentielles dans le cadre de :");
     addText(data.projectDescription || "[Finalité de l'accord]", 15);
     addText("Les Parties reconnaissent que cet échange nécessite un niveau élevé de protection et d'engagement.");
     
@@ -291,7 +291,7 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     addText("Les données qualifiées de secrets d'affaires sont protégées sans limite de durée.");
     
     addArticle("Non-sollicitation");
-    addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire d'IA-Partners.");
+    addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire d'Miweha.ai.");
     addBoldText(`Indemnité forfaitaire en cas de violation : ${formatNumber(parseFloat(nonSolicitationAmount))} euros.`);
     
     addArticle("Droit applicable");
@@ -488,7 +488,7 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
 
   const generateContractPDF = (isSupport: boolean) => {
     addInfoBox([
-      "IA-Partners",
+      "Miweha.ai",
       "50 avenue des Champs-Élysées, 75008 Paris",
       "Représentée par Mimouni Rubens, Directeur commercial",
     ]);
@@ -542,8 +542,8 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     addText(`Montant : ${data.fundingAmount ? formatNumber(parseFloat(data.fundingAmount)) + " euros" : "À définir"}`);
     addText(`Durée du projet : ${data.projectDuration || "À définir"}`);
     
-    addArticle("Accompagnement IA-Partners");
-    addText("IA-Partners s'engage à accompagner le porteur de projet dans sa démarche auprès de BPI France, notamment pour :");
+    addArticle("Accompagnement Miweha.ai");
+    addText("Miweha.ai s'engage à accompagner le porteur de projet dans sa démarche auprès de BPI France, notamment pour :");
     addText("La constitution du dossier de demande de financement", 20, true);
     addText("La définition des objectifs et jalons du projet", 20, true);
     addText("L'accompagnement technique sur les aspects IA", 20, true);

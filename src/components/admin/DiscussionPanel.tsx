@@ -278,7 +278,7 @@ export function DiscussionPanel({ crewDeployments, agentDeployments }: Discussio
                 <CardHeader className="pb-3">
                   <CardTitle className="flex items-center gap-2 text-sm font-medium">
                     <Building2 className="w-4 h-4 text-primary" />
-                    IA Partners (Interne)
+                    Miweha.ai (Interne)
                     <Badge variant="secondary" className="ml-auto text-[10px]">
                       {internalEntities.length}
                     </Badge>

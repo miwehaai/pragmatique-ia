@@ -57,7 +57,7 @@ const allVariables: Variable[] = [
   { name: "duree_validite", label: "Durée validité", description: "Durée de validité en jours", category: "dates", icon: <Clock className="h-3 w-3" /> },
   { name: "delai_paiement", label: "Délai paiement", description: "Nombre de jours pour le paiement", category: "dates", icon: <Clock className="h-3 w-3" /> },
   
-  // Entreprise (IA Partners) - Informations légales complètes
+  // Entreprise (Miweha.ai) - Informations légales complètes
   { name: "entreprise_name", label: "Raison sociale", description: "Nom légal de l'entreprise", category: "entreprise", icon: <Building2 className="h-3 w-3" /> },
   { name: "entreprise_forme", label: "Forme juridique", description: "SAS, SARL, etc.", category: "entreprise", icon: <Building2 className="h-3 w-3" /> },
   { name: "entreprise_siret", label: "SIRET", description: "Numéro SIRET (14 chiffres)", category: "entreprise", icon: <Hash className="h-3 w-3" /> },

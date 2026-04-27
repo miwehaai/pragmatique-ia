@@ -246,11 +246,11 @@ Deno.serve(async (req) => {
 
     // Send email with credentials
     const resend = new Resend(resendApiKey);
-    const portalUrl = Deno.env.get("SUPABASE_URL")?.replace('.supabase.co', '') || 'https://pragmatique-ia.lovable.app';
+    const portalUrl = Deno.env.get("SUPABASE_URL")?.replace('.supabase.co', '') || 'https://miweha.ai';
     
     try {
       await resend.emails.send({
-        from: "ia-partners <contact@i-a.partners>",
+        from: "Miweha.ai <contact@miweha.ai>",
         to: [email],
         subject: `Vos identifiants d'accès à votre espace client - ${nom_entreprise}`,
         html: `
@@ -269,7 +269,7 @@ Deno.serve(async (req) => {
   <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e5e7eb; border-top: none;">
     <p style="font-size: 16px; margin-bottom: 20px;">Bonjour ${nom_complet},</p>
     
-    <p>Votre espace client ia-partners a été créé. Voici vos identifiants de connexion :</p>
+    <p>Votre espace client Miweha.ai a été créé. Voici vos identifiants de connexion :</p>
     
     <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
       <table style="width: 100%; border-collapse: collapse;">
@@ -299,7 +299,7 @@ Deno.serve(async (req) => {
     </div>
     
     <div style="text-align: center; margin: 30px 0;">
-      <a href="https://pragmatique-ia.lovable.app/auth?redirect=portail" style="display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-decoration: none; padding: 14px 30px; border-radius: 8px; font-weight: 600; font-size: 16px;">
+      <a href="https://miweha.ai/auth?redirect=portail" style="display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-decoration: none; padding: 14px 30px; border-radius: 8px; font-weight: 600; font-size: 16px;">
         Accéder à mon espace client
       </a>
     </div>
@@ -308,12 +308,12 @@ Deno.serve(async (req) => {
     
     <p style="font-size: 14px; color: #6b7280;">
       Si vous n'êtes pas à l'origine de cette demande, veuillez ignorer cet email ou nous contacter à 
-      <a href="mailto:contact@i-a.partners" style="color: #667eea;">contact@i-a.partners</a>.
+      <a href="mailto:contact@miweha.ai" style="color: #667eea;">contact@miweha.ai</a>.
     </p>
     
     <p style="font-size: 14px; color: #6b7280; margin-top: 20px;">
       Cordialement,<br>
-      <strong>L'équipe ia-partners</strong>
+      <strong>L'équipe Miweha.ai</strong>
     </p>
   </div>
 </body>

@@ -65,7 +65,7 @@ export default function AdminEmailTests() {
     companyName: "PartnerCorp",
     partnerType: "expert_ia",
     expertise: "Intelligence artificielle, Machine Learning",
-    message: "Je souhaite devenir partenaire ia-partners."
+    message: "Je souhaite devenir partenaire Miweha.ai."
   });
 
   const addResult = (key: string, success: boolean, message: string) => {
@@ -178,7 +178,7 @@ export default function AdminEmailTests() {
           signataireEmail: testEmail,
           documentTitle: "Document de test",
           demandeurEmail: testEmail,
-          signatureUrl: `https://pragmatique-ia.lovable.app/signature/test-token-demo`,
+          signatureUrl: `https://miweha.ai/signature/test-token-demo`,
           expirationDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           message: "Merci de bien vouloir signer ce document de test."
         }

@@ -108,7 +108,7 @@ const handler = async (req: Request): Promise<Response> => {
           const emailHtml = `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
               <div style="background: linear-gradient(135deg, #0cc5dd, #0891b2); padding: 20px; text-align: center;">
-                <h1 style="color: white; margin: 0;">IA-Partners</h1>
+                <h1 style="color: white; margin: 0;">Miweha.ai</h1>
                 <p style="color: rgba(255,255,255,0.9); margin: 5px 0 0 0;">Relance de paiement</p>
               </div>
               
@@ -158,19 +158,19 @@ const handler = async (req: Request): Promise<Response> => {
                 
                 <p style="margin-bottom: 0;">
                   Cordialement,<br>
-                  <strong>L'équipe IA-Partners</strong>
+                  <strong>L'équipe Miweha.ai</strong>
                 </p>
               </div>
               
               <div style="background: #1f2937; color: #9ca3af; padding: 20px; text-align: center; font-size: 12px;">
-                <p style="margin: 0;">IA-Partners | 50 avenue des Champs-Élysées, 75008 Paris</p>
-                <p style="margin: 5px 0 0 0;">contact@i-a.partners</p>
+                <p style="margin: 0;">Miweha.ai | 50 avenue des Champs-Élysées, 75008 Paris</p>
+                <p style="margin: 5px 0 0 0;">contact@miweha.ai</p>
               </div>
             </div>
           `;
 
           const emailResponse = await resend.emails.send({
-            from: "IA-Partners <noreply@i-a.partners>",
+            from: "Miweha.ai <noreply@miweha.ai>",
             to: [client.email_contact],
             subject: `Relance - ${docTypeLabel.charAt(0).toUpperCase() + docTypeLabel.slice(1)} n°${docNumber} - ${formatCurrency(amount)}`,
             html: emailHtml,
@@ -211,8 +211,8 @@ const handler = async (req: Request): Promise<Response> => {
             }
 
             const smsBody = customMessage 
-              ? `IA-Partners: Relance ${docTypeLabel} n°${docNumber} - ${formatCurrency(amount)}. ${customMessage}`
-              : `IA-Partners: Relance ${docTypeLabel} n°${docNumber} - ${formatCurrency(amount)} en attente de règlement${document.date_echeance ? ` (échéance: ${dueDate})` : ""}. Merci de procéder au paiement.`;
+              ? `Miweha.ai: Relance ${docTypeLabel} n°${docNumber} - ${formatCurrency(amount)}. ${customMessage}`
+              : `Miweha.ai: Relance ${docTypeLabel} n°${docNumber} - ${formatCurrency(amount)} en attente de règlement${document.date_echeance ? ` (échéance: ${dueDate})` : ""}. Merci de procéder au paiement.`;
 
             const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Messages.json`;
             

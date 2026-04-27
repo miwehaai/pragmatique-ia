@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 
-// Logo base64 encodé du SVG ia-partners (icône αi)
+// Logo base64 encodé du SVG Miweha.ai (icône αi)
 const logoDataUrl = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIHZpZXdCb3g9IjAgMCAyMjQuODggMjI1IiBoZWlnaHQ9IjMwMCI+PGRlZnM+PGNsaXBQYXRoIGlkPSJhIj48cGF0aCBkPSJNIDAgLjA2IEwgMjI0Ljc2IC4wNiBMIDIyNC43NiAyMjQuOTQgTCAwIDIyNC45NCBaIi8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImIiPjxwYXRoIGQ9Ik0gNi4xNSAxMi40NCBMIDIxOC43NyAxMi40NCBMIDIxOC43NyAyMTIuNTYgTCA2LjE1IDIxMi41NiBaIi8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImMiPjxwYXRoIGQ9Ik0gNTEuMTMgMTIuNDQgTCAxNzMuNzUgMTIuNDQgQyAxOTguNTkgMTIuNDQgMjE4LjczIDMyLjU4IDIxOC43MyA1Ny40MiBMIDIxOC43MyAxNjcuNTggQyAyMTguNzMgMTkyLjQyIDE5OC41OSAyMTIuNTYgMTczLjc1IDIxMi41NiBMIDUxLjEzIDIxMi41NiBDIDI2LjI5IDIxMi41NiA2LjE1IDE5Mi40MiA2LjE1IDE2Ny41OCBMIDYuMTUgNTcuNDIgQyA2LjE1IDMyLjU4IDI2LjI5IDEyLjQ0IDUxLjEzIDEyLjQ0IFoiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBjbGlwLXBhdGg9InVybCgjYSkiPjxwYXRoIGZpbGw9IiMwMDAiIGQ9Ik0gMCAuMDYgTCAyMjQuODggLjA2IEwgMjI0Ljg4IDIyNC45NCBMIDAIO0yMjQuOTQgWiIvPjwvZz48ZyBjbGlwLXBhdGg9InVybCgjYikiPjxnIGNsaXAtcGF0aD0idXJsKCNjKSI+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHRyYW5zZm9ybT0ibWF0cml4KC43NSAwIDAgLjc1IDYuMTUgMTIuNDQpIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNIDYwIDAgTCAyMjMuNTggMCBDIDI1Ni43MiAwIDI4My41OCAyNi44NiAyODMuNTggNjAgTCAyODMuNTggMjA2Ljk1IEMgMjgzLjU4IDI0MC4wOSAyNTYuNzIgMjY2Ljk1IDIyMy41OCAyNjYuOTUgTCA2MCAyNjYuOTUgQyAyNi44NiAyNjYuOTUgMCAyNDAuMDkgMCAyMDYuOTUgTCAwIDYwIEMgMCAyNi44NiAyNi44NiAwIDYwIDAgWiIgc3Ryb2tlPSIjMGNjNWRkIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1taXRlcmxpbWl0PSI0Ii8+PC9nPjwvZz48cGF0aCBmaWxsPSIjMGNjNWRkIiBkPSJNIDEzNy43OSA1OC4xNiBMIDE1Ny43MSA1OC4xNiBMIDE0Mi4xNCAxMTIuODMgQyAxNDEuMDcgMTE2LjI3IDEzOS40MyAxMjEuNjggMTM3LjIyIDEyOS4wNiBDIDE0MC4yNSAxNDEuMzUgMTQyLjU1IDE0OC43MyAxNDQuMDIgMTUxLjE4IEMgMTQ2Ljg5IDE1NS42MSAxNTAuNTggMTU3LjgyIDE1NC45MiAxNTcuODIgQyAxNTguMTIgMTU3LjgyIDE2MS4wNyAxNTYuNTEgMTYzLjc3IDE1My44OSBDIDE2Ni40OCAxNTEuMjcgMTY4LjI4IDE0Ny4wOSAxNjkuMTggMTQxLjUyIEwgMTc0LjAyIDE0MS41MiBDIDE3Mi44NyAxNTMuMDcgMTcwLjQ5IDE2MS4wMiAxNjYuNzIgMTY1LjQ1IEMgMTYzLjA0IDE2OS44NyAxNTguNjkgMTcyLjA5IDE1My44NiAxNzIuMDkgQyAxNDkuMjcgMTcyLjA5IDE0NS4xNyAxNzAuMiAxNDEuNCAxNjYuMzUgQyAxMzcuNzEgMTYyLjUgMTM0LjM1IDE1NC4zIDEzMS40IDE0MS42IEMgMTI3Ljg4IDE0OC41NiAxMjQuNDMgMTUzLjgxIDEyMS4wNyAxNTcuNDEgQyAxMTYuMzIgMTYyLjQxIDExMS4yNCAxNjYuMSAxMDUuNjYgMTY4LjQ4IEMgMTAwLjE4IDE3MC45NCA5My44NiAxNzIuMTcgODYuODIgMTcyLjE3IEMgNjkuMTEgMTcyLjE3IDU2LjA4IDE2Ni4yNyA0Ny44IDE1NC41NSBDIDM5LjQ1IDE0Mi43NCAzNS4zNSAxMjkuMzkgMzUuMzUgMTE0LjMgQyAzNS4zNSA5Ni42OCA0MC4yNiA4Mi40MiA1MC4wMiA3MS41MiBDIDU5Ljc3IDYwLjYyIDcxLjI0IDU1LjEzIDg0LjM2IDU1LjEzIEMgOTMuNDUgNTUuMTMgMTAxLjQ4IDU3LjkyIDEwOC40NSA2My40OSBDIDE1LjQyIDY5LjA2IDEyMS43MyA3OS4zOSAxMjcuMzggOTQuNTUgWiBNIDEyMy4yOSAxMDcuNzUgQyAxMTguOTQgOTEuMjcgMTEzLjM3IDc5LjcyIDEwNi41NyA3My4yNCBDIDk5Ljc3IDY2LjY5IDkyLjg4IDYzLjQ5IDg1LjgzIDYzLjQ5IEMgNzcuOTYgNjMuNDkgNzEuNDkgNjcuODQgNjYuMjQgNzYuMzYgQyA2MS4wOCA4NC45NiA1OC40NiA5OC42NSA1OC40NiAxMTcuNSBDIDU4LjQ2IDEyOC42NSA1OS42MSAxMzcuMzQgNjEuODIgMTQzLjczIEMgNjQuMDMgMTUwLjEyIDY3LjQ3IDE1NS4wNCA3MS45OCAxNTguNDggQyA3Ni40OSAxNjEuOTIgODEuMzIgMTYzLjczIDg2LjMyIDE2My43MyBDIDkyLjQ3IDE2My43MyA5OC4xMyAxNjAuODYgMTAzLjI5IDE1NS4yIEMgMTEwLjE3IDE0Ny41IDExNi44MSAxMzEuNjggMTIzLjI5IDEwNy43NSBaIi8+PGcgdHJhbnNmb3JtPSJtYXRyaXgoMSAwIDAgMSAxNjIgNikiPjxnIGZpbGw9IiMwY2M1ZGQiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEuMTkgNzYuNDUpIj48cGF0aCBkPSJNIDE1Ljk3IC00NS4zMyBDIDEzLjMgLTQ1LjMzIDExLjk3IC00Ni42MyAxMS45NyAtNDkuMjMgQyAxMS45NyAtNTAuNzMgMTIuMzUgLTUxLjk0IDEzLjEzIC01Mi44NiBDIDEzLjkxIC01My43NyAxNC45NSAtNTQuMjMgMTYuMjUgLTU0LjIzIEMgMTguOTEgLTU0LjIzIDIwLjI1IC01Mi45MyAyMC4yNSAtNTAuMzEgQyAyMC4yNSAtNDguNjkgMTkuODUgLTQ3LjQ1IDE5LjA1IC00Ni41OSBDIDE4LjI0IC00NS43NSAxNy4yMiAtNDUuMzMgMTUuOTcgLTQ1LjMzIFogTSA0LjQyIC0zNS4yIEwgNS4wNSAtMzguMiBMIDE3LjgxIC0zOC4yIEwgMTIuOTggLTE1LjMxIEMgMTIuMjUgLTExLjg5IDExLjg5IC05LjI2IDExLjg5IC03LjQxIEMgMTEuODkgLTUgMTIuNjggLTMuOCAxNC4yNyAtMy44IEMgMTUuNjMgLTMuOCAxNy4zMyAtNC40MSAxOS4zOCAtNS42NCBMIDIwLjY3IC0zLjU1IEMgMTcuMzcgLS43MSAxNC4xNiAuNyAxMS4wMyAuNyBDIDkuMjcgLjcgNy44NCAuMDcgNi43NSAtMS4yIEMgNS42NiAtMi40OCA1LjExIC00LjEgNS4xMSAtNi4wNSBDIDUuMTEgLTguMTggNS42NCAtMTEuOTEgNi43MiAtMTcuMjUgTCA5LjQ3IC0zMC4zNCBDIDkuNjMgLTMxLjEgOS43IC0zMS43MyA5LjcgLTMyLjIyIEMgOS43IC0zNC4yMSA4LjI1IC0zNS4yIDUuMzYgLTM1LjIgWiIvPjwvZz48L2c+PC9nPjwvc3ZnPg==";
 
 interface DocumentData {
@@ -101,7 +101,7 @@ export function generatePDF(data: DocumentData): void {
     doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
-    doc.text("IA-Partners", margin + 35, 22);
+    doc.text("Miweha.ai", margin + 35, 22);
     
     // Tagline
     doc.setFontSize(8);
@@ -113,7 +113,7 @@ export function generatePDF(data: DocumentData): void {
     doc.setFontSize(7);
     doc.setTextColor(COLORS.gray.r, COLORS.gray.g, COLORS.gray.b);
     doc.text("50 avenue des Champs-Élysées, 75008 Paris", margin + 35, 38);
-    doc.text("contact@i-a.partners", margin + 35, 44);
+    doc.text("contact@miweha.ai", margin + 35, 44);
     
     // Document reference (right side)
     doc.setFontSize(8);
@@ -153,7 +153,7 @@ export function generatePDF(data: DocumentData): void {
     
     // Confidentiality notice
     doc.setFontSize(6);
-    doc.text("Document confidentiel - IA-Partners © " + new Date().getFullYear(), pageWidth / 2, footerY + 27, { align: "center" });
+    doc.text("Document confidentiel - Miweha.ai © " + new Date().getFullYear(), pageWidth / 2, footerY + 27, { align: "center" });
   };
 
   // ==================== HELPER FUNCTIONS ====================
@@ -412,7 +412,7 @@ export function generatePDF(data: DocumentData): void {
     const colWidth = (contentWidth - 20) / 2;
     const signY = y;
     
-    // Left column - IA-Partners
+    // Left column - Miweha.ai
     const leftX = margin;
     
     // Box header
@@ -422,7 +422,7 @@ export function generatePDF(data: DocumentData): void {
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(COLORS.white.r, COLORS.white.g, COLORS.white.b);
-    doc.text("IA-Partners", leftX + colWidth / 2, signY + 4, { align: "center" });
+    doc.text("Miweha.ai", leftX + colWidth / 2, signY + 4, { align: "center" });
     
     // Content
     doc.setFontSize(9);
@@ -437,7 +437,7 @@ export function generatePDF(data: DocumentData): void {
     doc.setFontSize(11);
     doc.text("Mimouni Rubens", leftX + 10, signY + 45);
     doc.setFontSize(8);
-    doc.text("Pour IA-Partners", leftX + 10, signY + 52);
+    doc.text("Pour Miweha.ai", leftX + 10, signY + 52);
     
     // Right column - Recipient
     const rightX = margin + colWidth + 20;
@@ -565,7 +565,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
 
   // Parties section with info box
   addInfoBox([
-    "IA-Partners",
+    "Miweha.ai",
     "50 avenue des Champs-Élysées, 75008 Paris",
     "SIREN en cours d'obtention",
     "Représentée par Mimouni Rubens, Directeur commercial"
@@ -574,9 +574,9 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addSubtitle("Entre les soussignés :", true);
   setY(y() + 3);
 
-  addText("1. IA-Partners,");
+  addText("1. Miweha.ai,");
   addText("Société SAS, située 50 avenue des Champs-Élysées, 75008 Paris, en cours d'immatriculation au RCS de Paris, représentée par Mimouni Rubens, en qualité de Directeur commercial,", 8);
-  addText('(ci-après dénommée « la Partie Divulgatrice » ou « IA-Partners »),', 8);
+  addText('(ci-après dénommée « la Partie Divulgatrice » ou « Miweha.ai »),', 8);
   setY(y() + 3);
 
   addText(`2. ${data.recipientCompany || data.recipientName},`);
@@ -588,7 +588,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
 
   // Article 1
   addArticle("Objet du présent accord");
-  addText("Le présent accord a pour objet de définir les conditions dans lesquelles IA-Partners communique des informations confidentielles dans le cadre de :");
+  addText("Le présent accord a pour objet de définir les conditions dans lesquelles Miweha.ai communique des informations confidentielles dans le cadre de :");
   addInfoBox([data.projectDescription || "[Finalité de l'accord]"], COLORS.primaryDark);
   addText("Les Parties reconnaissent que cet échange nécessite un niveau élevé de protection et d'engagement.");
   setY(y() + 5);
@@ -613,7 +613,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("La Partie Réceptrice s'engage à :");
   
   addSubtitle("3.1. Confidentialité stricte");
-  addText("ne divulguer aucune Information Confidentielle à des tiers, sauf autorisation écrite d'IA-Partners", 10, true);
+  addText("ne divulguer aucune Information Confidentielle à des tiers, sauf autorisation écrite d'Miweha.ai", 10, true);
   addText(`n'utiliser ces informations qu'aux fins strictes du présent accord : ${data.projectDescription || "[Finalité]"}`, 10, true);
   addText("ne pas exploiter ces informations pour son propre compte ou celui d'un tiers", 10, true);
 
@@ -630,7 +630,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("Sont notamment interdits :");
   addText("l'ingénierie inversée, le scraping", 10, true);
   addText("l'analyse de performance ou de benchmarking non autorisé", 10, true);
-  addText("l'entraînement de modèles IA utilisant les données d'IA-Partners (clause de protection IA)", 10, true);
+  addText("l'entraînement de modèles IA utilisant les données d'Miweha.ai (clause de protection IA)", 10, true);
   setY(y() + 5);
 
   // Article 4
@@ -659,7 +659,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("ne transfère aucun droit de propriété intellectuelle", 10, true);
   addText("n'accorde aucune licence", 10, true);
   addText("n'autorise aucune reproduction, adaptation, diffusion ou création dérivée", 10, true);
-  addBoldText("Tous les droits restent intégralement la propriété d'IA-Partners.");
+  addBoldText("Tous les droits restent intégralement la propriété d'Miweha.ai.");
   setY(y() + 5);
 
   // Article 7
@@ -676,7 +676,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   // Article 8 - Non-sollicitation avec mise en évidence
   checkPageBreak(40);
   addArticle("Non-sollicitation");
-  addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire d'IA-Partners.");
+  addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire d'Miweha.ai.");
   addInfoBox([
     `⚠️ INDEMNITÉ FORFAITAIRE EN CAS DE VIOLATION`,
     `${parseFloat(nonSolicitationAmount).toLocaleString("fr-FR")} €`
@@ -685,7 +685,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
 
   // Article 9
   addArticle("Restitution et destruction des informations");
-  addText("À première demande écrite d'IA-Partners et en tout état de cause à la fin de la relation, la Partie Réceptrice devra :");
+  addText("À première demande écrite d'Miweha.ai et en tout état de cause à la fin de la relation, la Partie Réceptrice devra :");
   addText("restituer tous documents, supports, fichiers, copies", 10, true);
   addText("supprimer toutes données numériques (serveurs, emails, backups, clouds)", 10, true);
   addText("fournir une attestation écrite de destruction", 10, true);
@@ -698,19 +698,19 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("atteinte à l'image", 10, true);
   addText("fuite de données", 10, true);
   addText("divulgation de secrets d'affaires", 10, true);
-  addBoldText("IA-Partners peut réclamer réparation intégrale.");
+  addBoldText("Miweha.ai peut réclamer réparation intégrale.");
   setY(y() + 5);
 
   // Article 11
   addArticle("Audit et vérification");
-  addText("IA-Partners se réserve le droit :");
+  addText("Miweha.ai se réserve le droit :");
   addText("de demander toute information permettant de vérifier le respect du NDA", 10, true);
   addText("d'exiger des mesures correctives immédiates en cas de risque", 10, true);
   setY(y() + 5);
 
   // Article 12
   addArticle("Résiliation");
-  addText("Le présent accord peut être résilié unilatéralement par IA-Partners en cas de manquement grave.");
+  addText("Le présent accord peut être résilié unilatéralement par Miweha.ai en cas de manquement grave.");
   addBoldText("Les obligations de confidentialité survivent à la résiliation.");
   setY(y() + 5);
 
@@ -735,7 +735,7 @@ function generateQuoteInvoicePDF(doc: jsPDF, data: DocumentData, isInvoice: bool
   // Émetteur info box
   addInfoBox([
     "ÉMETTEUR",
-    "IA-Partners",
+    "Miweha.ai",
     "50 avenue des Champs-Élysées, 75008 Paris",
     "SIREN en cours d'obtention"
   ]);
@@ -799,7 +799,7 @@ function generateContractPDF(doc: jsPDF, data: DocumentData, isSupport: boolean,
   setY(y() + 3);
   
   addInfoBox([
-    "1. IA-Partners (« Le Prestataire »)",
+    "1. Miweha.ai (« Le Prestataire »)",
     "Société SAS, 50 avenue des Champs-Élysées, 75008 Paris",
     "Représentée par Mimouni Rubens, Directeur commercial"
   ]);
@@ -872,10 +872,10 @@ function generateBPIPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   // Introduction
   addInfoBox([
     "DOSSIER DE FINANCEMENT BPI FRANCE",
-    "Préparé avec l'accompagnement d'IA-Partners"
+    "Préparé avec l'accompagnement d'Miweha.ai"
   ], COLORS.accent);
 
-  addText("Ce dossier est préparé dans le cadre d'une demande de financement auprès de BPI France, avec l'accompagnement d'IA-Partners.");
+  addText("Ce dossier est préparé dans le cadre d'une demande de financement auprès de BPI France, avec l'accompagnement d'Miweha.ai.");
   setY(y() + 10);
 
   // Section 1 - Identification
@@ -900,10 +900,10 @@ function generateBPIPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText(data.objectives || "[Objectifs du projet à compléter]");
   setY(y() + 10);
 
-  // Section 4 - Accompagnement IA-Partners
+  // Section 4 - Accompagnement Miweha.ai
   checkPageBreak(60);
-  addArticle("Accompagnement IA-Partners");
-  addText("Ce dossier est préparé avec l'accompagnement de IA-Partners, expert en solutions d'Intelligence Artificielle pour les entreprises.");
+  addArticle("Accompagnement Miweha.ai");
+  addText("Ce dossier est préparé avec l'accompagnement de Miweha.ai, expert en solutions d'Intelligence Artificielle pour les entreprises.");
   addSubtitle("Nos services d'accompagnement comprennent :");
   addText("Analyse de l'éligibilité au financement BPI", 10, true);
   addText("Rédaction et structuration du dossier", 10, true);
@@ -914,7 +914,7 @@ function generateBPIPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   // Contact
   addArticle("Contact");
   addInfoBox([
-    "IA-Partners",
+    "Miweha.ai",
     "50 avenue des Champs-Élysées, 75008 Paris",
     "Représenté par : Mimouni Rubens, Directeur commercial",
     `Contact porteur de projet : ${data.recipientEmail}`

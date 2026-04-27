@@ -264,7 +264,7 @@ export default function ClientToolsSecrets() {
         <AlertDescription>
           <strong>Sécurité maximale :</strong> Vos secrets sont chiffrés et stockés de manière
           sécurisée. Seul vous, en tant qu'administrateur client, pouvez les voir et les modifier.
-          L'équipe IA Partners n'a pas accès à ces données.
+          L'équipe Miweha.ai n'a pas accès à ces données.
         </AlertDescription>
       </Alert>
 

@@ -47,7 +47,7 @@ interface ClientWithPhone {
 export default function AdminWhatsApp() {
   const queryClient = useQueryClient();
   const [testPhone, setTestPhone] = useState("");
-  const [testMessage, setTestMessage] = useState("Ceci est un message de test depuis IA Partners 🤖");
+  const [testMessage, setTestMessage] = useState("Ceci est un message de test depuis Miweha.ai 🤖");
   const [isTesting, setIsTesting] = useState(false);
   const [editingUser, setEditingUser] = useState<UserWithPhone | null>(null);
   const [editingClient, setEditingClient] = useState<ClientWithPhone | null>(null);

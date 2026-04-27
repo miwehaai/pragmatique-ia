@@ -2,7 +2,7 @@
 CREATE TABLE public.company_settings (
   id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
   -- Identité de l'entreprise
-  raison_sociale TEXT NOT NULL DEFAULT 'IA Partners',
+  raison_sociale TEXT NOT NULL DEFAULT 'Miweha.ai',
   forme_juridique TEXT DEFAULT 'SAS',
   siret TEXT,
   siren TEXT,
@@ -41,9 +41,9 @@ INSERT INTO public.company_settings (
   forme_juridique,
   email
 ) VALUES (
-  'IA Partners',
+  'Miweha.ai',
   'SAS',
-  'contact@ia-partners.fr'
+  'contact@miweha.ai'
 );
 
 -- Trigger pour updated_at

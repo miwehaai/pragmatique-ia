@@ -295,7 +295,7 @@ const Auth = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <SEO
         title={redirectTo === "portail" ? "Connexion Espace Client" : "Connexion Admin"}
-        description={redirectTo === "portail" ? "Connectez-vous à votre espace client ia-partners." : "Espace de connexion réservé aux administrateurs ia-partners."}
+        description={redirectTo === "portail" ? "Connectez-vous à votre espace client Miweha.ai." : "Espace de connexion réservé aux administrateurs Miweha.ai."}
         noindex={true}
       />
       <div className="w-full max-w-md space-y-6">

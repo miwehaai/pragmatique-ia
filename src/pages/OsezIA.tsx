@@ -32,7 +32,7 @@ const OsezIA = () => {
     description: "Programme BPI France d'accompagnement des PME et ETI dans leur transformation IA avec financement jusqu'à 50%",
     provider: {
       "@type": "Organization",
-      name: "ia-partners",
+      name: "Miweha.ai",
     },
     areaServed: "France",
     serviceType: "Diagnostic IA",

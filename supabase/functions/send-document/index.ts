@@ -272,11 +272,11 @@ const buildVariableContext = (data: DocumentRequest): Record<string, string> => 
     taux_tva: `${vatRate}%`,
     
     // Entreprise
-    entreprise_name: 'IA-Partners',
+    entreprise_name: 'Miweha.ai',
     entreprise_address: '50 avenue des Champs-Elysees, 75008 Paris',
     entreprise_siret: 'En cours d\'obtention',
     entreprise_tva: 'FR00000000000',
-    entreprise_email: 'contact@i-a.partners',
+    entreprise_email: 'contact@miweha.ai',
     entreprise_phone: '',
     
     // Autres
@@ -310,7 +310,7 @@ async function fetchLogoFromStorage(supabase: any): Promise<Uint8Array | null> {
   try {
     const { data, error } = await supabase.storage
       .from('assets')
-      .download('logo-ia-partners.png');
+      .download('logo-miweha.svg');
     
     if (error || !data) {
       console.log('Logo not found in storage, using text fallback:', error?.message);
@@ -449,7 +449,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     }
     
     // Company name
-    page.drawText("IA-Partners", {
+    page.drawText("Miweha.ai", {
       x: logoX + logoSize + 15,
       y: pageHeight - 30,
       size: 18,
@@ -541,7 +541,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     });
     
     // Confidentiality notice
-    const confText = `Document confidentiel - IA-Partners (c) ${new Date().getFullYear()}`;
+    const confText = `Document confidentiel - Miweha.ai (c) ${new Date().getFullYear()}`;
     const confWidth = helvetica.widthOfTextAtSize(confText, 6);
     page.drawText(confText, {
       x: (pageWidth - confWidth) / 2,
@@ -914,7 +914,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     const colWidth = (contentWidth - 30) / 2;
     const signY = y;
     
-    // Left column - IA-Partners
+    // Left column - Miweha.ai
     const leftX = margin;
     
     // Box header
@@ -926,7 +926,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
       color: COLORS.primary,
     });
     
-    const leftTitle = "IA-Partners";
+    const leftTitle = "Miweha.ai";
     const leftTitleWidth = helveticaBold.widthOfTextAtSize(leftTitle, 10);
     currentPage.drawText(leftTitle, {
       x: leftX + (colWidth - leftTitleWidth) / 2,
@@ -1119,7 +1119,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     
     // Info box with parties
     addInfoBox([
-      "IA-Partners",
+      "Miweha.ai",
       "50 avenue des Champs-Elysees, 75008 Paris",
       "SIREN en cours d'obtention",
       "Representee par Mimouni Rubens, Directeur commercial",
@@ -1128,9 +1128,9 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     addBoldText("Entre les soussignes :");
     y -= 5;
     
-    addText("1. IA-Partners,", 5);
+    addText("1. Miweha.ai,", 5);
     addText("Societe SAS, situee 50 avenue des Champs-Elysees, 75008 Paris, en cours d'immatriculation au RCS de Paris, representee par Mimouni Rubens, en qualite de Directeur commercial,", 15);
-    addText("(ci-apres denommee \"la Partie Divulgatrice\" ou \"IA-Partners\"),", 15);
+    addText("(ci-apres denommee \"la Partie Divulgatrice\" ou \"Miweha.ai\"),", 15);
     y -= 5;
     
     addText(`2. ${data.recipientCompany || data.recipientName},`, 5);
@@ -1141,7 +1141,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     y -= 10;
     
     addArticle("Objet du present accord");
-    addText("Le present accord a pour objet de definir les conditions dans lesquelles IA-Partners communique des informations confidentielles dans le cadre de :");
+    addText("Le present accord a pour objet de definir les conditions dans lesquelles Miweha.ai communique des informations confidentielles dans le cadre de :");
     addText(data.projectDescription || "[Finalite de l'accord]", 15);
     addText("Les Parties reconnaissent que cet echange necessite un niveau eleve de protection et d'engagement.");
     
@@ -1168,7 +1168,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     addText("Les donnees qualifiees de secrets d'affaires sont protegees sans limite de duree.");
     
     addArticle("Non-sollicitation");
-    addText("Pendant la duree du present accord et 12 mois apres, la Partie Receptrice s'interdit de solliciter, debaucher ou tenter de recruter tout salarie, consultant ou partenaire d'IA-Partners.");
+    addText("Pendant la duree du present accord et 12 mois apres, la Partie Receptrice s'interdit de solliciter, debaucher ou tenter de recruter tout salarie, consultant ou partenaire d'Miweha.ai.");
     addBoldText(`Indemnite forfaitaire en cas de violation : ${formatNumber(parseFloat(nonSolicitationAmount))} euros.`);
     
     addArticle("Droit applicable");
@@ -1501,7 +1501,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
   function generateContractPDF(isSupport: boolean) {
     // Parties info
     addInfoBox([
-      "IA-Partners",
+      "Miweha.ai",
       "50 avenue des Champs-Elysees, 75008 Paris",
       "Representee par Mimouni Rubens, Directeur commercial",
     ]);
@@ -1563,8 +1563,8 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     addText(`Montant : ${data.fundingAmount ? formatNumber(parseFloat(data.fundingAmount)) + " euros" : "A definir"}`);
     addText(`Duree du projet : ${data.projectDuration || "A definir"}`);
     
-    addArticle("Accompagnement IA-Partners");
-    addText("IA-Partners s'engage a accompagner le porteur de projet dans sa demarche aupres de BPI France, notamment pour :");
+    addArticle("Accompagnement Miweha.ai");
+    addText("Miweha.ai s'engage a accompagner le porteur de projet dans sa demarche aupres de BPI France, notamment pour :");
     addText("La constitution du dossier de demande de financement", 20, true);
     addText("La definition des objectifs et jalons du projet", 20, true);
     addText("L'accompagnement technique sur les aspects IA", 20, true);
@@ -1633,15 +1633,15 @@ const handler = async (req: Request): Promise<Response> => {
         Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: "IA-Partners <contact@i-a.partners>",
+        from: "Miweha.ai <contact@miweha.ai>",
         to: [documentData.recipientEmail],
-        subject: `${documentLabel} - IA-Partners`,
+        subject: `${documentLabel} - Miweha.ai`,
         html: `
           <div style="font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
             <div style="text-align: center; margin-bottom: 30px;">
               <div style="display: inline-block; background: #000; border-radius: 12px; padding: 15px 20px; border: 1px solid rgba(12, 197, 221, 0.4);">
                 <span style="font-family: Georgia, serif; color: #0cc5dd; font-size: 28px;">α<sup style="font-size: 12px; font-style: italic;">i</sup></span>
-                <span style="font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; color: #fff; font-size: 18px; margin-left: 8px;">ia-partners</span>
+                <span style="font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; color: #fff; font-size: 18px; margin-left: 8px;">Miweha.ai</span>
               </div>
             </div>
             
@@ -1653,16 +1653,16 @@ const handler = async (req: Request): Promise<Response> => {
             
             <p style="color: #333; font-size: 16px; line-height: 1.6;">
               Pour valider ce document, rendez-vous sur votre 
-              <a href="https://i-a.partners/client/dashboard" style="color: #0cc5dd; font-weight: 600;">espace client</a> 
+              <a href="https://miweha.ai/client/dashboard" style="color: #0cc5dd; font-weight: 600;">espace client</a> 
               afin de le signer électroniquement.
             </p>
             
             <div style="margin-top: 40px; padding-top: 20px; border-top: 2px solid #0cc5dd;">
-              <p style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600; color: #1a1a1a;">L'équipe ia-partners</p>
+              <p style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600; color: #1a1a1a;">L'équipe Miweha.ai</p>
               <p style="margin: 0 0 10px 0; font-size: 12px; color: #0cc5dd;">Votre partenaire pour la transformation IA</p>
               <p style="margin: 0; font-size: 12px; color: #666;">
-                🌐 <a href="https://i-a.partners" style="color: #333; text-decoration: none;">i-a.partners</a><br/>
-                ✉️ <a href="mailto:contact@i-a.partners" style="color: #333; text-decoration: none;">contact@i-a.partners</a><br/>
+                🌐 <a href="https://miweha.ai" style="color: #333; text-decoration: none;">miweha.ai</a><br/>
+                ✉️ <a href="mailto:contact@miweha.ai" style="color: #333; text-decoration: none;">contact@miweha.ai</a><br/>
                 📍 50 avenue des Champs Élysées, 75008 Paris
               </p>
             </div>

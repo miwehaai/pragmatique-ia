@@ -117,7 +117,7 @@ export default function ClientDocuments() {
   const [selectedDocForSignature, setSelectedDocForSignature] = useState<Document | null>(null);
   const [previewDocument, setPreviewDocument] = useState<Document | null>(null);
 
-  // Fetch IA Partners documents (from 'documents' table)
+  // Fetch Miweha.ai documents (from 'documents' table)
   const { data: documents = [], isLoading: isLoadingDocs } = useQuery({
     queryKey: ["client-documents", clientUser?.client_id],
     queryFn: async () => {
@@ -334,7 +334,7 @@ export default function ClientDocuments() {
           <TabsTrigger value="uploaded">Mes uploads</TabsTrigger>
         </TabsList>
 
-        {/* Documents received from IA Partners */}
+        {/* Documents received from Miweha.ai */}
         <TabsContent value="received" className="space-y-6">
           {/* Filter */}
           <div className="flex items-center gap-2">

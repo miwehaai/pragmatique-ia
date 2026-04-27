@@ -55,7 +55,7 @@ interface AssetConfig {
 
 const PREDEFINED_ASSETS: AssetConfig[] = [
   {
-    key: "logo-ia-partners.png",
+    key: "logo-miweha.svg",
     label: "Logo PDF",
     description: "Logo affiché dans l'en-tête des documents PDF générés",
     acceptedTypes: ["image/png"],

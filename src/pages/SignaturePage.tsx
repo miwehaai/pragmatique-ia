@@ -311,7 +311,7 @@ export default function SignaturePage() {
             <FileSignature className="w-8 h-8" />
             <span className="text-2xl font-bold">Signature électronique</span>
           </div>
-          <p className="text-muted-foreground">i-a.partners</p>
+          <p className="text-muted-foreground">miweha.ai</p>
         </div>
 
         {/* Document info */}

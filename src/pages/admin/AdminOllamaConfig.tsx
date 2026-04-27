@@ -143,11 +143,11 @@ export default function AdminOllamaConfig() {
   });
 
   const [multimodalData, setMultimodalData] = useState<MultimodalConfig>({
-    comfyui_endpoint: "https://comfyui.i-a.partners",
+    comfyui_endpoint: "https://comfyui.miweha.ai",
     comfyui_enabled: true,
     comfyui_workflow_default: "txt2img",
     blackllava_model: "blackllava:latest",
-    orchestrator_endpoint: "https://orchestrator.i-a.partners",
+    orchestrator_endpoint: "https://orchestrator.miweha.ai",
     orchestrator_enabled: true,
     multimodal_enabled: true,
   });
@@ -168,11 +168,11 @@ export default function AdminOllamaConfig() {
         ollama_central_enabled: config.ollama_central_enabled ?? true,
       });
       setMultimodalData({
-        comfyui_endpoint: config.comfyui_endpoint || "https://comfyui.i-a.partners",
+        comfyui_endpoint: config.comfyui_endpoint || "https://comfyui.miweha.ai",
         comfyui_enabled: config.comfyui_enabled ?? true,
         comfyui_workflow_default: config.comfyui_workflow_default || "txt2img",
         blackllava_model: config.blackllava_model || "blackllava:latest",
-        orchestrator_endpoint: config.orchestrator_endpoint || "https://orchestrator.i-a.partners",
+        orchestrator_endpoint: config.orchestrator_endpoint || "https://orchestrator.miweha.ai",
         orchestrator_enabled: config.orchestrator_enabled ?? true,
         multimodal_enabled: config.multimodal_enabled ?? true,
       });
@@ -865,7 +865,7 @@ export default function AdminOllamaConfig() {
                   <Label htmlFor="comfyui-endpoint">URL du serveur ComfyUI</Label>
                   <Input
                     id="comfyui-endpoint"
-                    placeholder="https://comfyui.i-a.partners"
+                    placeholder="https://comfyui.miweha.ai"
                     value={multimodalData.comfyui_endpoint}
                     onChange={(e) => 
                       setMultimodalData(prev => ({ ...prev, comfyui_endpoint: e.target.value }))
@@ -1100,7 +1100,7 @@ export default function AdminOllamaConfig() {
                 <Label htmlFor="orchestrator-endpoint">URL de l'orchestrateur</Label>
                 <Input
                   id="orchestrator-endpoint"
-                  placeholder="https://orchestrator.i-a.partners"
+                  placeholder="https://orchestrator.miweha.ai"
                   value={multimodalData.orchestrator_endpoint}
                   onChange={(e) => 
                     setMultimodalData(prev => ({ ...prev, orchestrator_endpoint: e.target.value }))

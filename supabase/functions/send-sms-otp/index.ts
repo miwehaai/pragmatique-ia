@@ -111,7 +111,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Messages.json`;
     
-    const smsBody = `i-a.partners - Votre code de vérification pour la signature électronique : ${otpCode}. Valable 5 minutes.`;
+    const smsBody = `miweha.ai - Votre code de vérification pour la signature électronique : ${otpCode}. Valable 5 minutes.`;
 
     const twilioResponse = await fetch(twilioUrl, {
       method: "POST",

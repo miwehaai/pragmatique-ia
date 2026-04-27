@@ -352,7 +352,7 @@ export function EnhancedDeploymentsTab() {
                 agentDeployments.forEach((deployment: any) => {
                   const client = Array.isArray(deployment.clients) ? deployment.clients[0] : deployment.clients;
                   const clientId = deployment.client_id || "internal";
-                  const clientName = client?.nom_entreprise || "IA Partners (Interne)";
+                  const clientName = client?.nom_entreprise || "Miweha.ai (Interne)";
                   
                   if (!groupedByClient[clientId]) {
                     groupedByClient[clientId] = {

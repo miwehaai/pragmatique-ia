@@ -79,7 +79,7 @@ const FAQ = () => {
     <div className="min-h-screen bg-background text-foreground">
       <SEO
         title="FAQ - Questions fréquentes sur l'IA pour entreprises"
-        description="Trouvez les réponses à vos questions sur l'IA souveraine, le programme Osez l'IA de BPI France, les délais, coûts et accompagnement proposés par ia-partners."
+        description="Trouvez les réponses à vos questions sur l'IA souveraine, le programme Osez l'IA de BPI France, les délais, coûts et accompagnement proposés par Miweha.ai."
         canonical="/faq"
         structuredData={faqSchema}
       />

@@ -226,9 +226,9 @@ async function sendPreExpirationNotification(
         Authorization: `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: "ia-partners <noreply@i-a.partners>",
+        from: "Miweha.ai <noreply@miweha.ai>",
         to: [email],
-        subject: `⚠️ Votre clé API expire dans ${daysRemaining} jours - ia-partners`,
+        subject: `⚠️ Votre clé API expire dans ${daysRemaining} jours - Miweha.ai`,
         html: `
 <!DOCTYPE html>
 <html>
@@ -240,7 +240,7 @@ async function sendPreExpirationNotification(
   <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
     <div style="background: white; border-radius: 12px; padding: 40px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
       <div style="text-align: center; margin-bottom: 30px;">
-        <img src="https://i-a.partners/logo-ia-partners-square.png" alt="ia-partners" style="height: 50px; width: auto;">
+        <img src="https://miweha.ai/logo-miweha-50x50.png" alt="Miweha.ai" style="height: 50px; width: auto;">
       </div>
       
       <h1 style="color: #1a1a1a; font-size: 24px; margin-bottom: 20px;">
@@ -266,7 +266,7 @@ async function sendPreExpirationNotification(
       </p>
       
       <div style="text-align: center;">
-        <a href="https://i-a.partners/client/api-keys" style="display: inline-block; background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%); color: white; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600;">
+        <a href="https://miweha.ai/client/api-keys" style="display: inline-block; background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%); color: white; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600;">
           Gérer mes clés API
         </a>
       </div>
@@ -274,7 +274,7 @@ async function sendPreExpirationNotification(
       <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 30px 0;">
       
       <p style="color: #a1a1aa; font-size: 12px; text-align: center;">
-        © ${new Date().getFullYear()} ia-partners - 50 avenue des Champs Élysées, 75008 Paris
+        © ${new Date().getFullYear()} Miweha.ai - 50 avenue des Champs Élysées, 75008 Paris
       </p>
     </div>
   </div>
@@ -305,9 +305,9 @@ async function sendRenewalConfirmationEmail(
         Authorization: `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: "ia-partners <noreply@i-a.partners>",
+        from: "Miweha.ai <noreply@miweha.ai>",
         to: [email],
-        subject: `✅ Votre clé API a été renouvelée - ia-partners`,
+        subject: `✅ Votre clé API a été renouvelée - Miweha.ai`,
         html: `
 <!DOCTYPE html>
 <html>
@@ -319,7 +319,7 @@ async function sendRenewalConfirmationEmail(
   <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
     <div style="background: white; border-radius: 12px; padding: 40px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
       <div style="text-align: center; margin-bottom: 30px;">
-        <img src="https://i-a.partners/logo-ia-partners-square.png" alt="ia-partners" style="height: 50px; width: auto;">
+        <img src="https://miweha.ai/logo-miweha-50x50.png" alt="Miweha.ai" style="height: 50px; width: auto;">
       </div>
       
       <h1 style="color: #1a1a1a; font-size: 24px; margin-bottom: 20px;">
@@ -345,7 +345,7 @@ async function sendRenewalConfirmationEmail(
       </p>
       
       <div style="text-align: center;">
-        <a href="https://i-a.partners/client/api-keys" style="display: inline-block; background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%); color: white; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600;">
+        <a href="https://miweha.ai/client/api-keys" style="display: inline-block; background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%); color: white; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600;">
           Voir mes clés API
         </a>
       </div>
@@ -353,7 +353,7 @@ async function sendRenewalConfirmationEmail(
       <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 30px 0;">
       
       <p style="color: #a1a1aa; font-size: 12px; text-align: center;">
-        © ${new Date().getFullYear()} ia-partners - 50 avenue des Champs Élysées, 75008 Paris
+        © ${new Date().getFullYear()} Miweha.ai - 50 avenue des Champs Élysées, 75008 Paris
       </p>
     </div>
   </div>
