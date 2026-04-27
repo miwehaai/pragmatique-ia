@@ -20,7 +20,7 @@ const CTASection = () => {
       {!skip3D && (
         <div className="absolute inset-0 opacity-50 pointer-events-none">
           <Suspense fallback={null}>
-            <AmbientScene variant="icosahedron" particleCount={700} />
+            <AmbientScene variant="icosahedron" />
           </Suspense>
         </div>
       )}
@@ -39,7 +39,7 @@ const CTASection = () => {
               isVisible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-16 scale-95"
             }`}
           >
-            <Card3D intensity={20}>
+            <Card3D>
               <div className="relative rounded-2xl border border-primary/30 bg-card/70 backdrop-blur-xl p-6 sm:p-8 md:p-12 text-center glow overflow-hidden">
                 {/* Animated gradient border accent */}
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 pointer-events-none" />

@@ -72,7 +72,7 @@ const PublicBackground = () => {
       style={{ transition: "transform 0.4s ease-out" }}
     >
       <Suspense fallback={null}>
-        <AmbientScene variant={variant} particleCount={420} />
+        <AmbientScene variant={variant} />
       </Suspense>
       {/* Vignette to keep page content readable */}
       <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-background/60" />

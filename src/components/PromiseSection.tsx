@@ -32,7 +32,7 @@ const PromiseSection = () => {
           style={{ transform: reducedMotion ? undefined : `translateY(${offset}px)`, willChange: "transform" }}
         >
           <Suspense fallback={null}>
-            <AmbientScene variant="torus" particleCount={490} />
+            <AmbientScene variant="torus" />
           </Suspense>
         </div>
       )}
@@ -78,7 +78,7 @@ const PromiseSection = () => {
                   }`}
                   style={{ transitionDelay: rightVisible ? `${index * 150}ms` : "0ms" }}
                 >
-                  <Card3D intensity={22}>
+                  <Card3D>
                     <div className="flex items-start gap-4 p-6 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 hover:border-primary/40 transition-all duration-500 group hover:glow-sm">
                       <div
                         className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/20 to-accent/10 border border-primary/30 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform"

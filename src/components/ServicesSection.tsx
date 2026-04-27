@@ -30,7 +30,7 @@ const ServicesSection = () => {
       {!skip3D && (
         <div className="absolute inset-0 opacity-40 pointer-events-none">
           <Suspense fallback={null}>
-            <AmbientScene variant="octahedron" particleCount={560} />
+            <AmbientScene variant="octahedron" />
           </Suspense>
         </div>
       )}
@@ -59,7 +59,7 @@ const ServicesSection = () => {
                 }`}
                 style={{ transitionDelay: cardsVisible ? `${index * 120}ms` : "0ms" }}
               >
-                <Card3D intensity={25}>
+                <Card3D>
                   <Card className="bg-card/60 backdrop-blur-md border-border/50 hover:border-primary/50 transition-all duration-500 group hover:glow h-full overflow-hidden relative">
                     {/* Gradient hover overlay */}
                     <div className="absolute inset-0 bg-gradient-to-br from-primary/0 via-primary/0 to-primary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
