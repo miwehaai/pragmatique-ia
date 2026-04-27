@@ -14,14 +14,21 @@ const HUD_COLOR = "#22d3ee";
 const HUD_DEEP = "#0ea5e9";
 const HUD_SOFT = "#67e8f9";
 
-// Camera that smoothly follows the cursor for a parallax / dolly effect
-const CursorCamera = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: number }> }) => {
+// Shared mouse state shape used across all scene components
+export type MouseState = { x: number; y: number; vx: number; vy: number; click: number };
+
+// Camera that aggressively follows the cursor for a strong parallax/dolly effect
+const CursorCamera = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: number; vx: number; vy: number; click: number }> }) => {
   const { camera } = useThree();
   useFrame(() => {
-    const tx = mouse.current.x * 1.1;
-    const ty = mouse.current.y * 0.7;
-    camera.position.x += (tx - camera.position.x) * 0.05;
-    camera.position.y += (ty - camera.position.y) * 0.05;
+    // Wider amplitude + faster lerp = much more responsive
+    const tx = mouse.current.x * 2.6 + mouse.current.vx * 1.5;
+    const ty = mouse.current.y * 1.7 + mouse.current.vy * 1.0;
+    // Dolly in/out slightly with vertical movement and on click pulse
+    const tz = 6.5 - Math.abs(mouse.current.y) * 0.6 - mouse.current.click * 1.2;
+    camera.position.x += (tx - camera.position.x) * 0.14;
+    camera.position.y += (ty - camera.position.y) * 0.14;
+    camera.position.z += (tz - camera.position.z) * 0.08;
     camera.lookAt(0, 0, 0);
   });
   return null;
@@ -141,19 +148,21 @@ const RadarSweep = ({ radius = 2.4 }: { radius?: number }) => {
 // ---------------------------------------------------------------------
 // Central reactor core — pulsing sphere + inner glow
 // ---------------------------------------------------------------------
-const ReactorCore = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: number }> }) => {
+const ReactorCore = ({ mouse }: { mouse: React.MutableRefObject<MouseState> }) => {
   const ref = useRef<THREE.Mesh>(null);
   const innerRef = useRef<THREE.Mesh>(null);
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    const pulse = 1 + Math.sin(t * 2) * 0.06;
+    const click = mouse.current.click;
+    const speed = Math.hypot(mouse.current.vx, mouse.current.vy);
+    const pulse = 1 + Math.sin(t * 2) * 0.06 + click * 0.3 + speed * 0.4;
     if (ref.current) {
       ref.current.scale.setScalar(pulse);
     }
     if (innerRef.current) {
-      const i = 1 + Math.sin(t * 3) * 0.18;
+      const i = 1 + Math.sin(t * 3) * 0.18 + click * 0.4;
       innerRef.current.scale.setScalar(i);
-      (innerRef.current.material as THREE.MeshBasicMaterial).opacity = 0.35 + Math.sin(t * 3) * 0.15;
+      (innerRef.current.material as THREE.MeshBasicMaterial).opacity = 0.35 + Math.sin(t * 3) * 0.15 + click * 0.3;
     }
   });
   return (
@@ -180,12 +189,20 @@ const ReactorCore = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: 
 // ---------------------------------------------------------------------
 // HUD Group — assembles the central dashboard, tilts with cursor
 // ---------------------------------------------------------------------
-const JarvisHUD = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: number }> }) => {
+const JarvisHUD = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: number; vx: number; vy: number; click: number }> }) => {
   const group = useRef<THREE.Group>(null);
   useFrame(() => {
     if (!group.current) return;
-    group.current.rotation.y += (mouse.current.x * 0.35 - group.current.rotation.y) * 0.06;
-    group.current.rotation.x += (-mouse.current.y * 0.25 - group.current.rotation.x) * 0.06;
+    // Stronger tilt + faster response + velocity boost for a "throw" feeling
+    const targetY = mouse.current.x * 0.9 + mouse.current.vx * 0.6;
+    const targetX = -mouse.current.y * 0.7 + mouse.current.vy * 0.4;
+    group.current.rotation.y += (targetY - group.current.rotation.y) * 0.18;
+    group.current.rotation.x += (targetX - group.current.rotation.x) * 0.18;
+    // Z-roll based on horizontal velocity for extra dynamism
+    group.current.rotation.z += (mouse.current.vx * 0.25 - group.current.rotation.z) * 0.12;
+    // Scale pulse on click
+    const s = 1 + mouse.current.click * 0.15;
+    group.current.scale.setScalar(s);
   });
 
   return (
@@ -326,7 +343,7 @@ const SignalLines = () => {
 };
 
 interface HeroSceneProps {
-  mouseRef: React.MutableRefObject<{ x: number; y: number }>;
+  mouseRef: React.MutableRefObject<MouseState>;
 }
 
 export const HeroScene = ({ mouseRef }: HeroSceneProps) => {
