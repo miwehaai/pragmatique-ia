@@ -8,7 +8,7 @@ const CGV = () => {
     <div className="min-h-screen bg-background">
       <SEO
         title="Conditions Générales de Vente - CGV"
-        description="Consultez les conditions générales de vente d'Miweha.ai : tarifs, délais, propriété intellectuelle, confidentialité et responsabilité pour nos services de conseil en IA."
+        description="Consultez les conditions générales de vente de Miweha.ai : tarifs, délais, propriété intellectuelle, confidentialité et responsabilité pour nos services de conseil en IA."
         canonical="/cgv"
       />
       <Header />
