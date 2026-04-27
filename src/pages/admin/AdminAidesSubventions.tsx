@@ -233,7 +233,7 @@ const AdminAidesSubventions = () => {
       if (statut === "versee") updates.date_versement = new Date().toISOString().split("T")[0];
       if (statut === "accordee") updates.date_accord = new Date().toISOString().split("T")[0];
 
-      const { error } = await supabase.from("aides_documents").update(updates).eq("id", id);
+      const { error } = await supabase.from("aides_documents").update(updates as any).eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {

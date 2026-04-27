@@ -134,7 +134,7 @@ export function EntityHistoryDialog({
 
       const { error: updateError } = await supabase
         .from(table)
-        .update(dataToRestore)
+        .update(dataToRestore as any)
         .eq("id", entityId);
 
       if (updateError) throw updateError;
