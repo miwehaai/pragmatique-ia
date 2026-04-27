@@ -343,7 +343,7 @@ const SignalLines = () => {
 };
 
 interface HeroSceneProps {
-  mouseRef: React.MutableRefObject<{ x: number; y: number }>;
+  mouseRef: React.MutableRefObject<MouseState>;
 }
 
 export const HeroScene = ({ mouseRef }: HeroSceneProps) => {
