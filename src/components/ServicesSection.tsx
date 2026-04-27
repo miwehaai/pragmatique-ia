@@ -12,6 +12,7 @@ const ServicesSection = () => {
   const { ref: headerRef, isVisible: headerVisible } = useScrollAnimation();
   const { ref: cardsRef, isVisible: cardsVisible } = useScrollAnimation({ threshold: 0.05 });
   const { t, tArray } = useLanguage();
+  const { skip3D } = use3DPerf();
 
   const services = [
     { icon: Brain, titleKey: 'services.diagnostic.title', descriptionKey: 'services.diagnostic.description', featuresKey: 'services.diagnostic.features' },
@@ -25,12 +26,14 @@ const ServicesSection = () => {
       {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-b from-background via-secondary/20 to-background" />
 
-      {/* 3D Ambient layer */}
-      <div className="absolute inset-0 opacity-40 pointer-events-none">
-        <Suspense fallback={null}>
-          <AmbientScene variant="octahedron" particleCount={400} />
-        </Suspense>
-      </div>
+      {/* 3D Ambient layer — skipped on mobile/reduced-motion */}
+      {!skip3D && (
+        <div className="absolute inset-0 opacity-40 pointer-events-none">
+          <Suspense fallback={null}>
+            <AmbientScene variant="octahedron" particleCount={400} />
+          </Suspense>
+        </div>
+      )}
 
       <div className="container mx-auto px-4 relative z-10">
         <div
