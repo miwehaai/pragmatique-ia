@@ -112,27 +112,38 @@ const Header = () => {
             </span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-8">
-            {navLinks.map((link) => (
-              link.isRoute ? (
-                <Link
-                  key={link.label}
-                  to={link.href}
-                  className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
-                >
-                  {link.label}
-                </Link>
-              ) : (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
-                >
-                  {link.label}
-                </a>
-              )
-            ))}
+          {/* Desktop Navigation — menu déroulant compact */}
+          <div className="hidden md:flex items-center gap-3 lg:gap-4">
+            <NavigationMenu>
+              <NavigationMenuList>
+                <NavigationMenuItem>
+                  <NavigationMenuTrigger className="bg-transparent text-muted-foreground hover:text-foreground data-[state=open]:text-foreground">
+                    Menu
+                  </NavigationMenuTrigger>
+                  <NavigationMenuContent>
+                    <div className="grid grid-cols-2 gap-4 p-4 w-[480px]">
+                      <div>
+                        <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Découvrir
+                        </p>
+                        <ul className="space-y-1">
+                          {discoverGroup.map(renderMenuEntry)}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Ressources
+                        </p>
+                        <ul className="space-y-1">
+                          {resourcesGroup.map(renderMenuEntry)}
+                        </ul>
+                      </div>
+                    </div>
+                  </NavigationMenuContent>
+                </NavigationMenuItem>
+              </NavigationMenuList>
+            </NavigationMenu>
+
             <LanguageSwitcher variant="minimal" />
             <ThemeToggle />
             <ContactForm
