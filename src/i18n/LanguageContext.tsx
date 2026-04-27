@@ -1,36 +1,25 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
 
 import fr from './locales/fr.json';
 import en from './locales/en.json';
 import de from './locales/de.json';
 import es from './locales/es.json';
+import { LanguageContext, type Language, type LanguageContextType } from './context';
 
-export type Language = 'fr' | 'en' | 'de' | 'es';
+export type { Language };
 
-type TranslationKey = string;
 type Translations = typeof fr;
 
 const translations: Record<Language, Translations> = { fr, en, de, es };
-
-interface LanguageContextType {
-  language: Language;
-  setLanguage: (lang: Language) => void;
-  t: (key: TranslationKey) => string;
-  tArray: (key: TranslationKey) => string[];
-}
-
-const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'miweha-language';
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<Language>(() => {
-    // Try to get from localStorage
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored && ['fr', 'en', 'de', 'es'].includes(stored)) {
       return stored as Language;
     }
-    // Try to detect from browser
     const browserLang = navigator.language.split('-')[0];
     if (['fr', 'en', 'de', 'es'].includes(browserLang)) {
       return browserLang as Language;
@@ -60,27 +49,21 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return value;
   }, []);
 
-  const t = useCallback((key: TranslationKey): string => {
+  const t = useCallback((key: string): string => {
     const keys = key.split('.');
     let value = getNestedValue(translations[language], keys);
-    
-    // Fallback to French if not found
     if (value === undefined) {
       value = getNestedValue(translations.fr, keys);
     }
-    
     return typeof value === 'string' ? value : key;
   }, [language, getNestedValue]);
 
-  const tArray = useCallback((key: TranslationKey): string[] => {
+  const tArray = useCallback((key: string): string[] => {
     const keys = key.split('.');
     let value = getNestedValue(translations[language], keys);
-    
-    // Fallback to French if not found
     if (value === undefined) {
       value = getNestedValue(translations.fr, keys);
     }
-    
     return Array.isArray(value) ? value : [];
   }, [language, getNestedValue]);
 
