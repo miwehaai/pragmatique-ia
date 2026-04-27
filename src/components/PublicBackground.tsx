@@ -1,7 +1,8 @@
-import { Suspense, lazy, useEffect, useRef } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { use3DPerf } from "@/hooks/use3DPerf";
 import { useAmbientVariant } from "@/hooks/useAmbientVariant";
+import { onAmbientPulse, pulseAmbient } from "@/lib/ambientPulse";
 
 const AmbientScene = lazy(() =>
   import("@/components/three/AmbientScene").then((m) => ({ default: m.AmbientScene }))
@@ -10,23 +11,21 @@ const AmbientScene = lazy(() =>
 // Routes that should NOT show the public 3D backdrop
 const PRIVATE_PREFIXES = ["/admin", "/portail", "/partenaire"];
 
-/**
- * Global animated 3D backdrop for all public pages.
- * - Mounts once at the App root, fixed behind everything
- * - Skips on /admin, /portail, /partenaire (workspaces)
- * - Disabled on mobile / reduced-motion via use3DPerf
- * - Light parallax with the cursor for "alive" feel
- */
 const PublicBackground = () => {
   const { pathname } = useLocation();
   const { skip3D } = use3DPerf();
+  const [userVariant] = useAmbientVariant();
   const wrapRef = useRef<HTMLDivElement>(null);
+  const pulseRef = useRef<HTMLDivElement>(null);
+  const [pulseKey, setPulseKey] = useState(0);
+  const [pulseValue, setPulseValue] = useState(0);
 
   const isPrivate = PRIVATE_PREFIXES.some((p) => pathname.startsWith(p));
+  const active = !skip3D && !isPrivate;
 
-  // Cursor parallax on the wrapper (very subtle, GPU-cheap)
+  // Cursor parallax
   useEffect(() => {
-    if (skip3D || isPrivate) return;
+    if (!active) return;
     const el = wrapRef.current;
     if (!el) return;
     let raf = 0;
@@ -43,7 +42,38 @@ const PublicBackground = () => {
       window.removeEventListener("mousemove", onMove);
       cancelAnimationFrame(raf);
     };
-  }, [skip3D, isPrivate]);
+  }, [active]);
+
+  // Listen for explicit pulse events (from Card3D hover, etc.)
+  useEffect(() => {
+    if (!active) return;
+    return onAmbientPulse((v) => {
+      setPulseValue(v);
+      setPulseKey((k) => k + 1);
+    });
+  }, [active]);
+
+  // Scroll-driven pulse: emit a soft pulse when a section enters the viewport
+  useEffect(() => {
+    if (!active) return;
+    const sections = document.querySelectorAll("main section, section[data-pulse]");
+    if (!sections.length) return;
+    const seen = new WeakSet<Element>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && !seen.has(entry.target)) {
+            seen.add(entry.target);
+            pulseAmbient("soft");
+          }
+        });
+      },
+      { threshold: 0.35 }
+    );
+    sections.forEach((s) => io.observe(s));
+    return () => io.disconnect();
+    // Re-evaluate when route changes (different page = different sections)
+  }, [active, pathname]);
 
   if (isPrivate) return null;
 
@@ -58,10 +88,6 @@ const PublicBackground = () => {
     );
   }
 
-  // User-selected variant takes priority over route-based default
-  const [userVariant] = useAmbientVariant();
-  const variant: "octahedron" | "torus" | "icosahedron" = userVariant;
-
   return (
     <div
       ref={wrapRef}
@@ -69,9 +95,23 @@ const PublicBackground = () => {
       style={{ transition: "transform 0.4s ease-out" }}
     >
       <Suspense fallback={null}>
-        <AmbientScene variant={variant} />
+        <AmbientScene variant={userVariant} />
       </Suspense>
-      {/* Vignette to keep page content readable */}
+
+      {/* Pulse overlay — radial cyan flash that fades out via key-driven animation */}
+      <div
+        key={pulseKey}
+        ref={pulseRef}
+        aria-hidden
+        className="absolute inset-0 ambient-pulse-overlay"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, hsl(var(--primary) / 0.18), transparent 65%)",
+          opacity: pulseValue,
+        }}
+      />
+
+      {/* Vignette for content readability */}
       <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-background/60" />
     </div>
   );

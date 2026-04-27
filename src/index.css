@@ -141,3 +141,16 @@
             drop-shadow(0 0 30px hsl(var(--glow-primary) / 0.5));
   }
 }
+
+/* Ambient pulse — fades out a radial cyan flash. Re-mounted on each pulse via React key. */
+@keyframes ambient-pulse-fade {
+  0% { opacity: var(--start-opacity, 0.7); transform: scale(0.92); }
+  60% { opacity: calc(var(--start-opacity, 0.7) * 0.4); transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.05); }
+}
+
+.ambient-pulse-overlay {
+  --start-opacity: 0.7;
+  animation: ambient-pulse-fade 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity, transform;
+}
