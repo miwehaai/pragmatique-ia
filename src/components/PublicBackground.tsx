@@ -142,7 +142,7 @@ const PublicBackground = () => {
     return () => io.disconnect();
   }, [active, pathname]);
 
-  // Smoothly drive the backdrop opacity from scroll position + idle state
+  // Smoothly drive the backdrop opacity from scroll position + idle state + theme
   // via a CSS variable, so we never re-render on scroll (no jank, no jitter).
   useEffect(() => {
     if (!active) return;
@@ -150,29 +150,45 @@ const PublicBackground = () => {
     if (!el) return;
 
     let raf = 0;
-    let current = idleRef.current ? 0.22 : 0.55;
+    const isLight = () => !document.documentElement.classList.contains("dark");
+
+    // In light mode, the Jarvis backdrop becomes a very subtle signature so that
+    // dark text on light background remains perfectly readable.
+    const range = () =>
+      isLight()
+        ? { top: 0.18, bottom: 0.08, idleCap: 0.06 }
+        : { top: 0.55, bottom: 0.28, idleCap: 0.18 };
+
+    let current = idleRef.current ? range().idleCap : range().top;
     el.style.setProperty("--jarvis-opacity", String(current));
 
     const computeTarget = () => {
       const doc = document.documentElement;
       const scrollMax = Math.max(1, doc.scrollHeight - window.innerHeight);
       const t = Math.min(1, Math.max(0, window.scrollY / scrollMax));
-      // Top of page: full presence. Deeper sections: more discreet for readability.
-      // 0.55 -> 0.28 across the scroll range, then 0.18 when fully idle.
-      const base = 0.55 - t * 0.27;
-      return idleRef.current ? Math.min(base, 0.18) : base;
+      const r = range();
+      const base = r.top - t * (r.top - r.bottom);
+      return idleRef.current ? Math.min(base, r.idleCap) : base;
     };
 
     const tick = () => {
       const target = computeTarget();
-      // Critically-damped easing — subtle, no jolts
       current += (target - current) * 0.06;
       el.style.setProperty("--jarvis-opacity", current.toFixed(3));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
 
-    return () => cancelAnimationFrame(raf);
+    // Re-evaluate when the theme class changes
+    const observer = new MutationObserver(() => {
+      // forces next tick to use the new range
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
   }, [active]);
 
   if (isPrivate) return null;
