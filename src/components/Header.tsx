@@ -50,11 +50,11 @@ const Header = () => {
           <Link to="/" className="flex items-center gap-2 group" onClick={handleLinkClick}>
             <img 
               src={logoSvg} 
-              alt="iα-partners logo" 
+              alt="Miweha.ai logo" 
               className="w-10 h-10 logo-glow transition-all duration-300 group-hover:scale-105"
             />
             <span className="font-display font-semibold text-xl text-foreground">
-              iα-partners
+              Miweha.ai
             </span>
           </Link>
 

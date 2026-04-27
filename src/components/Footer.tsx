@@ -24,12 +24,12 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
                   </span>
                 </div>
                 <span className="font-display font-semibold text-foreground">
-                  iα-partners
+                  Miweha.ai
                 </span>
               </Link>
               <div className="flex items-center gap-3 ml-2">
                 <a 
-                  href="https://www.instagram.com/mypartners.ai/" 
+                  href="https://www.instagram.com/miweha.ai/" 
                   target="_blank" 
                   rel="noopener noreferrer"
                   className="text-muted-foreground hover:text-foreground transition-colors"
@@ -38,7 +38,7 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
                   <Instagram size={20} />
                 </a>
                 <a 
-                  href="https://www.linkedin.com/company/i-a-partners" 
+                  href="https://www.linkedin.com/company/miweha-ai" 
                   target="_blank" 
                   rel="noopener noreferrer"
                   className="text-muted-foreground hover:text-foreground transition-colors"
