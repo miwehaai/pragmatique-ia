@@ -1,32 +1,19 @@
-import { Suspense, lazy } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Award } from "lucide-react";
 import { Link } from "react-router-dom";
 import EligibilityForm from "./EligibilityForm";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { Card3D } from "@/components/three/Card3D";
-import { use3DPerf } from "@/hooks/use3DPerf";
-
-const AmbientScene = lazy(() => import("@/components/three/AmbientScene").then(m => ({ default: m.AmbientScene })));
 
 const OsezIASection = () => {
   const { ref: contentRef, isVisible: contentVisible } = useScrollAnimation();
   const { ref: cardRef, isVisible: cardVisible } = useScrollAnimation();
-  const { skip3D } = use3DPerf();
 
   return (
     <section className="py-20 relative overflow-hidden">
-      {/* Subtle tint — preserves global 3D backdrop */}
+      {/* Subtle tint — preserves global Jarvis backdrop */}
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-secondary/15 to-transparent pointer-events-none" />
 
-      {/* 3D Ambient layer — skipped on mobile/reduced-motion */}
-      {!skip3D && (
-        <div className="absolute inset-0 opacity-25 pointer-events-none">
-          <Suspense fallback={null}>
-            <AmbientScene variant="icosahedron" />
-          </Suspense>
-        </div>
-      )}
 
       <div className="container mx-auto px-4 relative z-10">
         <div className="max-w-5xl mx-auto">
