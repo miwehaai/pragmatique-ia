@@ -1,4 +1,12 @@
 import { Button } from "@/components/ui/button";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
 import { Menu, X, LogIn } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -40,6 +48,50 @@ const Header = () => {
     { label: t('common.contact'), href: "/#contact" },
   ];
 
+  // Groupes pour le menu déroulant desktop (NavigationMenu)
+  type MenuEntry = { label: string; href: string; description: string; isRoute?: boolean };
+  const discoverGroup: MenuEntry[] = [
+    { label: t('common.story'), href: "/#story", description: "Pourquoi nous existons" },
+    { label: t('common.services'), href: "/#services", description: "Nos offres IA pour PME et ETI" },
+    { label: t('common.promise'), href: "/#promesse", description: "Engagement et résultats" },
+    { label: t('common.osezIA'), href: "/osez-ia", description: "Programme d'accompagnement", isRoute: true },
+  ];
+  const resourcesGroup: MenuEntry[] = [
+    { label: "Blog", href: "/blog", description: "Articles et insights", isRoute: true },
+    { label: t('common.faq'), href: "/faq", description: "Questions fréquentes", isRoute: true },
+    { label: t('common.contact'), href: "/#contact", description: "Nous écrire" },
+  ];
+
+  const renderMenuEntry = (entry: MenuEntry) => {
+    const content = (
+      <div className="text-sm font-medium leading-none text-foreground">{entry.label}</div>
+    );
+    const description = (
+      <p className="line-clamp-2 text-xs leading-snug text-muted-foreground mt-1">
+        {entry.description}
+      </p>
+    );
+    const className =
+      "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground";
+    return (
+      <li key={entry.label}>
+        <NavigationMenuLink asChild>
+          {entry.isRoute ? (
+            <Link to={entry.href} className={className} onClick={handleLinkClick}>
+              {content}
+              {description}
+            </Link>
+          ) : (
+            <a href={entry.href} className={className} onClick={handleLinkClick}>
+              {content}
+              {description}
+            </a>
+          )}
+        </NavigationMenuLink>
+      </li>
+    );
+  };
+
   const handleLinkClick = () => {
     setIsMenuOpen(false);
   };
@@ -60,27 +112,38 @@ const Header = () => {
             </span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-8">
-            {navLinks.map((link) => (
-              link.isRoute ? (
-                <Link
-                  key={link.label}
-                  to={link.href}
-                  className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
-                >
-                  {link.label}
-                </Link>
-              ) : (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  className="text-muted-foreground hover:text-foreground transition-colors duration-200 font-medium"
-                >
-                  {link.label}
-                </a>
-              )
-            ))}
+          {/* Desktop Navigation — menu déroulant compact */}
+          <div className="hidden md:flex items-center gap-3 lg:gap-4">
+            <NavigationMenu>
+              <NavigationMenuList>
+                <NavigationMenuItem>
+                  <NavigationMenuTrigger className="bg-transparent text-muted-foreground hover:text-foreground data-[state=open]:text-foreground">
+                    Menu
+                  </NavigationMenuTrigger>
+                  <NavigationMenuContent>
+                    <div className="grid grid-cols-2 gap-4 p-4 w-[480px]">
+                      <div>
+                        <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Découvrir
+                        </p>
+                        <ul className="space-y-1">
+                          {discoverGroup.map(renderMenuEntry)}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Ressources
+                        </p>
+                        <ul className="space-y-1">
+                          {resourcesGroup.map(renderMenuEntry)}
+                        </ul>
+                      </div>
+                    </div>
+                  </NavigationMenuContent>
+                </NavigationMenuItem>
+              </NavigationMenuList>
+            </NavigationMenu>
+
             <LanguageSwitcher variant="minimal" />
             <ThemeToggle />
             <ContactForm
