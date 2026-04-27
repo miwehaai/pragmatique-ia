@@ -1,0 +1,51 @@
+import { useRef, useState, ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+interface Card3DProps {
+  children: ReactNode;
+  className?: string;
+  intensity?: number;
+}
+
+/**
+ * 3D tilt card — uses pointer position to apply CSS perspective rotation.
+ * Pure CSS 3D transforms, no WebGL.
+ */
+export const Card3D = ({ children, className, intensity = 12 }: Card3DProps) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [transform, setTransform] = useState("");
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTransform(
+      `perspective(1000px) rotateY(${x * intensity}deg) rotateX(${-y * intensity}deg) translateZ(20px)`
+    );
+  };
+
+  const handleLeave = () => {
+    setTransform("perspective(1000px) rotateY(0deg) rotateX(0deg) translateZ(0px)");
+  };
+
+  return (
+    <div
+      ref={ref}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      style={{
+        transform,
+        transition: "transform 0.4s cubic-bezier(0.23, 1, 0.32, 1)",
+        transformStyle: "preserve-3d",
+        willChange: "transform",
+      }}
+      className={cn("relative", className)}
+    >
+      {children}
+    </div>
+  );
+};
+
+export default Card3D;
