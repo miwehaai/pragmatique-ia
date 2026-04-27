@@ -134,15 +134,15 @@ const BecomePartner = () => {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: "Devenir Partenaire - ia-partners",
-    description: "Rejoignez le réseau ia-partners : experts IA, développeurs, centres de formation, apporteurs d'affaires.",
+    name: "Devenir Partenaire - Miweha.ai",
+    description: "Rejoignez le réseau Miweha.ai : experts IA, développeurs, centres de formation, apporteurs d'affaires.",
   };
 
   return (
     <div className="min-h-screen bg-background">
       <SEO
-        title="Devenir Partenaire | ia-partners"
-        description="Rejoignez le réseau ia-partners : experts IA agréés, développeurs, centres de formation, apporteurs d'affaires. Collaborons ensemble."
+        title="Devenir Partenaire | Miweha.ai"
+        description="Rejoignez le réseau Miweha.ai : experts IA agréés, développeurs, centres de formation, apporteurs d'affaires. Collaborons ensemble."
         structuredData={structuredData}
       />
       <Header />
@@ -177,10 +177,10 @@ const BecomePartner = () => {
               <Mail className="w-5 h-5 text-primary" />
               <span>Contact : </span>
               <a
-                href="mailto:partners@i-a.partners"
+                href="mailto:partners@miweha.ai"
                 className="text-primary hover:underline font-medium"
               >
-                partners@i-a.partners
+                partners@miweha.ai
               </a>
             </div>
           </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 export type AmbientVariant = "octahedron" | "torus" | "icosahedron";
 
-const STORAGE_KEY = "ia-partners.ambient-variant";
+const STORAGE_KEY = "miweha.ambient-variant";
 const DEFAULT_VARIANT: AmbientVariant = "octahedron";
 
 const VALID: AmbientVariant[] = ["octahedron", "torus", "icosahedron"];

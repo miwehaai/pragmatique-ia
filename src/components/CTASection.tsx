@@ -95,11 +95,11 @@ const CTASection = () => {
                   }`}
                 >
                   <a
-                    href="mailto:contact@i-a.partners"
+                    href="mailto:contact@miweha.ai"
                     className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
                   >
                     <Mail className="w-5 h-5 text-primary" />
-                    contact@i-a.partners
+                    contact@miweha.ai
                   </a>
                 </div>
               </div>

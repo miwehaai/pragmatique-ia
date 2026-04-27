@@ -66,7 +66,7 @@ export default function EmailTemplatesEditor() {
     },
     {
       name: "Site web",
-      url: "https://i-a.partners",
+      url: "https://miweha.ai",
       description: "Site web principal",
       status: "valid"
     },
@@ -149,7 +149,7 @@ export default function EmailTemplatesEditor() {
                     <div className="bg-muted p-4 border-b">
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Mail className="w-4 h-4" />
-                        <span>De: ia-partners &lt;contact@i-a.partners&gt;</span>
+                        <span>De: Miweha.ai &lt;contact@miweha.ai&gt;</span>
                       </div>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                         <Send className="w-4 h-4" />

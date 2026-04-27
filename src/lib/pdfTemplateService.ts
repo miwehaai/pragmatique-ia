@@ -67,12 +67,12 @@ export interface VariableContext {
   entreprise_iban?: string;
 }
 
-// Default company info for IA Partners
+// Default company info for Miweha.ai
 const DEFAULT_COMPANY_INFO: Partial<VariableContext> = {
-  entreprise_name: "IA-Partners SAS",
+  entreprise_name: "Miweha.ai SAS",
   entreprise_siret: "XXX XXX XXX XXXXX",
   entreprise_address: "50 avenue des Champs-Élysées, 75008 Paris",
-  entreprise_email: "contact@i-a.partners",
+  entreprise_email: "contact@miweha.ai",
   entreprise_phone: "+33 1 XX XX XX XX",
   entreprise_iban: "FR76 XXXX XXXX XXXX XXXX XXXX XXX",
 };

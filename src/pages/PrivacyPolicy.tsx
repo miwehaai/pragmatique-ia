@@ -8,7 +8,7 @@ const PrivacyPolicy = () => {
     <div className="min-h-screen bg-background">
       <SEO
         title="Politique de Confidentialité - Protection des données RGPD"
-        description="Découvrez comment ia-partners protège vos données personnelles conformément au RGPD. Informations sur la collecte, l'utilisation et vos droits sur vos données."
+        description="Découvrez comment Miweha.ai protège vos données personnelles conformément au RGPD. Informations sur la collecte, l'utilisation et vos droits sur vos données."
         canonical="/politique-de-confidentialite"
       />
       <Header />
@@ -24,7 +24,7 @@ const PrivacyPolicy = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">1. Introduction</h2>
               <p>
-                ia-partners s'engage à protéger la vie privée de ses utilisateurs. Cette politique de confidentialité 
+                Miweha.ai s'engage à protéger la vie privée de ses utilisateurs. Cette politique de confidentialité 
                 explique comment nous collectons, utilisons et protégeons vos données personnelles conformément 
                 au Règlement Général sur la Protection des Données (RGPD).
               </p>
@@ -33,12 +33,12 @@ const PrivacyPolicy = () => {
             <section className="space-y-4">
               <h2 className="text-xl font-display font-semibold text-foreground">2. Responsable du traitement</h2>
               <p>
-                Le responsable du traitement des données personnelles est ia-partners.
+                Le responsable du traitement des données personnelles est Miweha.ai.
               </p>
               <ul className="list-disc pl-6 space-y-2">
                 <li><strong>Adresse :</strong> 50 avenue des Champs Élysées, 75008 Paris</li>
-                <li><strong>Email :</strong> <a href="mailto:contact@i-a.partners" className="text-primary hover:underline">contact@i-a.partners</a></li>
-                <li><strong>Site web :</strong> <a href="https://i-a.partners" className="text-primary hover:underline">i-a.partners</a></li>
+                <li><strong>Email :</strong> <a href="mailto:contact@miweha.ai" className="text-primary hover:underline">contact@miweha.ai</a></li>
+                <li><strong>Site web :</strong> <a href="https://miweha.ai" className="text-primary hover:underline">miweha.ai</a></li>
               </ul>
             </section>
 
@@ -142,8 +142,8 @@ const PrivacyPolicy = () => {
               </p>
               <ul className="list-disc pl-6 space-y-2">
                 <li><strong>Adresse :</strong> 50 avenue des Champs Élysées, 75008 Paris</li>
-                <li><strong>Email :</strong> <a href="mailto:contact@i-a.partners" className="text-primary hover:underline">contact@i-a.partners</a></li>
-                <li><strong>Site web :</strong> <a href="https://i-a.partners" className="text-primary hover:underline">i-a.partners</a></li>
+                <li><strong>Email :</strong> <a href="mailto:contact@miweha.ai" className="text-primary hover:underline">contact@miweha.ai</a></li>
+                <li><strong>Site web :</strong> <a href="https://miweha.ai" className="text-primary hover:underline">miweha.ai</a></li>
               </ul>
             </section>
           </div>

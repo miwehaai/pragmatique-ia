@@ -32,7 +32,7 @@ const ChatBot = forwardRef<ChatBotRef, ChatBotProps>(({ defaultOpen = false }, r
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content: "Bonjour ! 👋 Je suis l'assistant d'ia-partners. Comment puis-je vous aider à découvrir les opportunités de l'IA pour votre entreprise ?",
+      content: "Bonjour ! 👋 Je suis l'assistant de Miweha.ai. Comment puis-je vous aider à découvrir les opportunités de l'IA pour votre entreprise ?",
     },
   ]);
   const [input, setInput] = useState("");
@@ -126,10 +126,10 @@ const ChatBot = forwardRef<ChatBotRef, ChatBotProps>(({ defaultOpen = false }, r
           <div className="p-4 border-b border-border bg-secondary/50">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center">
-                <span className="text-primary font-display font-bold text-sm">ia</span>
+                <span className="text-primary font-display font-bold text-sm">M</span>
               </div>
               <div>
-                <h3 className="font-display font-semibold text-foreground">Assistant ia-partners</h3>
+                <h3 className="font-display font-semibold text-foreground">Assistant Miweha.ai</h3>
                 <p className="text-xs text-muted-foreground">Toujours disponible</p>
               </div>
             </div>

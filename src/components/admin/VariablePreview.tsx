@@ -40,10 +40,10 @@ const PREVIEW_VALUES: Record<string, string> = {
   duree_validite: "30 jours",
   
   // Entreprise
-  entreprise_name: "IA Partners SAS",
+  entreprise_name: "Miweha.ai SAS",
   entreprise_siret: "987 654 321 00098",
   entreprise_address: "12 Rue de l'Innovation, 69001 Lyon",
-  entreprise_email: "contact@ia-partners.fr",
+  entreprise_email: "contact@miweha.ai",
   entreprise_phone: "04 56 78 90 12",
   entreprise_iban: "FR76 1234 5678 9012 3456 7890 123",
 };

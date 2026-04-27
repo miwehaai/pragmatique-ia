@@ -161,7 +161,7 @@ const handler = async (req: Request): Promise<Response> => {
                             </div>
                           </td>
                           <td style="vertical-align: top;">
-                            <p style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600; color: #1a1a1a;">ia-partners</p>
+                            <p style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600; color: #1a1a1a;">Miweha.ai</p>
                             <p style="margin: 0; font-size: 12px; color: #6b7280;">Signature électronique sécurisée</p>
                           </td>
                         </tr>
@@ -180,7 +180,7 @@ const handler = async (req: Request): Promise<Response> => {
       `;
 
       const emailResponse = await resend.emails.send({
-        from: "IA-Partners <signature@i-a.partners>",
+        from: "Miweha.ai <signature@miweha.ai>",
         to: [testData.signataireEmail],
         subject: `[TEST] Signature requise : ${testData.documentTitle}`,
         html: emailHtml,
@@ -281,7 +281,7 @@ const handler = async (req: Request): Promise<Response> => {
     console.log("Signature request created:", signatureRequest.id);
 
     // Build signature URL
-    const baseUrl = Deno.env.get("SITE_URL") || "https://i-a.partners";
+    const baseUrl = Deno.env.get("SITE_URL") || "https://miweha.ai";
     const signatureUrl = `${baseUrl}/signature/${signatureRequest.token}`;
 
     // Send email with improved design
@@ -364,7 +364,7 @@ const handler = async (req: Request): Promise<Response> => {
                           </div>
                         </td>
                         <td style="vertical-align: top;">
-                          <p style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600; color: #1a1a1a;">ia-partners</p>
+                          <p style="margin: 0 0 5px 0; font-size: 14px; font-weight: 600; color: #1a1a1a;">Miweha.ai</p>
                           <p style="margin: 0; font-size: 12px; color: #6b7280;">Signature électronique sécurisée</p>
                         </td>
                       </tr>
@@ -383,7 +383,7 @@ const handler = async (req: Request): Promise<Response> => {
     `;
 
     const emailResponse = await resend.emails.send({
-      from: "IA-Partners <signature@i-a.partners>",
+      from: "Miweha.ai <signature@miweha.ai>",
       to: [signataire_email],
       subject: `Signature requise : ${document.titre_affiche}`,
       html: emailHtml,

@@ -112,7 +112,7 @@ export function formatFullAddress(settings: CompanySettings | null): string {
 export function formatLegalFooter(settings: CompanySettings | null): string[] {
   if (!settings) {
     return [
-      "IA Partners SAS",
+      "Miweha.ai SAS",
       "SIRET: En cours d'immatriculation",
     ];
   }
@@ -141,7 +141,7 @@ export function formatLegalFooter(settings: CompanySettings | null): string[] {
   if (settings.code_ape) additional.push(`APE: ${settings.code_ape}`);
   if (additional.length > 0) lines.push(additional.join(" | "));
 
-  return lines.length > 0 ? lines : ["IA Partners SAS"];
+  return lines.length > 0 ? lines : ["Miweha.ai SAS"];
 }
 
 // Formater les conditions de paiement

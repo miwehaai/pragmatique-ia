@@ -140,10 +140,10 @@ interface Client {
   crewai_endpoint?: string | null;
 }
 
-// IA Partners internal client ID - auto-selected for internal deployments
-const IA_PARTNERS_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
-const IA_PARTNERS_WEBSITE = "https://pragmatique-ia.lovable.app";
-const IA_PARTNERS_SUPABASE_PROJECT = "bsudcnkdclkcplojcvou";
+// Miweha.ai internal client ID - auto-selected for internal deployments
+const MIWEHA_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
+const MIWEHA_WEBSITE = "https://miweha.ai";
+const MIWEHA_SUPABASE_PROJECT = "bsudcnkdclkcplojcvou";
 
 interface AgentHealthResult {
   agentId: string;
@@ -372,16 +372,16 @@ export function UnifiedDeploymentWizard({
     }
   }, [serverType, externalEndpoint]);
 
-  // Auto-select IA Partners client for internal deployments
+  // Auto-select Miweha.ai client for internal deployments
   useEffect(() => {
     if (usageType === "internal") {
-      setSelectedClientId(IA_PARTNERS_INTERNAL_CLIENT_ID);
-      // Pre-fill discovery config with IA Partners info
+      setSelectedClientId(MIWEHA_INTERNAL_CLIENT_ID);
+      // Pre-fill discovery config with Miweha.ai info
       setDiscoveryConfig((prev) => ({
         ...prev,
-        websiteUrl: IA_PARTNERS_WEBSITE,
+        websiteUrl: MIWEHA_WEBSITE,
       }));
-    } else if (selectedClientId === IA_PARTNERS_INTERNAL_CLIENT_ID) {
+    } else if (selectedClientId === MIWEHA_INTERNAL_CLIENT_ID) {
       // Clear if switching away from internal
       setSelectedClientId("");
     }
@@ -502,19 +502,19 @@ export function UnifiedDeploymentWizard({
       label: "Type d'utilisation",
       result: {
         valid: true,
-        message: usageType === "internal" ? "Usage interne IA Partners" : "Déploiement client",
+        message: usageType === "internal" ? "Usage interne Miweha.ai" : "Déploiement client",
         severity: "success",
       },
     });
 
     // Client selection check - For internal, auto-selected. For client, required.
     const selectedClient = clients.find(c => c.id === selectedClientId);
-    const isInternalAutoSelected = usageType === "internal" && selectedClientId === IA_PARTNERS_INTERNAL_CLIENT_ID;
+    const isInternalAutoSelected = usageType === "internal" && selectedClientId === MIWEHA_INTERNAL_CLIENT_ID;
     
     checks.push({
       label: "Client de rattachement",
       result: isInternalAutoSelected
-        ? { valid: true, message: "IA Partners (auto)", severity: "success" }
+        ? { valid: true, message: "Miweha.ai (auto)", severity: "success" }
         : selectedClient
         ? { valid: true, message: selectedClient.nom_entreprise, severity: "success" }
         : { valid: false, message: "Client obligatoire (vérification API & facturation)", severity: "error" },
@@ -624,7 +624,7 @@ export function UnifiedDeploymentWizard({
       // For central server, just note that we'll use the internal server
       checks.push({
         label: "Serveur de déploiement",
-        result: { valid: true, message: "Serveur central IA Partners", severity: "success" },
+        result: { valid: true, message: "Serveur central Miweha.ai", severity: "success" },
       });
     }
 
@@ -840,9 +840,9 @@ export function UnifiedDeploymentWizard({
     setIsDeploying(true);
 
     const internalContext = usageType === "internal" ? {
-      company: "IA Partners",
-      website: IA_PARTNERS_WEBSITE,
-      supabase_project: IA_PARTNERS_SUPABASE_PROJECT,
+      company: "Miweha.ai",
+      website: MIWEHA_WEBSITE,
+      supabase_project: MIWEHA_SUPABASE_PROJECT,
       access: ["site_web", "admin", "clients_db", "ai_studio", "documents"],
       permissions: ["read_clients", "read_projects", "execute_workflows", "manage_agents"],
     } : null;
@@ -856,7 +856,7 @@ export function UnifiedDeploymentWizard({
           client_id: clientId || null,
           nom: crew.nom,
           description: usageType === "internal" 
-            ? `${crew.description || ""} [INTERNE IA Partners - Accès complet site + admin]`.trim()
+            ? `${crew.description || ""} [INTERNE Miweha.ai - Accès complet site + admin]`.trim()
             : crew.description,
           process: crew.process || "sequential",
           actif: autoActivate,
@@ -878,7 +878,7 @@ export function UnifiedDeploymentWizard({
         if (!agent) continue;
 
         const enrichedBackstory = usageType === "internal" && agent.backstory_crewai
-          ? `${agent.backstory_crewai}\n\n[CONTEXTE INTERNE] Tu travailles pour IA Partners. Tu as accès au site web (${IA_PARTNERS_WEBSITE}), à l'interface d'administration (/admin), à la base de données clients (Supabase: ${IA_PARTNERS_SUPABASE_PROJECT}), et à l'AI Studio pour consulter/modifier les agents et équipes.`
+          ? `${agent.backstory_crewai}\n\n[CONTEXTE INTERNE] Tu travailles pour Miweha.ai. Tu as accès au site web (${MIWEHA_WEBSITE}), à l'interface d'administration (/admin), à la base de données clients (Supabase: ${MIWEHA_SUPABASE_PROJECT}), et à l'AI Studio pour consulter/modifier les agents et équipes.`
           : agent.backstory_crewai;
 
         const { data: agentDeployment, error: agentError } = await supabase
@@ -1333,7 +1333,7 @@ export function UnifiedDeploymentWizard({
                           <Shield className="w-7 h-7 text-primary mb-3" />
                           <div className="font-semibold text-lg">Usage Interne</div>
                           <div className="text-sm text-muted-foreground">
-                            Équipe IA Partners / tests
+                            Équipe Miweha.ai / tests
                           </div>
                         </motion.button>
 
@@ -1379,12 +1379,12 @@ export function UnifiedDeploymentWizard({
                     </CardHeader>
                     <CardContent className="space-y-3">
                       {usageType === "internal" ? (
-                        // Internal deployment: show auto-selected IA Partners info
+                        // Internal deployment: show auto-selected Miweha.ai info
                         <div className="space-y-3">
                           <Alert className="border-primary/30 bg-primary/5">
                             <Shield className="w-4 h-4 text-primary" />
                             <AlertDescription className="text-sm">
-                              Déploiement interne automatiquement rattaché à <strong>IA Partners</strong>
+                              Déploiement interne automatiquement rattaché à <strong>Miweha.ai</strong>
                             </AlertDescription>
                           </Alert>
                           <div className="p-4 bg-gradient-to-br from-primary/10 to-accent/10 rounded-lg border border-primary/20">
@@ -1393,9 +1393,9 @@ export function UnifiedDeploymentWizard({
                                 <Shield className="w-5 h-5 text-primary" />
                               </div>
                               <div>
-                                <p className="font-semibold">IA Partners (Interne)</p>
-                                <p className="text-xs text-muted-foreground">Site: {IA_PARTNERS_WEBSITE}</p>
-                                <p className="text-xs text-muted-foreground">Supabase: {IA_PARTNERS_SUPABASE_PROJECT}</p>
+                                <p className="font-semibold">Miweha.ai (Interne)</p>
+                                <p className="text-xs text-muted-foreground">Site: {MIWEHA_WEBSITE}</p>
+                                <p className="text-xs text-muted-foreground">Supabase: {MIWEHA_SUPABASE_PROJECT}</p>
                               </div>
                             </div>
                           </div>
@@ -1414,7 +1414,7 @@ export function UnifiedDeploymentWizard({
                               <SelectValue placeholder="Choisir un client..." />
                             </SelectTrigger>
                             <SelectContent>
-                              {clients.filter(c => c.id !== IA_PARTNERS_INTERNAL_CLIENT_ID).map((client) => (
+                              {clients.filter(c => c.id !== MIWEHA_INTERNAL_CLIENT_ID).map((client) => (
                                 <SelectItem key={client.id} value={client.id}>
                                   {client.nom_entreprise}
                                 </SelectItem>
@@ -1612,7 +1612,7 @@ export function UnifiedDeploymentWizard({
                           <div className="p-3 bg-muted rounded-lg">
                             <div className="text-xs text-muted-foreground">Destination</div>
                             <div className="font-semibold">
-                              {usageType === "internal" ? "IA Partners (interne)" : selectedClient?.nom_entreprise}
+                              {usageType === "internal" ? "Miweha.ai (interne)" : selectedClient?.nom_entreprise}
                             </div>
                           </div>
                           <div className="p-3 bg-muted rounded-lg">

@@ -52,14 +52,14 @@ async function lookupClientByPhone(
   
   console.log(`Looking up client for phone: ${normalizedPhone} (original: ${phone})`);
   
-  // PRIORITY 0: Check for IA Partners admin phone numbers
+  // PRIORITY 0: Check for Miweha.ai admin phone numbers
   const adminPhones = ["0695048359", "+33695048359"];
   if (adminPhones.includes(normalizedPhone) || adminPhones.includes(phone)) {
     console.log(`Admin phone detected: ${normalizedPhone}`);
     return {
       found: true,
-      clientName: "IA Partners",
-      userName: "Admin IA Partners",
+      clientName: "Miweha.ai",
+      userName: "Admin Miweha.ai",
       role: "admin",
       source: "admin",
       isAdmin: true,
@@ -554,7 +554,7 @@ serve(async (req) => {
           // Account is suspended - differentiate message by role
           if (clientContext.isClientAdmin) {
             // Admin user: send payment link
-            const paymentUrl = "https://pragmatique-ia.lovable.app/paiement"; // TODO: Replace with actual Stripe payment link
+            const paymentUrl = "https://miweha.ai/paiement"; // TODO: Replace with actual Stripe payment link
             
             if (clientContext.suspendedReason === "user_inactive") {
               refusalMessage = `Bonjour ! 👋
@@ -565,7 +565,7 @@ Pour réactiver votre accès, veuillez régulariser votre abonnement :
 💳 ${paymentUrl}
 
 Si vous pensez qu'il s'agit d'une erreur, contactez-nous :
-📧 contact@ia-partners.fr`;
+📧 contact@miweha.ai`;
             } else {
               refusalMessage = `Bonjour ! 👋
 
@@ -575,7 +575,7 @@ En tant qu'administrateur, vous pouvez réactiver votre accès en régularisant 
 💳 ${paymentUrl}
 
 Pour toute question :
-📧 contact@ia-partners.fr
+📧 contact@miweha.ai
 📞 06 95 04 83 59`;
             }
           } else {
@@ -588,7 +588,7 @@ Pour toute question :
 Veuillez contacter l'administrateur de votre entreprise${clientContext.clientName ? ` (${clientContext.clientName})` : ""} pour rétablir votre accès.
 
 Si vous n'avez pas ses coordonnées, contactez :
-📧 contact@ia-partners.fr`;
+📧 contact@miweha.ai`;
             } else {
               refusalMessage = `Bonjour ! 👋
 
@@ -597,7 +597,7 @@ Si vous n'avez pas ses coordonnées, contactez :
 Veuillez contacter l'administrateur de votre entreprise pour rétablir l'accès aux services IA.
 
 Si vous n'avez pas ses coordonnées :
-📧 contact@ia-partners.fr`;
+📧 contact@miweha.ai`;
             }
           }
         } else {
@@ -606,9 +606,9 @@ Si vous n'avez pas ses coordonnées :
 
 Aucun agent IA déployé n'est associé à ce numéro de téléphone.
 
-Pour toute demande concernant votre compte ou pour activer l'accès WhatsApp, vous pouvez contacter l'équipe IA Partners :
-📧 contact@ia-partners.fr
-🌐 pragmatique-ia.lovable.app
+Pour toute demande concernant votre compte ou pour activer l'accès WhatsApp, vous pouvez contacter l'équipe Miweha.ai :
+📧 contact@miweha.ai
+🌐 miweha.ai
 
 Nous serons ravis de vous accompagner ! 🤖`;
         }

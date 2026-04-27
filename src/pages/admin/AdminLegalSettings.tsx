@@ -226,7 +226,7 @@ export default function AdminLegalSettings() {
                     id="raison_sociale"
                     value={formData.raison_sociale || ""}
                     onChange={(e) => handleChange("raison_sociale", e.target.value)}
-                    placeholder="IA Partners"
+                    placeholder="Miweha.ai"
                   />
                 </div>
                 <div className="space-y-2">
@@ -367,7 +367,7 @@ export default function AdminLegalSettings() {
                     type="email"
                     value={formData.email || ""}
                     onChange={(e) => handleChange("email", e.target.value)}
-                    placeholder="contact@ia-partners.fr"
+                    placeholder="contact@miweha.ai"
                   />
                 </div>
                 <div className="space-y-2">
@@ -376,7 +376,7 @@ export default function AdminLegalSettings() {
                     id="site_web"
                     value={formData.site_web || ""}
                     onChange={(e) => handleChange("site_web", e.target.value)}
-                    placeholder="https://ia-partners.fr"
+                    placeholder="https://miweha.ai"
                   />
                 </div>
               </div>

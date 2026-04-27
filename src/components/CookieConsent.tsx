@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 
-const COOKIE_CONSENT_KEY = "ia-partners-cookie-consent";
+const COOKIE_CONSENT_KEY = "miweha-cookie-consent";
 
 const CookieConsent = forwardRef<HTMLDivElement>((_, ref) => {
   const [isVisible, setIsVisible] = useState(false);

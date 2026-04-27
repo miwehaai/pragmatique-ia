@@ -13,10 +13,10 @@ const Index = () => {
   const organizationSchema = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: "ia-partners",
+    name: "Miweha.ai",
     description: "Cabinet de conseil en intelligence artificielle pour PME et ETI",
-    url: "https://ia-partners.fr",
-    logo: "https://ia-partners.fr/logo-ia-partners.png",
+    url: "https://miweha.ai",
+    logo: "https://miweha.ai/logo-miweha.svg",
     sameAs: [],
     contactPoint: {
       "@type": "ContactPoint",
@@ -33,7 +33,7 @@ const Index = () => {
     serviceType: "Conseil en Intelligence Artificielle",
     provider: {
       "@type": "Organization",
-      name: "ia-partners",
+      name: "Miweha.ai",
     },
     areaServed: "France",
     description: "Accompagnement des PME et ETI dans leur transformation IA avec des solutions souveraines",
@@ -42,8 +42,8 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <SEO
-        title="ia-partners - Conseil en Intelligence Artificielle pour PME & ETI"
-        description="ia-partners accompagne les PME, ETI et cabinets professionnels dans leur transformation digitale grâce à l'IA souveraine. Experts France Num & BPI France. Résultats mesurables dès les premières semaines."
+        title="Miweha.ai - Conseil en Intelligence Artificielle pour PME & ETI"
+        description="Miweha.ai accompagne les PME, ETI et cabinets professionnels dans leur transformation digitale grâce à l'IA souveraine. Experts France Num & BPI France. Résultats mesurables dès les premières semaines."
         canonical="/"
         structuredData={[organizationSchema, servicesSchema]}
       />

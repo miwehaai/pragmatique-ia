@@ -227,7 +227,7 @@ const handler = async (req: Request): Promise<Response> => {
       `;
     }
 
-    // Logo HTML basé sur le nouveau design ia-partners (αi icon)
+    // Logo HTML basé sur le nouveau design Miweha.ai (αi icon)
     const logoHtml = `
       <div style="display: inline-block; background: #000; border-radius: 12px; padding: 8px; border: 1px solid rgba(12, 197, 221, 0.4);">
         <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 224.88 225">
@@ -249,17 +249,17 @@ const handler = async (req: Request): Promise<Response> => {
             </div>
           </td>
           <td style="vertical-align: top;">
-            <p style="margin: 0 0 5px 0; font-size: 16px; font-weight: 600; color: #1a1a1a;">L'équipe ia-partners</p>
+            <p style="margin: 0 0 5px 0; font-size: 16px; font-weight: 600; color: #1a1a1a;">L'équipe Miweha.ai</p>
             <p style="margin: 0 0 10px 0; font-size: 13px; color: #0cc5dd; font-weight: 500;">Votre partenaire pour la transformation IA</p>
             <table cellpadding="0" cellspacing="0" style="font-size: 13px; color: #666;">
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #0cc5dd;">🌐</span> <a href="https://i-a.partners" style="color: #1a1a1a; text-decoration: none;">i-a.partners</a>
+                  <span style="color: #0cc5dd;">🌐</span> <a href="https://miweha.ai" style="color: #1a1a1a; text-decoration: none;">miweha.ai</a>
                 </td>
               </tr>
               <tr>
                 <td style="padding: 2px 0;">
-                  <span style="color: #0cc5dd;">✉️</span> <a href="mailto:contact@i-a.partners" style="color: #1a1a1a; text-decoration: none;">contact@i-a.partners</a>
+                  <span style="color: #0cc5dd;">✉️</span> <a href="mailto:contact@miweha.ai" style="color: #1a1a1a; text-decoration: none;">contact@miweha.ai</a>
                 </td>
               </tr>
               <tr>
@@ -472,7 +472,7 @@ const handler = async (req: Request): Promise<Response> => {
                     </p>
                     
                     <div style="text-align: center; margin: 30px 0;">
-                      <a href="https://i-a.partners" style="display: inline-block; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); color: #0a0a0f; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 15px;">
+                      <a href="https://miweha.ai" style="display: inline-block; background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%); color: #0a0a0f; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 15px;">
                         Découvrir nos services
                       </a>
                     </div>
@@ -508,8 +508,8 @@ const handler = async (req: Request): Promise<Response> => {
         Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: "ia-partners <contact@i-a.partners>",
-        to: ["contact@i-a.partners"],
+        from: "Miweha.ai <contact@miweha.ai>",
+        to: ["contact@miweha.ai"],
         subject: `Nouveau lead - ${fullName} (${safeCompanyName})`,
         html: teamEmailHtml,
       }),
@@ -526,7 +526,7 @@ const handler = async (req: Request): Promise<Response> => {
         Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        from: "ia-partners <contact@i-a.partners>",
+        from: "Miweha.ai <contact@miweha.ai>",
         to: [data.email],
         subject: data.source === "eligibility_form" 
           ? `Résultat de votre test d'éligibilité Osez l'IA` 

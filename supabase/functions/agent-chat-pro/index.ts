@@ -955,10 +955,10 @@ serve(async (req) => {
       ollama_central_enabled: settings?.ollama_central_enabled ?? true,
       // Multimodal settings
       blackllava_model: settings?.blackllava_model || "blackllava:latest",
-      comfyui_endpoint: settings?.comfyui_endpoint || "https://comfyui.i-a.partners",
+      comfyui_endpoint: settings?.comfyui_endpoint || "https://comfyui.miweha.ai",
       comfyui_enabled: settings?.comfyui_enabled ?? true,
       comfyui_workflow_default: settings?.comfyui_workflow_default || "txt2img",
-      orchestrator_endpoint: settings?.orchestrator_endpoint || "https://orchestrator.i-a.partners",
+      orchestrator_endpoint: settings?.orchestrator_endpoint || "https://orchestrator.miweha.ai",
       orchestrator_enabled: settings?.orchestrator_enabled ?? true,
       multimodal_enabled: settings?.multimodal_enabled ?? true,
     };

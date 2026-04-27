@@ -1,11 +1,11 @@
-# ia-partners robots.txt
-# https://ia-partners.fr
+# Miweha.ai robots.txt
+# https://miweha.ai
 
 User-agent: *
 Allow: /
 
 # Sitemap
-Sitemap: https://ia-partners.fr/sitemap.xml
+Sitemap: https://miweha.ai/sitemap.xml
 
 # Disallow admin and auth pages
 Disallow: /admin

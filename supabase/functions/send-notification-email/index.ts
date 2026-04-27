@@ -23,11 +23,11 @@ interface NotificationEmailRequest {
 const getEmailContent = (type: string, recipientName: string, details: NotificationEmailRequest["details"]) => {
   const templates: Record<string, { subject: string; html: string }> = {
     document_validated: {
-      subject: "Votre document a été validé - IA Partners",
+      subject: "Votre document a été validé - Miweha.ai",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px; text-align: center;">
-            <h1 style="color: white; margin: 0;">IA Partners</h1>
+            <h1 style="color: white; margin: 0;">Miweha.ai</h1>
           </div>
           <div style="padding: 30px; background: #f9fafb;">
             <h2 style="color: #1f2937;">Bonjour ${recipientName},</h2>
@@ -38,22 +38,22 @@ const getEmailContent = (type: string, recipientName: string, details: Notificat
               ✓ Document validé
             </div>
             <p style="color: #4b5563;">Vous pouvez consulter vos documents sur votre espace client.</p>
-            <a href="https://pragmatique-ia.lovable.app/client/documents" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
+            <a href="https://miweha.ai/client/documents" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
               Voir mes documents
             </a>
           </div>
           <div style="padding: 20px; text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>IA Partners - Votre partenaire en intelligence artificielle</p>
+            <p>Miweha.ai - Votre partenaire en intelligence artificielle</p>
           </div>
         </div>
       `,
     },
     document_rejected: {
-      subject: "Action requise sur votre document - IA Partners",
+      subject: "Action requise sur votre document - Miweha.ai",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px; text-align: center;">
-            <h1 style="color: white; margin: 0;">IA Partners</h1>
+            <h1 style="color: white; margin: 0;">Miweha.ai</h1>
           </div>
           <div style="padding: 30px; background: #f9fafb;">
             <h2 style="color: #1f2937;">Bonjour ${recipientName},</h2>
@@ -67,22 +67,22 @@ const getEmailContent = (type: string, recipientName: string, details: Notificat
               </div>
             ` : ''}
             <p style="color: #4b5563;">Veuillez corriger et renvoyer votre document.</p>
-            <a href="https://pragmatique-ia.lovable.app/client/documents" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
+            <a href="https://miweha.ai/client/documents" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
               Corriger mon document
             </a>
           </div>
           <div style="padding: 20px; text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>IA Partners - Votre partenaire en intelligence artificielle</p>
+            <p>Miweha.ai - Votre partenaire en intelligence artificielle</p>
           </div>
         </div>
       `,
     },
     signature_completed: {
-      subject: "Document signé avec succès - IA Partners",
+      subject: "Document signé avec succès - Miweha.ai",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px; text-align: center;">
-            <h1 style="color: white; margin: 0;">IA Partners</h1>
+            <h1 style="color: white; margin: 0;">Miweha.ai</h1>
           </div>
           <div style="padding: 30px; background: #f9fafb;">
             <h2 style="color: #1f2937;">Bonjour ${recipientName},</h2>
@@ -93,22 +93,22 @@ const getEmailContent = (type: string, recipientName: string, details: Notificat
               ✓ Signature validée
             </div>
             <p style="color: #4b5563;">Une copie du document signé est disponible sur votre espace.</p>
-            <a href="https://pragmatique-ia.lovable.app/client/documents" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
+            <a href="https://miweha.ai/client/documents" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
               Voir le document signé
             </a>
           </div>
           <div style="padding: 20px; text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>IA Partners - Votre partenaire en intelligence artificielle</p>
+            <p>Miweha.ai - Votre partenaire en intelligence artificielle</p>
           </div>
         </div>
       `,
     },
     signature_refused: {
-      subject: "Signature refusée - IA Partners",
+      subject: "Signature refusée - Miweha.ai",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px; text-align: center;">
-            <h1 style="color: white; margin: 0;">IA Partners</h1>
+            <h1 style="color: white; margin: 0;">Miweha.ai</h1>
           </div>
           <div style="padding: 30px; background: #f9fafb;">
             <h2 style="color: #1f2937;">Bonjour ${recipientName},</h2>
@@ -121,22 +121,22 @@ const getEmailContent = (type: string, recipientName: string, details: Notificat
                 ${details.comment}
               </div>
             ` : ''}
-            <a href="https://pragmatique-ia.lovable.app/client/documents" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
+            <a href="https://miweha.ai/client/documents" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
               Voir mes documents
             </a>
           </div>
           <div style="padding: 20px; text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>IA Partners - Votre partenaire en intelligence artificielle</p>
+            <p>Miweha.ai - Votre partenaire en intelligence artificielle</p>
           </div>
         </div>
       `,
     },
     payment_approved: {
-      subject: "Demande de paiement approuvée - IA Partners",
+      subject: "Demande de paiement approuvée - Miweha.ai",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px; text-align: center;">
-            <h1 style="color: white; margin: 0;">IA Partners</h1>
+            <h1 style="color: white; margin: 0;">Miweha.ai</h1>
           </div>
           <div style="padding: 30px; background: #f9fafb;">
             <h2 style="color: #1f2937;">Bonjour ${recipientName},</h2>
@@ -147,22 +147,22 @@ const getEmailContent = (type: string, recipientName: string, details: Notificat
               ✓ Demande approuvée
             </div>
             <p style="color: #4b5563;">Le paiement sera effectué dans les plus brefs délais.</p>
-            <a href="https://pragmatique-ia.lovable.app/partenaire/demandes-paiement" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
+            <a href="https://miweha.ai/partenaire/demandes-paiement" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
               Voir mes demandes
             </a>
           </div>
           <div style="padding: 20px; text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>IA Partners - Votre partenaire en intelligence artificielle</p>
+            <p>Miweha.ai - Votre partenaire en intelligence artificielle</p>
           </div>
         </div>
       `,
     },
     payment_rejected: {
-      subject: "Demande de paiement refusée - IA Partners",
+      subject: "Demande de paiement refusée - Miweha.ai",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px; text-align: center;">
-            <h1 style="color: white; margin: 0;">IA Partners</h1>
+            <h1 style="color: white; margin: 0;">Miweha.ai</h1>
           </div>
           <div style="padding: 30px; background: #f9fafb;">
             <h2 style="color: #1f2937;">Bonjour ${recipientName},</h2>
@@ -175,22 +175,22 @@ const getEmailContent = (type: string, recipientName: string, details: Notificat
                 ${details.comment}
               </div>
             ` : ''}
-            <a href="https://pragmatique-ia.lovable.app/partenaire/demandes-paiement" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
+            <a href="https://miweha.ai/partenaire/demandes-paiement" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
               Voir mes demandes
             </a>
           </div>
           <div style="padding: 20px; text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>IA Partners - Votre partenaire en intelligence artificielle</p>
+            <p>Miweha.ai - Votre partenaire en intelligence artificielle</p>
           </div>
         </div>
       `,
     },
     payment_completed: {
-      subject: "Paiement effectué - IA Partners",
+      subject: "Paiement effectué - Miweha.ai",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); padding: 30px; text-align: center;">
-            <h1 style="color: white; margin: 0;">IA Partners</h1>
+            <h1 style="color: white; margin: 0;">Miweha.ai</h1>
           </div>
           <div style="padding: 30px; background: #f9fafb;">
             <h2 style="color: #1f2937;">Bonjour ${recipientName},</h2>
@@ -201,19 +201,19 @@ const getEmailContent = (type: string, recipientName: string, details: Notificat
               ✓ Paiement effectué
             </div>
             <p style="color: #4b5563;">Vous devriez recevoir les fonds sous 2-3 jours ouvrés.</p>
-            <a href="https://pragmatique-ia.lovable.app/partenaire/demandes-paiement" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
+            <a href="https://miweha.ai/partenaire/demandes-paiement" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px;">
               Voir mes paiements
             </a>
           </div>
           <div style="padding: 20px; text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>IA Partners - Votre partenaire en intelligence artificielle</p>
+            <p>Miweha.ai - Votre partenaire en intelligence artificielle</p>
           </div>
         </div>
       `,
     },
   };
 
-  return templates[type] || { subject: "Notification - IA Partners", html: `<p>Bonjour ${recipientName}</p>` };
+  return templates[type] || { subject: "Notification - Miweha.ai", html: `<p>Bonjour ${recipientName}</p>` };
 };
 
 const handler = async (req: Request): Promise<Response> => {
@@ -231,7 +231,7 @@ const handler = async (req: Request): Promise<Response> => {
     const { subject, html } = getEmailContent(type, recipient_name || "Cher partenaire", details);
 
     const emailResponse = await resend.emails.send({
-      from: "IA Partners <notifications@resend.dev>",
+      from: "Miweha.ai <notifications@resend.dev>",
       to: [recipient_email],
       subject,
       html,

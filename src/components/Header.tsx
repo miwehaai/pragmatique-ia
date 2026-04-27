@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactForm from "./ContactForm";
 import LanguageSwitcher from "./LanguageSwitcher";
-import logoSvg from "@/assets/logo-ia-partners.svg";
+import logoSvg from "@/assets/logo-miweha.svg";
 import { useLanguage } from "@/i18n/LanguageContext";
 
 const Header = () => {

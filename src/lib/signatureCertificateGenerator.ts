@@ -206,7 +206,7 @@ export function generateSignatureCertificatePDF(data: SignatureCertificateData):
   doc.setFontSize(10);
   doc.setTextColor(...primaryColor);
   doc.setFont('helvetica', 'bold');
-  doc.text('i-a.partners', pageWidth - margin, yPos + 3, { align: 'right' });
+  doc.text('miweha.ai', pageWidth - margin, yPos + 3, { align: 'right' });
 
   // Return as base64 data URL
   return doc.output('datauristring');

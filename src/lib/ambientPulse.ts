@@ -18,7 +18,7 @@ export const pulseAmbient = (strength: PulseStrength = "medium") => {
   if (typeof window === "undefined") return;
   // Respect Mode Calme: suppress all pulse emissions
   try {
-    if (window.localStorage.getItem("ia-partners.calm-mode") === "1") return;
+    if (window.localStorage.getItem("miweha.calm-mode") === "1") return;
   } catch {
     /* ignore */
   }

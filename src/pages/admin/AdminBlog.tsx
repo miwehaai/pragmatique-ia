@@ -529,7 +529,7 @@ export default function AdminBlog() {
                     {editingPost?.meta_title || editingPost?.titre || "Titre de l'article"}
                   </p>
                   <p className="text-green-700 text-sm">
-                    i-a.partners/blog/{editingPost?.slug || "mon-article"}
+                    miweha.ai/blog/{editingPost?.slug || "mon-article"}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {editingPost?.meta_description || editingPost?.extrait || "Description de l'article..."}

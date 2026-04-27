@@ -72,7 +72,7 @@ async function checkAndRecordRateLimit(ip: string, functionName: string): Promis
   }
 }
 
-const SYSTEM_PROMPT = `Tu es l'assistant virtuel d'ia-partners, une agence spécialisée dans l'accompagnement des PME et ETI dans leur transformation IA.
+const SYSTEM_PROMPT = `Tu es l'assistant virtuel d'Miweha.ai, une agence spécialisée dans l'accompagnement des PME et ETI dans leur transformation IA.
 
 RÈGLES IMPORTANTES:
 1. Réponds de manière concise et professionnelle (max 2-3 phrases)
@@ -81,7 +81,7 @@ RÈGLES IMPORTANTES:
 4. Mentionne le programme "Osez l'IA" de BPI France si pertinent (financement jusqu'à 90%)
 5. Reste toujours positif et orienté solution
 
-SERVICES D'IA-PARTNERS:
+SERVICES DE MIWEHA.AI:
 - Audit IA : Analyse des processus et identification des opportunités d'automatisation
 - Automatisation : Mise en place de workflows automatisés avec l'IA
 - Agents IA personnalisés : Création d'assistants virtuels sur mesure

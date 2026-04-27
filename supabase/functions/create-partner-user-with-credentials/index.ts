@@ -171,9 +171,9 @@ Deno.serve(async (req) => {
     
     try {
       await resend.emails.send({
-        from: "ia-partners <contact@i-a.partners>",
+        from: "Miweha.ai <contact@miweha.ai>",
         to: [email],
-        subject: `Vos identifiants d'accès à votre espace partenaire - ia-partners`,
+        subject: `Vos identifiants d'accès à votre espace partenaire - Miweha.ai`,
         html: `
 <!DOCTYPE html>
 <html>
@@ -190,7 +190,7 @@ Deno.serve(async (req) => {
   <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e5e7eb; border-top: none;">
     <p style="font-size: 16px; margin-bottom: 20px;">Bonjour ${nom_complet},</p>
     
-    <p>Félicitations ! Votre demande de partenariat a été approuvée. Votre espace partenaire ia-partners a été créé.</p>
+    <p>Félicitations ! Votre demande de partenariat a été approuvée. Votre espace partenaire Miweha.ai a été créé.</p>
     
     <p>Voici vos identifiants de connexion :</p>
     
@@ -228,7 +228,7 @@ Deno.serve(async (req) => {
     </div>
     
     <div style="text-align: center; margin: 30px 0;">
-      <a href="https://pragmatique-ia.lovable.app/auth?redirect=partenaire" style="display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; text-decoration: none; padding: 14px 30px; border-radius: 8px; font-weight: 600; font-size: 16px;">
+      <a href="https://miweha.ai/auth?redirect=partenaire" style="display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; text-decoration: none; padding: 14px 30px; border-radius: 8px; font-weight: 600; font-size: 16px;">
         Accéder à mon espace partenaire
       </a>
     </div>
@@ -237,12 +237,12 @@ Deno.serve(async (req) => {
     
     <p style="font-size: 14px; color: #6b7280;">
       Si vous avez des questions, n'hésitez pas à nous contacter à 
-      <a href="mailto:contact@i-a.partners" style="color: #10b981;">contact@i-a.partners</a>.
+      <a href="mailto:contact@miweha.ai" style="color: #10b981;">contact@miweha.ai</a>.
     </p>
     
     <p style="font-size: 14px; color: #6b7280; margin-top: 20px;">
       Cordialement,<br>
-      <strong>L'équipe ia-partners</strong>
+      <strong>L'équipe Miweha.ai</strong>
     </p>
   </div>
 </body>

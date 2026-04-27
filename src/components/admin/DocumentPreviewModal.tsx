@@ -196,7 +196,7 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
           GENERATED_DOC_TYPES.includes(document.type_document);
         const ext = isGenerated ? "pdf" : getFileExtension(document.fichier_joint);
         
-        link.download = `IA_Partners_${document.titre_affiche}.${ext}`;
+        link.download = `Miweha_${document.titre_affiche}.${ext}`;
         link.click();
         URL.revokeObjectURL(url);
       }

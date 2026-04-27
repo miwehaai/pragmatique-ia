@@ -1,7 +1,7 @@
 // Constantes globales pour les emails
-export const SITE_URL = "https://i-a.partners";
-export const CONTACT_EMAIL = "contact@i-a.partners";
-export const COMPANY_NAME = "ia-partners";
+export const SITE_URL = "https://miweha.ai";
+export const CONTACT_EMAIL = "contact@miweha.ai";
+export const COMPANY_NAME = "Miweha.ai";
 export const COMPANY_ADDRESS = "50 avenue des Champs Élysées, 75008 Paris";
 
 // Types de templates d'emails
@@ -32,7 +32,7 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
     id: "lead_contact",
     name: "Confirmation contact prospect",
     description: "Email envoyé au prospect après soumission du formulaire de contact",
-    subject: "Nous avons bien reçu votre message - ia-partners",
+    subject: "Nous avons bien reçu votre message - Miweha.ai",
     variables: ["firstName", "lastName", "companyName"],
     category: "notification"
   },
@@ -40,7 +40,7 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
     id: "lead_eligibility",
     name: "Résultat test d'éligibilité",
     description: "Email envoyé après le test d'éligibilité Osez l'IA",
-    subject: "Votre éligibilité aux aides IA - ia-partners",
+    subject: "Votre éligibilité aux aides IA - Miweha.ai",
     variables: ["firstName", "lastName", "companyName", "isEligible"],
     category: "notification"
   },
@@ -48,7 +48,7 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
     id: "partner_confirmation",
     name: "Confirmation candidature partenaire",
     description: "Email de confirmation envoyé au candidat partenaire",
-    subject: "Candidature partenaire reçue - ia-partners",
+    subject: "Candidature partenaire reçue - Miweha.ai",
     variables: ["firstName", "lastName", "partnerType", "companyName"],
     category: "notification"
   },
@@ -56,7 +56,7 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
     id: "partner_credentials",
     name: "Identifiants partenaire",
     description: "Email avec les identifiants de connexion espace partenaire",
-    subject: "Vos identifiants d'accès espace partenaire - ia-partners",
+    subject: "Vos identifiants d'accès espace partenaire - Miweha.ai",
     variables: ["nom_complet", "email", "tempPassword", "partnerTypeLabel"],
     category: "credentials"
   },
@@ -64,7 +64,7 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
     id: "client_credentials",
     name: "Identifiants client",
     description: "Email avec les identifiants de connexion espace client",
-    subject: "Vos identifiants d'accès espace client - ia-partners",
+    subject: "Vos identifiants d'accès espace client - Miweha.ai",
     variables: ["nom_complet", "email", "tempPassword", "nom_entreprise"],
     category: "credentials"
   },

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Miweha.ai">
+  <title>Miweha.ai</title>
+  <defs>
+    <linearGradient id="mk-gem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <filter id="mk-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g transform="translate(8 8)" filter="url(#mk-glow)">
+    <polygon points="24,0 48,24 24,48 0,24" fill="none" stroke="url(#mk-gem)" stroke-width="2.4"/>
+    <line x1="24" y1="0" x2="24" y2="48" stroke="#22d3ee" stroke-width="1.2" opacity="0.7"/>
+    <line x1="0" y1="24" x2="48" y2="24" stroke="#22d3ee" stroke-width="1.2" opacity="0.7"/>
+    <polygon points="24,8 40,24 24,40 8,24" fill="#22d3ee" opacity="0.22"/>
+  </g>
+</svg>

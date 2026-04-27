@@ -544,7 +544,7 @@ Réponds de manière professionnelle et structurée.`;
                     <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
                     <p>Aucun agent actif disponible</p>
                     <p className="text-sm mt-1">
-                      Les agents seront disponibles une fois créés par l'équipe ia-partners
+                      Les agents seront disponibles une fois créés par l'équipe Miweha.ai
                     </p>
                   </div>
                 )

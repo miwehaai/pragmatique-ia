@@ -1214,8 +1214,8 @@ async function verifyUserAccess(
 }
 
 // Verify deployment access (check if the deployment is allowed to respond)
-// IA Partners internal client ID - bypass billing checks
-const IA_PARTNERS_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
+// Miweha.ai internal client ID - bypass billing checks
+const MIWEHA_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
 
 async function verifyDeploymentAccess(
   supabase: AnySupabaseClient,
@@ -1246,8 +1246,8 @@ async function verifyDeploymentAccess(
   }
 
   // Check client payment status if deployment has a client
-  // BYPASS for IA Partners internal client - always active
-  if (deployment.client_id && deployment.client_id !== IA_PARTNERS_INTERNAL_CLIENT_ID) {
+  // BYPASS for Miweha.ai internal client - always active
+  if (deployment.client_id && deployment.client_id !== MIWEHA_INTERNAL_CLIENT_ID) {
     const { data: client } = await supabase
       .from("clients")
       .select("id, nom_entreprise, statut, bloque_paiement, motif_blocage")
@@ -2635,7 +2635,7 @@ ATTENTION: Utilisateur WhatsApp non identifié. Limite l'accès aux données sen
               // Use specialist's custom instructions if available
               const customInstructions = specialist.instructions || specialist.backstory || "";
               
-              const specialistPrompt = `Tu es ${specialist.prenom || ""} ${specialist.nom}, expert ${specialist.categorie || "IA"} chez IA Partners.
+              const specialistPrompt = `Tu es ${specialist.prenom || ""} ${specialist.nom}, expert ${specialist.categorie || "IA"} chez Miweha.ai.
 
 ## TA MISSION
 ${specialist.mission || "Assister l'utilisateur avec ton expertise"}
