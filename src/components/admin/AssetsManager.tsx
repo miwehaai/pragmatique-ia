@@ -72,8 +72,8 @@ const PREDEFINED_ASSETS: AssetConfig[] = [
   },
   {
     key: "favicon.png",
-    label: "Favicon",
-    description: "Icône affichée dans l'onglet du navigateur",
+    label: "Favicon Miweha.ai",
+    description: "Icône Miweha.ai affichée dans l'onglet du navigateur (référence : favicon-miweha.png)",
     acceptedTypes: ["image/png", "image/x-icon", "image/svg+xml"],
     maxSizeKb: 50,
     recommendedSize: "32x32 px"
