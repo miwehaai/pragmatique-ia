@@ -1,18 +1,59 @@
-import { Suspense, useRef, useMemo } from "react";
+import { Suspense, useRef, useMemo, useState, useEffect } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Float, Points, PointMaterial, Ring, Line } from "@react-three/drei";
 import * as THREE from "three";
 
 /* ----------------------------------------------------------------------
-   Hero IA — Jarvis-style Holographic HUD
-   Concentric arcs, radial scan, data grid, floating tech glyphs.
-   Strong cursor reactivity (camera parallax + HUD tilt + scan attract).
+   Hero IA — Holographic HUD (theme-aware)
+   - Dark theme: cyan/blue Jarvis palette
+   - Light theme: indigo/mint Soft Tech palette (much softer opacities)
    ---------------------------------------------------------------------- */
 
-// JARVIS palette — cyan/blue holographic
-const HUD_COLOR = "#22d3ee";
-const HUD_DEEP = "#0ea5e9";
-const HUD_SOFT = "#67e8f9";
+// Theme-aware palette. Updated whenever the `dark` class on <html> toggles.
+type Palette = {
+  HUD_COLOR: string;
+  HUD_DEEP: string;
+  HUD_SOFT: string;
+  // Global multiplier applied to opacities so the HUD stays readable on light bg
+  intensity: number;
+};
+
+const DARK_PALETTE: Palette = {
+  HUD_COLOR: "#22d3ee", // cyan-400
+  HUD_DEEP: "#0ea5e9",  // sky-500
+  HUD_SOFT: "#67e8f9",  // cyan-300
+  intensity: 1,
+};
+
+const LIGHT_PALETTE: Palette = {
+  HUD_COLOR: "#4f46e5", // indigo-600 (primary)
+  HUD_DEEP: "#6366f1",  // indigo-500
+  HUD_SOFT: "#10b981",  // mint / emerald-500 (accent)
+  intensity: 0.55,      // softer on light bg
+};
+
+const ThemeContext: { current: Palette } = { current: DARK_PALETTE };
+
+const useThemePalette = (): Palette => {
+  const [palette, setPalette] = useState<Palette>(() =>
+    typeof document !== "undefined" && document.documentElement.classList.contains("dark")
+      ? DARK_PALETTE
+      : LIGHT_PALETTE
+  );
+  useEffect(() => {
+    const update = () => {
+      const isDark = document.documentElement.classList.contains("dark");
+      const next = isDark ? DARK_PALETTE : LIGHT_PALETTE;
+      ThemeContext.current = next;
+      setPalette(next);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+  return palette;
+};
 
 // Shared mouse state shape used across all scene components
 export type MouseState = { x: number; y: number; vx: number; vy: number; click: number };
@@ -65,7 +106,7 @@ const Arc = ({
   return (
     <mesh ref={ref} rotation={[axis === "x" ? tilt : 0, axis === "y" ? tilt : 0, axis === "z" ? tilt : 0]}>
       <torusGeometry args={[radius, thickness, 16, 96, arc]} />
-      <meshBasicMaterial color={HUD_COLOR} transparent opacity={opacity} toneMapped={false} />
+      <meshBasicMaterial color={ThemeContext.current.HUD_COLOR} transparent opacity={opacity} toneMapped={false} />
     </mesh>
   );
 };
@@ -75,7 +116,7 @@ const Arc = ({
 // ---------------------------------------------------------------------
 const Ringline = ({ radius, opacity = 0.35 }: { radius: number; opacity?: number }) => (
   <Ring args={[radius - 0.005, radius + 0.005, 128]}>
-    <meshBasicMaterial color={HUD_SOFT} transparent opacity={opacity} side={THREE.DoubleSide} toneMapped={false} />
+    <meshBasicMaterial color={ThemeContext.current.HUD_SOFT} transparent opacity={opacity} side={THREE.DoubleSide} toneMapped={false} />
   </Ring>
 );
 
@@ -110,7 +151,7 @@ const TickRing = ({ radius, count = 60, length = 0.08 }: { radius: number; count
               [x1, y1, 0],
               [x2, y2, 0],
             ]}
-            color={tk.big ? HUD_COLOR : HUD_SOFT}
+            color={tk.big ? ThemeContext.current.HUD_COLOR : ThemeContext.current.HUD_SOFT}
             lineWidth={tk.big ? 1.2 : 0.6}
             transparent
             opacity={tk.big ? 0.9 : 0.45}
@@ -140,7 +181,7 @@ const RadarSweep = ({ radius = 2.4 }: { radius?: number }) => {
   }, [radius]);
   return (
     <mesh ref={ref} geometry={geometry}>
-      <meshBasicMaterial color={HUD_COLOR} transparent opacity={0.12} side={THREE.DoubleSide} toneMapped={false} />
+      <meshBasicMaterial color={ThemeContext.current.HUD_COLOR} transparent opacity={0.12} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
   );
 };
@@ -196,15 +237,15 @@ const ReactorCore = ({ mouse }: { mouse: React.MutableRefObject<MouseState> }) =
     <group>
       <mesh ref={haloRef} position={[0, 0, -0.05]}>
         <circleGeometry args={[1.4, 64]} />
-        <meshBasicMaterial color={HUD_SOFT} transparent opacity={0.14} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <meshBasicMaterial color={ThemeContext.current.HUD_SOFT} transparent opacity={0.14} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending} />
       </mesh>
       <mesh ref={shellRef}>
         <sphereGeometry args={[0.55, 48, 48]} />
-        <meshBasicMaterial color={HUD_COLOR} transparent opacity={0.12} toneMapped={false} blending={THREE.AdditiveBlending} />
+        <meshBasicMaterial color={ThemeContext.current.HUD_COLOR} transparent opacity={0.12} toneMapped={false} blending={THREE.AdditiveBlending} />
       </mesh>
       <mesh ref={innerRef}>
         <sphereGeometry args={[0.3, 32, 32]} />
-        <meshBasicMaterial color={HUD_SOFT} transparent opacity={0.35} toneMapped={false} blending={THREE.AdditiveBlending} />
+        <meshBasicMaterial color={ThemeContext.current.HUD_SOFT} transparent opacity={0.35} toneMapped={false} blending={THREE.AdditiveBlending} />
       </mesh>
       <mesh ref={nucleusRef}>
         <sphereGeometry args={[0.1, 24, 24]} />
@@ -212,7 +253,7 @@ const ReactorCore = ({ mouse }: { mouse: React.MutableRefObject<MouseState> }) =
       </mesh>
       <mesh ref={ringRef}>
         <torusGeometry args={[0.85, 0.008, 10, 96]} />
-        <meshBasicMaterial color={HUD_COLOR} transparent opacity={0.45} toneMapped={false} />
+        <meshBasicMaterial color={ThemeContext.current.HUD_COLOR} transparent opacity={0.45} toneMapped={false} />
       </mesh>
     </group>
   );
@@ -284,7 +325,7 @@ const FloorGrid = () => {
   return (
     <gridHelper
       ref={ref}
-      args={[40, 40, HUD_COLOR, HUD_DEEP]}
+      args={[40, 40, ThemeContext.current.HUD_COLOR, ThemeContext.current.HUD_DEEP]}
       position={[0, -3.2, 0]}
       // @ts-ignore — material props
       material-transparent
@@ -320,7 +361,7 @@ const FloatingGlyphs = () => {
             {g.kind === 0 && <octahedronGeometry args={[g.scale, 0]} />}
             {g.kind === 1 && <torusGeometry args={[g.scale, g.scale * 0.12, 12, 32]} />}
             {g.kind === 2 && <icosahedronGeometry args={[g.scale, 0]} />}
-            <meshBasicMaterial color={HUD_COLOR} wireframe transparent opacity={0.55} toneMapped={false} />
+            <meshBasicMaterial color={ThemeContext.current.HUD_COLOR} wireframe transparent opacity={0.55} toneMapped={false} />
           </mesh>
         </Float>
       ))}
@@ -347,7 +388,7 @@ const Starfield = ({ count = 1000 }: { count?: number }) => {
   });
   return (
     <Points ref={ref} positions={positions} stride={3} frustumCulled={false}>
-      <PointMaterial transparent color={HUD_SOFT} size={0.022} sizeAttenuation depthWrite={false} opacity={0.45} />
+      <PointMaterial transparent color={ThemeContext.current.HUD_SOFT} size={0.022} sizeAttenuation depthWrite={false} opacity={0.45} />
     </Points>
   );
 };
@@ -368,7 +409,7 @@ const SignalLines = () => {
   return (
     <>
       {lines.map((l, i) => (
-        <Line key={i} points={[l.a, l.b]} color={HUD_COLOR} lineWidth={0.5} transparent opacity={l.opacity} toneMapped={false} />
+        <Line key={i} points={[l.a, l.b]} color={ThemeContext.current.HUD_COLOR} lineWidth={0.5} transparent opacity={l.opacity} toneMapped={false} />
       ))}
     </>
   );
@@ -379,8 +420,13 @@ interface HeroSceneProps {
 }
 
 export const HeroScene = ({ mouseRef }: HeroSceneProps) => {
+  // Re-mount the Canvas when the theme changes so all baked-in material colors
+  // (passed as initial props to <meshBasicMaterial>) refresh with the new palette.
+  const palette = useThemePalette();
+  const isDark = palette === DARK_PALETTE;
   return (
     <Canvas
+      key={isDark ? "dark" : "light"}
       dpr={[1, 2]}
       camera={{ position: [0, 0, 6.5], fov: 55 }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
@@ -388,9 +434,9 @@ export const HeroScene = ({ mouseRef }: HeroSceneProps) => {
       <Suspense fallback={null}>
         <CursorCamera mouse={mouseRef} />
 
-        <ambientLight intensity={0.6} />
-        <pointLight position={[0, 0, 4]} intensity={1.4} color={HUD_COLOR} />
-        <pointLight position={[6, 4, -4]} intensity={0.5} color={HUD_DEEP} />
+        <ambientLight intensity={isDark ? 0.6 : 0.4} />
+        <pointLight position={[0, 0, 4]} intensity={1.4 * palette.intensity} color={palette.HUD_COLOR} />
+        <pointLight position={[6, 4, -4]} intensity={0.5 * palette.intensity} color={palette.HUD_DEEP} />
 
         <Starfield count={900} />
         <FloorGrid />

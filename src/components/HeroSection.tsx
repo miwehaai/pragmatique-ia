@@ -104,12 +104,8 @@ const HeroSection = () => {
             aria-live="polite"
           >
             <h1
-              className="text-[2.5rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.05] mb-8 animate-fade-in [text-wrap:balance]"
-              style={{
-                textShadow:
-                  "0 0 40px hsl(var(--primary) / 0.35), 0 2px 12px hsl(var(--background) / 0.6)",
-                letterSpacing: "-0.02em",
-              }}
+              className="text-[2.5rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.05] mb-8 animate-fade-in [text-wrap:balance] text-foreground"
+              style={{ letterSpacing: "-0.02em" }}
             >
               {PITCHES[pitchIndex].title}
             </h1>
