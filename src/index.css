@@ -154,3 +154,12 @@
   animation: ambient-pulse-fade 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: opacity, transform;
 }
+
+/* Hide the native OS cursor everywhere when the Jarvis cursor takes over.
+   Touch devices keep the native cursor because the class is never applied there. */
+html.jarvis-cursor-active,
+html.jarvis-cursor-active *,
+html.jarvis-cursor-active *::before,
+html.jarvis-cursor-active *::after {
+  cursor: none !important;
+}
