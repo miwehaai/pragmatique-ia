@@ -15,6 +15,7 @@ const OsezIA = lazy(() => import("./pages/OsezIA"));
 const Auth = lazy(() => import("./pages/Auth"));
 const CGV = lazy(() => import("./pages/CGV"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const MentionsLegales = lazy(() => import("./pages/MentionsLegales"));
 const FAQ = lazy(() => import("./pages/FAQ"));
 const BecomePartner = lazy(() => import("./pages/BecomePartner"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -111,6 +112,7 @@ const App = () => (
             <Route path="/auth" element={<Auth />} />
             <Route path="/cgv" element={<CGV />} />
             <Route path="/politique-de-confidentialite" element={<PrivacyPolicy />} />
+            <Route path="/mentions-legales" element={<MentionsLegales />} />
             <Route path="/faq" element={<FAQ />} />
             <Route path="/devenir-partenaire" element={<BecomePartner />} />
             

@@ -104,6 +104,9 @@ const Footer = forwardRef<HTMLElement>((_, ref) => {
               <Link to="/politique-de-confidentialite" className="text-muted-foreground hover:text-foreground transition-colors py-1">
                 {t('common.privacyPolicy')}
               </Link>
+              <Link to="/mentions-legales" className="text-muted-foreground hover:text-foreground transition-colors py-1">
+                {t('common.legalNotice')}
+              </Link>
             </nav>
             <p className="text-xs text-muted-foreground text-center">
               © {new Date().getFullYear()} Miweha.ai. {t('common.allRightsReserved')}
