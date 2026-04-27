@@ -110,7 +110,7 @@ const HeroSection = () => {
               {PITCHES[pitchIndex].title}
             </h1>
 
-            <p className="text-base sm:text-lg md:text-xl text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] animate-fade-in [text-wrap:pretty]">
+            <p className="text-base sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] animate-fade-in [text-wrap:pretty]">
               {PITCHES[pitchIndex].subtitle}
             </p>
           </div>
