@@ -75,13 +75,12 @@ const JarvisCursor = () => {
     };
 
     const tick = () => {
-      // Easing — small lag for the ring, instant for the dot
-      rx += (mx - rx) * 0.18;
-      ry += (my - ry) * 0.18;
-      scale += (targetScale - scale) * 0.18;
+      // 1:1 tracking for both dot and ring — no lag, fully reactive to the user.
+      // Only the scale is eased to keep the hover/click reaction smooth.
+      scale += (targetScale - scale) * 0.35;
 
       dot.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%, -50%)`;
-      ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(${scale})`;
+      ring.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%, -50%) scale(${scale})`;
 
       raf = requestAnimationFrame(tick);
     };
