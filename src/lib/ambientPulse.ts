@@ -16,6 +16,12 @@ const STRENGTH_VALUE: Record<PulseStrength, number> = {
 
 export const pulseAmbient = (strength: PulseStrength = "medium") => {
   if (typeof window === "undefined") return;
+  // Respect Mode Calme: suppress all pulse emissions
+  try {
+    if (window.localStorage.getItem("ia-partners.calm-mode") === "1") return;
+  } catch {
+    /* ignore */
+  }
   window.dispatchEvent(
     new CustomEvent(EVENT, { detail: { value: STRENGTH_VALUE[strength] } })
   );

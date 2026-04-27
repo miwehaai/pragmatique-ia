@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { use3DPerf } from "@/hooks/use3DPerf";
 import { MOTION_CONFIG } from "@/config/motion";
 import { pulseAmbient } from "@/lib/ambientPulse";
+import { useCalmMode } from "@/hooks/useCalmMode";
 
 interface Card3DProps {
   children: ReactNode;
@@ -18,7 +19,11 @@ export const Card3D = ({ children, className, intensity = MOTION_CONFIG.tiltInte
   const ref = useRef<HTMLDivElement>(null);
   const [transform, setTransform] = useState("");
   const { isMobile, reducedMotion } = use3DPerf();
+  const [calm] = useCalmMode();
   const tiltDisabled = isMobile || reducedMotion;
+  // Mode Calme: divide tilt amplitude and lift to keep it subtle but alive
+  const effectiveIntensity = calm ? intensity * 0.35 : intensity;
+  const liftZ = calm ? 8 : 20;
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (tiltDisabled) return;
@@ -28,12 +33,12 @@ export const Card3D = ({ children, className, intensity = MOTION_CONFIG.tiltInte
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
     setTransform(
-      `perspective(1000px) rotateY(${x * intensity}deg) rotateX(${-y * intensity}deg) translateZ(20px)`
+      `perspective(1000px) rotateY(${x * effectiveIntensity}deg) rotateX(${-y * effectiveIntensity}deg) translateZ(${liftZ}px)`
     );
   };
 
   const handleEnter = () => {
-    if (tiltDisabled) return;
+    if (tiltDisabled || calm) return;
     pulseAmbient("soft");
   };
 
