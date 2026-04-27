@@ -144,7 +144,7 @@ const HeroSection = () => {
               </Button>
             </a>
             <a href="#services" className="w-full sm:w-auto">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 border-primary/30 backdrop-blur-md bg-background/30 hover:bg-primary/10 hover:scale-105 transition-all">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 border-primary/40 dark:border-primary/30 backdrop-blur-md bg-card/80 dark:bg-background/30 hover:bg-primary/5 dark:hover:bg-primary/10 hover:border-primary/60 hover:scale-105 transition-all">
                 {t('hero.ctaSecondary')}
               </Button>
             </a>
