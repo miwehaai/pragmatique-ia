@@ -159,8 +159,11 @@ const PublicBackground = () => {
     <div
       ref={wrapRef}
       className="fixed inset-0 -z-10 pointer-events-none"
-      // Reduced overall opacity so Jarvis stays present but never overwhelms content
-      style={{ opacity: 0.55 }}
+      // "Jarvis discret": fade the 3D backdrop further when the user is idle.
+      style={{
+        opacity: idle ? 0.22 : 0.55,
+        transition: "opacity 1200ms ease",
+      }}
     >
       <Suspense fallback={null}>
         <HeroScene mouseRef={mouseRef} />
