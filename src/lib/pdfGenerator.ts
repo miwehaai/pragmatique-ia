@@ -613,7 +613,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("La Partie Réceptrice s'engage à :");
   
   addSubtitle("3.1. Confidentialité stricte");
-  addText("ne divulguer aucune Information Confidentielle à des tiers, sauf autorisation écrite d'Miweha.ai", 10, true);
+  addText("ne divulguer aucune Information Confidentielle à des tiers, sauf autorisation écrite de Miweha.ai", 10, true);
   addText(`n'utiliser ces informations qu'aux fins strictes du présent accord : ${data.projectDescription || "[Finalité]"}`, 10, true);
   addText("ne pas exploiter ces informations pour son propre compte ou celui d'un tiers", 10, true);
 
@@ -630,7 +630,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("Sont notamment interdits :");
   addText("l'ingénierie inversée, le scraping", 10, true);
   addText("l'analyse de performance ou de benchmarking non autorisé", 10, true);
-  addText("l'entraînement de modèles IA utilisant les données d'Miweha.ai (clause de protection IA)", 10, true);
+  addText("l'entraînement de modèles IA utilisant les données de Miweha.ai (clause de protection IA)", 10, true);
   setY(y() + 5);
 
   // Article 4
@@ -659,7 +659,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   addText("ne transfère aucun droit de propriété intellectuelle", 10, true);
   addText("n'accorde aucune licence", 10, true);
   addText("n'autorise aucune reproduction, adaptation, diffusion ou création dérivée", 10, true);
-  addBoldText("Tous les droits restent intégralement la propriété d'Miweha.ai.");
+  addBoldText("Tous les droits restent intégralement la propriété de Miweha.ai.");
   setY(y() + 5);
 
   // Article 7
@@ -676,7 +676,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   // Article 8 - Non-sollicitation avec mise en évidence
   checkPageBreak(40);
   addArticle("Non-sollicitation");
-  addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire d'Miweha.ai.");
+  addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire de Miweha.ai.");
   addInfoBox([
     `⚠️ INDEMNITÉ FORFAITAIRE EN CAS DE VIOLATION`,
     `${parseFloat(nonSolicitationAmount).toLocaleString("fr-FR")} €`
@@ -685,7 +685,7 @@ function generateNDAPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
 
   // Article 9
   addArticle("Restitution et destruction des informations");
-  addText("À première demande écrite d'Miweha.ai et en tout état de cause à la fin de la relation, la Partie Réceptrice devra :");
+  addText("À première demande écrite de Miweha.ai et en tout état de cause à la fin de la relation, la Partie Réceptrice devra :");
   addText("restituer tous documents, supports, fichiers, copies", 10, true);
   addText("supprimer toutes données numériques (serveurs, emails, backups, clouds)", 10, true);
   addText("fournir une attestation écrite de destruction", 10, true);
@@ -872,10 +872,10 @@ function generateBPIPDF(doc: jsPDF, data: DocumentData, helpers: PDFHelpers) {
   // Introduction
   addInfoBox([
     "DOSSIER DE FINANCEMENT BPI FRANCE",
-    "Préparé avec l'accompagnement d'Miweha.ai"
+    "Préparé avec l'accompagnement de Miweha.ai"
   ], COLORS.accent);
 
-  addText("Ce dossier est préparé dans le cadre d'une demande de financement auprès de BPI France, avec l'accompagnement d'Miweha.ai.");
+  addText("Ce dossier est préparé dans le cadre d'une demande de financement auprès de BPI France, avec l'accompagnement de Miweha.ai.");
   setY(y() + 10);
 
   // Section 1 - Identification

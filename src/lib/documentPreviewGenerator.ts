@@ -291,7 +291,7 @@ export function generateDocumentPreviewPDF(data: DocumentPreviewData): jsPDF {
     addText("Les données qualifiées de secrets d'affaires sont protégées sans limite de durée.");
     
     addArticle("Non-sollicitation");
-    addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire d'Miweha.ai.");
+    addText("Pendant la durée du présent accord et 12 mois après, la Partie Réceptrice s'interdit de solliciter, débaucher ou tenter de recruter tout salarié, consultant ou partenaire de Miweha.ai.");
     addBoldText(`Indemnité forfaitaire en cas de violation : ${formatNumber(parseFloat(nonSolicitationAmount))} euros.`);
     
     addArticle("Droit applicable");

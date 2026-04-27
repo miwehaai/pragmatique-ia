@@ -1168,7 +1168,7 @@ async function generatePDF(data: DocumentRequest, logoBytes: Uint8Array | null, 
     addText("Les donnees qualifiees de secrets d'affaires sont protegees sans limite de duree.");
     
     addArticle("Non-sollicitation");
-    addText("Pendant la duree du present accord et 12 mois apres, la Partie Receptrice s'interdit de solliciter, debaucher ou tenter de recruter tout salarie, consultant ou partenaire d'Miweha.ai.");
+    addText("Pendant la duree du present accord et 12 mois apres, la Partie Receptrice s'interdit de solliciter, debaucher ou tenter de recruter tout salarie, consultant ou partenaire de Miweha.ai.");
     addBoldText(`Indemnite forfaitaire en cas de violation : ${formatNumber(parseFloat(nonSolicitationAmount))} euros.`);
     
     addArticle("Droit applicable");

@@ -72,7 +72,7 @@ async function checkAndRecordRateLimit(ip: string, functionName: string): Promis
   }
 }
 
-const SYSTEM_PROMPT = `Tu es l'assistant virtuel d'Miweha.ai, une agence spécialisée dans l'accompagnement des PME et ETI dans leur transformation IA.
+const SYSTEM_PROMPT = `Tu es l'assistant virtuel de Miweha.ai, une agence spécialisée dans l'accompagnement des PME et ETI dans leur transformation IA.
 
 RÈGLES IMPORTANTES:
 1. Réponds de manière concise et professionnelle (max 2-3 phrases)
