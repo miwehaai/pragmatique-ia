@@ -35,7 +35,7 @@ const CTASection = () => {
         <div className="max-w-4xl mx-auto" style={{ perspective: "1500px" }}>
           <div
             ref={ref}
-            className={`transition-all duration-500 ${
+            className={`transition-all duration-reveal ${
               isVisible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-16 scale-95"
             }`}
           >
@@ -45,7 +45,7 @@ const CTASection = () => {
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 pointer-events-none" />
 
                 <div
-                  className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 mb-6 transition-all duration-500 delay-200 ${
+                  className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 mb-6 transition-all duration-reveal delay-200 ${
                     isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
                   }`}
                   style={{ transform: isVisible ? "translateZ(40px)" : undefined }}
@@ -55,7 +55,7 @@ const CTASection = () => {
                 </div>
 
                 <h2
-                  className={`relative text-2xl sm:text-3xl md:text-5xl font-display font-bold mb-4 transition-all duration-500 delay-300 ${
+                  className={`relative text-2xl sm:text-3xl md:text-5xl font-display font-bold mb-4 transition-all duration-reveal delay-300 ${
                     isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
                   }`}
                   style={{ transform: isVisible ? "translateZ(30px)" : undefined, textShadow: "0 0 30px hsl(var(--primary) / 0.3)" }}
@@ -65,7 +65,7 @@ const CTASection = () => {
                   {t('cta.titleEnd')}
                 </h2>
                 <p
-                  className={`relative text-lg text-muted-foreground max-w-2xl mx-auto mb-8 transition-all duration-500 delay-400 ${
+                  className={`relative text-lg text-muted-foreground max-w-2xl mx-auto mb-8 transition-all duration-reveal delay-400 ${
                     isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
                   }`}
                   style={{ transform: isVisible ? "translateZ(20px)" : undefined }}
@@ -74,7 +74,7 @@ const CTASection = () => {
                 </p>
 
                 <div
-                  className={`relative flex flex-col sm:flex-row items-center justify-center gap-4 mb-10 transition-all duration-500 delay-500 ${
+                  className={`relative flex flex-col sm:flex-row items-center justify-center gap-4 mb-10 transition-all duration-reveal delay-500 ${
                     isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
                   }`}
                   style={{ transform: isVisible ? "translateZ(40px)" : undefined }}
@@ -90,7 +90,7 @@ const CTASection = () => {
                 </div>
 
                 <div
-                  className={`relative flex items-center justify-center pt-8 border-t border-border/50 transition-all duration-500 delay-600 ${
+                  className={`relative flex items-center justify-center pt-8 border-t border-border/50 transition-all duration-reveal delay-600 ${
                     isVisible ? "opacity-100" : "opacity-0"
                   }`}
                 >

@@ -30,7 +30,7 @@ const OsezIASection = () => {
           <div className="grid md:grid-cols-2 gap-10 items-center">
             <div
               ref={contentRef}
-              className={`transition-all duration-500 ${
+              className={`transition-all duration-reveal ${
                 contentVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
               }`}
             >
@@ -65,7 +65,7 @@ const OsezIASection = () => {
 
             <div
               ref={cardRef}
-              className={`relative transition-all duration-500 delay-200 ${
+              className={`relative transition-all duration-reveal delay-200 ${
                 cardVisible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-12 scale-95"
               }`}
               style={{ perspective: "1200px" }}
@@ -89,7 +89,7 @@ const OsezIASection = () => {
                     ].map((item, index) => (
                       <li
                         key={index}
-                        className={`flex items-center gap-2 transition-all duration-500 ${
+                        className={`flex items-center gap-2 transition-all duration-reveal ${
                           cardVisible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4"
                         }`}
                         style={{ transitionDelay: cardVisible ? `${400 + index * 100}ms` : "0ms" }}

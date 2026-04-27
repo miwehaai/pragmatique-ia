@@ -13,6 +13,9 @@ export default {
       },
     },
     extend: {
+      transitionDuration: {
+        reveal: "var(--reveal-duration, 500ms)",
+      },
       fontFamily: {
         sans: ["Inter", "sans-serif"],
         display: ["Space Grotesk", "sans-serif"],
