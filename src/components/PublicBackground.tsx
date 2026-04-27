@@ -156,7 +156,7 @@ const PublicBackground = () => {
     // dark text on light background remains perfectly readable.
     const range = () =>
       isLight()
-        ? { top: 0.18, bottom: 0.08, idleCap: 0.06 }
+        ? { top: 0.45, bottom: 0.22, idleCap: 0.18 }
         : { top: 0.55, bottom: 0.28, idleCap: 0.18 };
 
     let current = idleRef.current ? range().idleCap : range().top;
@@ -232,7 +232,7 @@ const PublicBackground = () => {
       />
 
       {/* Vignette for content readability over the always-on Jarvis backdrop */}
-      <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/40 to-background/60" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/10 via-background/20 to-background/45 dark:from-background/30 dark:via-background/40 dark:to-background/60" />
     </div>
   );
 };

@@ -80,7 +80,7 @@ const HeroSection = () => {
       {/* The Jarvis 3D scene now lives in the global PublicBackground (fixed, persists on scroll). */}
       {/* Local readability vignette only — no extra 3D layer here. */}
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_30%,_hsl(var(--background)/0.6)_85%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_45%,_hsl(var(--background)/0.35)_90%)] dark:bg-[radial-gradient(ellipse_at_center,_transparent_30%,_hsl(var(--background)/0.6)_85%)]" />
       </div>
 
       <div ref={ref} className="container mx-auto px-4 relative z-10 pointer-events-none">
