@@ -232,7 +232,7 @@ const PublicBackground = () => {
       />
 
       {/* Vignette for content readability over the always-on Jarvis backdrop */}
-      <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/40 to-background/60" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/10 via-background/20 to-background/45 dark:from-background/30 dark:via-background/40 dark:to-background/60" />
     </div>
   );
 };
