@@ -8,6 +8,7 @@ import { lazy, Suspense } from "react";
 // Critical path - loaded immediately
 import Index from "./pages/Index";
 import PublicBackground from "./components/PublicBackground";
+import AmbientPicker from "./components/AmbientPicker";
 
 // Lazy loaded pages for better code splitting
 const OsezIA = lazy(() => import("./pages/OsezIA"));
@@ -102,6 +103,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <PublicBackground />
+        <AmbientPicker />
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Index />} />

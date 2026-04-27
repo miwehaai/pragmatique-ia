@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { use3DPerf } from "@/hooks/use3DPerf";
+import { useAmbientVariant } from "@/hooks/useAmbientVariant";
 
 const AmbientScene = lazy(() =>
   import("@/components/three/AmbientScene").then((m) => ({ default: m.AmbientScene }))
@@ -57,13 +58,9 @@ const PublicBackground = () => {
     );
   }
 
-  // Pick a variant based on the route for visual variety
-  const variant: "octahedron" | "torus" | "icosahedron" =
-    pathname.startsWith("/blog")
-      ? "torus"
-      : pathname.startsWith("/auth") || pathname.startsWith("/devenir-partenaire")
-      ? "icosahedron"
-      : "octahedron";
+  // User-selected variant takes priority over route-based default
+  const [userVariant] = useAmbientVariant();
+  const variant: "octahedron" | "torus" | "icosahedron" = userVariant;
 
   return (
     <div
