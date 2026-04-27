@@ -27,10 +27,10 @@
     "closeMenu": "Menü schließen"
   },
   "hero": {
-    "badge": "Ihr Unternehmens-KI-Agent — souverän und ergebnisorientiert",
+    "badge": "Ihr maßgeschneidertes KI-Team — souverän und ergebnisorientiert",
     "title": "Die KI, die handelt",
-    "titleHighlight": "und Ihre Teams befreit",
-    "subtitle": "Ein KI-Agent für Ihr Unternehmen: er informiert oder schlägt nicht nur vor — er führt aus, liefert und berichtet zurück. Ihre Mitarbeiter konzentrieren sich auf das Wesentliche: schaffen, entscheiden, verbinden.",
+    "titleHighlight": "an der Seite jedes Mitarbeiters",
+    "subtitle": "Ein maßgeschneidertes KI-Team, das Ihrem Unternehmen und jedem einzelnen Mitarbeiter zur Seite steht. Es informiert oder schlägt nicht nur vor — es führt aus, liefert und berichtet zurück. Ihre Mitarbeiter konzentrieren sich auf das Wesentliche: schaffen, entscheiden, verbinden.",
     "cta": "Lernen Sie unser Team kennen",
     "ctaSecondary": "Entdecken Sie unsere Vision"
   },
@@ -38,22 +38,23 @@
     "badge": "Unsere Daseinsberechtigung",
     "title": "Was, wenn KI",
     "titleHighlight": "endlich vom Reden zum Handeln käme?",
-    "intro": "Man hat uns KIs verkauft, die reden. Wir bauen Agenten, die handeln. Ein diskreter KI-Agent im Herzen Ihres Unternehmens, der wiederkehrende Aufgaben Ende-zu-Ende übernimmt, damit jedem das Wertvollste zurückgegeben wird: Zeit und Klarheit.",
+    "intro": "Man hat uns KIs verkauft, die reden. Wir bauen KI-Teams, die handeln. Ein maßgeschneidertes KI-Team im Herzen Ihres Unternehmens, im Dienst jedes Mitarbeiters, das wiederkehrende Aufgaben Ende-zu-Ende übernimmt, damit jedem das Wertvollste zurückgegeben wird: Zeit und Klarheit.",
     "chapterLabel": "Kapitel",
     "chapter1": {
-      "title": "Ein KI-Agent im Dienst Ihres Geschäfts",
-      "body": "Kein anonymer Chatbot. Ein Agent, der Ihr Handwerk, Ihre Prozesse und Ihre Werkzeuge kennt — und der ausführt. Er bereitet vor, löst aus, schließt ab — und überlässt die Schlüsselentscheidung immer dem Menschen. Eine Intelligenz für Ergebnisse, nicht für Demos."
+      "title": "Ein KI-Team im Dienst jedes Mitarbeiters",
+      "body": "Kein anonymer Chatbot. Ein Team spezialisierter Agenten, das Ihr Handwerk, Ihre Prozesse und Ihre Werkzeuge kennt — und das ausführt. Jeder Mitarbeiter bekommt seine eigenen KI-Teamkollegen: sie bereiten vor, lösen aus, schließen ab — und überlassen die Schlüsselentscheidung immer dem Menschen. Eine Intelligenz für Ergebnisse, nicht für Demos."
     },
     "chapter2": {
       "title": "Der Mensch im Zentrum des Wertes",
-      "body": "Während der Agent tut, was er am besten kann — ausführen, rechnen, strukturieren, liefern — gewinnen Ihre Teams zurück, was sie am besten können: denken, schaffen, Kunden begleiten. Die Wertschöpfungskette wird wieder zutiefst menschlich."
+      "body": "Während das KI-Team tut, was es am besten kann — ausführen, rechnen, strukturieren, liefern — gewinnen Ihre Mitarbeiter zurück, was sie am besten können: denken, schaffen, Kunden begleiten. Die Wertschöpfungskette wird wieder zutiefst menschlich."
     },
     "chapter3": {
       "title": "Die Kontrolle über die Zeit zurückgewinnen",
-      "body": "Zeit ist die einzige Ressource, die wir nicht herstellen können. Unsere KI-Agenten führen Ihre Abläufe rund um die Uhr aus, verfolgen jede Aktion und geben Ihnen volle Transparenz darüber, was erledigt wird — für schnellere, bessere und ruhigere Entscheidungen."
+      "body": "Zeit ist die einzige Ressource, die wir nicht herstellen können. Ihre KI-Teams führen Ihre Abläufe rund um die Uhr aus, verfolgen jede Aktion und geben Ihnen volle Transparenz darüber, was erledigt wird — für schnellere, bessere und ruhigere Entscheidungen."
     },
-    "quote": "Unsere Überzeugung: Die beste KI ist nicht die, die mit Worten beeindruckt, sondern die, die konkrete Ergebnisse liefert — und Ihre Teams stolzer auf das macht, was sie schaffen.",
+    "quote": "Unsere Überzeugung: Die beste KI ist nicht die, die mit Worten beeindruckt, sondern ein maßgeschneidertes Team, das konkrete Ergebnisse an der Seite jedes Einzelnen liefert — und Ihre Mitarbeiter stolzer auf das macht, was sie schaffen.",
     "beliefs": [
+      "Ein eigenes KI-Team für jeden Mitarbeiter",
       "Handlung und Ergebnis vor Demonstration",
       "Der Mensch behält die Kontrolle über Schlüsselentscheidungen",
       "Gewonnene Zeit wird zurückgegeben, nicht konfisziert"
