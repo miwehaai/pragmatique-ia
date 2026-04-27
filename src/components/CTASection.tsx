@@ -1,29 +1,17 @@
-import { Suspense, lazy } from "react";
 import { Button } from "@/components/ui/button";
 import { Mail, ArrowRight, Rocket } from "lucide-react";
 import ContactForm from "./ContactForm";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { Card3D } from "@/components/three/Card3D";
-import { use3DPerf } from "@/hooks/use3DPerf";
-
-const AmbientScene = lazy(() => import("@/components/three/AmbientScene").then(m => ({ default: m.AmbientScene })));
 
 const CTASection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.2 });
   const { t } = useLanguage();
-  const { skip3D } = use3DPerf();
 
   return (
     <section id="contact" className="py-24 relative overflow-hidden">
-      {/* 3D Ambient layer — skipped on mobile/reduced-motion */}
-      {!skip3D && (
-        <div className="absolute inset-0 opacity-50 pointer-events-none">
-          <Suspense fallback={null}>
-            <AmbientScene variant="icosahedron" />
-          </Suspense>
-        </div>
-      )}
+
 
       {/* Glow accents */}
       <div className="absolute inset-0 pointer-events-none">
