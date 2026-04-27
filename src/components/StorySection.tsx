@@ -42,7 +42,7 @@ const StorySection = () => {
       {!skip3D && (
         <div className="absolute inset-0 opacity-20 pointer-events-none">
           <Suspense fallback={null}>
-            <AmbientScene variant="sphere" />
+            <AmbientScene variant="icosahedron" />
           </Suspense>
         </div>
       )}
