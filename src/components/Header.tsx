@@ -97,7 +97,7 @@ const Header = () => {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-background/98 md:bg-background/95 backdrop-blur-lg md:backdrop-blur-md border-b border-border/50">
+    <header className="fixed top-0 left-0 right-0 z-50 bg-background/95 md:bg-background/85 backdrop-blur-lg md:backdrop-blur-xl border-b border-border/70 shadow-[0_1px_0_0_hsl(var(--border)/0.4),0_4px_20px_-12px_hsl(222_40%_11%/0.08)]">
       <div className="container mx-auto px-4 py-4">
         <nav className="flex items-center justify-between">
           {/* Logo */}
