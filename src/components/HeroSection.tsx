@@ -2,10 +2,28 @@ import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useEffect, useState } from "react";
+
+const HERO_TAGLINES = [
+  "Votre équipe IA sur mesure, souveraine et orientée résultat",
+  "L'IA qui exécute, livre et rend compte — pas qui suggère",
+  "Des agents IA dédiés à chaque collaborateur de votre société",
+  "Souveraineté, sécurité et impact mesurable dès la première semaine",
+  "Cabinet de conseil IA pour PME & ETI — France Num & BPI",
+  "Automatisez l'opérationnel, libérez la création et la décision",
+];
 
 const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
+  const [taglineIndex, setTaglineIndex] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setTaglineIndex((i) => (i + 1) % HERO_TAGLINES.length);
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, []);
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
@@ -17,14 +35,28 @@ const HeroSection = () => {
 
       <div ref={ref} className="container mx-auto px-4 relative z-10 pointer-events-none">
         <div className="max-w-4xl mx-auto text-center">
-          {/* Badge */}
+          {/* Badge — carrousel d'accroches */}
           <div
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 backdrop-blur-md mb-8 transition-all duration-reveal pointer-events-auto ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 backdrop-blur-md mb-8 transition-all duration-reveal pointer-events-auto overflow-hidden max-w-[92vw] ${
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
             }`}
+            aria-live="polite"
           >
-            <Sparkles className="w-4 h-4 text-primary animate-pulse" />
-            <span className="text-sm font-medium text-primary">{t('hero.badge')}</span>
+            <Sparkles className="w-4 h-4 text-primary animate-pulse shrink-0" />
+            <div className="relative h-5 flex-1 min-w-0">
+              {HERO_TAGLINES.map((line, i) => (
+                <span
+                  key={i}
+                  className={`absolute inset-0 flex items-center justify-center whitespace-nowrap text-sm font-medium text-primary transition-all duration-700 ease-out ${
+                    i === taglineIndex
+                      ? "opacity-100 translate-y-0"
+                      : "opacity-0 translate-y-3 pointer-events-none"
+                  }`}
+                >
+                  {line}
+                </span>
+              ))}
+            </div>
           </div>
 
           {/* Main Heading */}
