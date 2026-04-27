@@ -33,15 +33,7 @@ const StorySection = () => {
 
   return (
     <section id="story" className="py-28 relative overflow-hidden">
-      {/* Soft ambient layer */}
-      {!skip3D && (
-        <div className="absolute inset-0 opacity-20 pointer-events-none">
-          <Suspense fallback={null}>
-            <AmbientScene variant="icosahedron" />
-          </Suspense>
-        </div>
-      )}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_hsl(var(--primary)/0.08),_transparent_60%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_hsl(var(--primary)/0.06),_transparent_60%)] pointer-events-none" />
 
       <div className="container mx-auto px-4 relative z-10">
         {/* Intro */}
