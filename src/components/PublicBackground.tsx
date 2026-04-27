@@ -113,6 +113,8 @@ const PublicBackground = () => {
   useEffect(() => {
     if (!active) return;
     return onAmbientPulse((v) => {
+      // In "Jarvis discret" idle mode, suppress temporary ambient pulses entirely.
+      if (idleRef.current) return;
       setPulseValue(v);
       setPulseKey((k) => k + 1);
     });
