@@ -134,6 +134,9 @@
     background-size: 200% 100%;
     background-position: 0% 50%;
     animation: text-gradient-shift 8s ease-in-out infinite;
+  }
+
+  .dark .text-gradient {
     filter: drop-shadow(0 0 18px hsl(var(--primary) / 0.35));
   }
 
