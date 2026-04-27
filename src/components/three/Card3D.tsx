@@ -2,6 +2,7 @@ import { useRef, useState, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { use3DPerf } from "@/hooks/use3DPerf";
 import { MOTION_CONFIG } from "@/config/motion";
+import { pulseAmbient } from "@/lib/ambientPulse";
 
 interface Card3DProps {
   children: ReactNode;
@@ -31,6 +32,11 @@ export const Card3D = ({ children, className, intensity = MOTION_CONFIG.tiltInte
     );
   };
 
+  const handleEnter = () => {
+    if (tiltDisabled) return;
+    pulseAmbient("soft");
+  };
+
   const handleLeave = () => {
     if (tiltDisabled) return;
     setTransform("perspective(1000px) rotateY(0deg) rotateX(0deg) translateZ(0px)");
@@ -39,6 +45,7 @@ export const Card3D = ({ children, className, intensity = MOTION_CONFIG.tiltInte
   return (
     <div
       ref={ref}
+      onMouseEnter={handleEnter}
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
       style={{
