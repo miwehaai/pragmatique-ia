@@ -112,7 +112,7 @@ const Header = () => {
             </span>
           </Link>
 
-          {/* Desktop Navigation — menu déroulant compact */}
+          {/* Desktop Navigation — uniquement menu déroulant + langue + thème */}
           <div className="hidden md:flex items-center gap-3 lg:gap-4">
             <NavigationMenu>
               <NavigationMenuList>
@@ -121,7 +121,7 @@ const Header = () => {
                     Menu
                   </NavigationMenuTrigger>
                   <NavigationMenuContent>
-                    <div className="grid grid-cols-2 gap-4 p-4 w-[480px]">
+                    <div className="grid grid-cols-2 gap-4 p-4 w-[520px]">
                       <div>
                         <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Découvrir
@@ -138,6 +138,26 @@ const Header = () => {
                           {resourcesGroup.map(renderMenuEntry)}
                         </ul>
                       </div>
+                      <div className="col-span-2 border-t border-border/50 pt-3 mt-1">
+                        <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Actions
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 px-1">
+                          <ContactForm
+                            trigger={
+                              <Button className="w-full glow-sm">{t('common.contactUs')}</Button>
+                            }
+                          />
+                          <NavigationMenuLink asChild>
+                            <Link to="/auth?redirect=portail" onClick={handleLinkClick}>
+                              <Button variant="outline" className="w-full gap-2">
+                                <LogIn size={16} />
+                                {t('common.clientArea')}
+                              </Button>
+                            </Link>
+                          </NavigationMenuLink>
+                        </div>
+                      </div>
                     </div>
                   </NavigationMenuContent>
                 </NavigationMenuItem>
@@ -146,15 +166,6 @@ const Header = () => {
 
             <LanguageSwitcher variant="minimal" />
             <ThemeToggle />
-            <ContactForm
-              trigger={<Button className="glow-sm">{t('common.contactUs')}</Button>}
-            />
-            <Link to="/auth?redirect=portail">
-              <Button variant="outline" size="sm" className="gap-2">
-                <LogIn size={16} />
-                {t('common.clientArea')}
-              </Button>
-            </Link>
           </div>
 
           {/* Mobile Menu Button */}
