@@ -78,7 +78,7 @@ export async function syncAgentToDeployments(
     const deploymentIds = deployments.map(d => d.id);
     const { error: updateError } = await supabase
       .from("agent_deployments")
-      .update(updateData)
+      .update(updateData as any)
       .in("id", deploymentIds);
 
     if (updateError) {
@@ -149,7 +149,7 @@ export async function syncCrewToDeployments(
     const deploymentIds = deployments.map(d => d.id);
     const { error: updateError } = await supabase
       .from("crew_deployments")
-      .update(updateData)
+      .update(updateData as any)
       .in("id", deploymentIds);
 
     if (updateError) {

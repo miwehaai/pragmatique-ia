@@ -251,7 +251,7 @@ export function AIAgentDesignerDialog({
   });
   
   const scrollRef = useRef<HTMLDivElement>(null);
-  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startTimeRef = useRef<number>(0);
 
   // Voice to text hook (ElevenLabs)

@@ -81,7 +81,7 @@ export function ClientTeamChatDialog({
   const [executionStatus, setExecutionStatus] = useState<"idle" | "running" | "completed" | "failed">("idle");
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startTimeRef = useRef<number>(0);
 
   // Voice to text hook

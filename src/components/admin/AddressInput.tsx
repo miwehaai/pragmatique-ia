@@ -32,7 +32,7 @@ export function AddressInput({ value, onChange }: AddressInputProps) {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [coordinates, setCoordinates] = useState<[number, number] | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const debounceRef = useRef<NodeJS.Timeout>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   // Close suggestions when clicking outside
