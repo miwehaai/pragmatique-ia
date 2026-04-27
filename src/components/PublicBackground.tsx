@@ -131,7 +131,8 @@ const PublicBackground = () => {
         entries.forEach((entry) => {
           if (entry.isIntersecting && !seen.has(entry.target)) {
             seen.add(entry.target);
-            pulseAmbient("soft");
+            // Skip the scroll-driven flash if user is idle
+            if (!idleRef.current) pulseAmbient("soft");
           }
         });
       },
