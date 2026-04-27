@@ -14,6 +14,9 @@ const HUD_COLOR = "#22d3ee";
 const HUD_DEEP = "#0ea5e9";
 const HUD_SOFT = "#67e8f9";
 
+// Shared mouse state shape used across all scene components
+export type MouseState = { x: number; y: number; vx: number; vy: number; click: number };
+
 // Camera that aggressively follows the cursor for a strong parallax/dolly effect
 const CursorCamera = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: number; vx: number; vy: number; click: number }> }) => {
   const { camera } = useThree();
@@ -145,19 +148,21 @@ const RadarSweep = ({ radius = 2.4 }: { radius?: number }) => {
 // ---------------------------------------------------------------------
 // Central reactor core — pulsing sphere + inner glow
 // ---------------------------------------------------------------------
-const ReactorCore = ({ mouse }: { mouse: React.MutableRefObject<{ x: number; y: number }> }) => {
+const ReactorCore = ({ mouse }: { mouse: React.MutableRefObject<MouseState> }) => {
   const ref = useRef<THREE.Mesh>(null);
   const innerRef = useRef<THREE.Mesh>(null);
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    const pulse = 1 + Math.sin(t * 2) * 0.06;
+    const click = mouse.current.click;
+    const speed = Math.hypot(mouse.current.vx, mouse.current.vy);
+    const pulse = 1 + Math.sin(t * 2) * 0.06 + click * 0.3 + speed * 0.4;
     if (ref.current) {
       ref.current.scale.setScalar(pulse);
     }
     if (innerRef.current) {
-      const i = 1 + Math.sin(t * 3) * 0.18;
+      const i = 1 + Math.sin(t * 3) * 0.18 + click * 0.4;
       innerRef.current.scale.setScalar(i);
-      (innerRef.current.material as THREE.MeshBasicMaterial).opacity = 0.35 + Math.sin(t * 3) * 0.15;
+      (innerRef.current.material as THREE.MeshBasicMaterial).opacity = 0.35 + Math.sin(t * 3) * 0.15 + click * 0.3;
     }
   });
   return (
