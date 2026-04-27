@@ -15,10 +15,13 @@ const OsezIASection = () => {
   const { skip3D } = use3DPerf();
 
   return (
-    <section className="py-20 bg-secondary/30 relative overflow-hidden">
+    <section className="py-20 relative overflow-hidden">
+      {/* Subtle tint — preserves global 3D backdrop */}
+      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-secondary/15 to-transparent pointer-events-none" />
+
       {/* 3D Ambient layer — skipped on mobile/reduced-motion */}
       {!skip3D && (
-        <div className="absolute inset-0 opacity-30 pointer-events-none">
+        <div className="absolute inset-0 opacity-25 pointer-events-none">
           <Suspense fallback={null}>
             <AmbientScene variant="icosahedron" />
           </Suspense>
