@@ -420,8 +420,13 @@ interface HeroSceneProps {
 }
 
 export const HeroScene = ({ mouseRef }: HeroSceneProps) => {
+  // Re-mount the Canvas when the theme changes so all baked-in material colors
+  // (passed as initial props to <meshBasicMaterial>) refresh with the new palette.
+  const palette = useThemePalette();
+  const isDark = palette === DARK_PALETTE;
   return (
     <Canvas
+      key={isDark ? "dark" : "light"}
       dpr={[1, 2]}
       camera={{ position: [0, 0, 6.5], fov: 55 }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
@@ -429,9 +434,9 @@ export const HeroScene = ({ mouseRef }: HeroSceneProps) => {
       <Suspense fallback={null}>
         <CursorCamera mouse={mouseRef} />
 
-        <ambientLight intensity={0.6} />
-        <pointLight position={[0, 0, 4]} intensity={1.4} color={ThemeContext.current.HUD_COLOR} />
-        <pointLight position={[6, 4, -4]} intensity={0.5} color={ThemeContext.current.HUD_DEEP} />
+        <ambientLight intensity={isDark ? 0.6 : 0.4} />
+        <pointLight position={[0, 0, 4]} intensity={1.4 * palette.intensity} color={palette.HUD_COLOR} />
+        <pointLight position={[6, 4, -4]} intensity={0.5 * palette.intensity} color={palette.HUD_DEEP} />
 
         <Starfield count={900} />
         <FloorGrid />
