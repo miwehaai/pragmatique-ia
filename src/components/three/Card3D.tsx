@@ -1,5 +1,6 @@
 import { useRef, useState, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { use3DPerf } from "@/hooks/use3DPerf";
 
 interface Card3DProps {
   children: ReactNode;
@@ -9,13 +10,16 @@ interface Card3DProps {
 
 /**
  * 3D tilt card — uses pointer position to apply CSS perspective rotation.
- * Pure CSS 3D transforms, no WebGL.
+ * Pure CSS 3D transforms, no WebGL. Disabled on touch/mobile/reduced-motion.
  */
 export const Card3D = ({ children, className, intensity = 12 }: Card3DProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const [transform, setTransform] = useState("");
+  const { isMobile, reducedMotion } = use3DPerf();
+  const tiltDisabled = isMobile || reducedMotion;
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (tiltDisabled) return;
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -27,6 +31,7 @@ export const Card3D = ({ children, className, intensity = 12 }: Card3DProps) => 
   };
 
   const handleLeave = () => {
+    if (tiltDisabled) return;
     setTransform("perspective(1000px) rotateY(0deg) rotateX(0deg) translateZ(0px)");
   };
 

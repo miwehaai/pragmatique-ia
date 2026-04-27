@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { use3DPerf } from "@/hooks/use3DPerf";
 
 /**
  * Returns a translateY offset based on scroll position relative to the element.
