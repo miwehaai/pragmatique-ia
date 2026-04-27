@@ -147,7 +147,6 @@ const JarvisCursor = () => {
           zIndex: 10000,
           opacity: 0,
           transition: "opacity 200ms ease",
-          mixBlendMode: "screen",
           willChange: "transform, opacity",
         }}
       />
