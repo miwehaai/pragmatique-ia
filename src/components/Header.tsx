@@ -30,6 +30,7 @@ const Header = () => {
   }, [isMenuOpen]);
 
   const navLinks = [
+    { label: t('common.story'), href: "/#story" },
     { label: t('common.services'), href: "/#services" },
     { label: t('common.promise'), href: "/#promesse" },
     { label: t('common.osezIA'), href: "/osez-ia", isRoute: true },

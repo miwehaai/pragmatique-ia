@@ -2,6 +2,7 @@
   "common": {
     "services": "Servicios",
     "promise": "Promesa",
+    "story": "Visión",
     "osezIA": "Atrévete con IA",
     "faq": "FAQ",
     "contact": "Contacto",
@@ -26,12 +27,37 @@
     "closeMenu": "Cerrar menú"
   },
   "hero": {
-    "badge": "IA Soberana para empresas",
-    "title": "Transforme su empresa con",
-    "titleHighlight": "Inteligencia Artificial",
-    "subtitle": "Acompañamos a pymes, empresas medianas y despachos profesionales en la integración de IA soberana. Resultados medibles desde las primeras semanas.",
-    "cta": "Transforme su empresa",
-    "ctaSecondary": "Descubra nuestros servicios"
+    "badge": "Su Jarvis empresarial, soberano y a medida",
+    "title": "La IA que hace a",
+    "titleHighlight": "sus equipos irremplazables",
+    "subtitle": "Imagine un Jarvis dedicado a su empresa: un copiloto silencioso que se encarga del ruido, para que sus colaboradores se concentren en lo que realmente importa: crear, decidir, conectar.",
+    "cta": "Conozca a nuestro equipo",
+    "ctaSecondary": "Descubra nuestra visión"
+  },
+  "story": {
+    "badge": "Nuestra razón de ser",
+    "title": "¿Y si la IA",
+    "titleHighlight": "devolviera lo humano al humano?",
+    "intro": "Nos vendieron una IA que reemplaza. Creemos en una IA que libera. Un Jarvis discreto, en el corazón de su empresa, que absorbe lo repetitivo para devolver a cada uno el bien más preciado: su tiempo y su lucidez.",
+    "chapterLabel": "Capítulo",
+    "chapter1": {
+      "title": "Un Jarvis al servicio de su casa",
+      "body": "No es un chatbot anónimo. Es un asistente que conoce su oficio, sus procesos, su cultura. Prepara, propone, ejecuta — y siempre deja la decisión al humano. Una inteligencia que se aparta para servir mejor."
+    },
+    "chapter2": {
+      "title": "El humano, en el centro del valor",
+      "body": "Mientras la máquina hace lo que mejor sabe — repetir, calcular, estructurar — sus equipos recuperan lo que mejor saben: pensar, crear, cuidar al cliente. La cadena de valor se vuelve profundamente humana."
+    },
+    "chapter3": {
+      "title": "Recuperar el control del tiempo",
+      "body": "El tiempo es el único recurso que no se fabrica. Nuestros agentes IA orquestan sus operaciones 24/7, trazan cada acción y le devuelven visibilidad total — para decidir más rápido, mejor y con tranquilidad."
+    },
+    "quote": "Nuestra convicción: la mejor IA no es la que impresiona, es la que se olvida — porque hace la vida más sencilla y a sus equipos más orgullosos de lo que producen.",
+    "beliefs": [
+      "Soberanía antes que rendimiento",
+      "El humano mantiene el mando",
+      "El tiempo ganado se devuelve, no se confisca"
+    ]
   },
   "services": {
     "title": "Nuestros",

@@ -2,6 +2,7 @@
   "common": {
     "services": "Dienstleistungen",
     "promise": "Versprechen",
+    "story": "Vision",
     "osezIA": "Wagen Sie KI",
     "faq": "FAQ",
     "contact": "Kontakt",
@@ -26,12 +27,37 @@
     "closeMenu": "Menü schließen"
   },
   "hero": {
-    "badge": "Souveräne KI für Unternehmen",
-    "title": "Transformieren Sie Ihr Unternehmen mit",
-    "titleHighlight": "Künstlicher Intelligenz",
-    "subtitle": "Wir begleiten KMU, mittelständische Unternehmen und Beratungsfirmen bei der Integration souveräner KI. Messbare Ergebnisse ab den ersten Wochen.",
-    "cta": "Transformieren Sie Ihr Unternehmen",
-    "ctaSecondary": "Entdecken Sie unsere Dienste"
+    "badge": "Ihr Unternehmens-Jarvis — souverän und maßgeschneidert",
+    "title": "Die KI, die",
+    "titleHighlight": "Ihre Teams unersetzlich macht",
+    "subtitle": "Stellen Sie sich einen Jarvis vor, der Ihrem Unternehmen gewidmet ist: ein stiller Copilot, der den Lärm übernimmt, damit Ihre Mitarbeiter sich auf das Wesentliche konzentrieren — schaffen, entscheiden, verbinden.",
+    "cta": "Lernen Sie unser Team kennen",
+    "ctaSecondary": "Entdecken Sie unsere Vision"
+  },
+  "story": {
+    "badge": "Unsere Daseinsberechtigung",
+    "title": "Was, wenn KI",
+    "titleHighlight": "den Menschen zurückgibt?",
+    "intro": "Man hat uns eine KI verkauft, die ersetzt. Wir glauben an eine KI, die befreit. Ein diskreter Jarvis im Herzen Ihres Unternehmens, der das Wiederkehrende absorbiert, damit jedem das Wertvollste zurückgegeben wird: Zeit und Klarheit.",
+    "chapterLabel": "Kapitel",
+    "chapter1": {
+      "title": "Ein Jarvis im Dienst Ihres Hauses",
+      "body": "Kein anonymer Chatbot. Ein Assistent, der Ihr Handwerk, Ihre Prozesse, Ihre Kultur kennt. Er bereitet vor, schlägt vor, führt aus — und überlässt die Entscheidung immer dem Menschen. Eine Intelligenz, die zurücktritt, um besser zu dienen."
+    },
+    "chapter2": {
+      "title": "Der Mensch im Zentrum des Wertes",
+      "body": "Während die Maschine tut, was sie am besten kann — wiederholen, rechnen, strukturieren — gewinnen Ihre Teams zurück, was sie am besten können: denken, schaffen, Kunden begleiten. Die Wertschöpfungskette wird wieder zutiefst menschlich."
+    },
+    "chapter3": {
+      "title": "Die Kontrolle über die Zeit zurückgewinnen",
+      "body": "Zeit ist die einzige Ressource, die wir nicht herstellen können. Unsere KI-Agenten orchestrieren Ihre Abläufe rund um die Uhr, verfolgen jede Aktion und geben Ihnen volle Transparenz — für schnellere, bessere und ruhigere Entscheidungen."
+    },
+    "quote": "Unsere Überzeugung: Die beste KI ist nicht die, die beeindruckt, sondern die, die man vergisst — weil sie das Leben einfacher macht und Ihre Teams stolzer auf das, was sie schaffen.",
+    "beliefs": [
+      "Souveränität vor Leistung",
+      "Der Mensch behält die Kontrolle",
+      "Gewonnene Zeit wird zurückgegeben, nicht konfisziert"
+    ]
   },
   "services": {
     "title": "Unsere",

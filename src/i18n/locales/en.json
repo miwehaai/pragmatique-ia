@@ -2,6 +2,7 @@
   "common": {
     "services": "Services",
     "promise": "Promise",
+    "story": "Vision",
     "osezIA": "Dare AI",
     "faq": "FAQ",
     "contact": "Contact",
@@ -26,12 +27,37 @@
     "closeMenu": "Close menu"
   },
   "hero": {
-    "badge": "Sovereign AI for businesses",
-    "title": "Transform your business with",
-    "titleHighlight": "Artificial Intelligence",
-    "subtitle": "We support SMEs, mid-sized companies and professional firms in integrating sovereign AI. Measurable results from the first weeks.",
-    "cta": "Transform your business",
-    "ctaSecondary": "Discover our services"
+    "badge": "Your enterprise Jarvis — sovereign and tailored",
+    "title": "The AI that makes",
+    "titleHighlight": "your teams irreplaceable",
+    "subtitle": "Imagine a Jarvis dedicated to your company: a silent copilot that handles the noise, so your people can focus on what truly matters — creating, deciding, connecting.",
+    "cta": "Meet our team",
+    "ctaSecondary": "Discover our vision"
+  },
+  "story": {
+    "badge": "Why we exist",
+    "title": "What if AI",
+    "titleHighlight": "gave humans back to humans?",
+    "intro": "We were sold an AI that replaces. We believe in an AI that liberates. A discreet Jarvis, placed at the heart of your company, absorbing the repetitive so that everyone gets back the most precious asset: their time and their clarity.",
+    "chapterLabel": "Chapter",
+    "chapter1": {
+      "title": "A Jarvis at the service of your house",
+      "body": "Not an anonymous chatbot. An assistant that knows your trade, your processes, your culture. It prepares, proposes, executes — and always leaves the decision to a human. An intelligence that steps back to serve better."
+    },
+    "chapter2": {
+      "title": "Humans, at the center of value",
+      "body": "While machines do what they do best — repeat, calculate, structure — your teams reclaim what they do best: think, create, care for the customer. The value chain becomes deeply human again."
+    },
+    "chapter3": {
+      "title": "Take back control of time",
+      "body": "Time is the one resource we cannot manufacture. Our AI agents orchestrate your operations 24/7, trace every action, and give you total visibility — so you can decide faster, better, and with peace of mind."
+    },
+    "quote": "Our belief: the best AI is not the one that impresses, it's the one you forget — because it makes life simpler, and your teams prouder of what they produce.",
+    "beliefs": [
+      "Sovereignty before performance",
+      "Humans stay in control",
+      "Time saved is given back, not confiscated"
+    ]
   },
   "services": {
     "title": "Our",
