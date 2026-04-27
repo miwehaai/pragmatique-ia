@@ -8,8 +8,13 @@ import { use3DPerf } from "@/hooks/use3DPerf";
 export const useParallax = (speed: number = 0.3) => {
   const ref = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState(0);
+  const { skip3D } = use3DPerf();
 
   useEffect(() => {
+    if (skip3D) {
+      setOffset(0);
+      return;
+    }
     let frame = 0;
     const handleScroll = () => {
       cancelAnimationFrame(frame);
@@ -17,7 +22,6 @@ export const useParallax = (speed: number = 0.3) => {
         if (!ref.current) return;
         const rect = ref.current.getBoundingClientRect();
         const viewportH = window.innerHeight;
-        // Element center distance from viewport center, normalized
         const center = rect.top + rect.height / 2;
         const distance = center - viewportH / 2;
         setOffset(-distance * speed);
@@ -29,7 +33,7 @@ export const useParallax = (speed: number = 0.3) => {
       window.removeEventListener("scroll", handleScroll);
       cancelAnimationFrame(frame);
     };
-  }, [speed]);
+  }, [speed, skip3D]);
 
   return { ref, offset };
 };
