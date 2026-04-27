@@ -33,12 +33,30 @@ const PublicBackground = () => {
   const active = !skip3D && !isPrivate;
 
   // Cursor tracking — feeds the HeroScene Jarvis HUD (parallax + tilt + click pulse)
+  // Also drives "Jarvis discret": idle = no mouse movement for IDLE_MS.
   useEffect(() => {
     if (!active) return;
     let lastX = 0;
     let lastY = 0;
     let lastT = performance.now();
     const amp = calm ? 0.35 : 1;
+    const IDLE_MS = calm ? 1500 : 2500;
+
+    let idleTimer: number | undefined;
+    const markActive = () => {
+      if (idleRef.current) {
+        idleRef.current = false;
+        setIdle(false);
+      }
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        idleRef.current = true;
+        setIdle(true);
+        setPulseValue(0);
+        mouseRef.current.vx = 0;
+        mouseRef.current.vy = 0;
+      }, IDLE_MS);
+    };
 
     const handleMove = (e: MouseEvent) => {
       const nx = ((e.clientX / window.innerWidth) * 2 - 1) * amp;
@@ -56,11 +74,13 @@ const PublicBackground = () => {
       lastX = nx;
       lastY = ny;
       lastT = now;
+      markActive();
     };
 
     const handleClick = () => {
       if (calm) return;
       mouseRef.current.click = 1;
+      markActive();
       const decay = () => {
         mouseRef.current.click *= 0.9;
         if (mouseRef.current.click > 0.01) requestAnimationFrame(decay);
@@ -77,12 +97,15 @@ const PublicBackground = () => {
     };
     raf = requestAnimationFrame(decayLoop);
 
+    markActive();
+
     window.addEventListener("mousemove", handleMove);
     window.addEventListener("mousedown", handleClick);
     return () => {
       window.removeEventListener("mousemove", handleMove);
       window.removeEventListener("mousedown", handleClick);
       cancelAnimationFrame(raf);
+      window.clearTimeout(idleTimer);
     };
   }, [active, calm]);
 
