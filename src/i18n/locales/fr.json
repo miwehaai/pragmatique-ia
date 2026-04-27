@@ -27,35 +27,35 @@
     "closeMenu": "Fermer le menu"
   },
   "hero": {
-    "badge": "Votre Jarvis d'entreprise, souverain et sur mesure",
-    "title": "L'IA qui rend",
-    "titleHighlight": "vos équipes irremplaçables",
-    "subtitle": "Imaginez un Jarvis dédié à votre société : un copilote silencieux qui s'occupe du bruit, pour que vos collaborateurs se concentrent sur ce qui compte vraiment — créer, décider, échanger.",
+    "badge": "Votre agent IA d'entreprise, souverain et orienté résultat",
+    "title": "L'IA qui agit",
+    "titleHighlight": "et libère vos équipes",
+    "subtitle": "Un agent IA dédié à votre société : il ne se contente pas d'informer ou de suggérer — il exécute, livre et rend compte. Vos collaborateurs se concentrent sur ce qui compte : créer, décider, échanger.",
     "cta": "Rencontrer notre équipe",
     "ctaSecondary": "Découvrir notre vision"
   },
   "story": {
     "badge": "Notre raison d'être",
     "title": "Et si l'IA",
-    "titleHighlight": "rendait l'humain à l'humain ?",
-    "intro": "On nous a vendu une IA qui remplace. Nous croyons en une IA qui libère. Un Jarvis discret, posé au cœur de votre entreprise, qui absorbe les tâches répétitives pour rendre à chacun le bien le plus précieux : son temps et sa lucidité.",
+    "titleHighlight": "passait enfin à l'action ?",
+    "intro": "On nous a vendu des IA qui parlent. Nous construisons des agents qui agissent. Un agent IA discret, posé au cœur de votre entreprise, qui prend en charge les tâches répétitives de bout en bout et restitue à chacun le bien le plus précieux : son temps et sa lucidité.",
     "chapterLabel": "Chapitre",
     "chapter1": {
-      "title": "Un Jarvis au service de votre maison",
-      "body": "Pas un chatbot anonyme. Un assistant qui connaît votre métier, vos process, votre culture. Il prépare, propose, exécute — et laisse toujours la décision à l'humain. Une intelligence qui s'efface pour mieux servir."
+      "title": "Un agent IA au service de votre métier",
+      "body": "Pas un chatbot anonyme. Un agent qui connaît votre métier, vos process, vos outils — et qui exécute. Il prépare, déclenche, finalise — et laisse toujours la décision clé à l'humain. Une intelligence orientée résultat, pas démonstration."
     },
     "chapter2": {
       "title": "L'humain, au centre de la valeur",
-      "body": "Pendant que la machine fait ce qu'elle fait le mieux — répéter, calculer, structurer — vos équipes retrouvent ce qu'elles font le mieux : penser, créer, prendre soin du client. La chaîne de valeur redevient profondément humaine."
+      "body": "Pendant que l'agent fait ce qu'il fait le mieux — exécuter, calculer, structurer, livrer — vos équipes retrouvent ce qu'elles font le mieux : penser, créer, prendre soin du client. La chaîne de valeur redevient profondément humaine."
     },
     "chapter3": {
       "title": "Reprendre le contrôle du temps",
-      "body": "Le temps est la seule ressource qu'on ne fabrique pas. Nos agents IA orchestrent vos opérations 24/7, tracent chaque action, et vous rendent une visibilité totale sur ce qui se passe — pour décider plus vite, plus juste, plus serein."
+      "body": "Le temps est la seule ressource qu'on ne fabrique pas. Nos agents IA exécutent vos opérations 24/7, tracent chaque action, et vous rendent une visibilité totale sur ce qui est fait — pour décider plus vite, plus juste, plus serein."
     },
-    "quote": "Notre conviction : la meilleure IA n'est pas celle qui impressionne, c'est celle qu'on oublie parce qu'elle nous rend la vie plus simple — et nos équipes plus fières de ce qu'elles produisent.",
+    "quote": "Notre conviction : la meilleure IA n'est pas celle qui impressionne par ses mots, c'est celle qui livre des résultats concrets — et rend vos équipes plus fières de ce qu'elles produisent.",
     "beliefs": [
-      "Souveraineté avant performance",
-      "L'humain garde la main",
+      "Action et résultat avant démonstration",
+      "L'humain garde la main sur les décisions clés",
       "Le temps gagné est rendu, pas confisqué"
     ]
   },
