@@ -142,6 +142,39 @@ const PublicBackground = () => {
     return () => io.disconnect();
   }, [active, pathname]);
 
+  // Smoothly drive the backdrop opacity from scroll position + idle state
+  // via a CSS variable, so we never re-render on scroll (no jank, no jitter).
+  useEffect(() => {
+    if (!active) return;
+    const el = wrapRef.current;
+    if (!el) return;
+
+    let raf = 0;
+    let current = idleRef.current ? 0.22 : 0.55;
+    el.style.setProperty("--jarvis-opacity", String(current));
+
+    const computeTarget = () => {
+      const doc = document.documentElement;
+      const scrollMax = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const t = Math.min(1, Math.max(0, window.scrollY / scrollMax));
+      // Top of page: full presence. Deeper sections: more discreet for readability.
+      // 0.55 -> 0.28 across the scroll range, then 0.18 when fully idle.
+      const base = 0.55 - t * 0.27;
+      return idleRef.current ? Math.min(base, 0.18) : base;
+    };
+
+    const tick = () => {
+      const target = computeTarget();
+      // Critically-damped easing — subtle, no jolts
+      current += (target - current) * 0.06;
+      el.style.setProperty("--jarvis-opacity", current.toFixed(3));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(raf);
+  }, [active]);
+
   if (isPrivate) return null;
 
   // Fallback (mobile / reduced-motion): static gradient halos, no WebGL
