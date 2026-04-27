@@ -35,14 +35,28 @@ const HeroSection = () => {
 
       <div ref={ref} className="container mx-auto px-4 relative z-10 pointer-events-none">
         <div className="max-w-4xl mx-auto text-center">
-          {/* Badge */}
+          {/* Badge — carrousel d'accroches */}
           <div
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 backdrop-blur-md mb-8 transition-all duration-reveal pointer-events-auto ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 backdrop-blur-md mb-8 transition-all duration-reveal pointer-events-auto overflow-hidden max-w-[92vw] ${
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
             }`}
+            aria-live="polite"
           >
-            <Sparkles className="w-4 h-4 text-primary animate-pulse" />
-            <span className="text-sm font-medium text-primary">{t('hero.badge')}</span>
+            <Sparkles className="w-4 h-4 text-primary animate-pulse shrink-0" />
+            <div className="relative h-5 flex-1 min-w-0">
+              {HERO_TAGLINES.map((line, i) => (
+                <span
+                  key={i}
+                  className={`absolute inset-0 flex items-center justify-center whitespace-nowrap text-sm font-medium text-primary transition-all duration-700 ease-out ${
+                    i === taglineIndex
+                      ? "opacity-100 translate-y-0"
+                      : "opacity-0 translate-y-3 pointer-events-none"
+                  }`}
+                >
+                  {line}
+                </span>
+              ))}
+            </div>
           </div>
 
           {/* Main Heading */}
