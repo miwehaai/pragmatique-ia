@@ -1,19 +1,14 @@
-import { Suspense, lazy } from "react";
 import { Check, Clock, Target, TrendingUp } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { Card3D } from "@/components/three/Card3D";
 import { useParallax } from "@/hooks/useParallax";
-import { use3DPerf } from "@/hooks/use3DPerf";
-
-const AmbientScene = lazy(() => import("@/components/three/AmbientScene").then(m => ({ default: m.AmbientScene })));
 
 const PromiseSection = () => {
   const { ref: leftRef, isVisible: leftVisible } = useScrollAnimation();
   const { ref: rightRef, isVisible: rightVisible } = useScrollAnimation();
-  const { ref: parallaxRef, offset } = useParallax(0.15);
+  const { ref: parallaxRef } = useParallax(0.15);
   const { t, tArray } = useLanguage();
-  const { skip3D, reducedMotion } = use3DPerf();
 
   const promises = [
     { icon: Clock, titleKey: 'promise.fastResults.title', descriptionKey: 'promise.fastResults.description' },
@@ -25,17 +20,7 @@ const PromiseSection = () => {
 
   return (
     <section id="promesse" ref={parallaxRef} className="py-24 relative overflow-hidden">
-      {/* 3D Ambient layer with parallax — skipped on mobile/reduced-motion */}
-      {!skip3D && (
-        <div
-          className="absolute inset-0 opacity-30 pointer-events-none"
-          style={{ transform: reducedMotion ? undefined : `translateY(${offset}px)`, willChange: "transform" }}
-        >
-          <Suspense fallback={null}>
-            <AmbientScene variant="torus" />
-          </Suspense>
-        </div>
-      )}
+
 
       <div className="container mx-auto px-4 relative z-10">
         <div className="max-w-6xl mx-auto">

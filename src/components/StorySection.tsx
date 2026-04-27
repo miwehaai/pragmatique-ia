@@ -1,17 +1,12 @@
-import { Suspense, lazy } from "react";
 import { Heart, Clock, Sparkles, Quote } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
-import { use3DPerf } from "@/hooks/use3DPerf";
-
-const AmbientScene = lazy(() => import("@/components/three/AmbientScene").then(m => ({ default: m.AmbientScene })));
 
 const StorySection = () => {
   const { ref: introRef, isVisible: introVisible } = useScrollAnimation({ threshold: 0.15 });
   const { ref: chaptersRef, isVisible: chaptersVisible } = useScrollAnimation({ threshold: 0.1 });
   const { ref: quoteRef, isVisible: quoteVisible } = useScrollAnimation({ threshold: 0.2 });
   const { t, tArray } = useLanguage();
-  const { skip3D } = use3DPerf();
 
   const chapters = [
     {
@@ -38,15 +33,7 @@ const StorySection = () => {
 
   return (
     <section id="story" className="py-28 relative overflow-hidden">
-      {/* Soft ambient layer */}
-      {!skip3D && (
-        <div className="absolute inset-0 opacity-20 pointer-events-none">
-          <Suspense fallback={null}>
-            <AmbientScene variant="icosahedron" />
-          </Suspense>
-        </div>
-      )}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_hsl(var(--primary)/0.08),_transparent_60%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_hsl(var(--primary)/0.06),_transparent_60%)] pointer-events-none" />
 
       <div className="container mx-auto px-4 relative z-10">
         {/* Intro */}

@@ -1,18 +1,13 @@
-import { Suspense, lazy } from "react";
 import { Brain, Cog, GraduationCap, Shield } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { Card3D } from "@/components/three/Card3D";
-import { use3DPerf } from "@/hooks/use3DPerf";
-
-const AmbientScene = lazy(() => import("@/components/three/AmbientScene").then(m => ({ default: m.AmbientScene })));
 
 const ServicesSection = () => {
   const { ref: headerRef, isVisible: headerVisible } = useScrollAnimation();
   const { ref: cardsRef, isVisible: cardsVisible } = useScrollAnimation({ threshold: 0.05 });
   const { t, tArray } = useLanguage();
-  const { skip3D } = use3DPerf();
 
   const services = [
     { icon: Brain, titleKey: 'services.diagnostic.title', descriptionKey: 'services.diagnostic.description', featuresKey: 'services.diagnostic.features' },
@@ -23,17 +18,9 @@ const ServicesSection = () => {
 
   return (
     <section id="services" className="py-24 relative overflow-hidden">
-      {/* Subtle tint overlay — keeps the global 3D background visible behind content */}
+      {/* Subtle tint overlay — keeps the global Jarvis background visible */}
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-secondary/10 to-transparent pointer-events-none" />
 
-      {/* 3D Ambient layer — skipped on mobile/reduced-motion */}
-      {!skip3D && (
-        <div className="absolute inset-0 opacity-30 pointer-events-none">
-          <Suspense fallback={null}>
-            <AmbientScene variant="octahedron" />
-          </Suspense>
-        </div>
-      )}
 
       <div className="container mx-auto px-4 relative z-10">
         <div
