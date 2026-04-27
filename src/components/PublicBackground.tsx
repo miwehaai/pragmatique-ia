@@ -156,7 +156,7 @@ const PublicBackground = () => {
     // dark text on light background remains perfectly readable.
     const range = () =>
       isLight()
-        ? { top: 0.18, bottom: 0.08, idleCap: 0.06 }
+        ? { top: 0.45, bottom: 0.22, idleCap: 0.18 }
         : { top: 0.55, bottom: 0.28, idleCap: 0.18 };
 
     let current = idleRef.current ? range().idleCap : range().top;
