@@ -9,6 +9,7 @@ import { lazy, Suspense } from "react";
 import Index from "./pages/Index";
 import PublicBackground from "./components/PublicBackground";
 import AmbientPicker from "./components/AmbientPicker";
+import JarvisCursor from "./components/JarvisCursor";
 
 // Lazy loaded pages for better code splitting
 const OsezIA = lazy(() => import("./pages/OsezIA"));
@@ -104,6 +105,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <PublicBackground />
+        <JarvisCursor />
         <AmbientPicker />
         <Suspense fallback={<PageLoader />}>
           <Routes>
