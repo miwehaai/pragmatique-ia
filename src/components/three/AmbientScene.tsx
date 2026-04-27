@@ -73,7 +73,10 @@ interface AmbientSceneProps {
   particleCount?: number;
 }
 
-export const AmbientScene = ({ variant = "octahedron", particleCount = 500 }: AmbientSceneProps) => {
+export const AmbientScene = ({ variant = "octahedron", particleCount }: AmbientSceneProps) => {
+  // Apply global density multiplier when no explicit count is provided,
+  // otherwise scale the requested baseline by the same factor.
+  const finalCount = scaleParticles(particleCount ?? 500);
   return (
     <Canvas
       dpr={[1, 1.5]}
@@ -83,7 +86,7 @@ export const AmbientScene = ({ variant = "octahedron", particleCount = 500 }: Am
       <Suspense fallback={null}>
         <ambientLight intensity={0.3} />
         <pointLight position={[5, 5, 5]} intensity={0.8} color="#22d3ee" />
-        <AmbientParticles count={particleCount} />
+        <AmbientParticles count={finalCount} />
         <FloatingGeometry variant={variant} />
       </Suspense>
     </Canvas>
