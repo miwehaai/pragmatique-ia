@@ -11,7 +11,7 @@ const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
   const { skip3D } = use3DPerf();
-  const mouseRef = useRef({ x: 0, y: 0, vx: 0, vy: 0, click: 0 });
+  const mouseRef = useRef<{ x: number; y: number; vx: number; vy: number; click: number }>({ x: 0, y: 0, vx: 0, vy: 0, click: 0 });
 
   useEffect(() => {
     if (skip3D) return;
