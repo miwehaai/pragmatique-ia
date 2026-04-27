@@ -1,30 +1,29 @@
 import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
 import { useCalmMode } from "@/hooks/useCalmMode";
 
 /**
  * JarvisCursor — minimal holographic cursor reticle.
+ * - Replaces the native cursor on every page (public + private).
  * - A small bright dot tracks the cursor 1:1.
- * - A larger ring follows with easing (slight lag) and grows/warps on hover of interactive elements.
- * - Hidden on touch devices, on private routes, and in calm mode.
+ * - A larger ring follows with easing and grows/warps on hover of interactive elements.
+ * - Stays disabled on touch devices and in calm mode (native cursor preserved).
  * - Pointer-events: none so it never blocks clicks.
  */
-const PRIVATE_PREFIXES = ["/admin", "/portail", "/partenaire"];
 const INTERACTIVE_SELECTOR =
   'a, button, [role="button"], input, textarea, select, summary, label, [data-cursor="warp"]';
 
 const JarvisCursor = () => {
-  const { pathname } = useLocation();
   const [calm] = useCalmMode();
   const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
 
-  const isPrivate = PRIVATE_PREFIXES.some((p) => pathname.startsWith(p));
-
   useEffect(() => {
-    if (isPrivate || calm) return;
-    // Skip on coarse pointers (touch)
+    if (calm) return;
+    // Skip on coarse pointers (touch) — keep the native cursor
     if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) return;
+
+    // Hide the native cursor globally while the Jarvis cursor is mounted
+    document.documentElement.classList.add("jarvis-cursor-active");
 
     const dot = dotRef.current;
     const ring = ringRef.current;
