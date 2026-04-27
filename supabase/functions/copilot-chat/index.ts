@@ -1215,7 +1215,7 @@ async function verifyUserAccess(
 
 // Verify deployment access (check if the deployment is allowed to respond)
 // Miweha.ai internal client ID - bypass billing checks
-const IA_PARTNERS_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
+const MIWEHA_INTERNAL_CLIENT_ID = "c2ace102-ddbd-4910-9011-5ae98bba457e";
 
 async function verifyDeploymentAccess(
   supabase: AnySupabaseClient,
@@ -1247,7 +1247,7 @@ async function verifyDeploymentAccess(
 
   // Check client payment status if deployment has a client
   // BYPASS for Miweha.ai internal client - always active
-  if (deployment.client_id && deployment.client_id !== IA_PARTNERS_INTERNAL_CLIENT_ID) {
+  if (deployment.client_id && deployment.client_id !== MIWEHA_INTERNAL_CLIENT_ID) {
     const { data: client } = await supabase
       .from("clients")
       .select("id, nom_entreprise, statut, bloque_paiement, motif_blocage")

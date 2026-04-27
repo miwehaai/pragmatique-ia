@@ -1621,7 +1621,7 @@ const handler = async (req: Request): Promise<Response> => {
     
     const documentLabel = documentTypeLabels[documentData.documentType] || documentData.documentType;
     const documentIdentifier = documentData.documentNumber || documentData.recipientName.replace(/\s+/g, "_");
-    const filename = `IA_Partners_${documentLabel}_${documentIdentifier}.pdf`;
+    const filename = `Miweha_${documentLabel}_${documentIdentifier}.pdf`;
 
     console.log("PDF generated, sending email with attachment...");
 
