@@ -20,7 +20,7 @@ const OsezIASection = () => {
       {!skip3D && (
         <div className="absolute inset-0 opacity-30 pointer-events-none">
           <Suspense fallback={null}>
-            <AmbientScene variant="icosahedron" particleCount={300} />
+            <AmbientScene variant="icosahedron" particleCount={420} />
           </Suspense>
         </div>
       )}
@@ -30,7 +30,7 @@ const OsezIASection = () => {
           <div className="grid md:grid-cols-2 gap-10 items-center">
             <div
               ref={contentRef}
-              className={`transition-all duration-1000 ${
+              className={`transition-all duration-500 ${
                 contentVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
               }`}
             >
@@ -65,12 +65,12 @@ const OsezIASection = () => {
 
             <div
               ref={cardRef}
-              className={`relative transition-all duration-1000 delay-200 ${
+              className={`relative transition-all duration-500 delay-200 ${
                 cardVisible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-12 scale-95"
               }`}
               style={{ perspective: "1200px" }}
             >
-              <Card3D intensity={10}>
+              <Card3D intensity={25}>
                 <div className="bg-card/70 backdrop-blur-md border border-primary/20 rounded-2xl p-6 hover:border-primary/40 transition-all hover:glow-sm">
                   <div className="flex items-center gap-3 mb-4" style={{ transform: "translateZ(30px)" }}>
                     <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/20 to-accent/10 border border-primary/30 flex items-center justify-center">

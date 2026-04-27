@@ -12,7 +12,7 @@ interface Card3DProps {
  * 3D tilt card — uses pointer position to apply CSS perspective rotation.
  * Pure CSS 3D transforms, no WebGL. Disabled on touch/mobile/reduced-motion.
  */
-export const Card3D = ({ children, className, intensity = 12 }: Card3DProps) => {
+export const Card3D = ({ children, className, intensity = 25 }: Card3DProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const [transform, setTransform] = useState("");
   const { isMobile, reducedMotion } = use3DPerf();
