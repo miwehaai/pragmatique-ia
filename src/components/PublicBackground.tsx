@@ -192,10 +192,10 @@ const PublicBackground = () => {
     <div
       ref={wrapRef}
       className="fixed inset-0 -z-10 pointer-events-none"
-      // "Jarvis discret": fade the 3D backdrop further when the user is idle.
+      // Opacity is driven by a CSS variable updated each frame from scroll + idle state
+      // (see the rAF effect above). No re-renders on scroll.
       style={{
-        opacity: idle ? 0.22 : 0.55,
-        transition: "opacity 1200ms ease",
+        opacity: "var(--jarvis-opacity, 0.55)" as unknown as number,
       }}
     >
       <Suspense fallback={null}>
