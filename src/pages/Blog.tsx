@@ -60,7 +60,7 @@ export default function Blog() {
   return (
     <>
       <SEO 
-        title="Blog IA & Innovation | I-A Partners"
+        title="Blog IA & Innovation | Miweha.ai"
         description="Découvrez nos articles sur l'intelligence artificielle, l'automatisation et l'innovation pour les PME. Conseils pratiques et retours d'expérience."
       />
       <Header />

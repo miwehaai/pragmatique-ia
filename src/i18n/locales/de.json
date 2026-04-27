@@ -157,8 +157,8 @@
       "authorizedUsers": "Autorisierte Benutzer",
       "validUntil": "Gültig bis",
       "unlimited": "Unbegrenzt",
-      "projectsTooltip": "Gesamtzahl der KI-Projekte in Bearbeitung oder abgeschlossen mit AI-Partners",
-      "documentsTooltip": "Von AI-Partners geteilte Dokumente: Verträge, Liefergegenstände, Spezifikationen...",
+      "projectsTooltip": "Gesamtzahl der KI-Projekte in Bearbeitung oder abgeschlossen mit Miweha.ai",
+      "documentsTooltip": "Von Miweha.ai geteilte Dokumente: Verträge, Liefergegenstände, Spezifikationen...",
       "agentsTooltip": "KI-Assistenten zur Automatisierung Ihrer Geschäftsprozesse",
       "ticketsTooltip": "Technische Support-Anfragen oder Fragen in Bearbeitung"
     },

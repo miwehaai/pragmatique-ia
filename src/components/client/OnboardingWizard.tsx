@@ -47,7 +47,7 @@ const stepConfig: Record<string, {
   bienvenue: {
     icon: Sparkles,
     color: "text-amber-500",
-    description: "Découvrez les fonctionnalités de votre portail client AI-Partners.",
+    description: "Découvrez les fonctionnalités de votre portail client Miweha.ai.",
     action: "C'est parti !",
     path: "/portail",
   },
@@ -214,7 +214,7 @@ export function OnboardingWizard() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               <Rocket className="h-5 w-5 text-primary" />
-              Bienvenue sur AI-Partners
+              Bienvenue sur Miweha.ai
             </DialogTitle>
             <DialogDescription>
               Suivez ces étapes pour bien démarrer votre accompagnement IA.
@@ -345,7 +345,7 @@ export function OnboardingWizard() {
                             <div className="flex items-center gap-2">
                               <AlertCircle className="w-4 h-4 text-amber-500" />
                               <span className="text-sm font-medium text-amber-600">
-                                En attente du déploiement d'un agent IA par AI-Partners
+                                En attente du déploiement d'un agent IA par Miweha.ai
                               </span>
                             </div>
                             <p className="text-xs text-muted-foreground mt-1">

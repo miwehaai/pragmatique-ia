@@ -157,8 +157,8 @@
       "authorizedUsers": "Utilisateurs autorisés",
       "validUntil": "Valide jusqu'au",
       "unlimited": "Illimité",
-      "projectsTooltip": "Nombre total de projets IA en cours ou terminés avec AI-Partners",
-      "documentsTooltip": "Documents partagés par AI-Partners : contrats, livrables, spécifications...",
+      "projectsTooltip": "Nombre total de projets IA en cours ou terminés avec Miweha.ai",
+      "documentsTooltip": "Documents partagés par Miweha.ai : contrats, livrables, spécifications...",
       "agentsTooltip": "Assistants IA déployés pour automatiser vos processus métier",
       "ticketsTooltip": "Demandes de support technique ou questions en cours de traitement"
     },

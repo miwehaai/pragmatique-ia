@@ -109,7 +109,7 @@ export default function BlogPost() {
   return (
     <>
       <SEO
-        title={post.meta_title || `${post.titre} | Blog I-A Partners`}
+        title={post.meta_title || `${post.titre} | Blog Miweha.ai`}
         description={post.meta_description || post.extrait || ""}
         image={post.image_url || undefined}
       />

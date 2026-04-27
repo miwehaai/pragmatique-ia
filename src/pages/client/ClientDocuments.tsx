@@ -324,7 +324,7 @@ export default function ClientDocuments() {
         <SectionTitleWithHelp
           title="Documents"
           description="Gérez vos documents et justificatifs"
-          tooltip="Retrouvez ici les documents partagés par AI-Partners (contrats, livrables) et uploadez vos propres justificatifs pour validation."
+          tooltip="Retrouvez ici les documents partagés par Miweha.ai (contrats, livrables) et uploadez vos propres justificatifs pour validation."
         />
       </div>
 

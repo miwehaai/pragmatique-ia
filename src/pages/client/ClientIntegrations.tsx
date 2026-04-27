@@ -77,7 +77,7 @@ export default function ClientIntegrations() {
       <SectionTitleWithHelp
         title="Intégrations"
         description="Marketplace et intégrations activées"
-        tooltip="Découvrez les intégrations disponibles pour connecter vos outils métiers (CRM, ERP, messagerie...) à vos agents IA. Contactez AI-Partners pour activer une intégration."
+        tooltip="Découvrez les intégrations disponibles pour connecter vos outils métiers (CRM, ERP, messagerie...) à vos agents IA. Contactez Miweha.ai pour activer une intégration."
       />
 
       {/* Summary cards */}
@@ -186,7 +186,7 @@ export default function ClientIntegrations() {
                 <Settings className="h-12 w-12 text-muted-foreground mb-4" />
                 <h3 className="text-lg font-semibold mb-2">Aucune intégration active</h3>
                 <p className="text-muted-foreground text-center max-w-md">
-                  Contactez l'équipe AI-Partners pour activer des intégrations sur votre projet.
+                  Contactez l'équipe Miweha.ai pour activer des intégrations sur votre projet.
                 </p>
               </CardContent>
             </Card>
