@@ -18,52 +18,55 @@ const HeroSection = () => {
     {
       title: (
         <>
-          {t('hero.title')}{" "}
-          <span className="text-gradient inline-block">{t('hero.titleHighlight')}</span>
+          L'IA qui agit{" "}
+          <span className="text-gradient inline-block">aux côtés de chaque collaborateur</span>
         </>
       ),
-      subtitle: t('hero.subtitle'),
+      subtitle:
+        "Une équipe IA sur mesure, dédiée à votre société et au service de chaque collaborateur. Elle ne se contente pas d'informer ou de suggérer — elle exécute, livre et rend compte. Vos équipes se concentrent sur ce qui compte : créer, décider, échanger.",
     },
     {
       title: (
         <>
-          L'IA qui <span className="text-gradient inline-block">exécute</span>,
-          <br className="hidden sm:block" /> pas qui suggère
+          Votre équipe IA souveraine,{" "}
+          <span className="text-gradient inline-block">pensée pour votre métier</span>
         </>
       ),
       subtitle:
-        "Vos agents IA sur mesure prennent en charge l'opérationnel, livrent des résultats concrets et rendent compte. Vos équipes gardent la décision.",
+        "Des agents conçus avec vous, formés à vos process et hébergés en France. Ils s'intègrent à vos outils, respectent vos règles et travaillent comme un véritable membre de l'équipe — sans jamais exposer vos données.",
     },
     {
       title: (
         <>
-          Une équipe IA <span className="text-gradient inline-block">dédiée</span>
-          <br className="hidden sm:block" /> à votre société
+          Plus d'idées en l'air,{" "}
+          <span className="text-gradient inline-block">des livrables qui tombent</span>
         </>
       ),
       subtitle:
-        "Souveraine, sécurisée et formée à votre métier. Chaque collaborateur dispose de son agent pour automatiser l'invisible et libérer la création.",
+        "Là où les chatbots discutent, nos agents agissent. Ils prennent en charge l'opérationnel répétitif, produisent des livrables concrets et vous rendent compte chaque jour. Vos collaborateurs récupèrent du temps pour créer et décider.",
     },
     {
       title: (
         <>
-          Des résultats <span className="text-gradient inline-block">mesurables</span>
-          <br className="hidden sm:block" /> dès les premières semaines
+          De l'audit au déploiement,{" "}
+          <span className="text-gradient inline-block">un impact mesurable en quelques semaines</span>
         </>
       ),
       subtitle:
-        "Cabinet de conseil IA pour PME & ETI, partenaire France Num & BPI France. Audit, déploiement, formation — un impact business démontré.",
+        "Cabinet de conseil IA pour PME et ETI, partenaire France Num et BPI France, nous diagnostiquons vos cas d'usage, déployons vos agents et formons vos équipes. Pas de promesses floues : des KPI suivis et un retour sur investissement démontré.",
     },
     {
       title: (
         <>
-          Reprenez la main sur <span className="text-gradient inline-block">votre temps</span>
+          L'intelligence artificielle{" "}
+          <span className="text-gradient inline-block">au service des humains, pas l'inverse</span>
         </>
       ),
       subtitle:
-        "Pendant que vos agents IA traitent l'opérationnel 24/7, vos équipes se concentrent sur ce qui compte vraiment : créer, décider, échanger.",
+        "Nous croyons à une IA qui libère du temps plutôt qu'elle ne remplace. Vos agents prennent en charge les tâches invisibles, les rapports, les relances et les recherches — pour que vos équipes redeviennent disponibles pour ce qui a vraiment de la valeur.",
     },
   ];
+
 
   useEffect(() => {
     const id = window.setInterval(() => {
