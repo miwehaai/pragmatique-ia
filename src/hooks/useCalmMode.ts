@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const STORAGE_KEY = "ia-partners.calm-mode";
+const STORAGE_KEY = "miweha.calm-mode";
 const EVENT = "calm-mode-change";
 
 const read = (): boolean => {
