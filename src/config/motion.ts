@@ -29,3 +29,16 @@ export const revealDurationClass = (() => {
   );
   return `duration-${closest}`;
 })();
+
+/**
+ * Inject the global motion CSS variables onto :root so Tailwind utilities
+ * like `duration-reveal` resolve to MOTION_CONFIG values at runtime.
+ * Call once at app boot.
+ */
+export const installMotionTokens = () => {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.style.setProperty("--reveal-duration", `${MOTION_CONFIG.revealDurationMs}ms`);
+  root.style.setProperty("--tilt-intensity", String(MOTION_CONFIG.tiltIntensity));
+  root.style.setProperty("--particle-density", String(MOTION_CONFIG.particleDensity));
+};
