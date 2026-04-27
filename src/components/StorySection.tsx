@@ -1,17 +1,12 @@
-import { Suspense, lazy } from "react";
 import { Heart, Clock, Sparkles, Quote } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
-import { use3DPerf } from "@/hooks/use3DPerf";
-
-const AmbientScene = lazy(() => import("@/components/three/AmbientScene").then(m => ({ default: m.AmbientScene })));
 
 const StorySection = () => {
   const { ref: introRef, isVisible: introVisible } = useScrollAnimation({ threshold: 0.15 });
   const { ref: chaptersRef, isVisible: chaptersVisible } = useScrollAnimation({ threshold: 0.1 });
   const { ref: quoteRef, isVisible: quoteVisible } = useScrollAnimation({ threshold: 0.2 });
   const { t, tArray } = useLanguage();
-  const { skip3D } = use3DPerf();
 
   const chapters = [
     {
