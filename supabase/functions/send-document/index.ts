@@ -1640,7 +1640,7 @@ const handler = async (req: Request): Promise<Response> => {
           <div style="font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
             <div style="text-align: center; margin-bottom: 30px;">
               <div style="display: inline-block; background: #000; border-radius: 12px; padding: 15px 20px; border: 1px solid rgba(12, 197, 221, 0.4);">
-                <span style="font-family: Georgia, serif; color: #0cc5dd; font-size: 28px;">α<sup style="font-size: 12px; font-style: italic;">i</sup></span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 64 64" fill="none" role="img" aria-label="Miweha.ai" style="vertical-align: middle;"><g transform="translate(8 8)"><polygon points="24,0 48,24 24,48 0,24" fill="none" stroke="#0cc5dd" stroke-width="2.4"/><line x1="24" y1="0" x2="24" y2="48" stroke="#0cc5dd" stroke-width="1.2" opacity="0.7"/><line x1="0" y1="24" x2="48" y2="24" stroke="#0cc5dd" stroke-width="1.2" opacity="0.7"/><polygon points="24,8 40,24 24,40 8,24" fill="#0cc5dd" opacity="0.22"/></g></svg>
                 <span style="font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; color: #fff; font-size: 18px; margin-left: 8px;">Miweha.ai</span>
               </div>
             </div>
