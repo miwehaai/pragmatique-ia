@@ -2,15 +2,65 @@
 @tailwind components;
 @tailwind utilities;
 
-/* AI Agency - B2B Tech Theme
-   Dark, professional, futuristic with cyan/blue accents
+/* Miweha.ai — Soft Tech B2B Theme
+   Light by default (gris perle + indigo + menthe). Dark = original cyan/tech.
+   Tailwind darkMode is class-based: html.dark switches to the dark token set.
 */
 
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
 
 @layer base {
   :root {
-    /* Dark B2B Tech Theme */
+    /* ---------- LIGHT — Soft Tech (default) ---------- */
+    --background: 220 30% 98%;          /* #F7F8FB */
+    --foreground: 222 35% 12%;          /* #131826 */
+
+    --card: 0 0% 100%;                  /* #FFFFFF */
+    --card-foreground: 222 35% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 35% 12%;
+
+    --primary: 243 75% 59%;             /* #4F46E5 indigo */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 20% 94%;           /* #ECEFF5 */
+    --secondary-foreground: 222 35% 18%;
+
+    --muted: 220 20% 96%;               /* #F0F2F7 */
+    --muted-foreground: 220 12% 45%;
+
+    --accent: 160 84% 39%;              /* #10B981 menthe */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 75% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 18% 90%;              /* #DEE2EB */
+    --input: 220 18% 90%;
+    --ring: 243 75% 59%;
+
+    --radius: 0.75rem;
+
+    --sidebar-background: 220 25% 97%;
+    --sidebar-foreground: 222 30% 18%;
+    --sidebar-primary: 243 75% 59%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 20% 93%;
+    --sidebar-accent-foreground: 222 35% 18%;
+    --sidebar-border: 220 18% 88%;
+    --sidebar-ring: 243 75% 59%;
+
+    --glow-primary: 243 75% 59%;
+    --glow-accent: 160 84% 39%;
+    --gradient-start: 243 75% 59%;      /* indigo */
+    --gradient-end: 160 84% 45%;        /* menthe */
+
+    color-scheme: light;
+  }
+
+  .dark {
+    /* ---------- DARK — Cyan Tech (charte d'origine conservée) ---------- */
     --background: 220 20% 4%;
     --foreground: 210 20% 95%;
 
@@ -20,18 +70,15 @@
     --popover: 220 18% 8%;
     --popover-foreground: 210 20% 95%;
 
-    /* Primary: Cyan/Tech Blue */
     --primary: 190 90% 50%;
     --primary-foreground: 220 20% 4%;
 
-    /* Secondary: Muted blue-gray */
     --secondary: 215 20% 16%;
     --secondary-foreground: 210 20% 85%;
 
     --muted: 220 15% 12%;
     --muted-foreground: 215 15% 55%;
 
-    /* Accent: Electric blue */
     --accent: 200 100% 60%;
     --accent-foreground: 220 20% 4%;
 
@@ -42,9 +89,6 @@
     --input: 215 20% 18%;
     --ring: 190 90% 50%;
 
-    --radius: 0.75rem;
-
-    /* Sidebar */
     --sidebar-background: 220 18% 6%;
     --sidebar-foreground: 210 20% 90%;
     --sidebar-primary: 190 90% 50%;
@@ -54,41 +98,12 @@
     --sidebar-border: 215 20% 15%;
     --sidebar-ring: 190 90% 50%;
 
-    /* Custom tokens */
     --glow-primary: 190 90% 50%;
     --glow-accent: 200 100% 60%;
     --gradient-start: 190 90% 50%;
     --gradient-end: 200 100% 60%;
-  }
 
-  .dark {
-    --background: 220 20% 4%;
-    --foreground: 210 20% 95%;
-    --card: 220 18% 8%;
-    --card-foreground: 210 20% 95%;
-    --popover: 220 18% 8%;
-    --popover-foreground: 210 20% 95%;
-    --primary: 190 90% 50%;
-    --primary-foreground: 220 20% 4%;
-    --secondary: 215 20% 16%;
-    --secondary-foreground: 210 20% 85%;
-    --muted: 220 15% 12%;
-    --muted-foreground: 215 15% 55%;
-    --accent: 200 100% 60%;
-    --accent-foreground: 220 20% 4%;
-    --destructive: 0 70% 50%;
-    --destructive-foreground: 210 20% 98%;
-    --border: 215 20% 18%;
-    --input: 215 20% 18%;
-    --ring: 190 90% 50%;
-    --sidebar-background: 220 18% 6%;
-    --sidebar-foreground: 210 20% 90%;
-    --sidebar-primary: 190 90% 50%;
-    --sidebar-primary-foreground: 220 20% 4%;
-    --sidebar-accent: 215 20% 14%;
-    --sidebar-accent-foreground: 210 20% 90%;
-    --sidebar-border: 215 20% 15%;
-    --sidebar-ring: 190 90% 50%;
+    color-scheme: dark;
   }
 }
 
@@ -146,17 +161,17 @@
   }
 
   .logo-glow {
-    filter: drop-shadow(0 0 8px hsl(var(--glow-primary) / 0.6)) 
+    filter: drop-shadow(0 0 8px hsl(var(--glow-primary) / 0.6))
             drop-shadow(0 0 20px hsl(var(--glow-primary) / 0.3));
   }
 
   .logo-glow:hover {
-    filter: drop-shadow(0 0 12px hsl(var(--glow-primary) / 0.8)) 
+    filter: drop-shadow(0 0 12px hsl(var(--glow-primary) / 0.8))
             drop-shadow(0 0 30px hsl(var(--glow-primary) / 0.5));
   }
 }
 
-/* Ambient pulse — fades out a radial cyan flash. Re-mounted on each pulse via React key. */
+/* Ambient pulse — fades out a radial primary flash. Re-mounted on each pulse via React key. */
 @keyframes ambient-pulse-fade {
   0% { opacity: var(--start-opacity, 0.7); transform: scale(0.92); }
   60% { opacity: calc(var(--start-opacity, 0.7) * 0.4); transform: scale(1.02); }
