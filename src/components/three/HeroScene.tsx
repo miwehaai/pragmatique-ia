@@ -1,6 +1,6 @@
 import { Suspense, useRef, useMemo } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Float, Points, PointMaterial, Text, Line } from "@react-three/drei";
+import { Float, Points, PointMaterial } from "@react-three/drei";
 import * as THREE from "three";
 
 /* ----------------------------------------------------------------------
