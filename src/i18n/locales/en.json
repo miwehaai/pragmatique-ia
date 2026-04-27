@@ -27,10 +27,10 @@
     "closeMenu": "Close menu"
   },
   "hero": {
-    "badge": "Your enterprise AI agent — sovereign and outcome-driven",
+    "badge": "Your tailored AI team — sovereign and outcome-driven",
     "title": "The AI that acts",
-    "titleHighlight": "and frees your teams",
-    "subtitle": "An AI agent dedicated to your company: it doesn't just inform or suggest — it executes, delivers, and reports back. Your people focus on what truly matters: creating, deciding, connecting.",
+    "titleHighlight": "alongside every team member",
+    "subtitle": "A tailored AI team dedicated to your company and to every single team member. It doesn't just inform or suggest — it executes, delivers, and reports back. Your people focus on what truly matters: creating, deciding, connecting.",
     "cta": "Meet our team",
     "ctaSecondary": "Discover our vision"
   },
@@ -38,22 +38,23 @@
     "badge": "Why we exist",
     "title": "What if AI",
     "titleHighlight": "finally moved from talk to action?",
-    "intro": "We were sold AIs that talk. We build agents that act. A discreet AI agent, placed at the heart of your company, taking repetitive tasks end-to-end so that everyone gets back the most precious asset: their time and their clarity.",
+    "intro": "We were sold AIs that talk. We build AI teams that act. A tailored AI team, placed at the heart of your company and at the service of every team member, taking repetitive tasks end-to-end so that everyone gets back the most precious asset: their time and their clarity.",
     "chapterLabel": "Chapter",
     "chapter1": {
-      "title": "An AI agent at the service of your business",
-      "body": "Not an anonymous chatbot. An agent that knows your trade, your processes, your tools — and that executes. It prepares, triggers, finalizes — and always leaves the key decision to a human. An intelligence built for outcomes, not demos."
+      "title": "An AI team at the service of every team member",
+      "body": "Not an anonymous chatbot. A team of specialized agents that knows your trade, your processes, your tools — and that executes. Every team member gets their own AI teammates: they prepare, trigger, finalize — and always leave the key decision to a human. An intelligence built for outcomes, not demos."
     },
     "chapter2": {
       "title": "Humans, at the center of value",
-      "body": "While the agent does what it does best — execute, calculate, structure, deliver — your teams reclaim what they do best: think, create, care for the customer. The value chain becomes deeply human again."
+      "body": "While the AI team does what it does best — execute, calculate, structure, deliver — your people reclaim what they do best: think, create, care for the customer. The value chain becomes deeply human again."
     },
     "chapter3": {
       "title": "Take back control of time",
-      "body": "Time is the one resource we cannot manufacture. Our AI agents execute your operations 24/7, trace every action, and give you total visibility on what gets done — so you can decide faster, better, and with peace of mind."
+      "body": "Time is the one resource we cannot manufacture. Your AI teams execute your operations 24/7, trace every action, and give you total visibility on what gets done — so you can decide faster, better, and with peace of mind."
     },
-    "quote": "Our belief: the best AI is not the one that impresses with words, it's the one that delivers concrete results — and makes your teams prouder of what they produce.",
+    "quote": "Our belief: the best AI is not the one that impresses with words, it's a tailored team that delivers concrete results alongside each person — and makes your people prouder of what they produce.",
     "beliefs": [
+      "A dedicated AI team for every team member",
       "Action and outcomes before demonstration",
       "Humans stay in control of key decisions",
       "Time saved is given back, not confiscated"
