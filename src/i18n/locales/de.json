@@ -27,35 +27,35 @@
     "closeMenu": "Menü schließen"
   },
   "hero": {
-    "badge": "Ihr Unternehmens-Jarvis — souverän und maßgeschneidert",
-    "title": "Die KI, die",
-    "titleHighlight": "Ihre Teams unersetzlich macht",
-    "subtitle": "Stellen Sie sich einen Jarvis vor, der Ihrem Unternehmen gewidmet ist: ein stiller Copilot, der den Lärm übernimmt, damit Ihre Mitarbeiter sich auf das Wesentliche konzentrieren — schaffen, entscheiden, verbinden.",
+    "badge": "Ihr Unternehmens-KI-Agent — souverän und ergebnisorientiert",
+    "title": "Die KI, die handelt",
+    "titleHighlight": "und Ihre Teams befreit",
+    "subtitle": "Ein KI-Agent für Ihr Unternehmen: er informiert oder schlägt nicht nur vor — er führt aus, liefert und berichtet zurück. Ihre Mitarbeiter konzentrieren sich auf das Wesentliche: schaffen, entscheiden, verbinden.",
     "cta": "Lernen Sie unser Team kennen",
     "ctaSecondary": "Entdecken Sie unsere Vision"
   },
   "story": {
     "badge": "Unsere Daseinsberechtigung",
     "title": "Was, wenn KI",
-    "titleHighlight": "den Menschen zurückgibt?",
-    "intro": "Man hat uns eine KI verkauft, die ersetzt. Wir glauben an eine KI, die befreit. Ein diskreter Jarvis im Herzen Ihres Unternehmens, der das Wiederkehrende absorbiert, damit jedem das Wertvollste zurückgegeben wird: Zeit und Klarheit.",
+    "titleHighlight": "endlich vom Reden zum Handeln käme?",
+    "intro": "Man hat uns KIs verkauft, die reden. Wir bauen Agenten, die handeln. Ein diskreter KI-Agent im Herzen Ihres Unternehmens, der wiederkehrende Aufgaben Ende-zu-Ende übernimmt, damit jedem das Wertvollste zurückgegeben wird: Zeit und Klarheit.",
     "chapterLabel": "Kapitel",
     "chapter1": {
-      "title": "Ein Jarvis im Dienst Ihres Hauses",
-      "body": "Kein anonymer Chatbot. Ein Assistent, der Ihr Handwerk, Ihre Prozesse, Ihre Kultur kennt. Er bereitet vor, schlägt vor, führt aus — und überlässt die Entscheidung immer dem Menschen. Eine Intelligenz, die zurücktritt, um besser zu dienen."
+      "title": "Ein KI-Agent im Dienst Ihres Geschäfts",
+      "body": "Kein anonymer Chatbot. Ein Agent, der Ihr Handwerk, Ihre Prozesse und Ihre Werkzeuge kennt — und der ausführt. Er bereitet vor, löst aus, schließt ab — und überlässt die Schlüsselentscheidung immer dem Menschen. Eine Intelligenz für Ergebnisse, nicht für Demos."
     },
     "chapter2": {
       "title": "Der Mensch im Zentrum des Wertes",
-      "body": "Während die Maschine tut, was sie am besten kann — wiederholen, rechnen, strukturieren — gewinnen Ihre Teams zurück, was sie am besten können: denken, schaffen, Kunden begleiten. Die Wertschöpfungskette wird wieder zutiefst menschlich."
+      "body": "Während der Agent tut, was er am besten kann — ausführen, rechnen, strukturieren, liefern — gewinnen Ihre Teams zurück, was sie am besten können: denken, schaffen, Kunden begleiten. Die Wertschöpfungskette wird wieder zutiefst menschlich."
     },
     "chapter3": {
       "title": "Die Kontrolle über die Zeit zurückgewinnen",
-      "body": "Zeit ist die einzige Ressource, die wir nicht herstellen können. Unsere KI-Agenten orchestrieren Ihre Abläufe rund um die Uhr, verfolgen jede Aktion und geben Ihnen volle Transparenz — für schnellere, bessere und ruhigere Entscheidungen."
+      "body": "Zeit ist die einzige Ressource, die wir nicht herstellen können. Unsere KI-Agenten führen Ihre Abläufe rund um die Uhr aus, verfolgen jede Aktion und geben Ihnen volle Transparenz darüber, was erledigt wird — für schnellere, bessere und ruhigere Entscheidungen."
     },
-    "quote": "Unsere Überzeugung: Die beste KI ist nicht die, die beeindruckt, sondern die, die man vergisst — weil sie das Leben einfacher macht und Ihre Teams stolzer auf das, was sie schaffen.",
+    "quote": "Unsere Überzeugung: Die beste KI ist nicht die, die mit Worten beeindruckt, sondern die, die konkrete Ergebnisse liefert — und Ihre Teams stolzer auf das macht, was sie schaffen.",
     "beliefs": [
-      "Souveränität vor Leistung",
-      "Der Mensch behält die Kontrolle",
+      "Handlung und Ergebnis vor Demonstration",
+      "Der Mensch behält die Kontrolle über Schlüsselentscheidungen",
       "Gewonnene Zeit wird zurückgegeben, nicht konfisziert"
     ]
   },
