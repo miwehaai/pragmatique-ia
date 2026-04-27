@@ -4,26 +4,73 @@ import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useEffect, useState } from "react";
 
-const HERO_TAGLINES = [
-  "Votre équipe IA sur mesure, souveraine et orientée résultat",
-  "L'IA qui exécute, livre et rend compte — pas qui suggère",
-  "Des agents IA dédiés à chaque collaborateur de votre société",
-  "Souveraineté, sécurité et impact mesurable dès la première semaine",
-  "Cabinet de conseil IA pour PME & ETI — France Num & BPI",
-  "Automatisez l'opérationnel, libérez la création et la décision",
-];
+type HeroPitch = {
+  title: React.ReactNode;
+  subtitle: string;
+};
 
 const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
-  const [taglineIndex, setTaglineIndex] = useState(0);
+  const [pitchIndex, setPitchIndex] = useState(0);
+
+  const PITCHES: HeroPitch[] = [
+    {
+      title: (
+        <>
+          {t('hero.title')}{" "}
+          <span className="text-gradient inline-block">{t('hero.titleHighlight')}</span>
+        </>
+      ),
+      subtitle: t('hero.subtitle'),
+    },
+    {
+      title: (
+        <>
+          L'IA qui <span className="text-gradient inline-block">exécute</span>,
+          <br className="hidden sm:block" /> pas qui suggère
+        </>
+      ),
+      subtitle:
+        "Vos agents IA sur mesure prennent en charge l'opérationnel, livrent des résultats concrets et rendent compte. Vos équipes gardent la décision.",
+    },
+    {
+      title: (
+        <>
+          Une équipe IA <span className="text-gradient inline-block">dédiée</span>
+          <br className="hidden sm:block" /> à votre société
+        </>
+      ),
+      subtitle:
+        "Souveraine, sécurisée et formée à votre métier. Chaque collaborateur dispose de son agent pour automatiser l'invisible et libérer la création.",
+    },
+    {
+      title: (
+        <>
+          Des résultats <span className="text-gradient inline-block">mesurables</span>
+          <br className="hidden sm:block" /> dès les premières semaines
+        </>
+      ),
+      subtitle:
+        "Cabinet de conseil IA pour PME & ETI, partenaire France Num & BPI France. Audit, déploiement, formation — un impact business démontré.",
+    },
+    {
+      title: (
+        <>
+          Reprenez la main sur <span className="text-gradient inline-block">votre temps</span>
+        </>
+      ),
+      subtitle:
+        "Pendant que vos agents IA traitent l'opérationnel 24/7, vos équipes se concentrent sur ce qui compte vraiment : créer, décider, échanger.",
+    },
+  ];
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setTaglineIndex((i) => (i + 1) % HERO_TAGLINES.length);
-    }, 4000);
+      setPitchIndex((i) => (i + 1) % PITCHES.length);
+    }, 6000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [PITCHES.length]);
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
@@ -35,51 +82,51 @@ const HeroSection = () => {
 
       <div ref={ref} className="container mx-auto px-4 relative z-10 pointer-events-none">
         <div className="max-w-4xl mx-auto text-center">
-          {/* Badge — carrousel d'accroches */}
+          {/* Badge */}
           <div
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 backdrop-blur-md mb-8 transition-all duration-reveal pointer-events-auto overflow-hidden max-w-[92vw] ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 backdrop-blur-md mb-8 transition-all duration-reveal pointer-events-auto ${
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-primary animate-pulse" />
+            <span className="text-sm font-medium text-primary">{t('hero.badge')}</span>
+          </div>
+
+          {/* Carrousel d'accroches : titre + sous-titre */}
+          <div
+            key={pitchIndex}
+            className={`transition-all duration-reveal delay-100 ${
+              isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
             }`}
             aria-live="polite"
           >
-            <Sparkles className="w-4 h-4 text-primary animate-pulse shrink-0" />
-            <div className="relative h-5 flex-1 min-w-0">
-              {HERO_TAGLINES.map((line, i) => (
-                <span
-                  key={i}
-                  className={`absolute inset-0 flex items-center justify-center whitespace-nowrap text-sm font-medium text-primary transition-all duration-700 ease-out ${
-                    i === taglineIndex
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-3 pointer-events-none"
-                  }`}
-                >
-                  {line}
-                </span>
-              ))}
-            </div>
+            <h1
+              className="text-4xl md:text-6xl lg:text-7xl font-display font-bold leading-tight mb-6 animate-fade-in"
+              style={{ textShadow: "0 0 40px hsl(var(--primary) / 0.3)" }}
+            >
+              {PITCHES[pitchIndex].title}
+            </h1>
+
+            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed animate-fade-in">
+              {PITCHES[pitchIndex].subtitle}
+            </p>
           </div>
 
-          {/* Main Heading */}
-          <h1
-            className={`text-4xl md:text-6xl lg:text-7xl font-display font-bold leading-tight mb-6 transition-all duration-reveal delay-100 ${
-              isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-            }`}
-            style={{ textShadow: "0 0 40px hsl(var(--primary) / 0.3)" }}
-          >
-            {t('hero.title')}{" "}
-            <span className="text-gradient inline-block">
-              {t('hero.titleHighlight')}
-            </span>
-          </h1>
-
-          {/* Subtitle */}
-          <p
-            className={`text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed transition-all duration-reveal delay-200 ${
-              isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-            }`}
-          >
-            {t('hero.subtitle')}
-          </p>
+          {/* Indicateurs du carrousel */}
+          <div className="flex items-center justify-center gap-2 mb-8 pointer-events-auto">
+            {PITCHES.map((_, i) => (
+              <button
+                key={i}
+                onClick={() => setPitchIndex(i)}
+                aria-label={`Accroche ${i + 1}`}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  i === pitchIndex
+                    ? "w-8 bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                    : "w-1.5 bg-primary/30 hover:bg-primary/60"
+                }`}
+              />
+            ))}
+          </div>
 
           {/* CTA Buttons */}
           <div
