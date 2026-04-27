@@ -94,7 +94,7 @@ export function generatePDF(data: DocumentData): void {
       doc.setFontSize(20);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(COLORS.primary.r, COLORS.primary.g, COLORS.primary.b);
-      doc.text("αi", margin + 8, 28);
+      doc.text("M", margin + 8, 28);
     }
     
     // Company name
