@@ -21,6 +21,10 @@ const PublicBackground = () => {
   const pulseRef = useRef<HTMLDivElement>(null);
   const [pulseKey, setPulseKey] = useState(0);
   const [pulseValue, setPulseValue] = useState(0);
+  // "Jarvis discret" — true when the user has been idle (no mouse movement) for a few seconds.
+  // When idle, we fade the 3D backdrop further and suppress ambient pulses.
+  const [idle, setIdle] = useState(false);
+  const idleRef = useRef(false);
 
   // Shared cursor state powering the Jarvis HUD reactivity.
   const mouseRef = useRef<MouseState>({ x: 0, y: 0, vx: 0, vy: 0, click: 0 });
