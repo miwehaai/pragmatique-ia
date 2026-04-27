@@ -2,10 +2,28 @@ import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useEffect, useState } from "react";
+
+const HERO_TAGLINES = [
+  "Votre équipe IA sur mesure, souveraine et orientée résultat",
+  "L'IA qui exécute, livre et rend compte — pas qui suggère",
+  "Des agents IA dédiés à chaque collaborateur de votre société",
+  "Souveraineté, sécurité et impact mesurable dès la première semaine",
+  "Cabinet de conseil IA pour PME & ETI — France Num & BPI",
+  "Automatisez l'opérationnel, libérez la création et la décision",
+];
 
 const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
+  const [taglineIndex, setTaglineIndex] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setTaglineIndex((i) => (i + 1) % HERO_TAGLINES.length);
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, []);
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
