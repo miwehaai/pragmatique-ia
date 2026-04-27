@@ -82,6 +82,7 @@ const Header = () => {
               )
             ))}
             <LanguageSwitcher variant="minimal" />
+            <ThemeToggle />
             <ContactForm
               trigger={<Button className="glow-sm">{t('common.contactUs')}</Button>}
             />
