@@ -11,24 +11,24 @@ import * as THREE from "three";
 
 // Theme-aware palette. Updated whenever the `dark` class on <html> toggles.
 type Palette = {
-  ThemeContext.current.HUD_COLOR: string;
-  ThemeContext.current.HUD_DEEP: string;
-  ThemeContext.current.HUD_SOFT: string;
+  HUD_COLOR: string;
+  HUD_DEEP: string;
+  HUD_SOFT: string;
   // Global multiplier applied to opacities so the HUD stays readable on light bg
   intensity: number;
 };
 
 const DARK_PALETTE: Palette = {
-  ThemeContext.current.HUD_COLOR: "#22d3ee", // cyan-400
-  ThemeContext.current.HUD_DEEP: "#0ea5e9",  // sky-500
-  ThemeContext.current.HUD_SOFT: "#67e8f9",  // cyan-300
+  HUD_COLOR: "#22d3ee", // cyan-400
+  HUD_DEEP: "#0ea5e9",  // sky-500
+  HUD_SOFT: "#67e8f9",  // cyan-300
   intensity: 1,
 };
 
 const LIGHT_PALETTE: Palette = {
-  ThemeContext.current.HUD_COLOR: "#4f46e5", // indigo-600 (primary)
-  ThemeContext.current.HUD_DEEP: "#6366f1",  // indigo-500
-  ThemeContext.current.HUD_SOFT: "#10b981",  // mint / emerald-500 (accent)
+  HUD_COLOR: "#4f46e5", // indigo-600 (primary)
+  HUD_DEEP: "#6366f1",  // indigo-500
+  HUD_SOFT: "#10b981",  // mint / emerald-500 (accent)
   intensity: 0.55,      // softer on light bg
 };
 
