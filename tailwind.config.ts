@@ -63,7 +63,33 @@ export default {
           "accent-foreground": "hsl(var(--sidebar-accent-foreground))",
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
+        // Tech Light — variantes de surface stratifiées
+        surface: {
+          0: "hsl(var(--surface-0))",
+          1: "hsl(var(--surface-1))",
+          2: "hsl(var(--surface-2))",
+          3: "hsl(var(--surface-3))",
+          chrome: "hsl(var(--surface-chrome))",
+          sunken: "hsl(var(--surface-sunken))",
         },
+        // Tech Light — bordures hiérarchisées
+        hairline: "hsl(var(--foreground) / var(--alpha-hairline))",
+        "border-subtle": "hsl(var(--border-subtle))",
+        "border-strong": "hsl(var(--border-strong))",
+        "border-glow": "hsl(var(--border-glow))",
+        // Tech Light — accents futuristes
+        tech: {
+          grid: "hsl(var(--tech-grid))",
+          scanline: "hsl(var(--tech-scanline))",
+          halo: "hsl(var(--tech-halo))",
+          "halo-accent": "hsl(var(--tech-halo-accent))",
+        },
+      },
+      boxShadow: {
+        "e1": "var(--shadow-e1)",
+        "e2": "var(--shadow-e2)",
+        "e3": "var(--shadow-e3)",
+        "tech": "var(--shadow-tech)",
       },
       borderRadius: {
         lg: "var(--radius)",
