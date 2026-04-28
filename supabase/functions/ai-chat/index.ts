@@ -139,6 +139,13 @@ serve(async (req) => {
 
     const startTime = Date.now();
 
+    // Dynamic token control based on query complexity
+    // Public chatbot stays concise: cap output at 800 tokens regardless of complexity
+    const queryAnalysis = analyzeQueryComplexity(message, history.length);
+    const PUBLIC_CHAT_MAX_TOKENS = 800;
+    const maxOutputTokens = Math.min(queryAnalysis.suggestedOutputTokens, PUBLIC_CHAT_MAX_TOKENS);
+    console.log(`Query complexity: ${queryAnalysis.complexity}, max_tokens: ${maxOutputTokens} (capped from ${queryAnalysis.suggestedOutputTokens})`);
+
     // === PRIMARY: Lovable AI Gateway (Gemini 2.5 Pro — max power) ===
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (LOVABLE_API_KEY) {
@@ -159,18 +166,35 @@ serve(async (req) => {
             model: "google/gemini-2.5-pro",
             messages: gatewayMessages,
             stream: false,
+            max_tokens: maxOutputTokens,
+            temperature: 0.7,
           }),
         });
 
         if (gatewayResp.ok) {
           const gatewayData = await gatewayResp.json();
           const reply = gatewayData.choices?.[0]?.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
+          const usage = gatewayData.usage || {};
           const latencyMs = Date.now() - startTime;
-          console.log(`Lovable AI (gemini-2.5-pro) response in ${latencyMs}ms, reply length: ${reply.length}`);
+          console.log(
+            `Lovable AI (gemini-2.5-pro) ${latencyMs}ms | reply: ${reply.length} chars | ` +
+            `tokens in/out/total: ${usage.prompt_tokens ?? "?"}/${usage.completion_tokens ?? "?"}/${usage.total_tokens ?? "?"}`
+          );
 
           return new Response(JSON.stringify({
             reply,
-            _meta: { source: "lovable-ai", model: "google/gemini-2.5-pro", latencyMs }
+            _meta: {
+              source: "lovable-ai",
+              model: "google/gemini-2.5-pro",
+              latencyMs,
+              complexity: queryAnalysis.complexity,
+              maxOutputTokens,
+              usage: {
+                prompt_tokens: usage.prompt_tokens,
+                completion_tokens: usage.completion_tokens,
+                total_tokens: usage.total_tokens,
+              },
+            }
           }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         }
 
@@ -224,7 +248,6 @@ serve(async (req) => {
     const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
 
     try {
-      const queryAnalysis = analyzeQueryComplexity(message);
       const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
         method: "POST",
         headers: {
@@ -237,7 +260,7 @@ serve(async (req) => {
           stream: false,
           options: {
             temperature: 0.7,
-            num_predict: queryAnalysis.suggestedOutputTokens,
+            num_predict: maxOutputTokens,
             num_ctx: 32768,
           }
         }),
