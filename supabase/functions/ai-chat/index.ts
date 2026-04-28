@@ -137,45 +137,94 @@ serve(async (req) => {
     const { message, history } = validationResult.data;
     console.log(`Processing chat message (${message.length} chars), history: ${history.length} messages`);
 
-    // Get central Ollama configuration
+    const startTime = Date.now();
+
+    // === PRIMARY: Lovable AI Gateway (Gemini 2.5 Pro — max power) ===
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (LOVABLE_API_KEY) {
+      try {
+        const gatewayMessages = [
+          { role: "system", content: SYSTEM_PROMPT },
+          ...history.map(m => ({ role: m.role, content: m.content })),
+          { role: "user", content: message }
+        ];
+
+        const gatewayResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-pro",
+            messages: gatewayMessages,
+            stream: false,
+          }),
+        });
+
+        if (gatewayResp.ok) {
+          const gatewayData = await gatewayResp.json();
+          const reply = gatewayData.choices?.[0]?.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
+          const latencyMs = Date.now() - startTime;
+          console.log(`Lovable AI (gemini-2.5-pro) response in ${latencyMs}ms, reply length: ${reply.length}`);
+
+          return new Response(JSON.stringify({
+            reply,
+            _meta: { source: "lovable-ai", model: "google/gemini-2.5-pro", latencyMs }
+          }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+
+        if (gatewayResp.status === 429) {
+          return new Response(JSON.stringify({
+            error: "Rate limit",
+            reply: "Trop de requêtes vers l'IA. Merci de patienter quelques instants."
+          }), { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+        if (gatewayResp.status === 402) {
+          return new Response(JSON.stringify({
+            error: "Crédits IA épuisés",
+            reply: "Le service IA est temporairement saturé. Veuillez nous contacter via le formulaire."
+          }), { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+
+        const errText = await gatewayResp.text();
+        console.error(`Lovable AI gateway error ${gatewayResp.status}:`, errText);
+        // fall through to Ollama fallback
+      } catch (err: any) {
+        console.error("Lovable AI gateway exception, falling back to Ollama:", err.message);
+      }
+    } else {
+      console.warn("LOVABLE_API_KEY not configured, using Ollama only");
+    }
+
+    // === FALLBACK: Ollama central (legacy) ===
     const ollamaConfig = await getOllamaCentralConfig(supabase);
 
     if (!ollamaConfig || !ollamaConfig.enabled) {
-      console.error('Ollama central server not configured or disabled');
+      console.error('No AI backend available (Lovable AI failed and Ollama not configured)');
       return new Response(
-        JSON.stringify({ 
+        JSON.stringify({
           error: "Service IA non disponible",
-          reply: "Le service IA n'est pas configuré. Veuillez nous contacter directement via le formulaire de contact." 
+          reply: "Le service IA est temporairement indisponible. Veuillez nous contacter via le formulaire de contact."
         }),
         { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    console.log(`Using Ollama central server: ${ollamaConfig.endpoint} with model: ${ollamaConfig.model}`);
+    console.log(`Fallback to Ollama: ${ollamaConfig.endpoint} with model: ${ollamaConfig.model}`);
 
-    // Build messages for Ollama
     const ollamaMessages = [
       { role: "system", content: SYSTEM_PROMPT },
       ...history.map(m => ({ role: m.role, content: m.content })),
       { role: "user", content: message }
     ];
 
-    const startTime = Date.now();
-
-    // Get Ollama credentials for Basic authentication
     const OLLAMA_USER = Deno.env.get("OLLAMA_USER");
     const OLLAMA_PASSWORD = Deno.env.get("OLLAMA_PASSWORD");
     const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
-    console.log(`Using Ollama: ${ollamaConfig.endpoint}, model: ${ollamaConfig.model}, auth: ${basicAuth ? 'basic' : 'none'}`);
 
     try {
-      // Analyze complexity for dynamic OUTPUT token allocation
-      // CRITICAL: num_ctx (thinking/context) stays MAXIMIZED for deep reasoning
-      // Only num_predict (output length) is adjusted based on query complexity
       const queryAnalysis = analyzeQueryComplexity(message);
-      console.log(`Query complexity: ${queryAnalysis.complexity}, output_tokens: ${queryAnalysis.suggestedOutputTokens}, num_ctx: MAXIMIZED`);
-
-      // Call central Ollama server with Basic authentication
       const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
         method: "POST",
         headers: {
@@ -188,8 +237,8 @@ serve(async (req) => {
           stream: false,
           options: {
             temperature: 0.7,
-            num_predict: queryAnalysis.suggestedOutputTokens,  // Dynamic OUTPUT length
-            num_ctx: 32768,  // MAXIMIZED thinking/context - always full capacity
+            num_predict: queryAnalysis.suggestedOutputTokens,
+            num_ctx: 32768,
           }
         }),
       });
@@ -198,24 +247,11 @@ serve(async (req) => {
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error(`Ollama server error: ${response.status}`, errorText);
-        
-        // Handle authentication errors specifically
-        if (response.status === 401 || response.status === 403) {
-          console.error("Ollama authentication failed - check OLLAMA_PASSWORD secret");
-          return new Response(
-            JSON.stringify({ 
-              error: "Authentification Ollama échouée",
-              reply: "Le serveur IA refuse la connexion. Vérifiez la configuration d'authentification." 
-            }),
-            { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
-        
+        console.error(`Ollama fallback error ${response.status}:`, errorText);
         return new Response(
-          JSON.stringify({ 
-            error: "Serveur Ollama indisponible",
-            reply: "Le serveur IA est temporairement indisponible. Veuillez nous contacter directement via le formulaire de contact." 
+          JSON.stringify({
+            error: "Serveur IA indisponible",
+            reply: "Le service IA est temporairement indisponible. Veuillez nous contacter via le formulaire de contact."
           }),
           { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
@@ -223,27 +259,19 @@ serve(async (req) => {
 
       const data = await response.json();
       const reply = data.message?.content || "Désolé, je n'ai pas pu traiter votre demande.";
+      console.log(`Ollama fallback response in ${latencyMs}ms`);
 
-      console.log(`Ollama response received in ${latencyMs}ms, reply length: ${reply.length}`);
-
-      return new Response(JSON.stringify({ 
+      return new Response(JSON.stringify({
         reply,
-        _meta: {
-          source: "ollama",
-          model: ollamaConfig.model,
-          latencyMs,
-        }
-      }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+        _meta: { source: "ollama-fallback", model: ollamaConfig.model, latencyMs }
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
     } catch (fetchError: any) {
-      console.error("Failed to connect to Ollama server:", fetchError.message);
-      
+      console.error("Failed to connect to Ollama fallback:", fetchError.message);
       return new Response(
-        JSON.stringify({ 
-          error: "Impossible de joindre le serveur Ollama",
-          reply: "Le serveur IA est actuellement injoignable. Veuillez nous contacter directement via le formulaire de contact ou réessayer plus tard." 
+        JSON.stringify({
+          error: "Impossible de joindre le serveur IA",
+          reply: "Le service IA est actuellement injoignable. Veuillez nous contacter via le formulaire de contact."
         }),
         { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );

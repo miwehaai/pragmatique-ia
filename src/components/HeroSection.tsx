@@ -2,83 +2,145 @@ import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type HeroPitch = {
-  title: React.ReactNode;
+  prefix: string;
+  highlight: string;
+  suffix?: string;
   subtitle: string;
 };
+
+const PITCHES: HeroPitch[] = [
+  {
+    prefix: "L'IA qui agit ",
+    highlight: "aux côtés de chaque collaborateur",
+    subtitle:
+      "Une équipe IA sur mesure, dédiée à votre société et au service de chaque collaborateur. Elle ne se contente pas d'informer ou de suggérer — elle exécute, livre et rend compte. Vos équipes se concentrent sur ce qui compte : créer, décider, échanger.",
+  },
+  {
+    prefix: "Votre équipe IA souveraine, ",
+    highlight: "pensée pour votre métier",
+    subtitle:
+      "Des agents conçus avec vous, formés à vos process et hébergés en France. Ils s'intègrent à vos outils, respectent vos règles et travaillent comme un véritable membre de l'équipe — sans jamais exposer vos données.",
+  },
+  {
+    prefix: "Plus d'idées en l'air, ",
+    highlight: "des livrables qui tombent",
+    subtitle:
+      "Là où les chatbots discutent, nos agents agissent. Ils prennent en charge l'opérationnel répétitif, produisent des livrables concrets et vous rendent compte chaque jour. Vos collaborateurs récupèrent du temps pour créer et décider.",
+  },
+  {
+    prefix: "De l'audit au déploiement, ",
+    highlight: "un impact mesurable en quelques semaines",
+    subtitle:
+      "Cabinet de conseil IA pour PME et ETI, partenaire France Num et BPI France, nous diagnostiquons vos cas d'usage, déployons vos agents et formons vos équipes. Pas de promesses floues : des KPI suivis et un retour sur investissement démontré.",
+  },
+  {
+    prefix: "L'intelligence artificielle ",
+    highlight: "au service des humains, pas l'inverse",
+    subtitle:
+      "Nous croyons à une IA qui libère du temps plutôt qu'elle ne remplace. Vos agents prennent en charge les tâches invisibles, les rapports, les relances et les recherches — pour que vos équipes redeviennent disponibles pour ce qui a vraiment de la valeur.",
+  },
+];
+
+// Typewriter timings (ms)
+const TYPE_SPEED_MS = 28;
+const SUBTITLE_SPEED_MS = 12;
+const HOLD_AFTER_TYPED_MS = 4500;
+const ERASE_SPEED_MS = 14;
+const PAUSE_BEFORE_NEXT_MS = 350;
+
+type Phase = "typing-title" | "typing-subtitle" | "holding" | "erasing";
 
 const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
   const [pitchIndex, setPitchIndex] = useState(0);
+  const [titleTyped, setTitleTyped] = useState("");
+  const [subtitleTyped, setSubtitleTyped] = useState("");
+  const [phase, setPhase] = useState<Phase>("typing-title");
+  const timerRef = useRef<number | undefined>(undefined);
 
-  const PITCHES: HeroPitch[] = [
-    {
-      title: (
-        <>
-          L'IA qui agit{" "}
-          <span className="text-gradient inline-block">aux côtés de chaque collaborateur</span>
-        </>
-      ),
-      subtitle:
-        "Une équipe IA sur mesure, dédiée à votre société et au service de chaque collaborateur. Elle ne se contente pas d'informer ou de suggérer — elle exécute, livre et rend compte. Vos équipes se concentrent sur ce qui compte : créer, décider, échanger.",
-    },
-    {
-      title: (
-        <>
-          Votre équipe IA souveraine,{" "}
-          <span className="text-gradient inline-block">pensée pour votre métier</span>
-        </>
-      ),
-      subtitle:
-        "Des agents conçus avec vous, formés à vos process et hébergés en France. Ils s'intègrent à vos outils, respectent vos règles et travaillent comme un véritable membre de l'équipe — sans jamais exposer vos données.",
-    },
-    {
-      title: (
-        <>
-          Plus d'idées en l'air,{" "}
-          <span className="text-gradient inline-block">des livrables qui tombent</span>
-        </>
-      ),
-      subtitle:
-        "Là où les chatbots discutent, nos agents agissent. Ils prennent en charge l'opérationnel répétitif, produisent des livrables concrets et vous rendent compte chaque jour. Vos collaborateurs récupèrent du temps pour créer et décider.",
-    },
-    {
-      title: (
-        <>
-          De l'audit au déploiement,{" "}
-          <span className="text-gradient inline-block">un impact mesurable en quelques semaines</span>
-        </>
-      ),
-      subtitle:
-        "Cabinet de conseil IA pour PME et ETI, partenaire France Num et BPI France, nous diagnostiquons vos cas d'usage, déployons vos agents et formons vos équipes. Pas de promesses floues : des KPI suivis et un retour sur investissement démontré.",
-    },
-    {
-      title: (
-        <>
-          L'intelligence artificielle{" "}
-          <span className="text-gradient inline-block">au service des humains, pas l'inverse</span>
-        </>
-      ),
-      subtitle:
-        "Nous croyons à une IA qui libère du temps plutôt qu'elle ne remplace. Vos agents prennent en charge les tâches invisibles, les rapports, les relances et les recherches — pour que vos équipes redeviennent disponibles pour ce qui a vraiment de la valeur.",
-    },
-  ];
-
+  const currentPitch = PITCHES[pitchIndex];
+  const fullTitle = currentPitch.prefix + currentPitch.highlight + (currentPitch.suffix ?? "");
+  const fullSubtitle = currentPitch.subtitle;
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setPitchIndex((i) => (i + 1) % PITCHES.length);
-    }, 5000);
-    return () => window.clearInterval(id);
-  }, [PITCHES.length]);
+    window.clearTimeout(timerRef.current);
+
+    if (phase === "typing-title") {
+      if (titleTyped.length < fullTitle.length) {
+        timerRef.current = window.setTimeout(() => {
+          setTitleTyped(fullTitle.slice(0, titleTyped.length + 1));
+        }, TYPE_SPEED_MS);
+      } else {
+        setPhase("typing-subtitle");
+      }
+    } else if (phase === "typing-subtitle") {
+      if (subtitleTyped.length < fullSubtitle.length) {
+        timerRef.current = window.setTimeout(() => {
+          setSubtitleTyped(fullSubtitle.slice(0, subtitleTyped.length + 1));
+        }, SUBTITLE_SPEED_MS);
+      } else {
+        setPhase("holding");
+      }
+    } else if (phase === "holding") {
+      timerRef.current = window.setTimeout(() => setPhase("erasing"), HOLD_AFTER_TYPED_MS);
+    } else if (phase === "erasing") {
+      if (subtitleTyped.length > 0) {
+        timerRef.current = window.setTimeout(() => {
+          setSubtitleTyped(subtitleTyped.slice(0, Math.max(0, subtitleTyped.length - 3)));
+        }, ERASE_SPEED_MS);
+      } else if (titleTyped.length > 0) {
+        timerRef.current = window.setTimeout(() => {
+          setTitleTyped(titleTyped.slice(0, Math.max(0, titleTyped.length - 2)));
+        }, ERASE_SPEED_MS);
+      } else {
+        timerRef.current = window.setTimeout(() => {
+          setPitchIndex((i) => (i + 1) % PITCHES.length);
+          setPhase("typing-title");
+        }, PAUSE_BEFORE_NEXT_MS);
+      }
+    }
+
+    return () => window.clearTimeout(timerRef.current);
+  }, [phase, titleTyped, subtitleTyped, fullTitle, fullSubtitle]);
+
+  const jumpToPitch = (i: number) => {
+    if (i === pitchIndex) return;
+    window.clearTimeout(timerRef.current);
+    setPitchIndex(i);
+    setTitleTyped("");
+    setSubtitleTyped("");
+    setPhase("typing-title");
+  };
+
+  const renderTypedTitle = () => {
+    const prefixLen = currentPitch.prefix.length;
+    const highlightLen = currentPitch.highlight.length;
+    const typed = titleTyped;
+    const typedPrefix = typed.slice(0, Math.min(prefixLen, typed.length));
+    const typedHighlight =
+      typed.length > prefixLen
+        ? typed.slice(prefixLen, Math.min(prefixLen + highlightLen, typed.length))
+        : "";
+    const typedSuffix = typed.length > prefixLen + highlightLen ? typed.slice(prefixLen + highlightLen) : "";
+    return (
+      <>
+        {typedPrefix}
+        {typedHighlight && <span className="text-gradient inline-block">{typedHighlight}</span>}
+        {typedSuffix}
+      </>
+    );
+  };
+
+  const showTitleCaret = phase === "typing-title" || (phase === "erasing" && subtitleTyped.length === 0);
+  const showSubtitleCaret = phase === "typing-subtitle" || (phase === "erasing" && subtitleTyped.length > 0);
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
-      {/* The Jarvis 3D scene now lives in the global PublicBackground (fixed, persists on scroll). */}
-      {/* Local readability vignette only — no extra 3D layer here. */}
+      {/* Local readability vignette only — Jarvis 3D scene lives in PublicBackground. */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_45%,_hsl(var(--background)/0.35)_90%)] dark:bg-[radial-gradient(ellipse_at_center,_transparent_30%,_hsl(var(--background)/0.6)_85%)]" />
       </div>
@@ -92,26 +154,31 @@ const HeroSection = () => {
             }`}
           >
             <Sparkles className="w-4 h-4 text-primary animate-pulse" />
-            <span className="text-sm font-semibold text-primary">{t('hero.badge')}</span>
+            <span className="text-sm font-semibold text-primary">{t("hero.badge")}</span>
           </div>
 
-          {/* Carrousel d'accroches : titre + sous-titre */}
+          {/* Carrousel — effet machine à écrire */}
           <div
-            key={pitchIndex}
             className={`transition-all duration-reveal delay-100 ${
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
             }`}
             aria-live="polite"
           >
             <h1
-              className="text-[2.5rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.05] mb-8 animate-fade-in [text-wrap:balance] text-foreground"
+              className="text-[2.5rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.05] mb-8 [text-wrap:balance] text-foreground min-h-[3.6em]"
               style={{ letterSpacing: "-0.02em" }}
             >
-              {PITCHES[pitchIndex].title}
+              {renderTypedTitle()}
+              {showTitleCaret && (
+                <span className="inline-block w-[0.08em] h-[0.95em] align-[-0.1em] ml-1 bg-primary animate-blink-caret rounded-sm" />
+              )}
             </h1>
 
-            <p className="text-base sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] animate-fade-in [text-wrap:pretty]">
-              {PITCHES[pitchIndex].subtitle}
+            <p className="text-base sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[5em]">
+              {subtitleTyped}
+              {showSubtitleCaret && (
+                <span className="inline-block w-[0.08em] h-[1em] align-[-0.15em] ml-0.5 bg-primary/70 animate-blink-caret rounded-sm" />
+              )}
             </p>
           </div>
 
@@ -120,7 +187,7 @@ const HeroSection = () => {
             {PITCHES.map((_, i) => (
               <button
                 key={i}
-                onClick={() => setPitchIndex(i)}
+                onClick={() => jumpToPitch(i)}
                 aria-label={`Accroche ${i + 1}`}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
                   i === pitchIndex
@@ -139,13 +206,13 @@ const HeroSection = () => {
           >
             <a href="#contact" className="w-full sm:w-auto">
               <Button size="lg" className="w-full sm:w-auto glow-sm text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 hover:scale-105 transition-transform">
-                {t('hero.cta')}
+                {t("hero.cta")}
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
             </a>
             <a href="#services" className="w-full sm:w-auto">
               <Button variant="outline" size="lg" className="w-full sm:w-auto text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 border-primary/40 dark:border-primary/30 backdrop-blur-md bg-card/80 dark:bg-background/30 hover:bg-primary/5 dark:hover:bg-primary/10 hover:border-primary/60 hover:scale-105 transition-all">
-                {t('hero.ctaSecondary')}
+                {t("hero.ctaSecondary")}
               </Button>
             </a>
           </div>
