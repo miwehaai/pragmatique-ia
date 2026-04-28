@@ -175,20 +175,18 @@ const HeroSection = () => {
             aria-live="polite"
           >
             <h1
+              key={`title-${pitchIndex}-${phase}`}
               className="text-[2.5rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.05] mb-8 [text-wrap:balance] text-foreground min-h-[3.6em]"
               style={{ letterSpacing: "-0.02em" }}
             >
-              {renderTypedTitle()}
-              {showTitleCaret && (
-                <span className="inline-block w-[0.08em] h-[0.95em] align-[-0.1em] ml-1 bg-primary animate-blink-caret rounded-sm" />
-              )}
+              {renderTitle()}
             </h1>
 
-            <p className="text-base sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[5em]">
-              {subtitleTyped}
-              {showSubtitleCaret && (
-                <span className="inline-block w-[0.08em] h-[1em] align-[-0.15em] ml-0.5 bg-primary/70 animate-blink-caret rounded-sm" />
-              )}
+            <p
+              key={`sub-${pitchIndex}-${phase}`}
+              className="text-base sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[5em]"
+            >
+              {renderSubtitle()}
             </p>
           </div>
 
