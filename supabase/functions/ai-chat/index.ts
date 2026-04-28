@@ -248,7 +248,6 @@ serve(async (req) => {
     const basicAuth = OLLAMA_USER && OLLAMA_PASSWORD ? btoa(`${OLLAMA_USER}:${OLLAMA_PASSWORD}`) : null;
 
     try {
-      const queryAnalysis = analyzeQueryComplexity(message);
       const response = await fetch(`${ollamaConfig.endpoint}/api/chat`, {
         method: "POST",
         headers: {
@@ -261,7 +260,7 @@ serve(async (req) => {
           stream: false,
           options: {
             temperature: 0.7,
-            num_predict: queryAnalysis.suggestedOutputTokens,
+            num_predict: maxOutputTokens,
             num_ctx: 32768,
           }
         }),
