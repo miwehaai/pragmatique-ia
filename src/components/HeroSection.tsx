@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { useLanguage } from "@/i18n/LanguageContext";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type HeroPitch = {
   prefix: string;
@@ -44,99 +44,105 @@ const PITCHES: HeroPitch[] = [
   },
 ];
 
-// Typewriter timings (ms)
-const TYPE_SPEED_MS = 28;
-const SUBTITLE_SPEED_MS = 12;
-const HOLD_AFTER_TYPED_MS = 4500;
-const ERASE_SPEED_MS = 14;
-const PAUSE_BEFORE_NEXT_MS = 350;
+// Smooth crossfade timings (ms)
+const TITLE_WORD_STAGGER_MS = 55;     // délai entre chaque mot du titre
+const SUBTITLE_WORD_STAGGER_MS = 22;  // délai entre chaque mot du sous-titre
+const WORD_REVEAL_DURATION_MS = 650;  // durée d'apparition d'un mot
+const HOLD_DURATION_MS = 6500;        // temps de lecture avant transition
+const EXIT_DURATION_MS = 500;         // durée du fade-out global
 
-type Phase = "typing-title" | "typing-subtitle" | "holding" | "erasing";
+type Phase = "entering" | "holding" | "exiting";
+
+const splitWords = (text: string) => text.split(/(\s+)/); // garde les espaces
 
 const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
   const { t } = useLanguage();
   const [pitchIndex, setPitchIndex] = useState(0);
-  const [titleTyped, setTitleTyped] = useState("");
-  const [subtitleTyped, setSubtitleTyped] = useState("");
-  const [phase, setPhase] = useState<Phase>("typing-title");
+  const [phase, setPhase] = useState<Phase>("entering");
   const timerRef = useRef<number | undefined>(undefined);
 
   const currentPitch = PITCHES[pitchIndex];
-  const fullTitle = currentPitch.prefix + currentPitch.highlight + (currentPitch.suffix ?? "");
-  const fullSubtitle = currentPitch.subtitle;
+
+  // Découpage mémoïsé pour éviter les re-renders inutiles
+  const titleSegments = useMemo(() => {
+    const prefixWords = splitWords(currentPitch.prefix);
+    const highlightWords = splitWords(currentPitch.highlight);
+    const suffixWords = currentPitch.suffix ? splitWords(currentPitch.suffix) : [];
+    return { prefixWords, highlightWords, suffixWords };
+  }, [currentPitch]);
+
+  const subtitleWords = useMemo(() => splitWords(currentPitch.subtitle), [currentPitch]);
+
+  // Calcul du temps total d'apparition (titre + sous-titre)
+  const totalWordsCount =
+    titleSegments.prefixWords.length +
+    titleSegments.highlightWords.length +
+    titleSegments.suffixWords.length;
+  const titleRevealDuration = totalWordsCount * TITLE_WORD_STAGGER_MS + WORD_REVEAL_DURATION_MS;
+  const subtitleRevealDuration = subtitleWords.length * SUBTITLE_WORD_STAGGER_MS + WORD_REVEAL_DURATION_MS;
+  const fullRevealDuration = titleRevealDuration + subtitleRevealDuration * 0.4; // chevauchement
 
   useEffect(() => {
     window.clearTimeout(timerRef.current);
 
-    if (phase === "typing-title") {
-      if (titleTyped.length < fullTitle.length) {
-        timerRef.current = window.setTimeout(() => {
-          setTitleTyped(fullTitle.slice(0, titleTyped.length + 1));
-        }, TYPE_SPEED_MS);
-      } else {
-        setPhase("typing-subtitle");
-      }
-    } else if (phase === "typing-subtitle") {
-      if (subtitleTyped.length < fullSubtitle.length) {
-        timerRef.current = window.setTimeout(() => {
-          setSubtitleTyped(fullSubtitle.slice(0, subtitleTyped.length + 1));
-        }, SUBTITLE_SPEED_MS);
-      } else {
-        setPhase("holding");
-      }
+    if (phase === "entering") {
+      timerRef.current = window.setTimeout(() => setPhase("holding"), fullRevealDuration);
     } else if (phase === "holding") {
-      timerRef.current = window.setTimeout(() => setPhase("erasing"), HOLD_AFTER_TYPED_MS);
-    } else if (phase === "erasing") {
-      if (subtitleTyped.length > 0) {
-        timerRef.current = window.setTimeout(() => {
-          setSubtitleTyped(subtitleTyped.slice(0, Math.max(0, subtitleTyped.length - 3)));
-        }, ERASE_SPEED_MS);
-      } else if (titleTyped.length > 0) {
-        timerRef.current = window.setTimeout(() => {
-          setTitleTyped(titleTyped.slice(0, Math.max(0, titleTyped.length - 2)));
-        }, ERASE_SPEED_MS);
-      } else {
-        timerRef.current = window.setTimeout(() => {
-          setPitchIndex((i) => (i + 1) % PITCHES.length);
-          setPhase("typing-title");
-        }, PAUSE_BEFORE_NEXT_MS);
-      }
+      timerRef.current = window.setTimeout(() => setPhase("exiting"), HOLD_DURATION_MS);
+    } else if (phase === "exiting") {
+      timerRef.current = window.setTimeout(() => {
+        setPitchIndex((i) => (i + 1) % PITCHES.length);
+        setPhase("entering");
+      }, EXIT_DURATION_MS);
     }
 
     return () => window.clearTimeout(timerRef.current);
-  }, [phase, titleTyped, subtitleTyped, fullTitle, fullSubtitle]);
+  }, [phase, fullRevealDuration]);
 
   const jumpToPitch = (i: number) => {
     if (i === pitchIndex) return;
     window.clearTimeout(timerRef.current);
-    setPitchIndex(i);
-    setTitleTyped("");
-    setSubtitleTyped("");
-    setPhase("typing-title");
+    setPhase("exiting");
+    timerRef.current = window.setTimeout(() => {
+      setPitchIndex(i);
+      setPhase("entering");
+    }, EXIT_DURATION_MS);
   };
 
-  const renderTypedTitle = () => {
-    const prefixLen = currentPitch.prefix.length;
-    const highlightLen = currentPitch.highlight.length;
-    const typed = titleTyped;
-    const typedPrefix = typed.slice(0, Math.min(prefixLen, typed.length));
-    const typedHighlight =
-      typed.length > prefixLen
-        ? typed.slice(prefixLen, Math.min(prefixLen + highlightLen, typed.length))
-        : "";
-    const typedSuffix = typed.length > prefixLen + highlightLen ? typed.slice(prefixLen + highlightLen) : "";
+  // Rendu d'un mot animé : fade + translate + blur, staggered
+  const renderWord = (word: string, index: number, baseDelay: number, stagger: number, highlight = false) => {
+    if (/^\s+$/.test(word)) {
+      return <span key={`sp-${index}`}>{word}</span>;
+    }
+    const delay = baseDelay + index * stagger;
+    const enterAnim = "hero-word-enter " + WORD_REVEAL_DURATION_MS + "ms cubic-bezier(0.22, 1, 0.36, 1) " + delay + "ms both";
+    const exitAnim = "hero-word-exit " + EXIT_DURATION_MS + "ms cubic-bezier(0.4, 0, 0.6, 1) forwards";
+    const animation = phase === "exiting" ? exitAnim : enterAnim;
     return (
-      <>
-        {typedPrefix}
-        {typedHighlight && <span className="text-gradient inline-block">{typedHighlight}</span>}
-        {typedSuffix}
-      </>
+      <span
+        key={"w-" + index + "-" + word}
+        className={"inline-block will-change-transform" + (highlight ? " text-gradient" : "")}
+        style={{ animation }}
+      >
+        {word}
+      </span>
     );
   };
 
-  const showTitleCaret = phase === "typing-title" || (phase === "erasing" && subtitleTyped.length === 0);
-  const showSubtitleCaret = phase === "typing-subtitle" || (phase === "erasing" && subtitleTyped.length > 0);
+  const renderTitle = () => {
+    const { prefixWords, highlightWords, suffixWords } = titleSegments;
+    let i = 0;
+    const prefixNodes = prefixWords.map((w) => renderWord(w, i++, 0, TITLE_WORD_STAGGER_MS));
+    const highlightNodes = highlightWords.map((w) => renderWord(w, i++, 0, TITLE_WORD_STAGGER_MS, true));
+    const suffixNodes = suffixWords.map((w) => renderWord(w, i++, 0, TITLE_WORD_STAGGER_MS));
+    return <>{prefixNodes}{highlightNodes}{suffixNodes}</>;
+  };
+
+  const renderSubtitle = () => {
+    const baseDelay = titleRevealDuration * 0.55; // démarre pendant que le titre se finit
+    return subtitleWords.map((w, i) => renderWord(w, i, baseDelay, SUBTITLE_WORD_STAGGER_MS));
+  };
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
@@ -168,20 +174,18 @@ const HeroSection = () => {
             aria-live="polite"
           >
             <h1
+              key={`title-${pitchIndex}-${phase}`}
               className="text-[2.5rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.05] mb-8 [text-wrap:balance] text-foreground min-h-[3.6em]"
               style={{ letterSpacing: "-0.02em" }}
             >
-              {renderTypedTitle()}
-              {showTitleCaret && (
-                <span className="inline-block w-[0.08em] h-[0.95em] align-[-0.1em] ml-1 bg-primary animate-blink-caret rounded-sm" />
-              )}
+              {renderTitle()}
             </h1>
 
-            <p className="text-base sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[5em]">
-              {subtitleTyped}
-              {showSubtitleCaret && (
-                <span className="inline-block w-[0.08em] h-[1em] align-[-0.15em] ml-0.5 bg-primary/70 animate-blink-caret rounded-sm" />
-              )}
+            <p
+              key={`sub-${pitchIndex}-${phase}`}
+              className="text-base sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[5em]"
+            >
+              {renderSubtitle()}
             </p>
           </div>
 
