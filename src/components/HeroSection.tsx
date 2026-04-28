@@ -140,9 +140,12 @@ const HeroSection = () => {
 
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
-      {/* Local readability vignette only — Jarvis 3D scene lives in PublicBackground. */}
+      {/* Dual-layer readability mask — preserves Jarvis visibility while lifting text contrast. */}
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_45%,_hsl(var(--background)/0.35)_90%)] dark:bg-[radial-gradient(ellipse_at_center,_transparent_30%,_hsl(var(--background)/0.6)_85%)]" />
+        {/* Layer 1 — Outer vignette: darkens edges only, leaves Jarvis core untouched */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_70%_at_center,_transparent_60%,_hsl(var(--background)/0.45)_100%)] dark:bg-[radial-gradient(ellipse_70%_65%_at_center,_transparent_45%,_hsl(var(--background)/0.7)_100%)]" />
+        {/* Layer 2 — Text-band halo: soft horizontal glow behind copy, transparent above/below */}
+        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[55%] bg-[radial-gradient(ellipse_55%_100%_at_center,_hsl(var(--background)/0.32)_0%,_hsl(var(--background)/0.12)_55%,_transparent_85%)] dark:bg-[radial-gradient(ellipse_55%_100%_at_center,_hsl(var(--background)/0.45)_0%,_hsl(var(--background)/0.2)_55%,_transparent_85%)]" />
       </div>
 
       <div ref={ref} className="container mx-auto px-4 relative z-10 pointer-events-none">
