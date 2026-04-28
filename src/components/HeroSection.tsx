@@ -48,7 +48,7 @@ const PITCHES: HeroPitch[] = [
 const TITLE_WORD_STAGGER_MS = 55;     // délai entre chaque mot du titre
 const SUBTITLE_WORD_STAGGER_MS = 22;  // délai entre chaque mot du sous-titre
 const WORD_REVEAL_DURATION_MS = 650;  // durée d'apparition d'un mot
-const HOLD_DURATION_MS = 6500;        // temps de lecture avant transition
+const HOLD_DURATION_MS = 22500;       // temps de lecture avant transition (~25s cycle total)
 const EXIT_DURATION_MS = 500;         // durée du fade-out global
 
 type Phase = "entering" | "holding" | "exiting";
