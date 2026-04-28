@@ -112,8 +112,8 @@ const Header = () => {
             </span>
           </Link>
 
-          {/* Desktop Navigation — uniquement menu déroulant + langue + thème */}
-          <div className="hidden md:flex items-center gap-3 lg:gap-4">
+          {/* Desktop Navigation — menu déroulant + espace client + langue + thème */}
+          <div className="hidden md:flex items-center gap-2 lg:gap-3">
             <NavigationMenu>
               <NavigationMenuList>
                 <NavigationMenuItem>
@@ -142,20 +142,12 @@ const Header = () => {
                         <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Actions
                         </p>
-                        <div className="grid grid-cols-2 gap-2 px-1">
+                        <div className="px-1">
                           <ContactForm
                             trigger={
                               <Button className="w-full glow-sm">{t('common.contactUs')}</Button>
                             }
                           />
-                          <NavigationMenuLink asChild>
-                            <Link to="/auth?redirect=portail" onClick={handleLinkClick}>
-                              <Button variant="outline" className="w-full gap-2">
-                                <LogIn size={16} />
-                                {t('common.clientArea')}
-                              </Button>
-                            </Link>
-                          </NavigationMenuLink>
                         </div>
                       </div>
                     </div>
@@ -163,6 +155,20 @@ const Header = () => {
                 </NavigationMenuItem>
               </NavigationMenuList>
             </NavigationMenu>
+
+            {/* Espace Client — visible directement dans la barre */}
+            <Link to="/auth?redirect=portail" aria-label={t('common.clientArea')}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 border-primary/30 hover:border-primary/60 hover:bg-primary/5 transition-all"
+              >
+                <LogIn size={15} />
+                <span className="hidden lg:inline">{t('common.clientArea')}</span>
+              </Button>
+            </Link>
+
+            <div className="w-px h-6 bg-border/60 mx-1" aria-hidden="true" />
 
             <LanguageSwitcher variant="minimal" />
             <ThemeToggle />
