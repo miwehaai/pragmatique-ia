@@ -83,6 +83,10 @@ const HeroSection = () => {
   const subtitleRevealDuration = subtitleWords.length * SUBTITLE_WORD_STAGGER_MS + WORD_REVEAL_DURATION_MS;
   const fullRevealDuration = titleRevealDuration + subtitleRevealDuration * 0.4; // chevauchement
 
+  // Cible explicite pour les sauts manuels (clic sur un point).
+  // Quand renseignée, la fin du "exiting" saute à cet index au lieu d'incrémenter.
+  const targetIndexRef = useRef<number | null>(null);
+
   useEffect(() => {
     window.clearTimeout(timerRef.current);
 
@@ -92,7 +96,14 @@ const HeroSection = () => {
       timerRef.current = window.setTimeout(() => setPhase("exiting"), HOLD_DURATION_MS);
     } else if (phase === "exiting") {
       timerRef.current = window.setTimeout(() => {
-        setPitchIndex((i) => (i + 1) % PITCHES.length);
+        setPitchIndex((i) => {
+          if (targetIndexRef.current !== null) {
+            const next = targetIndexRef.current;
+            targetIndexRef.current = null;
+            return next;
+          }
+          return (i + 1) % PITCHES.length;
+        });
         setPhase("entering");
       }, EXIT_DURATION_MS);
     }
@@ -102,12 +113,10 @@ const HeroSection = () => {
 
   const jumpToPitch = (i: number) => {
     if (i === pitchIndex) return;
+    targetIndexRef.current = i;
+    if (phase === "exiting") return; // déjà en sortie, l'effect prendra la cible
     window.clearTimeout(timerRef.current);
     setPhase("exiting");
-    timerRef.current = window.setTimeout(() => {
-      setPitchIndex(i);
-      setPhase("entering");
-    }, EXIT_DURATION_MS);
   };
 
   // Rendu d'un mot animé : fade + translate + blur, staggered
