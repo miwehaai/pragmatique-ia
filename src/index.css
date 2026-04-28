@@ -292,6 +292,60 @@
       0 1px 2px hsl(222 40% 11% / 0.04),
       0 8px 24px -12px hsl(222 40% 11% / 0.08);
   }
+
+  /* ============================================================
+     TECH LIGHT — Utilitaires futuristes (cohérents avec Jarvis)
+     ============================================================ */
+
+  /* Surfaces stratifiées (3 élévations) */
+  .surface-1 { background: hsl(var(--surface-1)); border: 1px solid hsl(var(--border-subtle)); box-shadow: var(--shadow-e1); }
+  .surface-2 { background: hsl(var(--surface-2)); border: 1px solid hsl(var(--border-default)); box-shadow: var(--shadow-e2); }
+  .surface-3 { background: hsl(var(--surface-3)); border: 1px solid hsl(var(--border-strong)); box-shadow: var(--shadow-e3); }
+  .surface-chrome { background: hsl(var(--surface-chrome)); border-bottom: 1px solid hsl(var(--border-subtle)); }
+  .surface-sunken { background: hsl(var(--surface-sunken)); border: 1px solid hsl(var(--border-subtle)); }
+
+  /* Bordures hiérarchisées */
+  .border-hairline { border: 1px solid hsl(var(--foreground) / var(--alpha-hairline)); }
+  .border-subtle   { border: 1px solid hsl(var(--border-subtle)); }
+  .border-strong   { border: 1px solid hsl(var(--border-strong)); }
+  .border-tech     { border: 1px solid hsl(var(--border-glow) / var(--alpha-soft)); box-shadow: inset 0 0 0 1px hsl(var(--border-glow) / 0.04); }
+
+  /* Grille tech (fond futuriste subtil) */
+  .bg-tech-grid {
+    background-image:
+      linear-gradient(hsl(var(--tech-grid) / var(--alpha-hairline)) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--tech-grid) / var(--alpha-hairline)) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .bg-tech-grid-fine {
+    background-image:
+      linear-gradient(hsl(var(--tech-grid) / var(--alpha-hairline)) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--tech-grid) / var(--alpha-hairline)) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  /* Halos & scanlines */
+  .tech-halo {
+    box-shadow:
+      0 0 0 1px hsl(var(--tech-halo) / var(--alpha-soft)),
+      0 8px 32px -8px hsl(var(--tech-halo) / 0.30);
+  }
+  .tech-scanline {
+    position: relative;
+    overflow: hidden;
+  }
+  .tech-scanline::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, transparent 0%, hsl(var(--tech-scanline) / 0.04) 50%, transparent 100%);
+    pointer-events: none;
+  }
+
+  /* Élévations rapides (shadow scale) */
+  .elev-1 { box-shadow: var(--shadow-e1); }
+  .elev-2 { box-shadow: var(--shadow-e2); }
+  .elev-3 { box-shadow: var(--shadow-e3); }
+  .elev-tech { box-shadow: var(--shadow-tech); }
 }
 
 /* Ambient pulse — fades out a radial primary flash. Re-mounted on each pulse via React key. */
