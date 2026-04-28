@@ -116,15 +116,14 @@ const HeroSection = () => {
       return <span key={`sp-${index}`}>{word}</span>;
     }
     const delay = baseDelay + index * stagger;
+    const enterAnim = "hero-word-enter " + WORD_REVEAL_DURATION_MS + "ms cubic-bezier(0.22, 1, 0.36, 1) " + delay + "ms both";
+    const exitAnim = "hero-word-exit " + EXIT_DURATION_MS + "ms cubic-bezier(0.4, 0, 0.6, 1) forwards";
+    const animation = phase === "exiting" ? exitAnim : enterAnim;
     return (
       <span
-        key={`w-${index}-${word}`}
-        className={`inline-block will-change-transform ${highlight ? "text-gradient" : ""}`}
-        style={{
-          animation: phase === "exiting"
-            ? `hero-word-exit ${EXIT_DURATION_MS}ms cubic-bezier(0.4, 0, 0.6, 1) forwards`
-            : `hero-word-enter ${WORD_REVEAL_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms both`,
-        }}
+        key={"w-" + index + "-" + word}
+        className={"inline-block will-change-transform" + (highlight ? " text-gradient" : "")}
+        style={{ animation }}
       >
         {word}
       </span>
