@@ -177,25 +177,37 @@ const HeroSection = () => {
               {`Accroche ${pitchIndex + 1} sur ${PITCHES.length}. ${currentPitch.prefix}${currentPitch.highlight}${currentPitch.suffix ?? ""}. ${currentPitch.subtitle}`}
             </div>
 
+            {/* Crossfade fluide : tout le bloc apparaît / disparaît d'un coup,
+                avec un léger glissement vertical pour un rendu plus organique. */}
             <div
-              className={`transition-opacity ${
-                phase === "exiting" ? "opacity-0" : "opacity-100"
+              className={`transition-all ease-out will-change-[opacity,transform] ${
+                phase === "entering"
+                  ? "opacity-100 translate-y-0 blur-0"
+                  : phase === "holding"
+                    ? "opacity-100 translate-y-0 blur-0"
+                    : "opacity-0 -translate-y-2 blur-[2px]"
               }`}
-              style={{ transitionDuration: `${EXIT_DURATION_MS}ms` }}
+              style={{
+                transitionDuration: `${
+                  phase === "exiting" ? EXIT_DURATION_MS : ENTER_DURATION_MS
+                }ms`,
+              }}
             >
               <h1
                 className="text-[2.125rem] xs:text-[2.375rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.1] sm:leading-[1.05] mb-5 sm:mb-8 [text-wrap:balance] text-foreground min-h-[4.4em] sm:min-h-[3.6em]"
                 style={{ letterSpacing: "-0.02em" }}
                 aria-hidden="true"
               >
-                {renderTitle()}
+                {currentPitch.prefix}
+                <span className="text-gradient">{currentPitch.highlight}</span>
+                {currentPitch.suffix ?? ""}
               </h1>
 
               <p
                 className="text-base sm:text-lg md:text-xl text-foreground/80 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-6 sm:mb-10 leading-[1.6] sm:leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[7.5em] sm:min-h-[5em]"
                 aria-hidden="true"
               >
-                {renderSubtitle()}
+                {currentPitch.subtitle}
               </p>
             </div>
           </div>
