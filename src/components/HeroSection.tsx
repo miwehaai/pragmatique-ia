@@ -60,7 +60,9 @@ const HeroSection = () => {
   const { t } = useLanguage();
   const [pitchIndex, setPitchIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("entering");
+  const [paused, setPaused] = useState(false);
   const timerRef = useRef<number | undefined>(undefined);
+  const tabsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
   const currentPitch = PITCHES[pitchIndex];
 
@@ -90,6 +92,12 @@ const HeroSection = () => {
   useEffect(() => {
     window.clearTimeout(timerRef.current);
 
+    // Pause de l'auto-rotation lorsque le focus / hover est sur le carrousel,
+    // pour respecter WCAG 2.2.2 (Pause, Stop, Hide) et la navigation clavier / lecteurs d'écran.
+    if (paused && phase === "holding") {
+      return () => window.clearTimeout(timerRef.current);
+    }
+
     if (phase === "entering") {
       timerRef.current = window.setTimeout(() => setPhase("holding"), fullRevealDuration);
     } else if (phase === "holding") {
@@ -109,14 +117,45 @@ const HeroSection = () => {
     }
 
     return () => window.clearTimeout(timerRef.current);
-  }, [phase, fullRevealDuration]);
+  }, [phase, fullRevealDuration, paused]);
 
-  const jumpToPitch = (i: number) => {
-    if (i === pitchIndex) return;
+  const jumpToPitch = (i: number, focusTab = false) => {
+    if (i === pitchIndex) {
+      if (focusTab) tabsRef.current[i]?.focus();
+      return;
+    }
     targetIndexRef.current = i;
+    if (focusTab) {
+      requestAnimationFrame(() => tabsRef.current[i]?.focus());
+    }
     if (phase === "exiting") return; // déjà en sortie, l'effect prendra la cible
     window.clearTimeout(timerRef.current);
     setPhase("exiting");
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const last = PITCHES.length - 1;
+    let next: number | null = null;
+    switch (e.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+        next = i === last ? 0 : i + 1;
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        next = i === 0 ? last : i - 1;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = last;
+        break;
+    }
+    if (next !== null) {
+      e.preventDefault();
+      jumpToPitch(next, true);
+    }
   };
 
   // Rendu d'un mot animé : fade + translate + blur, staggered
@@ -175,43 +214,80 @@ const HeroSection = () => {
             <span className="text-sm font-semibold text-primary">{t("hero.badge")}</span>
           </div>
 
-          {/* Carrousel — effet machine à écrire */}
+          {/* Carrousel — effet machine à écrire.
+              Pause au survol/focus pour respecter WCAG 2.2.2 et la navigation clavier. */}
           <div
             className={`transition-all duration-reveal delay-100 ${
               isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
             }`}
-            aria-live="polite"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocusCapture={() => setPaused(true)}
+            onBlurCapture={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) setPaused(false);
+            }}
           >
+            {/* Région live cachée — annonce uniquement le pitch actif (texte stable) aux lecteurs d'écran */}
+            <div className="sr-only" aria-live="polite" aria-atomic="true">
+              {`Accroche ${pitchIndex + 1} sur ${PITCHES.length}. ${currentPitch.prefix}${currentPitch.highlight}${currentPitch.suffix ?? ""}. ${currentPitch.subtitle}`}
+            </div>
+
             <h1
               key={`title-${pitchIndex}-${phase}`}
-              className="text-[2rem] xs:text-[2.25rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.1] sm:leading-[1.05] mb-5 sm:mb-8 [text-wrap:balance] text-foreground min-h-[4.4em] sm:min-h-[3.6em]"
+              className="text-[2.125rem] xs:text-[2.375rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.1] sm:leading-[1.05] mb-5 sm:mb-8 [text-wrap:balance] text-foreground min-h-[4.4em] sm:min-h-[3.6em]"
               style={{ letterSpacing: "-0.02em" }}
+              aria-hidden="true"
             >
               {renderTitle()}
             </h1>
 
             <p
               key={`sub-${pitchIndex}-${phase}`}
-              className="text-sm sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-6 sm:mb-10 leading-[1.6] sm:leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[7.5em] sm:min-h-[5em]"
+              className="text-base sm:text-lg md:text-xl text-foreground/80 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-6 sm:mb-10 leading-[1.6] sm:leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[7.5em] sm:min-h-[5em]"
+              aria-hidden="true"
             >
               {renderSubtitle()}
             </p>
           </div>
 
-          {/* Indicateurs du carrousel */}
-          <div className="flex items-center justify-center gap-2 mb-8 pointer-events-auto">
-            {PITCHES.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => jumpToPitch(i)}
-                aria-label={`Accroche ${i + 1}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === pitchIndex
-                    ? "w-8 bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
-                    : "w-1.5 bg-primary/30 hover:bg-primary/60"
-                }`}
-              />
-            ))}
+          {/* Indicateurs du carrousel — pattern ARIA "tabs" pour la nav clavier */}
+          <div
+            role="tablist"
+            aria-label="Sélection de l'accroche affichée"
+            className="flex items-center justify-center gap-1 mb-8 pointer-events-auto"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocusCapture={() => setPaused(true)}
+            onBlurCapture={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) setPaused(false);
+            }}
+          >
+            {PITCHES.map((_, i) => {
+              const active = i === pitchIndex;
+              return (
+                <button
+                  key={i}
+                  ref={(el) => (tabsRef.current[i] = el)}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  aria-label={`Afficher l'accroche ${i + 1} sur ${PITCHES.length}`}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => jumpToPitch(i)}
+                  onKeyDown={(e) => handleTabKeyDown(e, i)}
+                  className="group inline-flex items-center justify-center h-11 w-7 sm:h-9 sm:w-6 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      active
+                        ? "w-8 bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                        : "w-2 bg-primary/40 group-hover:bg-primary/70"
+                    }`}
+                  />
+                </button>
+              );
+            })}
           </div>
 
           {/* CTA Buttons */}
