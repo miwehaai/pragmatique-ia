@@ -174,15 +174,19 @@ const Header = () => {
             <ThemeToggle />
           </div>
 
-          {/* Mobile Menu Button */}
-          <button
-            className="md:hidden text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            aria-label={isMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
-            aria-expanded={isMenuOpen}
-          >
-            {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          {/* Mobile actions: language + theme + burger */}
+          <div className="md:hidden flex items-center gap-1">
+            <LanguageSwitcher variant="minimal" />
+            <ThemeToggle />
+            <button
+              className="text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors"
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-label={isMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
+              aria-expanded={isMenuOpen}
+            >
+              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </div>
         </nav>
       </div>
 
