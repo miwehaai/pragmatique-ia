@@ -196,12 +196,10 @@ const HeroSection = () => {
             {/* Crossfade fluide : tout le bloc apparaît / disparaît d'un coup,
                 avec un léger glissement vertical pour un rendu plus organique. */}
             <div
-              className={`transition-all ease-out will-change-[opacity,transform] ${
-                phase === "entering"
+              className={`transition-all ease-out will-change-[opacity,transform,filter] ${
+                revealed
                   ? "opacity-100 translate-y-0 blur-0"
-                  : phase === "holding"
-                    ? "opacity-100 translate-y-0 blur-0"
-                    : "opacity-0 -translate-y-2 blur-[2px]"
+                  : "opacity-0 translate-y-3 blur-[3px]"
               }`}
               style={{
                 transitionDuration: `${
