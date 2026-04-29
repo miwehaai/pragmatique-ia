@@ -8,7 +8,7 @@ import {
   NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu";
 import { Menu, X, LogIn } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactForm from "./ContactForm";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -20,6 +20,9 @@ const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
   const { t } = useLanguage();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuId = "mobile-nav-panel";
 
   // Close menu on route change
   useEffect(() => {
@@ -36,6 +39,76 @@ const Header = () => {
     return () => {
       document.body.style.overflow = "unset";
     };
+  }, [isMenuOpen]);
+
+  // Helper: collect focusable elements within the mobile panel
+  const getFocusable = useCallback((): HTMLElement[] => {
+    const root = panelRef.current;
+    if (!root) return [];
+    return Array.from(
+      root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"]), input, select, textarea'
+      )
+    ).filter(
+      (el) =>
+        !el.hasAttribute("disabled") &&
+        el.getAttribute("aria-hidden") !== "true" &&
+        el.offsetParent !== null
+    );
+  }, []);
+
+  // Focus management + focus trap + Escape to close
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    // Move focus to first focusable element in the panel
+    const focusables = getFocusable();
+    const first = focusables[0];
+    // Defer to ensure transition has applied visibility
+    const t1 = window.setTimeout(() => first?.focus(), 60);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setIsMenuOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = getFocusable();
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const firstEl = items[0];
+      const lastEl = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (active === firstEl || !panelRef.current?.contains(active)) {
+          e.preventDefault();
+          lastEl.focus();
+        }
+      } else {
+        if (active === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(t1);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMenuOpen, getFocusable]);
+
+  // Restore focus to trigger when menu closes
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (wasOpenRef.current && !isMenuOpen) {
+      triggerRef.current?.focus();
+    }
+    wasOpenRef.current = isMenuOpen;
   }, [isMenuOpen]);
 
   const navLinks = [
@@ -179,21 +252,32 @@ const Header = () => {
             <LanguageSwitcher variant="minimal" />
             <ThemeToggle />
             <button
-              className="text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors"
+              ref={triggerRef}
+              type="button"
+              className="text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               aria-label={isMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
               aria-expanded={isMenuOpen}
+              aria-controls={mobileMenuId}
+              aria-haspopup="dialog"
             >
-              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+              {isMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
             </button>
           </div>
         </nav>
       </div>
 
       {/* Mobile Navigation Overlay */}
-      <div 
+      <div
+        ref={panelRef}
+        id={mobileMenuId}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('header.openMenu')}
+        aria-hidden={!isMenuOpen}
+        
         className={`md:hidden fixed inset-0 top-[73px] bg-background/98 backdrop-blur-xl border-t border-border/60 shadow-2xl transition-all duration-300 ease-out ${
-          isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-4"
+          isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-4 pointer-events-none"
         }`}
       >
         <div className="container mx-auto px-4 py-8">
