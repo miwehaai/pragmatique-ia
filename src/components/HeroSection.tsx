@@ -154,7 +154,7 @@ const HeroSection = () => {
   };
 
   return (
-    <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
+    <section className="min-h-screen flex items-center justify-center pt-24 sm:pt-20 pb-20 sm:pb-16 relative overflow-hidden">
       {/* Dual-layer readability mask — preserves Jarvis visibility while lifting text contrast. */}
       <div className="absolute inset-0 pointer-events-none">
         {/* Layer 1 — Outer vignette: darkens edges only, leaves Jarvis core untouched */}
@@ -184,7 +184,7 @@ const HeroSection = () => {
           >
             <h1
               key={`title-${pitchIndex}-${phase}`}
-              className="text-[2.5rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.05] mb-8 [text-wrap:balance] text-foreground min-h-[3.6em]"
+              className="text-[2rem] xs:text-[2.25rem] sm:text-5xl md:text-6xl lg:text-7xl font-display font-bold tracking-tight leading-[1.1] sm:leading-[1.05] mb-5 sm:mb-8 [text-wrap:balance] text-foreground min-h-[4.4em] sm:min-h-[3.6em]"
               style={{ letterSpacing: "-0.02em" }}
             >
               {renderTitle()}
@@ -192,7 +192,7 @@ const HeroSection = () => {
 
             <p
               key={`sub-${pitchIndex}-${phase}`}
-              className="text-base sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-10 leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[5em]"
+              className="text-sm sm:text-lg md:text-xl text-foreground/75 dark:text-muted-foreground/90 max-w-2xl mx-auto mb-6 sm:mb-10 leading-[1.6] sm:leading-[1.7] tracking-[0.005em] [text-wrap:pretty] min-h-[7.5em] sm:min-h-[5em]"
             >
               {renderSubtitle()}
             </p>
