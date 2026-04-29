@@ -20,6 +20,9 @@ const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
   const { t } = useLanguage();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuId = "mobile-nav-panel";
 
   // Close menu on route change
   useEffect(() => {
@@ -36,6 +39,76 @@ const Header = () => {
     return () => {
       document.body.style.overflow = "unset";
     };
+  }, [isMenuOpen]);
+
+  // Helper: collect focusable elements within the mobile panel
+  const getFocusable = useCallback((): HTMLElement[] => {
+    const root = panelRef.current;
+    if (!root) return [];
+    return Array.from(
+      root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"]), input, select, textarea'
+      )
+    ).filter(
+      (el) =>
+        !el.hasAttribute("disabled") &&
+        el.getAttribute("aria-hidden") !== "true" &&
+        el.offsetParent !== null
+    );
+  }, []);
+
+  // Focus management + focus trap + Escape to close
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    // Move focus to first focusable element in the panel
+    const focusables = getFocusable();
+    const first = focusables[0];
+    // Defer to ensure transition has applied visibility
+    const t1 = window.setTimeout(() => first?.focus(), 60);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setIsMenuOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = getFocusable();
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const firstEl = items[0];
+      const lastEl = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (active === firstEl || !panelRef.current?.contains(active)) {
+          e.preventDefault();
+          lastEl.focus();
+        }
+      } else {
+        if (active === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(t1);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMenuOpen, getFocusable]);
+
+  // Restore focus to trigger when menu closes
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (wasOpenRef.current && !isMenuOpen) {
+      triggerRef.current?.focus();
+    }
+    wasOpenRef.current = isMenuOpen;
   }, [isMenuOpen]);
 
   const navLinks = [
