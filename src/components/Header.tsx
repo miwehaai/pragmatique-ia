@@ -275,7 +275,8 @@ const Header = () => {
         aria-modal="true"
         aria-label={t('header.openMenu')}
         aria-hidden={!isMenuOpen}
-        className={`md:hidden fixed inset-x-0 top-[73px] bottom-0 bg-background border-t border-border/60 shadow-2xl transition-all duration-300 ease-out flex flex-col ${
+        style={{ height: "calc(100dvh - 73px)" }}
+        className={`md:hidden fixed inset-x-0 top-[73px] bg-background border-t border-border/60 shadow-2xl transition-all duration-300 ease-out flex flex-col ${
           isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-2 pointer-events-none"
         }`}
       >
