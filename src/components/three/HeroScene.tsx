@@ -424,11 +424,36 @@ export const HeroScene = ({ mouseRef }: HeroSceneProps) => {
   // (passed as initial props to <meshBasicMaterial>) refresh with the new palette.
   const palette = useThemePalette();
   const isDark = palette === DARK_PALETTE;
+
+  // Responsive camera: on portrait/mobile viewports, the default FOV/distance
+  // crop the Jarvis HUD on the sides. We pull the camera back and widen the
+  // FOV so the full ring stays centered and visible.
+  const [camera, setCamera] = useState<{ position: [number, number, number]; fov: number }>(() => {
+    if (typeof window === "undefined") return { position: [0, 0, 6.5], fov: 55 };
+    const isPortrait = window.innerWidth < 768;
+    return isPortrait
+      ? { position: [0, 0, 9], fov: 70 }
+      : { position: [0, 0, 6.5], fov: 55 };
+  });
+
+  useEffect(() => {
+    const onResize = () => {
+      const isPortrait = window.innerWidth < 768;
+      setCamera(
+        isPortrait
+          ? { position: [0, 0, 9], fov: 70 }
+          : { position: [0, 0, 6.5], fov: 55 }
+      );
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   return (
     <Canvas
-      key={isDark ? "dark" : "light"}
+      key={`${isDark ? "dark" : "light"}-${camera.fov}`}
       dpr={[1, 2]}
-      camera={{ position: [0, 0, 6.5], fov: 55 }}
+      camera={camera}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
     >
       <Suspense fallback={null}>
