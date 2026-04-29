@@ -44,12 +44,11 @@ const PITCHES: HeroPitch[] = [
   },
 ];
 
-// Effet "machine à écrire" : caractère par caractère, gauche → droite.
-const TITLE_CHAR_MS = 38;             // ~26 caractères / seconde sur le titre
-const SUBTITLE_CHAR_MS = 18;          // sous-titre plus rapide pour rester lisible
-const TITLE_TO_SUBTITLE_GAP_MS = 350; // courte pause entre fin du titre et début du sous-titre
-const HOLD_DURATION_MS = 45000;       // temps de lecture avant de passer au pitch suivant (~45s)
-const EXIT_DURATION_MS = 700;         // durée du fade-out global
+// Crossfade fluide : tout le bloc (titre + sous-titre) apparaît / disparaît
+// d'un seul tenant — pas d'effet mot à mot ni machine à écrire.
+const ENTER_DURATION_MS = 900;   // fondu d'apparition
+const EXIT_DURATION_MS = 700;    // fondu de disparition
+const HOLD_DURATION_MS = 8000;   // temps de lecture avant transition (~8s par pitch)
 
 type Phase = "entering" | "holding" | "exiting";
 
