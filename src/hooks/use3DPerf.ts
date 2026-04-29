@@ -33,7 +33,9 @@ export const use3DPerf = () => {
   return {
     reducedMotion,
     isMobile,
-    skip3D: reducedMotion || isMobile,
+    // Keep the Jarvis backdrop on mobile (only skipped if the user explicitly
+    // asks for reduced motion). Tuning is handled inside the scene itself.
+    skip3D: reducedMotion,
   };
 };
 
