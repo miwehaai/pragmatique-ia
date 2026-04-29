@@ -44,16 +44,14 @@ const PITCHES: HeroPitch[] = [
   },
 ];
 
-// Smooth crossfade timings (ms)
-const TITLE_WORD_STAGGER_MS = 55;     // délai entre chaque mot du titre
-const SUBTITLE_WORD_STAGGER_MS = 22;  // délai entre chaque mot du sous-titre
-const WORD_REVEAL_DURATION_MS = 650;  // durée d'apparition d'un mot
-const HOLD_DURATION_MS = 22500;       // temps de lecture avant transition (~25s cycle total)
-const EXIT_DURATION_MS = 500;         // durée du fade-out global
+// Effet "machine à écrire" : caractère par caractère, gauche → droite.
+const TITLE_CHAR_MS = 38;             // ~26 caractères / seconde sur le titre
+const SUBTITLE_CHAR_MS = 18;          // sous-titre plus rapide pour rester lisible
+const TITLE_TO_SUBTITLE_GAP_MS = 350; // courte pause entre fin du titre et début du sous-titre
+const HOLD_DURATION_MS = 45000;       // temps de lecture avant de passer au pitch suivant (~45s)
+const EXIT_DURATION_MS = 700;         // durée du fade-out global
 
 type Phase = "entering" | "holding" | "exiting";
-
-const splitWords = (text: string) => text.split(/(\s+)/); // garde les espaces
 
 const HeroSection = () => {
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
