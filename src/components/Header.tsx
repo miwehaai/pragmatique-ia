@@ -275,7 +275,8 @@ const Header = () => {
         aria-modal="true"
         aria-label={t('header.openMenu')}
         aria-hidden={!isMenuOpen}
-        className={`md:hidden fixed inset-x-0 top-[73px] bottom-0 bg-background border-t border-border/60 shadow-2xl transition-all duration-300 ease-out flex flex-col ${
+        style={{ height: "calc(100dvh - 73px)" }}
+        className={`md:hidden fixed inset-x-0 top-[73px] bg-background border-t border-border/60 shadow-2xl transition-all duration-300 ease-out flex flex-col ${
           isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-2 pointer-events-none"
         }`}
       >
@@ -283,7 +284,7 @@ const Header = () => {
         <div className="absolute inset-0 bg-background -z-10" aria-hidden="true" />
 
         {/* Scrollable content */}
-        <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           <div className="container mx-auto px-4 py-6">
             {/* Découvrir */}
             <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
