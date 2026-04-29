@@ -275,60 +275,86 @@ const Header = () => {
         aria-modal="true"
         aria-label={t('header.openMenu')}
         aria-hidden={!isMenuOpen}
-        
-        className={`md:hidden fixed inset-0 top-[73px] bg-background/98 backdrop-blur-xl border-t border-border/60 shadow-2xl transition-all duration-300 ease-out ${
-          isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-4 pointer-events-none"
+        className={`md:hidden fixed inset-x-0 top-[73px] bottom-0 bg-background border-t border-border/60 shadow-2xl transition-all duration-300 ease-out flex flex-col ${
+          isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-2 pointer-events-none"
         }`}
       >
-        <div className="container mx-auto px-4 py-8">
-          <div className="flex flex-col gap-2">
-            {navLinks.map((link, index) => (
-              link.isRoute ? (
-                <Link
-                  key={link.label}
-                  to={link.href}
-                  className={`text-lg py-3 px-4 rounded-lg text-foreground hover:bg-secondary/50 transition-all duration-300 font-medium ${
-                    isMenuOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4"
-                  }`}
-                  style={{ transitionDelay: isMenuOpen ? `${index * 50}ms` : "0ms" }}
-                  onClick={handleLinkClick}
-                >
-                  {link.label}
-                </Link>
-              ) : (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  className={`text-lg py-3 px-4 rounded-lg text-foreground hover:bg-secondary/50 transition-all duration-300 font-medium ${
-                    isMenuOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4"
-                  }`}
-                  style={{ transitionDelay: isMenuOpen ? `${index * 50}ms` : "0ms" }}
-                  onClick={handleLinkClick}
-                >
-                  {link.label}
-                </a>
-              )
-            ))}
-            
-            {/* Language & theme already in header bar on mobile */}
+        {/* Solid backdrop layer to fully block content underneath */}
+        <div className="absolute inset-0 bg-background -z-10" aria-hidden="true" />
 
-            <div 
-              className={`mt-4 flex flex-col gap-3 transition-all duration-300 ${
-                isMenuOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-              }`}
-              style={{ transitionDelay: isMenuOpen ? "300ms" : "0ms" }}
-            >
-              <ContactForm
-                trigger={<Button className="w-full glow-sm text-lg py-6">{t('common.contactUs')}</Button>}
-              />
-              <Link to="/auth?redirect=portail" onClick={handleLinkClick}>
-                <Button variant="outline" className="w-full gap-2 text-lg py-6">
-                  <LogIn size={20} />
-                  {t('common.clientArea')}
-                </Button>
-              </Link>
-            </div>
+        {/* Scrollable content */}
+        <div className="flex-1 overflow-y-auto overscroll-contain">
+          <div className="container mx-auto px-4 py-6">
+            {/* Découvrir */}
+            <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {t('common.story')} · {t('common.services')}
+            </p>
+            <nav className="flex flex-col gap-1" aria-label="Découvrir">
+              {discoverGroup.map((link, index) => {
+                const cls = `flex items-center justify-between gap-3 text-base py-3 px-3 rounded-lg text-foreground hover:bg-secondary/60 active:bg-secondary transition-all duration-300 font-medium ${
+                  isMenuOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-3"
+                }`;
+                const style = { transitionDelay: isMenuOpen ? `${index * 40}ms` : "0ms" };
+                return link.isRoute ? (
+                  <Link key={link.label} to={link.href} className={cls} style={style} onClick={handleLinkClick}>
+                    <span>{link.label}</span>
+                    <span aria-hidden="true" className="text-muted-foreground">›</span>
+                  </Link>
+                ) : (
+                  <a key={link.label} href={link.href} className={cls} style={style} onClick={handleLinkClick}>
+                    <span>{link.label}</span>
+                    <span aria-hidden="true" className="text-muted-foreground">›</span>
+                  </a>
+                );
+              })}
+            </nav>
+
+            <div className="my-4 h-px bg-border/60" aria-hidden="true" />
+
+            {/* Ressources */}
+            <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Ressources
+            </p>
+            <nav className="flex flex-col gap-1" aria-label="Ressources">
+              {resourcesGroup.map((link, index) => {
+                const cls = `flex items-center justify-between gap-3 text-base py-3 px-3 rounded-lg text-foreground hover:bg-secondary/60 active:bg-secondary transition-all duration-300 font-medium ${
+                  isMenuOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-3"
+                }`;
+                const style = {
+                  transitionDelay: isMenuOpen ? `${(discoverGroup.length + index) * 40}ms` : "0ms",
+                };
+                return link.isRoute ? (
+                  <Link key={link.label} to={link.href} className={cls} style={style} onClick={handleLinkClick}>
+                    <span>{link.label}</span>
+                    <span aria-hidden="true" className="text-muted-foreground">›</span>
+                  </Link>
+                ) : (
+                  <a key={link.label} href={link.href} className={cls} style={style} onClick={handleLinkClick}>
+                    <span>{link.label}</span>
+                    <span aria-hidden="true" className="text-muted-foreground">›</span>
+                  </a>
+                );
+              })}
+            </nav>
           </div>
+        </div>
+
+        {/* Sticky bottom CTA bar */}
+        <div
+          className={`shrink-0 border-t border-border/60 bg-background px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col gap-3 transition-all duration-300 ${
+            isMenuOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
+          }`}
+          style={{ transitionDelay: isMenuOpen ? "260ms" : "0ms" }}
+        >
+          <ContactForm
+            trigger={<Button className="w-full glow-sm text-base py-5">{t('common.contactUs')}</Button>}
+          />
+          <Link to="/auth?redirect=portail" onClick={handleLinkClick}>
+            <Button variant="outline" className="w-full gap-2 text-base py-5">
+              <LogIn size={18} aria-hidden="true" />
+              {t('common.clientArea')}
+            </Button>
+          </Link>
         </div>
       </div>
     </header>
