@@ -64,29 +64,67 @@ const HeroSection = () => {
 
   const currentPitch = PITCHES[pitchIndex];
 
-  // Découpage mémoïsé pour éviter les re-renders inutiles
-  const titleSegments = useMemo(() => {
-    const prefixWords = splitWords(currentPitch.prefix);
-    const highlightWords = splitWords(currentPitch.highlight);
-    const suffixWords = currentPitch.suffix ? splitWords(currentPitch.suffix) : [];
-    return { prefixWords, highlightWords, suffixWords };
-  }, [currentPitch]);
+  // Texte plein du titre, avec marqueur de début / fin de la portion "highlight"
+  // pour pouvoir l'afficher en gradient pendant la frappe.
+  const titleFull = currentPitch.prefix + currentPitch.highlight + (currentPitch.suffix ?? "");
+  const highlightStart = currentPitch.prefix.length;
+  const highlightEnd = highlightStart + currentPitch.highlight.length;
+  const subtitleFull = currentPitch.subtitle;
 
-  const subtitleWords = useMemo(() => splitWords(currentPitch.subtitle), [currentPitch]);
+  // Durées totales de la frappe (caractère par caractère)
+  const titleRevealDuration = titleFull.length * TITLE_CHAR_MS;
+  const subtitleRevealDuration = subtitleFull.length * SUBTITLE_CHAR_MS;
+  const fullRevealDuration =
+    titleRevealDuration + TITLE_TO_SUBTITLE_GAP_MS + subtitleRevealDuration;
 
-  // Calcul du temps total d'apparition (titre + sous-titre)
-  const totalWordsCount =
-    titleSegments.prefixWords.length +
-    titleSegments.highlightWords.length +
-    titleSegments.suffixWords.length;
-  const titleRevealDuration = totalWordsCount * TITLE_WORD_STAGGER_MS + WORD_REVEAL_DURATION_MS;
-  const subtitleRevealDuration = subtitleWords.length * SUBTITLE_WORD_STAGGER_MS + WORD_REVEAL_DURATION_MS;
-  const fullRevealDuration = titleRevealDuration + subtitleRevealDuration * 0.4; // chevauchement
+  // Index courant des caractères tapés (titre / sous-titre)
+  const [titleChars, setTitleChars] = useState(0);
+  const [subtitleChars, setSubtitleChars] = useState(0);
+  const typingRef = useRef<number | undefined>(undefined);
 
   // Cible explicite pour les sauts manuels (clic sur un point).
   // Quand renseignée, la fin du "exiting" saute à cet index au lieu d'incrémenter.
   const targetIndexRef = useRef<number | null>(null);
 
+  // Effet machine à écrire — tape le titre puis le sous-titre, lettre par lettre.
+  useEffect(() => {
+    if (phase !== "entering") return;
+
+    setTitleChars(0);
+    setSubtitleChars(0);
+
+    let cancelled = false;
+    let typedTitle = 0;
+    let typedSub = 0;
+
+    const typeTitle = () => {
+      if (cancelled) return;
+      typedTitle += 1;
+      setTitleChars(typedTitle);
+      if (typedTitle < titleFull.length) {
+        typingRef.current = window.setTimeout(typeTitle, TITLE_CHAR_MS);
+      } else {
+        typingRef.current = window.setTimeout(typeSubtitle, TITLE_TO_SUBTITLE_GAP_MS);
+      }
+    };
+
+    const typeSubtitle = () => {
+      if (cancelled) return;
+      typedSub += 1;
+      setSubtitleChars(typedSub);
+      if (typedSub < subtitleFull.length) {
+        typingRef.current = window.setTimeout(typeSubtitle, SUBTITLE_CHAR_MS);
+      }
+    };
+
+    typingRef.current = window.setTimeout(typeTitle, TITLE_CHAR_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(typingRef.current);
+    };
+  }, [phase, titleFull, subtitleFull]);
+
+  // State machine: entering → holding → exiting → (next pitch)
   useEffect(() => {
     window.clearTimeout(timerRef.current);
 
@@ -156,38 +194,48 @@ const HeroSection = () => {
     }
   };
 
-  // Rendu d'un mot animé : fade + translate + blur, staggered
-  const renderWord = (word: string, index: number, baseDelay: number, stagger: number, highlight = false) => {
-    if (/^\s+$/.test(word)) {
-      return <span key={`sp-${index}`}>{word}</span>;
-    }
-    const delay = baseDelay + index * stagger;
-    const enterAnim = "hero-word-enter " + WORD_REVEAL_DURATION_MS + "ms cubic-bezier(0.22, 1, 0.36, 1) " + delay + "ms both";
-    const exitAnim = "hero-word-exit " + EXIT_DURATION_MS + "ms cubic-bezier(0.4, 0, 0.6, 1) forwards";
-    const animation = phase === "exiting" ? exitAnim : enterAnim;
+  // Rendu du titre en frappe progressive — la portion "highlight" passe en gradient.
+  const renderTitle = () => {
+    const visible = phase === "exiting" ? titleFull : titleFull.slice(0, titleChars);
+    const before = visible.slice(0, Math.min(visible.length, highlightStart));
+    const inside = visible.slice(
+      Math.min(visible.length, highlightStart),
+      Math.min(visible.length, highlightEnd),
+    );
+    const after = visible.slice(Math.min(visible.length, highlightEnd));
+    const showCaret = phase !== "exiting" && titleChars < titleFull.length;
     return (
-      <span
-        key={"w-" + index + "-" + word}
-        className={"inline-block will-change-transform" + (highlight ? " text-gradient" : "")}
-        style={{ animation }}
-      >
-        {word}
-      </span>
+      <>
+        {before}
+        {inside && <span className="text-gradient">{inside}</span>}
+        {after}
+        {showCaret && (
+          <span
+            aria-hidden="true"
+            className="inline-block w-[0.08em] h-[0.95em] align-[-0.12em] ml-[0.05em] bg-primary animate-pulse"
+          />
+        )}
+      </>
     );
   };
 
-  const renderTitle = () => {
-    const { prefixWords, highlightWords, suffixWords } = titleSegments;
-    let i = 0;
-    const prefixNodes = prefixWords.map((w) => renderWord(w, i++, 0, TITLE_WORD_STAGGER_MS));
-    const highlightNodes = highlightWords.map((w) => renderWord(w, i++, 0, TITLE_WORD_STAGGER_MS, true));
-    const suffixNodes = suffixWords.map((w) => renderWord(w, i++, 0, TITLE_WORD_STAGGER_MS));
-    return <>{prefixNodes}{highlightNodes}{suffixNodes}</>;
-  };
-
   const renderSubtitle = () => {
-    const baseDelay = titleRevealDuration * 0.55; // démarre pendant que le titre se finit
-    return subtitleWords.map((w, i) => renderWord(w, i, baseDelay, SUBTITLE_WORD_STAGGER_MS));
+    const visible = phase === "exiting" ? subtitleFull : subtitleFull.slice(0, subtitleChars);
+    const showCaret =
+      phase !== "exiting" &&
+      titleChars >= titleFull.length &&
+      subtitleChars < subtitleFull.length;
+    return (
+      <>
+        {visible}
+        {showCaret && (
+          <span
+            aria-hidden="true"
+            className="inline-block w-[0.06em] h-[0.95em] align-[-0.12em] ml-[0.05em] bg-primary/70 animate-pulse"
+          />
+        )}
+      </>
+    );
   };
 
   return (
