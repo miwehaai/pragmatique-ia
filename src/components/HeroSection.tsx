@@ -57,9 +57,25 @@ const HeroSection = () => {
   const { t } = useLanguage();
   const [pitchIndex, setPitchIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("entering");
+  const [revealed, setRevealed] = useState(false);
   const [paused, setPaused] = useState(false);
   const timerRef = useRef<number | undefined>(undefined);
   const tabsRef = useRef<Array<HTMLButtonElement | null>>([]);
+
+  // Au début de chaque "entering", on part de l'état caché puis on déclenche
+  // la révélation à la frame suivante pour que la transition s'anime réellement.
+  useEffect(() => {
+    if (phase === "entering") {
+      setRevealed(false);
+      const id = requestAnimationFrame(() => {
+        requestAnimationFrame(() => setRevealed(true));
+      });
+      return () => cancelAnimationFrame(id);
+    }
+    if (phase === "exiting") {
+      setRevealed(false);
+    }
+  }, [phase, pitchIndex]);
 
   const currentPitch = PITCHES[pitchIndex];
 
