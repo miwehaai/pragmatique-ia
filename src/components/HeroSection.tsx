@@ -60,7 +60,9 @@ const HeroSection = () => {
   const { t } = useLanguage();
   const [pitchIndex, setPitchIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("entering");
+  const [paused, setPaused] = useState(false);
   const timerRef = useRef<number | undefined>(undefined);
+  const tabsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
   const currentPitch = PITCHES[pitchIndex];
 
@@ -90,6 +92,12 @@ const HeroSection = () => {
   useEffect(() => {
     window.clearTimeout(timerRef.current);
 
+    // Pause de l'auto-rotation lorsque le focus / hover est sur le carrousel,
+    // pour respecter WCAG 2.2.2 (Pause, Stop, Hide) et la navigation clavier / lecteurs d'écran.
+    if (paused && phase === "holding") {
+      return () => window.clearTimeout(timerRef.current);
+    }
+
     if (phase === "entering") {
       timerRef.current = window.setTimeout(() => setPhase("holding"), fullRevealDuration);
     } else if (phase === "holding") {
@@ -109,14 +117,45 @@ const HeroSection = () => {
     }
 
     return () => window.clearTimeout(timerRef.current);
-  }, [phase, fullRevealDuration]);
+  }, [phase, fullRevealDuration, paused]);
 
-  const jumpToPitch = (i: number) => {
-    if (i === pitchIndex) return;
+  const jumpToPitch = (i: number, focusTab = false) => {
+    if (i === pitchIndex) {
+      if (focusTab) tabsRef.current[i]?.focus();
+      return;
+    }
     targetIndexRef.current = i;
+    if (focusTab) {
+      requestAnimationFrame(() => tabsRef.current[i]?.focus());
+    }
     if (phase === "exiting") return; // déjà en sortie, l'effect prendra la cible
     window.clearTimeout(timerRef.current);
     setPhase("exiting");
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const last = PITCHES.length - 1;
+    let next: number | null = null;
+    switch (e.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+        next = i === last ? 0 : i + 1;
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        next = i === 0 ? last : i - 1;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = last;
+        break;
+    }
+    if (next !== null) {
+      e.preventDefault();
+      jumpToPitch(next, true);
+    }
   };
 
   // Rendu d'un mot animé : fade + translate + blur, staggered
