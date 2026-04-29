@@ -284,7 +284,7 @@ const Header = () => {
         <div className="absolute inset-0 bg-background -z-10" aria-hidden="true" />
 
         {/* Scrollable content */}
-        <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           <div className="container mx-auto px-4 py-6">
             {/* Découvrir */}
             <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
