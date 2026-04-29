@@ -174,21 +174,25 @@ const Header = () => {
             <ThemeToggle />
           </div>
 
-          {/* Mobile Menu Button */}
-          <button
-            className="md:hidden text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            aria-label={isMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
-            aria-expanded={isMenuOpen}
-          >
-            {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          {/* Mobile actions: language + theme + burger */}
+          <div className="md:hidden flex items-center gap-1">
+            <LanguageSwitcher variant="minimal" />
+            <ThemeToggle />
+            <button
+              className="text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors"
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-label={isMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
+              aria-expanded={isMenuOpen}
+            >
+              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </div>
         </nav>
       </div>
 
       {/* Mobile Navigation Overlay */}
       <div 
-        className={`md:hidden fixed inset-0 top-[73px] bg-background transition-all duration-300 ease-out ${
+        className={`md:hidden fixed inset-0 top-[73px] bg-background/98 backdrop-blur-xl border-t border-border/60 shadow-2xl transition-all duration-300 ease-out ${
           isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-4"
         }`}
       >
@@ -222,17 +226,8 @@ const Header = () => {
               )
             ))}
             
-            {/* Language Switcher in Mobile */}
-            <div
-              className={`py-3 px-4 flex items-center justify-between gap-3 transition-all duration-300 ${
-                isMenuOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4"
-              }`}
-              style={{ transitionDelay: isMenuOpen ? `${navLinks.length * 50}ms` : "0ms" }}
-            >
-              <LanguageSwitcher />
-              <ThemeToggle />
-            </div>
-            
+            {/* Language & theme already in header bar on mobile */}
+
             <div 
               className={`mt-4 flex flex-col gap-3 transition-all duration-300 ${
                 isMenuOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
