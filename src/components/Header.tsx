@@ -275,7 +275,7 @@ const Header = () => {
         aria-modal="true"
         aria-label={t('header.openMenu')}
         aria-hidden={!isMenuOpen}
-        {...(!isMenuOpen ? { inert: "" as unknown as boolean } : {})}
+        
         className={`md:hidden fixed inset-0 top-[73px] bg-background/98 backdrop-blur-xl border-t border-border/60 shadow-2xl transition-all duration-300 ease-out ${
           isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-4 pointer-events-none"
         }`}
