@@ -154,7 +154,7 @@ const HeroSection = () => {
   };
 
   return (
-    <section className="min-h-screen flex items-center justify-center pt-20 pb-16 relative overflow-hidden">
+    <section className="min-h-screen flex items-center justify-center pt-24 sm:pt-20 pb-20 sm:pb-16 relative overflow-hidden">
       {/* Dual-layer readability mask — preserves Jarvis visibility while lifting text contrast. */}
       <div className="absolute inset-0 pointer-events-none">
         {/* Layer 1 — Outer vignette: darkens edges only, leaves Jarvis core untouched */}
