@@ -252,21 +252,32 @@ const Header = () => {
             <LanguageSwitcher variant="minimal" />
             <ThemeToggle />
             <button
-              className="text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors"
+              ref={triggerRef}
+              type="button"
+              className="text-foreground p-2 -mr-2 hover:bg-secondary/50 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               aria-label={isMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
               aria-expanded={isMenuOpen}
+              aria-controls={mobileMenuId}
+              aria-haspopup="dialog"
             >
-              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+              {isMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
             </button>
           </div>
         </nav>
       </div>
 
       {/* Mobile Navigation Overlay */}
-      <div 
+      <div
+        ref={panelRef}
+        id={mobileMenuId}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('header.openMenu')}
+        aria-hidden={!isMenuOpen}
+        {...(!isMenuOpen ? { inert: "" as unknown as boolean } : {})}
         className={`md:hidden fixed inset-0 top-[73px] bg-background/98 backdrop-blur-xl border-t border-border/60 shadow-2xl transition-all duration-300 ease-out ${
-          isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-4"
+          isMenuOpen ? "opacity-100 visible translate-y-0" : "opacity-0 invisible -translate-y-4 pointer-events-none"
         }`}
       >
         <div className="container mx-auto px-4 py-8">
