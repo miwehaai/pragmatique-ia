@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { AdminNotificationsDropdown } from "./AdminNotificationsDropdown";
 import { ServerStartupDialog } from "./ServerStartupDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
