@@ -200,50 +200,53 @@ export default function AdminLayout() {
   }
 
   const sidebarContent = (
-    <div className="flex flex-col h-full">
-      {/* Logo */}
-      <div className="p-4 border-b border-sidebar-border">
-        <Link to="/" className="flex items-center gap-3">
-          <img
-            src="/logo-miweha-50x50.png"
-            alt="Miweha.ai"
-            className="w-8 h-8"
-          />
-          {sidebarOpen && (
-            <span className="font-display font-bold text-lg text-sidebar-foreground">
-              Admin
-            </span>
-          )}
-        </Link>
-      </div>
+    <TooltipProvider delayDuration={0}>
+      <div className="flex flex-col h-full">
+        {/* Logo */}
+        <div className={cn("border-b border-sidebar-border", sidebarOpen ? "p-4" : "p-3")}>
+          <Link to="/" className={cn("flex items-center", sidebarOpen ? "gap-3" : "justify-center")}>
+            <img
+              src="/logo-miweha-50x50.png"
+              alt="Miweha.ai"
+              className="w-8 h-8 shrink-0"
+            />
+            {sidebarOpen && (
+              <span className="font-display font-bold text-lg text-sidebar-foreground">
+                Admin
+              </span>
+            )}
+          </Link>
+        </div>
 
-      {/* Navigation */}
-      <ScrollArea className="flex-1 px-3 py-4">
-        <nav className="space-y-6">
-          {navGroups.map((group) => (
-            <div key={group.title}>
-              {sidebarOpen && (
-                <h4 className="mb-2 px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {group.title}
-                </h4>
-              )}
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const isActive = location.pathname === item.href;
-                  return (
-                    <Link key={item.href} to={item.href}>
+        {/* Navigation */}
+        <ScrollArea className={cn("flex-1 py-4", sidebarOpen ? "px-3" : "px-2")}>
+          <nav className={cn(sidebarOpen ? "space-y-6" : "space-y-2")}>
+            {navGroups.map((group, groupIdx) => (
+              <div key={group.title}>
+                {sidebarOpen ? (
+                  <h4 className="mb-2 px-2 text-[11px] font-semibold text-sidebar-foreground/60 uppercase tracking-wider">
+                    {group.title}
+                  </h4>
+                ) : (
+                  groupIdx > 0 && <Separator className="my-2 bg-sidebar-border" />
+                )}
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const isActive = location.pathname === item.href;
+                    const button = (
                       <Button
                         variant="ghost"
                         className={cn(
-                          "w-full justify-start gap-3 h-10",
+                          "w-full h-10",
+                          sidebarOpen ? "justify-start gap-3 px-3" : "justify-center px-0",
                           isActive
-                            ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                            : "text-sidebar-foreground hover:bg-sidebar-accent/50"
+                            ? "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground"
+                            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                         )}
                       >
                         <item.icon className="w-4 h-4 shrink-0" />
                         {sidebarOpen && (
-                          <span className="truncate">{item.title}</span>
+                          <span className="truncate text-sm">{item.title}</span>
                         )}
                         {sidebarOpen && item.badge && (
                           <span className="ml-auto bg-primary/20 text-primary text-xs px-2 py-0.5 rounded-full">
@@ -251,32 +254,62 @@ export default function AdminLayout() {
                           </span>
                         )}
                       </Button>
-                    </Link>
-                  );
-                })}
+                    );
+                    return (
+                      <Link key={item.href} to={item.href}>
+                        {sidebarOpen ? (
+                          button
+                        ) : (
+                          <Tooltip>
+                            <TooltipTrigger asChild>{button}</TooltipTrigger>
+                            <TooltipContent side="right" className="font-medium">
+                              {item.title}
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
-        </nav>
-      </ScrollArea>
+            ))}
+          </nav>
+        </ScrollArea>
 
-      {/* Footer */}
-      <div className="p-4 border-t border-sidebar-border space-y-2">
-        {sidebarOpen && (
-          <p className="text-xs text-muted-foreground truncate px-2">
-            {user?.email}
-          </p>
-        )}
-        <Button
-          variant="ghost"
-          className="w-full justify-start gap-3 text-sidebar-foreground hover:bg-sidebar-accent/50"
-          onClick={signOut}
-        >
-          <LogOut className="w-4 h-4" />
-          {sidebarOpen && "Déconnexion"}
-        </Button>
+        {/* Footer */}
+        <div className={cn("border-t border-sidebar-border space-y-2", sidebarOpen ? "p-4" : "p-2")}>
+          {sidebarOpen && (
+            <p className="text-xs text-sidebar-foreground/60 truncate px-2">
+              {user?.email}
+            </p>
+          )}
+          {sidebarOpen ? (
+            <Button
+              variant="ghost"
+              className="w-full justify-start gap-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              onClick={signOut}
+            >
+              <LogOut className="w-4 h-4" />
+              Déconnexion
+            </Button>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="w-full text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  onClick={signOut}
+                >
+                  <LogOut className="w-4 h-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right" className="font-medium">Déconnexion</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 
   return (
