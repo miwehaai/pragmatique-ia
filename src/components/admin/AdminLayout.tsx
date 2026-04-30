@@ -327,7 +327,7 @@ export default function AdminLayout() {
         <Button
           variant="ghost"
           size="icon"
-          className="absolute bottom-4 -right-3 w-6 h-6 rounded-full bg-sidebar-background border border-sidebar-border hidden lg:flex"
+          className="absolute bottom-4 -right-3 w-6 h-6 rounded-full bg-sidebar border border-sidebar-border hidden lg:flex"
           onClick={() => setSidebarOpen(!sidebarOpen)}
         >
           <ChevronLeft
