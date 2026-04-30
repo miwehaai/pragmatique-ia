@@ -403,7 +403,7 @@ function ClientLayoutInner({
         {/* Desktop Sidebar */}
         <aside
           className={cn(
-            "hidden lg:flex flex-col bg-sidebar-background border-r border-sidebar-border transition-all duration-300",
+            "hidden lg:flex flex-col bg-sidebar border-r border-sidebar-border transition-all duration-300",
             sidebarOpen ? "w-64" : "w-16"
           )}
         >
@@ -411,7 +411,7 @@ function ClientLayoutInner({
           <Button
             variant="ghost"
             size="icon"
-            className="absolute bottom-4 -right-3 w-6 h-6 rounded-full bg-sidebar-background border border-sidebar-border hidden lg:flex"
+            className="absolute bottom-4 -right-3 w-6 h-6 rounded-full bg-sidebar border border-sidebar-border hidden lg:flex"
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             <ChevronLeft
@@ -434,7 +434,7 @@ function ClientLayoutInner({
         {/* Mobile Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar-background border-r border-sidebar-border transform transition-transform lg:hidden",
+            "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar border-r border-sidebar-border transform transition-transform lg:hidden",
             mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
           )}
         >
