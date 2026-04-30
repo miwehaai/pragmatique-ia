@@ -319,7 +319,7 @@ export default function AdminLayout() {
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "hidden lg:flex flex-col bg-sidebar-background border-r border-sidebar-border transition-all duration-300",
+          "hidden lg:flex flex-col bg-sidebar border-r border-sidebar-border transition-all duration-300",
           sidebarOpen ? "w-64" : "w-16"
         )}
       >
