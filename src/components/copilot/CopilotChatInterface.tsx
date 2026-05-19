@@ -31,6 +31,7 @@ import { useCopilotChat, CopilotMessage } from "@/hooks/useCopilotChat";
 import { useVoiceToText } from "@/hooks/useVoiceToText";
 import { cn } from "@/lib/utils";
 import { Mic, MicOff } from "lucide-react";
+import { logger } from "@/lib/logger";
 
 interface CopilotChatInterfaceProps {
   clientId?: string;
@@ -52,7 +53,7 @@ export function CopilotChatInterface({
     useCopilotChat({
       clientId,
       onArtifactCreated: (artifact) => {
-        console.log("New artifact created:", artifact);
+        logger.debug("New artifact created:", artifact);
       },
     });
 

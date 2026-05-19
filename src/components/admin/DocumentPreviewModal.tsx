@@ -12,6 +12,7 @@ import { FileText, Eye, Download, Loader2, AlertCircle } from "lucide-react";
 import { getSignedUrl } from "@/hooks/useSignedUrl";
 import { supabase } from "@/integrations/supabase/client";
 import { generateDocumentPreviewPDF, DocumentPreviewData } from "@/lib/documentPreviewGenerator";
+import { logger } from "@/lib/logger";
 
 interface Document {
   id: string;
@@ -73,7 +74,7 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
                 .maybeSingle();
               clientData = client;
             } catch (e) {
-              console.log("Could not fetch client data (RLS), using defaults");
+              logger.debug("Could not fetch client data (RLS), using defaults");
             }
           }
           
@@ -95,7 +96,7 @@ export function DocumentPreviewModal({ document, onClose }: DocumentPreviewModal
                 selected: true,
               }));
             } catch (e) {
-              console.log("Could not fetch line items (RLS)");
+              logger.debug("Could not fetch line items (RLS)");
             }
           }
           

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { generateQuotePreviewURL, generateQuotePreviewPDF, QuotePreviewData, QuoteLineItem, AideItem } from "@/lib/quotePreviewGenerator";
 import { usePDFTemplate } from "@/hooks/usePDFTemplate";
+import { logger } from "@/lib/logger";
 
 interface QuotePDFPreviewProps {
   documentType: "quote" | "invoice" | "deposit_invoice";
@@ -130,7 +131,7 @@ export function QuotePDFPreview({
   const hasContent = selectedItems.length > 0;
 
   // Debug log to help diagnose
-  console.log("QuotePDFPreview - lineItems:", lineItems.length, "selectedItems:", selectedItems.length, "hasContent:", hasContent);
+  logger.debug("QuotePDFPreview - lineItems:", lineItems.length, "selectedItems:", selectedItems.length, "hasContent:", hasContent);
 
   // Generate PDF function
   const generatePdf = useCallback(() => {

@@ -34,6 +34,7 @@ import {
   Palette,
   Settings2
 } from "lucide-react";
+import { logger } from "@/lib/logger";
 
 interface OllamaConfig {
   ollama_central_endpoint: string;
@@ -123,7 +124,7 @@ export default function AdminOllamaConfig() {
           method: "POST",
         });
       } catch (e) {
-        console.log("Idle check failed:", e);
+        logger.debug("Idle check failed:", e);
       }
       
       // Then get the current status

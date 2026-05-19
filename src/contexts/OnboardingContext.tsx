@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, ReactNode } from "rea
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useClientAuth } from "@/hooks/useClientAuth";
+import { logger } from "@/lib/logger";
 
 interface OnboardingStep {
   id: string;
@@ -117,7 +118,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         throw new Error("No user");
       }
 
-      console.log("OnboardingContext: Updating step", stepId, "to", statut);
+      logger.debug("OnboardingContext: Updating step", stepId, "to", statut);
 
       // Check if state exists
       const { data: existing, error: selectError } = await supabase

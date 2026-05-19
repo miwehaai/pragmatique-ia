@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { useScribe, CommitStrategy } from '@elevenlabs/react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { logger } from "@/lib/logger";
 
 interface UseElevenLabsSTTOptions {
   onResult?: (transcript: string) => void;
@@ -30,10 +31,10 @@ export function useElevenLabsSTT(options: UseElevenLabsSTTOptions = {}): UseElev
     modelId: 'scribe_v2_realtime',
     commitStrategy: CommitStrategy.VAD,
     onPartialTranscript: (data) => {
-      console.log('Partial transcript:', data.text);
+      logger.debug('Partial transcript:', data.text);
     },
     onCommittedTranscript: (data) => {
-      console.log('Committed transcript:', data.text);
+      logger.debug('Committed transcript:', data.text);
       const newText = data.text.trim();
       if (newText) {
         transcriptRef.current = transcriptRef.current 
@@ -64,7 +65,7 @@ export function useElevenLabsSTT(options: UseElevenLabsSTTOptions = {}): UseElev
         throw new Error('No token received from server');
       }
 
-      console.log('Connecting to ElevenLabs Scribe...');
+      logger.debug('Connecting to ElevenLabs Scribe...');
       
       // Connect with microphone
       await scribe.connect({
@@ -75,7 +76,7 @@ export function useElevenLabsSTT(options: UseElevenLabsSTTOptions = {}): UseElev
         },
       });
       
-      console.log('Connected to ElevenLabs Scribe');
+      logger.debug('Connected to ElevenLabs Scribe');
     } catch (error) {
       console.error('Failed to start listening:', error);
       const message = error instanceof Error ? error.message : 'Erreur de connexion au service vocal';
@@ -93,7 +94,7 @@ export function useElevenLabsSTT(options: UseElevenLabsSTTOptions = {}): UseElev
   const stopListening = useCallback(() => {
     if (scribe.isConnected) {
       scribe.disconnect();
-      console.log('Disconnected from ElevenLabs Scribe');
+      logger.debug('Disconnected from ElevenLabs Scribe');
     }
   }, [scribe]);
 

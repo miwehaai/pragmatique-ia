@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { logger } from "@/lib/logger";
 
 /**
  * Synchronizes template changes to all active deployments.
@@ -52,7 +53,7 @@ export async function syncAgentToDeployments(
     }
 
     if (!deployments || deployments.length === 0) {
-      console.log(`No active deployments found for agent ${agentId}`);
+      logger.debug(`No active deployments found for agent ${agentId}`);
       return { success: true, syncedCount: 0 };
     }
 
@@ -86,7 +87,7 @@ export async function syncAgentToDeployments(
       return { success: false, syncedCount: 0, error: updateError.message };
     }
 
-    console.log(`Synced agent template ${agentId} to ${deployments.length} deployments`);
+    logger.debug(`Synced agent template ${agentId} to ${deployments.length} deployments`);
     
     if (!options.silent && deployments.length > 0) {
       toast.success(`Template synchronisé vers ${deployments.length} déploiement(s)`);
@@ -125,7 +126,7 @@ export async function syncCrewToDeployments(
     }
 
     if (!deployments || deployments.length === 0) {
-      console.log(`No active deployments found for crew ${crewId}`);
+      logger.debug(`No active deployments found for crew ${crewId}`);
       return { success: true, syncedCount: 0 };
     }
 
@@ -157,7 +158,7 @@ export async function syncCrewToDeployments(
       return { success: false, syncedCount: 0, error: updateError.message };
     }
 
-    console.log(`Synced crew template ${crewId} to ${deployments.length} deployments`);
+    logger.debug(`Synced crew template ${crewId} to ${deployments.length} deployments`);
     
     if (!options.silent && deployments.length > 0) {
       toast.success(`Équipe synchronisée vers ${deployments.length} déploiement(s)`);
