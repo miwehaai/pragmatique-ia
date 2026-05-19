@@ -1,3 +1,12 @@
+// Called from pg_cron via:
+//   SELECT net.http_post(
+//     url := 'https://<project>.supabase.co/functions/v1/renew-api-keys',
+//     headers := jsonb_build_object('Authorization', 'Bearer ' || current_setting('app.service_role_key'))
+//   );
+//
+// verify_jwt = true is the default. The service-role bearer above is accepted
+// by Supabase as a valid auth, so no config.toml entry is needed.
+
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildCorsHeaders } from "../_shared/cors.ts";

@@ -55,11 +55,7 @@ verify_jwt = false
 [functions.tools-gateway]
 verify_jwt = false
 
-# --- AMBIGUOUS (kept verify_jwt=false pending user clarification, see SECURITY-NOTES.md) ---
-# renew-api-keys: cron-style job, invocation mechanism unclear
-[functions.renew-api-keys]
-verify_jwt = false
-
-# ovh-server-control: /check-idle subroute is cron, other subroutes are admin-only
-[functions.ovh-server-control]
-verify_jwt = false
+# --- Cron jobs (called from pg_cron with service-role bearer) ---
+# renew-api-keys: scheduled via pg_cron. The service-role bearer pg_cron sends
+# satisfies verify_jwt = true (the Supabase default), so no entry is needed
+# here. ovh-server-control is split below (see Phase 1C in SECURITY-NOTES.md).
