@@ -360,3 +360,46 @@ ADMIN_PHONE=0695048359,+33695048359
 If the admin phone needs to be rotated, update this secret only — no
 code change or redeploy required.
 
+
+---
+
+## Tech debt — `react-leaflet` peer dependency conflict
+
+`react-leaflet@5.0.0` declares `react@^19.0.0` as a peer dependency, but
+the project is pinned to `react@18.3.1`. `npm install` without
+`--legacy-peer-deps` fails with `ERESOLVE`:
+
+```
+npm error Could not resolve dependency:
+npm error peer react@"^19.0.0" from react-leaflet@5.0.0
+```
+
+### Workaround in use
+
+Install and CI commands use `--legacy-peer-deps`:
+
+- `npm ci --legacy-peer-deps` in `.github/workflows/ci.yml`
+- Developers must run `npm install --legacy-peer-deps` locally
+
+### Why this is not critical
+
+- `react-leaflet@5` only ships React 19 *type definitions*; the runtime
+  works correctly with React 18 in practice — the project's map views
+  (`AddressMap`) render and behave normally in production builds.
+- All other dependencies resolve cleanly against React 18.
+- No security vulnerability is introduced; the peer warning is purely
+  about version metadata.
+
+### Clean resolution (deferred)
+
+Two options for a future cycle:
+
+1. **Downgrade** `react-leaflet` to `^4.2.1`, which declares
+   `react@^18.0.0` as peer. Low risk; the v4 API used by `AddressMap`
+   is unchanged in v5.
+2. **Upgrade** the project to React 19. Higher risk: would require
+   audits of every Radix/dnd-kit/etc. peer range, plus React 19's
+   breaking changes (concurrent renderer defaults, `use()`, etc.).
+
+Option 1 is the recommended fix when next someone has bandwidth to test
+the map flow end-to-end. Until then, `--legacy-peer-deps` stays.
