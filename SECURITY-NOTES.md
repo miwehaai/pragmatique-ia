@@ -84,3 +84,190 @@ Fix requires `npm audit fix --force`, which installs `vite@8.x` — a **breaking
 ## C7 — CORS allowlist for edge functions
 
 (Populated below after refactor.)
+
+---
+
+## C2 — Edge function `verify_jwt` audit
+
+Audit found **34 of 45** edge functions declared `verify_jwt = false` in
+`supabase/config.toml`, bypassing Supabase's JWT validation. Each was
+classified by reviewing the function body and frontend invocation site.
+
+### Legitimate public (kept `verify_jwt = false`, 11 functions)
+
+| Function | Reason public |
+| --- | --- |
+| `send-lead-notification` | Public contact form (hCaptcha-protected) |
+| `send-partner-notification` | Public partner form (hCaptcha-protected) |
+| `ai-chat` | Public chatbot — IP rate-limit + zod input validation |
+| `check-login-attempt` | Pre-login (no JWT possible yet) |
+| `send-sms-otp` | Pre-auth OTP send (called with signature/login flow token) |
+| `verify-sms-otp` | Pre-auth OTP verify |
+| `create-session-token` | Auth flow bootstrap |
+| `process-signature` | Public signature link, authenticated via signed token |
+| `crewai-api` | External client API — `X-API-Key` header auth |
+| `crewai-validate-key` | External API-key validation endpoint |
+| `tools-gateway` | External client API — `X-API-Key` header auth |
+
+For Twilio/Stripe-style external webhooks specifically:
+
+- `whatsapp-webhook` is **default** (`verify_jwt = true` not declared in config; Twilio cannot send JWTs). It is listed here for visibility; **TODO**: confirm with the user whether this function is currently reachable from Twilio in production — if so, it MUST be moved to `verify_jwt = false` and gated by Twilio signature verification.
+
+### Reactivated (`verify_jwt = true` via removal from config, 21 functions)
+
+These were removed from `config.toml` entirely so the Supabase default
+(`verify_jwt = true`) applies. Most do their own `auth.getUser(token) +
+has_role` checks inside, but defence-in-depth recommends letting the
+platform reject anonymous calls before the function code runs.
+
+| Function | Frontend caller | Previous in-function auth |
+| --- | --- | --- |
+| `send-document` | admin | `has_role` check |
+| `send-signature-request` | admin | `has_role` check |
+| `send-notification-email` | admin | **none** — was wide open |
+| `send-invoice-reminder` | admin | none |
+| `notify-missing-invoice` | admin | **none** — was wide open |
+| `create-client-user` | admin | `auth.getUser` |
+| `create-client-user-with-credentials` | admin | `auth.getUser` |
+| `create-partner-user-with-credentials` | admin | `auth.getUser` |
+| `create-client-team-member` | client-admin | `auth.getUser` |
+| `crewai-sync-config` | admin | `auth.getUser` |
+| `crewai-sandbox` | admin | `auth.getUser` |
+| `crewai-proxy` | admin | `auth.getUser` |
+| `crewai-test-connection` | admin | `auth.getUser` |
+| `ai-agent-designer` | admin | none |
+| `ai-team-designer` | admin | none |
+| `client-web-analyzer` | admin | none |
+| `integration-bridge` | admin | none |
+| `context-discovery` | admin | none |
+| `ollama-proxy` | admin | none |
+| `elevenlabs-scribe-token` | authenticated | none |
+| `sandbox-test` | authenticated client | none |
+
+### Ambiguous — kept `verify_jwt = false`, needs user confirmation (2)
+
+- **`renew-api-keys`** — cron-style job. Frontend never invokes it (`grep
+  -r 'renew-api-keys' src/` returns nothing). Could be called from
+  Supabase Scheduled Functions / external scheduler / pg_cron — none of
+  these typically forward a user JWT. **Action needed**: confirm
+  invocation mechanism, then either keep public + add a shared-secret
+  header check, or set `verify_jwt = true` and call via service role.
+
+- **`ovh-server-control`** — admin frontend uses `/status`, `/start`,
+  `/stop`, `/config`. Subroute `/check-idle` is annotated `for cron` in
+  the function source. Enabling `verify_jwt = true` would break the
+  cron path. **Action needed**: either split the function so `/check-idle`
+  lives separately, or keep public and add a shared-secret header.
+
+### Regression risk
+
+Reactivating JWT on the 21 functions above could break callers that
+invoke them without an `Authorization: Bearer <jwt>` header. All known
+callers go through `supabase.functions.invoke(...)` which automatically
+attaches the session JWT, so the risk is low — but worth smoke-testing
+each admin flow after deploy.
+
+---
+
+## C3 — RLS `USING(true)` on critical tables (DRY-RUN MIGRATION)
+
+Migration: `supabase/migrations/20260519225821_fix_rls_critical.sql`
+**Not applied** to production. User must review and run manually.
+
+Five policies created in `20260117185551` (commented "Admin full access
+for now") used `USING (true)`, which despite the name allowed **any**
+authenticated user — including client users — to read AND write these
+tables:
+
+| Table | Sensitive columns |
+| --- | --- |
+| `public.agents` | `instructions`, `tools_crewai`, `backstory_crewai`, `config_crewai` |
+| `public.crews` | `config`, `ollama_endpoint`, `client_id` |
+| `public.tasks` | `description`, `expected_output` |
+| `public.crew_members` | crew/agent linkage |
+| `public.executions` | `inputs`, `outputs`, `logs` (could contain PII / tool outputs) |
+
+### Fix
+
+For each table:
+
+1. DROP the `Admin full access on <table>` policy.
+2. CREATE `Admins manage <table>` — `FOR ALL` gated by
+   `has_role(auth.uid(), 'admin'::app_role)`.
+3. CREATE a non-admin `SELECT` policy scoped by ownership:
+   - `agents` — `created_by = auth.uid() OR est_public = true`
+   - `crews` — `client_id IN (SELECT current_user_client_ids())`
+   - `tasks`, `crew_members`, `executions` — gated through parent crew.
+4. For `executions` only: also allow non-admin `INSERT` for users whose
+   `client_id` owns the parent crew (clients trigger their own crews).
+
+Added helper `public.current_user_client_ids()` (SECURITY DEFINER, sets
+`search_path = public`) to look up the caller's client membership via
+`utilisateurs_client.user_id = auth.uid()`. Marked SECURITY DEFINER to
+avoid RLS recursion when policies reference it.
+
+### `has_role` reuse
+
+`public.has_role(_user_id uuid, _role app_role)` is the existing
+SECURITY DEFINER function from `20251228181743`. The new migration
+**fails fast** at the top if it is missing, rather than installing
+broken policies silently.
+
+### Regression risk
+
+- Existing admin flows continue to work (admins keep `FOR ALL`).
+- Client-side reads/writes that previously relied on `USING(true)`
+  (i.e. any client app that read crews/agents/tasks without going
+  through their own client_id) will start returning empty result sets
+  and need to be patched.
+- `executions` realtime subscriptions: clients now only receive events
+  for executions whose parent crew is in their `client_id`.
+
+### SQL to review
+
+See full file at `supabase/migrations/20260519225821_fix_rls_critical.sql`.
+Manual verification queries are appended at the bottom of the migration.
+
+---
+
+## C4 — leads RLS (defensive re-assertion)
+
+Audit reported "all authenticated users can read all leads". Source
+review shows this was **already mitigated** by migration `20251228200318`
+on 2025-12-28: SELECT/UPDATE/DELETE on `public.leads` are gated by
+`has_role(auth.uid(), 'admin'::app_role)`. Only INSERT remains public
+(`Anyone can insert leads` — intentional, used by the public contact form).
+
+The C3 migration **re-asserts** the admin-only policies idempotently
+(DROP IF EXISTS + CREATE) so the final state is unambiguous regardless
+of any intermediate ad-hoc policies created on the production database.
+
+---
+
+## C6 — Hardcoded admin phone number
+
+`supabase/functions/whatsapp-webhook/index.ts:56` previously listed the
+Miweha.ai admin phone as a hardcoded array
+`["0695048359", "+33695048359"]`. Any WhatsApp message from that number
+was granted `role: "admin", source: "admin", isAdmin: true` —
+short-circuiting the normal `utilisateurs_client` lookup.
+
+### Fix
+
+Read the list from `Deno.env.get("ADMIN_PHONE")` (comma-separated, to
+keep the normalised + international variants the original code
+supported). Fail-closed: if the env var is unset, no number is treated
+as admin — so a misconfigured deploy cannot grant accidental admin via
+some default.
+
+### Secret to configure post-merge
+
+In Supabase → Edge Functions → secrets:
+
+```
+ADMIN_PHONE=0695048359,+33695048359
+```
+
+If the admin phone needs to be rotated, update this secret only — no
+code change or redeploy required.
+
