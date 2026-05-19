@@ -16,30 +16,66 @@ export default defineConfig(({ mode }) => ({
     },
   },
   build: {
-    // Enable code splitting for better caching
     rollupOptions: {
       output: {
-        manualChunks: {
-          // Vendor chunks for better caching
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          'ui-vendor': ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-tabs', '@radix-ui/react-tooltip'],
-          'query-vendor': ['@tanstack/react-query'],
-          'chart-vendor': ['recharts'],
-          'motion-vendor': ['framer-motion'],
+        // Function form so transitive deps (e.g. three pulled in by @react-three/drei)
+        // land in the right vendor bundle regardless of which package required them.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          // Three.js + react-three ecosystem (HeroScene, etc.)
+          if (
+            id.includes("/node_modules/three/") ||
+            id.includes("/node_modules/@react-three/") ||
+            id.includes("/node_modules/three-stdlib/") ||
+            id.includes("/node_modules/@use-gesture/")
+          ) {
+            return "three-vendor";
+          }
+          // React core + router
+          if (
+            id.includes("/node_modules/react/") ||
+            id.includes("/node_modules/react-dom/") ||
+            id.includes("/node_modules/react-router-dom/") ||
+            id.includes("/node_modules/react-router/") ||
+            id.includes("/node_modules/@remix-run/router/") ||
+            id.includes("/node_modules/scheduler/")
+          ) {
+            return "react-vendor";
+          }
+          // Radix UI primitives + icons
+          if (
+            id.includes("/node_modules/@radix-ui/") ||
+            id.includes("/node_modules/lucide-react/")
+          ) {
+            return "ui-vendor";
+          }
+          // Charts
+          if (
+            id.includes("/node_modules/recharts/") ||
+            id.includes("/node_modules/d3-")
+          ) {
+            return "chart-vendor";
+          }
+          // Animation
+          if (id.includes("/node_modules/framer-motion/")) {
+            return "motion-vendor";
+          }
+          // Query
+          if (id.includes("/node_modules/@tanstack/")) {
+            return "query-vendor";
+          }
+          return undefined;
         },
       },
     },
-    // Optimize chunk size
-    chunkSizeWarningLimit: 500,
-    // Enable minification
-    minify: 'terser',
+    chunkSizeWarningLimit: 1000,
+    minify: "terser",
     terserOptions: {
       compress: {
-        drop_console: mode === 'production',
-        drop_debugger: mode === 'production',
+        drop_console: mode === "production",
+        drop_debugger: mode === "production",
       },
     },
-    // Enable source maps for production debugging
-    sourcemap: mode !== 'production',
+    sourcemap: mode !== "production",
   },
 }));
