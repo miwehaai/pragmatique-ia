@@ -360,3 +360,90 @@ ADMIN_PHONE=0695048359,+33695048359
 If the admin phone needs to be rotated, update this secret only — no
 code change or redeploy required.
 
+
+
+**User decides the timing of this change.** Until `ADMIN_PHONE` is set
+in Supabase Secrets, the WhatsApp webhook is silently fail-closed:
+admin-shortcut messages from the previously-hardcoded numbers will no
+longer be granted admin role, and admin-WhatsApp notifications routed
+through this path are effectively disabled. Set the secret before
+relying on WhatsApp for any admin workflow.
+
+---
+
+## Phase 1C — Corrections post-validation user
+
+Three follow-ups after Phase 1B user review.
+
+### 1C.1 — `renew-api-keys` cron via pg_cron + service-role (C2 follow-up)
+
+Commit `5ede380`. Phase 1B left `renew-api-keys` ambiguous because the
+invocation mechanism was unclear. User confirmed: invoked from a pg_cron
+schedule. pg_cron sends `Authorization: Bearer <service_role_key>`,
+which Supabase accepts as valid platform auth regardless of `verify_jwt`,
+so the cron continues to work with `verify_jwt = true`.
+
+**Action**:
+- Removed `[functions.renew-api-keys]` from `supabase/config.toml`
+  (default `verify_jwt = true` applies — no anonymous calls accepted).
+- Added a header comment in `supabase/functions/renew-api-keys/index.ts`
+  documenting the exact `net.http_post(...)` invocation pattern used by
+  pg_cron with `current_setting('app.service_role_key')`.
+
+### 1C.2 — Split `ovh-server-control` (C2 follow-up)
+
+Commit `b88073a`. Phase 1B left `ovh-server-control` ambiguous because
+its `/check-idle` subroute is called by cron while every other subroute
+(`/status`, `/start`, `/stop`, `/config`, `/ensure-running`,
+`/update-activity`) is admin-only.
+
+**Action**:
+- Extracted the `/check-idle` logic into a new function
+  `supabase/functions/ovh-server-check-idle/index.ts`. Standalone
+  `serve()`, no router. Called by pg_cron via service-role bearer.
+- Removed the `/check-idle` route from
+  `supabase/functions/ovh-server-control/index.ts`. The remaining admin
+  routes now benefit from `verify_jwt = true` (the previous
+  `verify_jwt = false` entry was kept off `config.toml`).
+- Added `[functions.ovh-server-check-idle]` to `config.toml` as
+  explicit documentation that the new function runs with default
+  `verify_jwt = true`.
+- Updated `src/pages/admin/AdminOllamaConfig.tsx` so the admin-side
+  periodic idle check (executed every minute while the page is open)
+  calls `ovh-server-check-idle` instead of
+  `ovh-server-control/check-idle`.
+
+### 1C.3 — `whatsapp-webhook` Twilio signature verification (C2 follow-up)
+
+Commit `1df7d1a` (rebased here as `3628ce4`). User confirmed: the
+WhatsApp webhook is actively called by Twilio in production. Twilio
+cannot present a JWT, so `verify_jwt = false` must stay. In-handler
+signature verification was added to compensate.
+
+**Action**:
+- Added `[functions.whatsapp-webhook]` with `verify_jwt = false` to
+  `supabase/config.toml` (explicit, documented).
+- Added `verifyTwilioSignature(url, params, signature, authToken)` to
+  `supabase/functions/whatsapp-webhook/index.ts`. Computes
+  HMAC-SHA1(`authToken`, `url + sortedParams.map(k => k + v).join("")`)
+  and compares the base64-encoded result against the
+  `X-Twilio-Signature` header in constant time.
+- The handler now reads `TWILIO_AUTH_TOKEN` from env, then for any
+  `POST`:
+  - If `TWILIO_AUTH_TOKEN` is unset → log a warning and accept
+    (dev mode). Production deploys MUST set the secret.
+  - If the `X-Twilio-Signature` header is missing → respond 401.
+  - If the signature does not match → respond 401.
+  - Otherwise → process the message normally.
+- Reference: <https://www.twilio.com/docs/usage/webhooks/webhooks-security>.
+
+### Post-merge deploy checklist (Phase 1C)
+
+- [ ] Set `TWILIO_AUTH_TOKEN` in Supabase → Edge Functions → secrets.
+- [ ] Set `ADMIN_PHONE` (if/when admin-via-WhatsApp shortcut is wanted).
+- [ ] Schedule pg_cron jobs for `renew-api-keys` and
+      `ovh-server-check-idle` using `net.http_post(...)` with
+      `Authorization: Bearer <service_role_key>`.
+- [ ] Smoke-test Twilio webhook delivery with the auth token set
+      (a real Twilio request should now return 200; a forged request
+      without `X-Twilio-Signature` should return 401).
