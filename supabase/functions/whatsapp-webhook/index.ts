@@ -1,10 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// Public webhook: third-party providers (e.g. Twilio) call this endpoint.
+// CORS allowlist would block them - authentication is via signature
+// verification in the handler, not via origin.
+import { publicWebhookCorsHeaders as corsHeaders } from "../_shared/cors.ts";
 
 // deno-lint-ignore no-explicit-any
 type AnySupabaseClient = SupabaseClient<any, any, any>;

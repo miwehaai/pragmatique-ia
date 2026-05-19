@@ -83,7 +83,96 @@ Fix requires `npm audit fix --force`, which installs `vite@8.x` — a **breaking
 
 ## C7 — CORS allowlist for edge functions
 
-(Populated below after refactor.)
+### Before
+
+All **44 edge functions** (excluding `_shared/`) declared the wildcard
+`Access-Control-Allow-Origin: '*'`. With CORS wildcarded, any website a
+logged-in user happens to visit can issue cross-origin requests to these
+functions and read the response in the browser. Since most of these functions
+forward the user's Supabase JWT, a malicious page could exfiltrate or
+manipulate data using the victim's session.
+
+### Helper
+
+New shared module: `supabase/functions/_shared/cors.ts`.
+
+- `buildCorsHeaders(req)` — reads `SITE_URL` env var (comma-separated for
+  multi-domain), prepends localhost dev origins (`3000`, `5173`, `8080`),
+  and echoes back the request's `Origin` only if it matches the allowlist.
+  Always sets `Vary: Origin`.
+- `publicWebhookCorsHeaders` — explicit wildcard constant for endpoints that
+  third-party providers (Twilio, Stripe, hCaptcha provider callbacks) must
+  call directly. Authentication on these endpoints must come from signature
+  verification, never from CORS.
+
+### Refactor — 43 functions (allowlist)
+
+The wildcard `corsHeaders` constant was removed from each function and
+replaced with a per-request call inside the handler:
+
+```ts
+import { buildCorsHeaders } from "../_shared/cors.ts";
+
+serve(async (req) => {
+  const corsHeaders = buildCorsHeaders(req);
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  // ...
+});
+```
+
+Files refactored:
+
+```
+admin-export-database, agent-chat-pro, agent-health-check, ai-agent-designer,
+ai-chat, ai-team-designer, artifact-review, auto-assign-sub-agents,
+check-login-attempt, client-web-analyzer, context-discovery, copilot-chat,
+create-client-team-member, create-client-user, create-client-user-with-credentials,
+create-partner-user-with-credentials, create-session-token, crewai-api,
+crewai-proxy, crewai-sandbox, crewai-sync-config, crewai-test-connection,
+crewai-validate-key, elevenlabs-scribe-token, generate-agent-tasks,
+generate-sub-agents, integration-bridge, notify-missing-invoice, ollama-proxy,
+ovh-server-control, process-signature, renew-api-keys, sandbox-test,
+send-document, send-invoice-reminder, send-lead-notification,
+send-notification-email, send-partner-notification, send-signature-request,
+send-sms-otp, sync-external-charges, tools-gateway, verify-sms-otp
+```
+
+### Refactor — 1 function (wildcard kept, documented)
+
+- **`whatsapp-webhook`** — receives webhook callbacks from Twilio (the
+  `Form-Data` body and `From` header in the code confirm Twilio is the
+  caller). Twilio cannot send a custom `Origin` header that we control, so
+  an allowlist would block legitimate calls. Authentication here MUST be
+  done by verifying the Twilio request signature (`X-Twilio-Signature`).
+  This function now imports `publicWebhookCorsHeaders as corsHeaders` from
+  the shared helper, so the wildcard exception is explicit and centralised.
+
+### Functions called by hCaptcha-protected forms (NOT exceptions)
+
+`send-lead-notification` and `send-partner-notification` verify hCaptcha
+tokens — but they're called **from our own front-end**, not by hCaptcha as
+a third party. They use the standard allowlist.
+
+### Deployment requirement
+
+The Supabase project MUST set the `SITE_URL` env var (in the dashboard
+under Edge Functions → Secrets) to the production front-end origin, e.g.
+`SITE_URL=https://pragmatique.ai` (multiple comma-separated values are
+accepted: `https://pragmatique.ai,https://www.pragmatique.ai`).
+
+Without `SITE_URL`, only the localhost dev origins are accepted, which
+will break production calls.
+
+### Regression risk
+
+- If a deployed front-end uses an origin not present in `SITE_URL`, browser
+  fetches will be blocked. Mitigation: configure `SITE_URL` before deploying
+  the new functions.
+- Server-to-server calls (curl, `supabase.functions.invoke` from Node
+  scripts) don't send an `Origin` header and aren't affected by CORS.
+- Edge functions are Deno code — `npm run build` does not type-check them.
+  Manual smoke test of one function per category (admin, public, webhook)
+  recommended after deploy.
 
 ---
 
