@@ -72,22 +72,13 @@ Deno.serve(async (req) => {
     }
 
     // --- List all public tables ---
-    const { data: tablesRaw, error: tblErr } = await admin
-      .schema("information_schema" as any)
-      .from("tables")
-      .select("table_name")
-      .eq("table_schema", "public")
-      .eq("table_type", "BASE TABLE");
-
-    let tables: string[] = [];
+    const { data: tablesRaw, error: tblErr } = await admin.rpc("admin_list_public_tables");
     if (tblErr || !tablesRaw) {
-      // Fallback via pg_meta-like RPC unavailable; try a known curated list as last resort
       return new Response(JSON.stringify({ error: "Could not list tables", details: tblErr?.message }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
-    } else {
-      tables = (tablesRaw as { table_name: string }[]).map((t) => t.table_name).sort();
     }
+    const tables: string[] = (tablesRaw as { table_name: string }[]).map((t) => t.table_name);
 
     // --- Dump each table as CSV ---
     const files: Record<string, Uint8Array> = {};

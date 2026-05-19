@@ -41,6 +41,7 @@ import {
   Sparkles,
   PenSquare,
   BarChart3,
+  Download,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -131,6 +132,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { title: "Tests Emails", href: "/admin/email-tests", icon: TestTube },
       { title: "Services & Outils", href: "/admin/outils", icon: Wrench },
+      { title: "Exports de données", href: "/admin/exports", icon: Download },
       { title: "Paramètres légaux", href: "/admin/parametres-legaux", icon: Shield },
     ],
   },
