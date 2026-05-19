@@ -1,27 +1,35 @@
 project_id = "bsudcnkdclkcplojcvou"
 
+# ============================================================
+# Edge functions configuration
+# ============================================================
+#
+# verify_jwt default = true (Supabase enforces JWT validation).
+# Set verify_jwt = false ONLY for legitimate public endpoints
+# (webhooks, public forms protected by hCaptcha / IP rate-limit,
+# pre-login / OTP / signature flows where no JWT exists yet,
+# external client APIs authenticated via X-API-Key).
+#
+# Audit (phase 1b): all entries below are public on purpose
+# and documented in SECURITY-NOTES.md. Functions previously set
+# to verify_jwt = false but called only from the authenticated
+# frontend have been REMOVED from this file so that the default
+# (verify_jwt = true) applies.
+# ============================================================
+
+# --- Public webforms (hCaptcha-protected) ---
 [functions.send-lead-notification]
 verify_jwt = false
 
 [functions.send-partner-notification]
 verify_jwt = false
 
+# --- Public chatbot (IP rate-limited) ---
 [functions.ai-chat]
 verify_jwt = false
 
+# --- Pre-authentication endpoints (no JWT possible yet) ---
 [functions.check-login-attempt]
-verify_jwt = false
-
-[functions.send-document]
-verify_jwt = false
-
-[functions.create-client-user]
-verify_jwt = false
-
-[functions.send-signature-request]
-verify_jwt = false
-
-[functions.process-signature]
 verify_jwt = false
 
 [functions.send-sms-otp]
@@ -30,74 +38,28 @@ verify_jwt = false
 [functions.verify-sms-otp]
 verify_jwt = false
 
-[functions.create-client-user-with-credentials]
+[functions.create-session-token]
 verify_jwt = false
 
-[functions.create-partner-user-with-credentials]
+# --- Public signature flow (authenticated via signed token) ---
+[functions.process-signature]
 verify_jwt = false
 
-[functions.crewai-sync-config]
+# --- External client APIs (authenticated via X-API-Key header) ---
+[functions.crewai-api]
 verify_jwt = false
 
 [functions.crewai-validate-key]
 verify_jwt = false
 
-[functions.crewai-sandbox]
+[functions.tools-gateway]
 verify_jwt = false
 
-[functions.crewai-api]
-verify_jwt = false
-
-[functions.crewai-proxy]
-verify_jwt = false
-
-[functions.crewai-test-connection]
-verify_jwt = false
-
-[functions.send-notification-email]
-verify_jwt = false
-
-[functions.notify-missing-invoice]
-verify_jwt = false
-
-[functions.send-invoice-reminder]
-verify_jwt = false
-
-[functions.create-client-team-member]
-verify_jwt = false
-
-[functions.sandbox-test]
-verify_jwt = false
-
-[functions.create-session-token]
-verify_jwt = false
-
+# --- AMBIGUOUS (kept verify_jwt=false pending user clarification, see SECURITY-NOTES.md) ---
+# renew-api-keys: cron-style job, invocation mechanism unclear
 [functions.renew-api-keys]
 verify_jwt = false
 
-[functions.ollama-proxy]
-verify_jwt = false
-
+# ovh-server-control: /check-idle subroute is cron, other subroutes are admin-only
 [functions.ovh-server-control]
-verify_jwt = false
-
-[functions.ai-agent-designer]
-verify_jwt = false
-
-[functions.ai-team-designer]
-verify_jwt = false
-
-[functions.elevenlabs-scribe-token]
-verify_jwt = false
-
-[functions.client-web-analyzer]
-verify_jwt = false
-
-[functions.integration-bridge]
-verify_jwt = false
-
-[functions.context-discovery]
-verify_jwt = false
-
-[functions.tools-gateway]
 verify_jwt = false
