@@ -53,8 +53,14 @@ async function lookupClientByPhone(
   console.log(`Looking up client for phone: ${normalizedPhone} (original: ${phone})`);
   
   // PRIORITY 0: Check for Miweha.ai admin phone numbers
-  const adminPhones = ["0695048359", "+33695048359"];
-  if (adminPhones.includes(normalizedPhone) || adminPhones.includes(phone)) {
+  // Configure via ADMIN_PHONE env (comma-separated list of variants accepted).
+  // If ADMIN_PHONE is unset, no phone is treated as admin (fail-closed).
+  const adminPhoneEnv = Deno.env.get("ADMIN_PHONE") ?? "";
+  const adminPhones = adminPhoneEnv
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+  if (adminPhones.length > 0 && (adminPhones.includes(normalizedPhone) || adminPhones.includes(phone))) {
     console.log(`Admin phone detected: ${normalizedPhone}`);
     return {
       found: true,
