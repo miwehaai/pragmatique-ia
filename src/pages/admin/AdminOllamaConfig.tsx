@@ -119,7 +119,7 @@ export default function AdminOllamaConfig() {
     queryFn: async () => {
       // First, trigger idle check if auto mode is enabled (this is what actually stops the server)
       try {
-        await supabase.functions.invoke("ovh-server-control/check-idle", {
+        await supabase.functions.invoke("ovh-server-check-idle", {
           method: "POST",
         });
       } catch (e) {
