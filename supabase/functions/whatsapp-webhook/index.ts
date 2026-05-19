@@ -5,6 +5,45 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 // verification in the handler, not via origin.
 import { publicWebhookCorsHeaders as corsHeaders } from "../_shared/cors.ts";
 
+// Twilio request signature verification.
+// See: https://www.twilio.com/docs/usage/webhooks/webhooks-security
+//
+// Signature scheme: HMAC-SHA1(authToken, fullUrl + sortedParams.map(k => k + v).join(""))
+// Result is base64-encoded and sent in the X-Twilio-Signature header.
+async function verifyTwilioSignature(
+  url: string,
+  params: Record<string, string>,
+  signature: string,
+  authToken: string,
+): Promise<boolean> {
+  const sortedKeys = Object.keys(params).sort();
+  let data = url;
+  for (const key of sortedKeys) {
+    data += key + params[key];
+  }
+
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(authToken),
+    { name: "HMAC", hash: "SHA-1" },
+    false,
+    ["sign"],
+  );
+  const sigBuf = await crypto.subtle.sign("HMAC", key, encoder.encode(data));
+  const sigBytes = new Uint8Array(sigBuf);
+  const binary = Array.from(sigBytes, (b) => String.fromCharCode(b)).join("");
+  const expected = btoa(binary);
+
+  // Constant-time comparison
+  if (expected.length !== signature.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) {
+    diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 // deno-lint-ignore no-explicit-any
 type AnySupabaseClient = SupabaseClient<any, any, any>;
 
@@ -526,6 +565,28 @@ serve(async (req) => {
       formData.forEach((value, key) => {
         body[key] = value.toString();
       });
+
+      // Verify Twilio request signature before trusting the body.
+      // If TWILIO_AUTH_TOKEN is not set we treat this as a dev environment and
+      // skip verification with a warning rather than 401-ing every request.
+      const twilioAuthToken = Deno.env.get("TWILIO_AUTH_TOKEN");
+      if (!twilioAuthToken) {
+        console.warn(
+          "TWILIO_AUTH_TOKEN not set - skipping signature verification (dev mode). " +
+            "Set TWILIO_AUTH_TOKEN in Supabase secrets before exposing this endpoint to production traffic.",
+        );
+      } else {
+        const signature = req.headers.get("x-twilio-signature");
+        if (!signature) {
+          console.warn("Rejected WhatsApp webhook: missing X-Twilio-Signature header");
+          return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+        }
+        const ok = await verifyTwilioSignature(req.url, body, signature, twilioAuthToken);
+        if (!ok) {
+          console.warn("Rejected WhatsApp webhook: invalid X-Twilio-Signature");
+          return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+        }
+      }
 
       console.log("WhatsApp webhook received:", JSON.stringify(body));
 

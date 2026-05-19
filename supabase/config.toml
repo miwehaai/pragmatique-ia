@@ -17,6 +17,13 @@ project_id = "bsudcnkdclkcplojcvou"
 # (verify_jwt = true) applies.
 # ============================================================
 
+# --- Public webhooks (third-party providers, authenticated by signature) ---
+# whatsapp-webhook is called by Twilio; authentication is via X-Twilio-Signature
+# (HMAC-SHA1 over the request URL + sorted form params, secret = TWILIO_AUTH_TOKEN),
+# verified in-handler. JWT validation must stay disabled so Twilio can reach it.
+[functions.whatsapp-webhook]
+verify_jwt = false
+
 # --- Public webforms (hCaptcha-protected) ---
 [functions.send-lead-notification]
 verify_jwt = false
