@@ -8459,6 +8459,12 @@ export type Database = {
         Args: { p_deployment_id: string; p_reason?: string }
         Returns: boolean
       }
+      admin_list_public_tables: {
+        Args: never
+        Returns: {
+          table_name: string
+        }[]
+      }
       calculate_hours_saved: {
         Args: {
           p_client_id: string
